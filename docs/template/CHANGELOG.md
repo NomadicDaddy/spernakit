@@ -3,6 +3,18 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.7] - 2026-11-27
+
+### Security
+
+- An alert webhook whose host resolves to an IPv6 address is now sent to the address that
+  was checked. Before, the IPv6 address was dropped and the name was looked up again when
+  sending, so a changed answer could send the alert to an internal address.
+- Webhook addresses that hide an internal IPv4 inside an IPv6 one (such as
+  `[::169.254.169.254]`, NAT64 and 6to4 forms) are refused, and a blocked IPv6 address is
+  now refused at startup as well as when an alert is sent. Any IPv4-mapped address is
+  refused, so a webhook written as `[::ffff:8.8.8.8]` must use `8.8.8.8` instead.
+
 ## [3.53.6] - 2026-11-27
 
 ### Fixed
