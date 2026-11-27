@@ -2,7 +2,6 @@ import type { Database as DatabaseType } from 'bun:sqlite';
 
 import { Database } from 'bun:sqlite';
 
-import { closeSqliteNow, trackStatements } from '../../db/closeSqlite.ts';
 import { getCurrentDialect, getDb } from '../../db/index.ts';
 
 class PostgreSqlNotSupportedError extends Error {
@@ -61,7 +60,6 @@ function getReadOnlyClient(): DatabaseType {
 	}
 
 	readOnlyClient = new Database(filename, { readonly: true });
-	trackStatements(readOnlyClient);
 	readOnlyClient.exec('PRAGMA query_only = ON');
 	return readOnlyClient;
 }
@@ -72,8 +70,9 @@ function getReadOnlyClient(): DatabaseType {
  */
 function closeReadOnlyClient(): void {
 	if (readOnlyClient) {
-		// Its queries prepare statements nobody finalizes; see db/closeSqlite.ts.
-		closeSqliteNow(readOnlyClient);
+		// close(true) finalizes the statements its queries prepared, so the connection is released
+		// at once rather than when the last one is collected (see closeDatabase in db/index.ts).
+		readOnlyClient.close(true);
 		readOnlyClient = null;
 	}
 }

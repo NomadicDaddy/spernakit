@@ -10,8 +10,8 @@
  * so the closed migration connection kept the files open (EBUSY). backend/src/db/index.ts'
  * backupDatabaseTo had the same pattern on the application connection. The second holder, found by
  * the full gate (#68553): Drizzle's bun-sqlite driver prepares a statement for every query and
- * never finalizes it, so closeDatabase() left the application connection open too, until
- * backend/src/db/closeSqlite.ts collected them on close.
+ * never finalizes it, so closeDatabase() left the application connection open too, until it
+ * closed with close(true), which finalizes outstanding statements (Roger #68595).
  *
  * It asserts:
  *  1. A real startTempDatabase run (migrations, open, one Drizzle query, dispose) removes exactly

@@ -10,7 +10,6 @@ import type * as pgSchema from './schema-pg/index.ts';
 
 import { BYTES_PER_MB } from '../constants/files.ts';
 import { logger } from '../utils/logger.ts';
-import { closeSqliteNow, trackStatements } from './closeSqlite.ts';
 import * as schema from './schema/index.ts';
 
 type DatabaseDialect = 'postgres' | 'sqlite';
@@ -86,8 +85,6 @@ function initializeDatabase(
 	const absolutePath = isMemory ? ':memory:' : resolve(pathOrUrl);
 	dbPath = isMemory ? null : absolutePath;
 	sqlite = new Database(absolutePath);
-	// Before Drizzle prepares anything on it, so closeDatabase() can finalize what it leaves.
-	trackStatements(sqlite);
 
 	if (!isMemory) {
 		// Enable WAL mode for better concurrent access (not supported for in-memory)
@@ -192,8 +189,10 @@ async function closeDatabase(): Promise<void> {
 		pgPool = null;
 		logger.info('PostgreSQL connection pool closed');
 	} else if (sqlite) {
-		// Not sqlite.close() alone: Drizzle never finalizes its statements (see closeSqlite.ts).
-		closeSqliteNow(sqlite);
+		// close(true): Drizzle prepares a statement for every query and never finalizes it, and a
+		// plain close() leaves the connection, and the database files, open until the last one is
+		// collected. close(true) finalizes them and releases the connection at once.
+		sqlite.close(true);
 		sqlite = null;
 		logger.info('SQLite database closed');
 	}
