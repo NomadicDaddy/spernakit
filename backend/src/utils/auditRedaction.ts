@@ -86,17 +86,14 @@ function sanitizeText(text: string, seen: WeakMap<object, unknown>): string {
 	return out;
 }
 
-function sanitizeValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
-	if (typeof value === 'string') return sanitizeText(value, seen);
-	if (value === null || typeof value !== 'object' || value instanceof Date) return value;
-	const existing = seen.get(value);
-	if (existing !== undefined) return existing;
-	if (Array.isArray(value)) {
-		const clone: unknown[] = [];
-		seen.set(value, clone);
-		for (const child of value) clone.push(sanitizeValue(child, seen));
-		return clone;
-	}
+function sanitizeArray(value: unknown[], seen: WeakMap<object, unknown>): unknown[] {
+	const clone: unknown[] = [];
+	seen.set(value, clone);
+	for (const child of value) clone.push(sanitizeValue(child, seen));
+	return clone;
+}
+
+function sanitizeRecord(value: object, seen: WeakMap<object, unknown>): Record<string, unknown> {
 	const clone: Record<string, unknown> = {};
 	seen.set(value, clone);
 	for (const [key, child] of Object.entries(value)) {
@@ -106,6 +103,14 @@ function sanitizeValue(value: unknown, seen: WeakMap<object, unknown>): unknown 
 		clone[key] = redact ? REDACTED : sanitizeValue(child, seen);
 	}
 	return clone;
+}
+
+function sanitizeValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
+	if (typeof value === 'string') return sanitizeText(value, seen);
+	if (value === null || typeof value !== 'object' || value instanceof Date) return value;
+	const existing = seen.get(value);
+	if (existing !== undefined) return existing;
+	return Array.isArray(value) ? sanitizeArray(value, seen) : sanitizeRecord(value, seen);
 }
 
 /**
