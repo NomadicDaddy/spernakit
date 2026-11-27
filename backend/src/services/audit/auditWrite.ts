@@ -5,6 +5,7 @@
  */
 import { getDb } from '../../db/index.ts';
 import { auditLogs } from '../../db/schema/auditLogs.ts';
+import { sanitizeAuditDetails } from '../../utils/auditRedaction.ts';
 
 interface LogInput {
 	action: string;
@@ -40,7 +41,8 @@ function actorFields(user: { id: number; impersonatedBy?: number | undefined }):
 }
 
 /**
- * Log an audit event.
+ * Log an audit event. Its details are stored only after sanitizeAuditDetails has removed any
+ * credential they carry, for the audit plugin's rows and explicit callers' alike.
  *
  * @param input - Audit event data
  */
@@ -49,7 +51,9 @@ function log(input: LogInput): void {
 	db.insert(auditLogs)
 		.values({
 			action: input.action,
-			...(input.details !== undefined ? { details: input.details } : {}),
+			...(input.details !== undefined
+				? { details: sanitizeAuditDetails(input.details) }
+				: {}),
 			...(input.entityId !== undefined ? { entityId: input.entityId } : {}),
 			...(input.entityType !== undefined ? { entityType: input.entityType } : {}),
 			...(input.impersonatedBy !== undefined ? { impersonatedBy: input.impersonatedBy } : {}),

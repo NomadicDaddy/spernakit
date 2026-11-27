@@ -75,6 +75,12 @@ function registerLogSecretValues(value: unknown, options: SecretRegistrationOpti
 	sortedSecrets = [...registeredSecrets].sort((left, right) => right.length - left.length);
 }
 
+/**
+ * Censor registered configured secrets, Bearer tokens and secret assignments in a string. The log
+ * hooks apply it to every logged string; the audit sanitizer applies it before a row is stored.
+ * @param text The string to censor.
+ * @returns The string with each match replaced by the redaction marker.
+ */
 function redactText(text: string): string {
 	let redacted = text;
 	for (const secret of sortedSecrets) redacted = redacted.split(secret).join(REDACTED);
@@ -140,4 +146,4 @@ const LOG_SECRET_REDACTION_HOOKS: NonNullable<LoggerOptions['hooks']> = {
 	},
 };
 
-export { LOG_SECRET_REDACTION_HOOKS, registerLogSecretValues };
+export { LOG_SECRET_REDACTION_HOOKS, REDACTED, redactText, registerLogSecretValues, SENSITIVE_KEY };

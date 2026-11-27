@@ -281,6 +281,10 @@
 					"description": "Extracted audit lifecycle phases preserve exclusions, response details, and actor attribution"
 				},
 				{
+					"command": "bun run test:audit-secret-redaction",
+					"description": "Audit rows never store a credential: provider keys, Bearer tokens, credential fields and URL userinfo or query are removed from details, and identifiers survive"
+				},
+				{
 					"command": "bun run test:child-output-redaction",
 					"description": "Child stdout and stderr redact chunked, multiline, escaped, bearer, and assignment-shaped secrets"
 				},

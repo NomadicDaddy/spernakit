@@ -182,6 +182,7 @@
 		"test:api-key-request-signing": "bun scripts/test-elysia-native-params.ts && bun scripts/test-api-key-request-signing.ts",
 		"test:audit-outcome-filter": "bun scripts/test-audit-outcome-filter.ts",
 		"test:audit-plugin-lifecycle": "bun scripts/test-audit-plugin-lifecycle.ts",
+		"test:audit-secret-redaction": "bun scripts/test-audit-secret-redaction.ts",
 		"test:auth-before-validation": "bun scripts/test-auth-before-validation.ts",
 		"test:auth-rate-limit-state": "bun scripts/test-auth-rate-limit-state.ts",
 		"test:auth-session-rate-limit": "bun scripts/test-auth-session-rate-limit.ts",

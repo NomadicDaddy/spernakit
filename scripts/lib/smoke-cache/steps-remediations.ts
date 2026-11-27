@@ -12,6 +12,17 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: ['backend/src/plugins/audit.ts', 'scripts/test-audit-plugin-lifecycle.ts'],
 	},
+	// Writes real rows through auditService.log into a migrated temp database and reads them back,
+	// so its world is the migrations, the backend sources, the temp-database helper and the gate.
+	'test:audit-secret-redaction': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'scripts/lib/temp-db-app.ts',
+			'scripts/test-audit-secret-redaction.ts',
+		],
+	},
 	'test:child-output-redaction': {
 		excludes: COMMON_EXCLUDES,
 		globs: [

@@ -720,6 +720,29 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/test-audit-secret-redaction.ts"
+					]
+				},
+				"description": "Audit rows never store a credential: provider keys, Bearer tokens, credential fields and URL userinfo or query are removed from details, and identifiers survive",
+				"name": "test:audit-secret-redaction",
+				"run": ["bun", "run", "test:audit-secret-redaction"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"scripts/dev-with-logs.ts",
 						"scripts/lib/process/scrubbed-child.ts",
 						"scripts/lib/process/secret-scrubber.ts",
