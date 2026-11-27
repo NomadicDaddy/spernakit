@@ -12,11 +12,12 @@
  * Removal is checked, not assumed. On Windows a database file still held open cannot be deleted,
  * and until 3.53.2 one always was: the migration runner's unfinalized VACUUM INTO statement kept
  * its closed connection alive, so every gate left its directory behind and the silent catch here
- * hid it. dispose now removes only the directory this call created, confirms it is gone, and
- * reports a leftover as a [WARN] naming the path and the error code. A leftover never fails the
- * gate: cleanup is not what the gate is testing.
+ * hid it. dispose now removes only the directory this call created and counts it gone only when a
+ * no-follow check says it does not exist (ENOENT). A leftover, or a check that cannot tell, is
+ * reported as a [WARN] naming the path and the error code. Neither fails the gate: cleanup is not
+ * what the gate is testing.
  */
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -35,21 +36,40 @@ interface TempDatabase {
 	dispose: () => Promise<void>;
 }
 
+/** The no-follow check removal is confirmed with; replaceable only so a test can make it fail. */
+type PathCheck = (path: string) => unknown;
+
+function errorCode(err: unknown): string {
+	return (err as NodeJS.ErrnoException | undefined)?.code ?? 'UNKNOWN';
+}
+
 /**
- * Remove a directory this module created, confirm it is gone, and warn with the path and the error
- * code (UNKNOWN when nothing was thrown) when it is not. Never throws.
+ * Remove a directory this module created. It counts as gone only when the no-follow check throws
+ * ENOENT. Otherwise warn with the exact path: "left behind" with the removal's error code when the
+ * directory is still there, or "could not be confirmed" with the check's code when the check failed
+ * any other way. Never throws.
  *
  * @param dir - The exact directory startTempDatabase created.
+ * @param check - The existence check; lstatSync, which does not follow links.
  */
-function removeCreatedDirectory(dir: string): void {
-	let code = 'UNKNOWN';
+function removeCreatedDirectory(dir: string, check: PathCheck = lstatSync): void {
+	let removeCode = 'UNKNOWN';
 	try {
 		rmSync(dir, { force: true, recursive: true });
 	} catch (err) {
-		code = (err as NodeJS.ErrnoException).code ?? 'UNKNOWN';
+		removeCode = errorCode(err);
 	}
-	if (existsSync(dir))
-		console.warn(`[WARN] temp database directory left behind: ${dir} (${code})`);
+	try {
+		check(dir);
+	} catch (err) {
+		const code = errorCode(err);
+		if (code === 'ENOENT') return;
+		console.warn(
+			`[WARN] temp database directory removal could not be confirmed: ${dir} (${code})`,
+		);
+		return;
+	}
+	console.warn(`[WARN] temp database directory left behind: ${dir} (${removeCode})`);
 }
 
 /**
@@ -89,4 +109,4 @@ function seedUserId(role: UserRole): number {
 }
 
 export type { TempDatabase };
-export { seedUserId, startTempDatabase };
+export { removeCreatedDirectory, seedUserId, startTempDatabase };

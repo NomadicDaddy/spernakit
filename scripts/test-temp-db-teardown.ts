@@ -19,15 +19,20 @@
  *     cannot turn a gate red. On other platforms an open handle does not block removal, so the
  *     control cannot apply there and is reported as skipped.
  *  3. dispose removes nothing it did not create: a sibling directory with the same prefix survives.
+ *  4. A check that cannot tell is not taken as absence (Roger #68491): when the no-follow check
+ *     fails with anything but ENOENT, removal is reported as "could not be confirmed" with the
+ *     exact path and that code, never as clean, and without throwing.
+ *
+ * Absence here is asserted the same strict way: lstat must fail with ENOENT.
  */
 import { Database } from 'bun:sqlite';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { initializeConfig } from '../backend/src/config/configLoader.ts';
-import { startTempDatabase } from './lib/temp-db-app.ts';
+import { removeCreatedDirectory, startTempDatabase } from './lib/temp-db-app.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PREFIX = 'spernakit-temp-db-teardown-';
@@ -36,6 +41,26 @@ let checks = 0;
 function assert(condition: boolean, message: string): void {
 	checks += 1;
 	if (!condition) failures.push(message);
+}
+
+/** Whether a path is proven absent: a no-follow check fails with ENOENT, and nothing else. */
+function absent(path: string): boolean {
+	try {
+		lstatSync(path);
+		return false;
+	} catch (err) {
+		return (err as NodeJS.ErrnoException).code === 'ENOENT';
+	}
+}
+
+/** Whether a path is proven present: a no-follow check succeeds. */
+function present(path: string): boolean {
+	try {
+		lstatSync(path);
+		return true;
+	} catch {
+		return false;
+	}
 }
 
 /** Runs fn with console.warn captured, and returns what it printed. */
@@ -60,21 +85,51 @@ async function run(): Promise<void> {
 	// 1. A real run removes exactly its own directory.
 	const sibling = mkdtempSync(join(tmpdir(), PREFIX));
 	const first = startTempDatabase(repoRoot, PREFIX);
-	assert(existsSync(first.dir), 'startTempDatabase creates the directory it reports');
+	assert(present(first.dir), 'startTempDatabase creates the directory it reports');
 	assert(
 		first.dbPath === join(first.dir, 'test.db'),
 		'the database file is inside the reported directory',
 	);
 	const clean = await capturingWarnings(() => first.dispose());
-	assert(!existsSync(first.dir), `the created directory is gone after dispose: ${first.dir}`);
+	assert(absent(first.dir), `the created directory is gone after dispose: ${first.dir}`);
 	assert(
 		clean.warnings.length === 0,
 		`a clean dispose warns about nothing, got ${JSON.stringify(clean.warnings)}`,
 	);
 
 	// 3. Nothing it did not create is touched.
-	assert(existsSync(sibling), 'a sibling directory dispose did not create survives');
+	assert(present(sibling), 'a sibling directory dispose did not create survives');
 	rmSync(sibling, { force: true, recursive: true });
+
+	// 4. An inconclusive check is reported, never taken as absence.
+	const unsure = mkdtempSync(join(tmpdir(), PREFIX));
+	const denied = (): never => {
+		throw Object.assign(new Error('simulated access failure'), { code: 'EACCES' });
+	};
+	let threw = false;
+	const inconclusive = await capturingWarnings(async () => {
+		try {
+			removeCreatedDirectory(unsure, denied);
+		} catch {
+			threw = true;
+		}
+	});
+	assert(!threw, 'an inconclusive check does not throw');
+	assert(
+		inconclusive.warnings.some(
+			(w) =>
+				w.startsWith('[WARN]') &&
+				w.includes('could not be confirmed') &&
+				w.includes(unsure) &&
+				w.endsWith('(EACCES)'),
+		),
+		`an inconclusive check warns with the path and its code, got ${JSON.stringify(inconclusive.warnings)}`,
+	);
+	assert(
+		!inconclusive.warnings.some((w) => w.includes('left behind')),
+		'an inconclusive check does not claim the directory was left behind',
+	);
+	assert(absent(unsure), 'the inconclusive case still removed its real directory');
 
 	// 2. The control: a held handle leaves the directory, reported and never thrown.
 	if (process.platform === 'win32') {
@@ -82,8 +137,10 @@ async function run(): Promise<void> {
 		const holder = new Database(held.dbPath);
 		holder.query('SELECT 1').get();
 		const { warnings } = await capturingWarnings(() => held.dispose());
-		assert(existsSync(held.dir), 'with a handle held, the directory is still there');
-		const line = warnings.find((w) => w.startsWith('[WARN]') && w.includes(held.dir));
+		assert(present(held.dir), 'with a handle held, the directory is still there');
+		const line = warnings.find(
+			(w) => w.startsWith('[WARN]') && w.includes('left behind') && w.includes(held.dir),
+		);
 		assert(
 			line !== undefined,
 			`a [WARN] names the exact directory, got ${JSON.stringify(warnings)}`,
@@ -100,7 +157,7 @@ async function run(): Promise<void> {
 			// Reported by the assertion below; the run must still print every failure.
 		}
 		assert(
-			!existsSync(held.dir),
+			absent(held.dir),
 			'the control cleans up its own directory once the handle is released',
 		);
 	} else {
