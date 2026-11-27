@@ -7,12 +7,15 @@ this release.
 
 ### Fixed
 
-- After migrations ran, the database connection they used was not really closed until the
-  next garbage collection, so the database files stayed open. On Windows that meant every
-  test database the regression gates create stayed behind in the temp folder, thousands of
-  them over time, and a start that ran migrations kept a second handle on the database. The
-  database backup taken by the app had the same fault. Both now close properly, and the gates
-  report any test folder they cannot remove instead of hiding it.
+- Closing the database now really closes it. A closed connection stayed open, holding the
+  database files, for as long as any query it had run was still awaiting garbage collection,
+  and every query leaves one behind. That covered the app's own connection, the read-only one
+  the database admin console uses, and the one migrations run on. On Windows a restore then
+  replaced a database file that was still open, a start that ran migrations kept a second
+  handle on the database, and every test database the regression gates create stayed behind
+  in the temp folder, thousands of them over time. Each connection now finalizes what is
+  still open when it closes, and the gates report any test folder they cannot remove instead
+  of hiding it.
 
 ## [3.53.1] - 2026-11-26
 

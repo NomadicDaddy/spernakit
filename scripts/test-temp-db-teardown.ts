@@ -8,11 +8,14 @@
  * cause was the migration runner: its pre-migration backup prepared a VACUUM INTO statement and
  * never finalized it, and bun:sqlite's close() defers the real close while a statement is alive,
  * so the closed migration connection kept the files open (EBUSY). backend/src/db/index.ts'
- * backupDatabaseTo had the same pattern on the application connection.
+ * backupDatabaseTo had the same pattern on the application connection. The second holder, found by
+ * the full gate (#68553): Drizzle's bun-sqlite driver prepares a statement for every query and
+ * never finalizes it, so closeDatabase() left the application connection open too, until
+ * backend/src/db/closeSqlite.ts collected them on close.
  *
  * It asserts:
- *  1. A real startTempDatabase run (migrations, open, dispose) removes exactly the directory it
- *     created, and warns about nothing.
+ *  1. A real startTempDatabase run (migrations, open, one Drizzle query, dispose) removes exactly
+ *     the directory it created, and warns about nothing.
  *  2. The control, on Windows only, where an open handle blocks deletion: with a second
  *     connection still holding the database, dispose leaves the directory and prints a [WARN]
  *     naming that exact path and its error code. It does not throw, so a leftover
@@ -32,6 +35,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { initializeConfig } from '../backend/src/config/configLoader.ts';
+import { getDb } from '../backend/src/db/index.ts';
+import { users } from '../backend/src/db/schema/users.ts';
 import { removeCreatedDirectory, startTempDatabase } from './lib/temp-db-app.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -82,7 +87,8 @@ async function capturingWarnings<T>(
 async function run(): Promise<void> {
 	initializeConfig();
 
-	// 1. A real run removes exactly its own directory.
+	// 1. A real run removes exactly its own directory, after an ordinary Drizzle query, as every
+	//    gate makes one.
 	const sibling = mkdtempSync(join(tmpdir(), PREFIX));
 	const first = startTempDatabase(repoRoot, PREFIX);
 	assert(present(first.dir), 'startTempDatabase creates the directory it reports');
@@ -90,6 +96,7 @@ async function run(): Promise<void> {
 		first.dbPath === join(first.dir, 'test.db'),
 		'the database file is inside the reported directory',
 	);
+	getDb().select().from(users).all();
 	const clean = await capturingWarnings(() => first.dispose());
 	assert(absent(first.dir), `the created directory is gone after dispose: ${first.dir}`);
 	assert(
