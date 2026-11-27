@@ -3,6 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.10] - 2026-11-27
+
+### Fixed
+
+- A scheduled task with an interval longer than about 24.8 days, such as a 720-hour backup,
+  now waits its full interval. Before, the timer overflowed, so the task ran almost at once
+  and then repeatedly. An interval too large to schedule exactly is now refused.
+
 ## [3.53.9] - 2026-11-27
 
 ### Fixed
