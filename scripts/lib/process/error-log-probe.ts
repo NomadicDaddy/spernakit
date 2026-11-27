@@ -81,6 +81,13 @@ const cause = new Error(`${marker}-error-cause ${configuredSecret}`);
 cause.stack = `Error: ${marker}-error-cause ${configuredSecret}\n    at probe-cause`;
 const loggedError = new Error(`${marker}-error-message ${configuredSecret}`, { cause });
 loggedError.stack = `Error: ${marker}-error-stack ${configuredSecret}\n    at probe-error`;
+// An error nested at depth 3 carrying secret-named own properties that pino's path lists do not
+// name, the way request errors carry their config: only the scrub hook's key rule reaches them.
+const nestedError = Object.assign(new Error(`${marker}-nested-error`), {
+	apiToken: `${marker}-ERROR-TOKEN`,
+	clientSecret: `${marker}-ERROR-SECRET`,
+	errorLabel: `${marker}-error-label`,
+});
 
 logger.info({ category: 'probe' }, `${marker} info entry`);
 configLogger.info(
@@ -98,7 +105,13 @@ logger.error(
 		category: 'probe',
 		// Unregistered values under secret-named keys deeper than pino's paths reach: depth 3, and
 		// inside an array element. Only the key rule in the scrub hook can censor them.
-		deepObject: { level2: { label: `${marker}-deep`, password: `${marker}-DEEP-SECRET` } },
+		deepObject: {
+			level2: {
+				err: nestedError,
+				label: `${marker}-deep`,
+				password: `${marker}-DEEP-SECRET`,
+			},
+		},
 		err: loggedError,
 		escapedText: `${marker}-escaped ${escapedSecret}`,
 		genericObject: { nested: `${marker}-generic ${configuredSecret}` },

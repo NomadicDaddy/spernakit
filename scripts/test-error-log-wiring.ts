@@ -18,9 +18,10 @@
  *  4. Process-level stderr still lands in the error log.
  *  5. The same holds whether the process was spawned the way start.ts spawns one (stderr straight
  *     to the file descriptor) or the way dev-with-logs.ts does (stderr piped and written on).
- *  6. A secret under a secret-named key deeper than pino's paths reach (depth 3, or inside an array
- *     element) is censored in every destination while its neighbouring labels still arrive, a
- *     logged Date and URL arrive as their ISO and href strings, and a URL's credentials do not.
+ *  6. A secret under a secret-named key deeper than pino's paths reach (depth 3, inside an array
+ *     element, or an Error's own property) is censored in every destination while its neighbouring
+ *     labels still arrive, a logged Date and URL arrive as their ISO and href strings, and a URL's
+ *     credentials do not.
  *
  * The probe is spawned through the real spawnBackground for the descriptor cases, so a change to
  * that wiring fails here rather than passing on a re-implementation of it.
@@ -126,6 +127,14 @@ function assertDeepValues(text: string, label: string, marker: string): void {
 	assert(
 		text.includes(`${marker}-deep`) && text.includes(`${marker}-in-array`),
 		`${label}: the labels beside the deep and in-array secrets must still reach the destination`,
+	);
+	assert(
+		!text.includes(`${marker}-ERROR-SECRET`) && !text.includes(`${marker}-ERROR-TOKEN`),
+		`${label}: an Error's own clientSecret or apiToken property at depth 3 reached the destination`,
+	);
+	assert(
+		text.includes(`${marker}-error-label`),
+		`${label}: the nested Error's own label must still reach the destination`,
 	);
 	assert(
 		text.includes('2026-11-27T00:00:00.000Z') &&

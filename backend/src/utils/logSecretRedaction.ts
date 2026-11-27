@@ -87,6 +87,23 @@ function redactText(text: string): string {
 	return redacted.replace(BEARER, `$1${REDACTED}`).replace(ASSIGNMENT, `$1${REDACTED}`);
 }
 
+/** An error's own text fields: scrubbed as text, never redacted whole by their key name. */
+const ERROR_TEXT_KEYS: ReadonlySet<string> = new Set(['message', 'name', 'stack']);
+
+/**
+ * The logged form of one of an error's own properties. Errors carry request config and credentials
+ * as own properties (err.token, err.clientSecret), at any depth a log call nests them, so the same
+ * secret-key rule as for plain objects applies here (Morticia #68991).
+ * @param key The property's name.
+ * @param value The property's value.
+ * @param seen Values already cloned in this log call.
+ * @returns The redaction marker for a secret-named property, otherwise the scrubbed value.
+ */
+function scrubErrorProperty(key: string, value: unknown, seen: WeakMap<object, unknown>): unknown {
+	if (!ERROR_TEXT_KEYS.has(key) && SENSITIVE_KEY.test(key)) return redactSecretKeyValue(value);
+	return scrubLogValue(value, seen);
+}
+
 function scrubError(error: Error, seen: WeakMap<object, unknown>): Error {
 	// A DOMException keeps name, message and stack in accessors bound to the real instance, so a
 	// clone made from its prototype throws on the first read of any of them. That turned a logged
@@ -110,7 +127,7 @@ function scrubError(error: Error, seen: WeakMap<object, unknown>): Error {
 		if (!descriptor || !('value' in descriptor)) continue;
 		Object.defineProperty(clone, key, {
 			...descriptor,
-			value: scrubLogValue(descriptor.value, seen),
+			value: scrubErrorProperty(key, descriptor.value, seen),
 		});
 	}
 	return clone;
