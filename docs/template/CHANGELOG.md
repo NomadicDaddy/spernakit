@@ -49,9 +49,9 @@ this release.
 
 ### Changed
 
-- Carries Smokestack 1.0.8 in place of 1.0.7. The leak guard's setup check now reports a pattern
-  lane whose file is missing, empty or only partly read as a failure, where before it could stop
-  without saying so.
+- Carries Smokestack 1.0.8 in place of 1.0.7. The leak guard self-test now reports a lane that
+  leaves no output, error or failure-count file, or an empty or invalid failure count, as a failure
+  naming the file, where before it could stop without a diagnostic.
 
 ### Security
 
