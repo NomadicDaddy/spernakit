@@ -185,6 +185,7 @@
 		"test:audit-secret-redaction": "bun scripts/test-audit-secret-redaction.ts",
 		"test:temp-db-teardown": "bun scripts/test-temp-db-teardown.ts",
 		"test:smtp-config-masked": "bun scripts/test-smtp-config-masked.ts",
+		"test:db-admin-redaction": "bun scripts/test-db-admin-redaction.ts",
 		"test:auth-before-validation": "bun scripts/test-auth-before-validation.ts",
 		"test:auth-rate-limit-state": "bun scripts/test-auth-rate-limit-state.ts",
 		"test:auth-session-rate-limit": "bun scripts/test-auth-session-rate-limit.ts",

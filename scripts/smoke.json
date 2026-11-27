@@ -293,6 +293,10 @@
 					"description": "The SMTP config routes return the masked configuration, never the stored settings row with its encrypted password"
 				},
 				{
+					"command": "bun run test:db-admin-redaction",
+					"description": "The database-admin console redacts every credential column and argon2 or 64-hex values, keeps flag and timestamp columns, and blocks writes to credential columns"
+				},
+				{
 					"command": "bun run test:child-output-redaction",
 					"description": "Child stdout and stderr redact chunked, multiline, escaped, bearer, and assignment-shaped secrets"
 				},

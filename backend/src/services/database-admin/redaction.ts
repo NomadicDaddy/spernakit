@@ -1,7 +1,15 @@
-/** Substrings in column names that indicate sensitive data requiring redaction. */
+/**
+ * Substrings in column names that indicate sensitive data requiring redaction.
+ *
+ * Redaction is keyed on the result's column names (plus the value shapes below), so a column
+ * aliased in a read-only query is not covered by these name rules. That is accepted: the console
+ * is SYSOP-only, and the SYSOP already controls the database and its backups.
+ */
 const SENSITIVE_COLUMN_PATTERNS = [
+	'_encrypted',
 	'access_token',
 	'api_key',
+	'backup_codes',
 	'bearer',
 	'credential',
 	'csrf_token',
@@ -13,18 +21,35 @@ const SENSITIVE_COLUMN_PATTERNS = [
 	'private_key',
 	'refresh_token',
 	'refresh_token_hash',
+	'reset_token',
 	'secret',
+	'share_token',
 	'token_hash',
+	'verification_token',
+	'verifier',
 ] as const;
 
 /** Patterns that match sensitive values regardless of column name. */
 const SENSITIVE_VALUE_PATTERNS: RegExp[] = [
 	/^\$2[aby]\$\d{2}\$/, // bcrypt hash
+	/^\$argon2/, // argon2 hash
 	/^-----BEGIN .+ KEY-----/, // PEM-encoded key
 	/^eyJ[A-Za-z0-9_-]+\.eyJ[A-Za-z0-9_-]+\./, // JWT token
+	/^[0-9a-f]{64}$/, // 64-hex token or token hash (32 random bytes, or a sha256 digest)
 ];
 
 const REDACTED = '[REDACTED]';
+
+/**
+ * Whether a column is a boolean flag (is_*) or a timestamp (*_at). These hold no secret even when
+ * their name contains a pattern above (is_encrypted, reset_token_expires_at), so the name rules
+ * neither redact them nor block writes to them. Their values still pass the value-shape rules.
+ * @param lower - The column name, lower-cased.
+ * @returns True for a flag or timestamp column.
+ */
+function isFlagOrTimestampColumn(lower: string): boolean {
+	return lower.startsWith('is_') || lower.endsWith('_at');
+}
 
 /**
  * Check whether a column name matches a sensitive pattern.
@@ -33,6 +58,7 @@ const REDACTED = '[REDACTED]';
  */
 function isSensitiveColumn(columnName: string): boolean {
 	const lower = columnName.toLowerCase();
+	if (isFlagOrTimestampColumn(lower)) return false;
 	return SENSITIVE_COLUMN_PATTERNS.some((pattern) => lower.includes(pattern));
 }
 

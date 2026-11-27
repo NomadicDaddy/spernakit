@@ -41,6 +41,14 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-claim-app-license.ts',
 		],
 	},
+	// Calls the pure redaction functions directly; redaction.ts imports nothing.
+	'test:db-admin-redaction': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/src/services/database-admin/redaction.ts',
+			'scripts/test-db-admin-redaction.ts',
+		],
+	},
 	'test:field-encryption-rotation': {
 		excludes: COMMON_EXCLUDES,
 		globs: [

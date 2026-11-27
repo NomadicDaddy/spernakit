@@ -790,6 +790,27 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/src/services/database-admin/redaction.ts",
+						"scripts/test-db-admin-redaction.ts"
+					]
+				},
+				"description": "The database-admin console redacts every credential column and argon2 or 64-hex values, keeps flag and timestamp columns, and blocks writes to credential columns",
+				"name": "test:db-admin-redaction",
+				"run": ["bun", "run", "test:db-admin-redaction"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"scripts/dev-with-logs.ts",
 						"scripts/lib/process/scrubbed-child.ts",
 						"scripts/lib/process/secret-scrubber.ts",
