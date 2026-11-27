@@ -3,6 +3,15 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.4] - 2026-11-27
+
+### Security
+
+- The database console now hides more credentials: dashboard share tokens, password-reset
+  and email-verification tokens, sign-in verifiers, and every encrypted column such as MFA
+  backup codes. Values shaped like argon2 hashes or 64-character tokens are hidden under any
+  column name, and the console also refuses edits to those credential columns.
+
 ## [3.53.3] - 2026-11-27
 
 ### Security
