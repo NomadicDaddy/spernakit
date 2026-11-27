@@ -3,6 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.6] - 2026-11-27
+
+### Fixed
+
+- A release's GitHub notes now list everything its changelog records since the previous
+  release, including changes made by build and maintenance commits, which were left out
+  before. Derived apps' release notes are unchanged.
+
 ## [3.53.5] - 2026-11-27
 
 ### Security
