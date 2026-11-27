@@ -12,7 +12,8 @@ const prettyTransport = isProduction ? undefined : resolveOptionalTransport('pin
 
 /**
  * Redaction paths shared with the main application logger to prevent
- * accidental secret leakage during config validation and startup.
+ * accidental secret leakage during config validation and startup. Pino paths reach only
+ * these fixed depths; deeper secret-named keys are censored by LOG_SECRET_REDACTION_HOOKS.
  */
 const REDACT_PATHS = [
 	'accessToken',
@@ -31,17 +32,6 @@ const REDACT_PATHS = [
 	'*.refreshToken',
 	'*.secret',
 	'*.token',
-	'**.accessToken',
-	'**.apiKey',
-	'**.authorization',
-	'**.clientSecret',
-	'**.connectionPassword',
-	'**.keySecret',
-	'**.password',
-	'**.refreshToken',
-	'**.secret',
-	'**.smtpPassword',
-	'**.token',
 ];
 
 /**

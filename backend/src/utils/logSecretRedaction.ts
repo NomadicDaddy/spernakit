@@ -116,23 +116,68 @@ function scrubError(error: Error, seen: WeakMap<object, unknown>): Error {
 	return clone;
 }
 
+/**
+ * Values whose own enumerable properties are not their content. Rebuilding them from Object.entries
+ * logged a Date as {} and a Buffer as an index map, so they are passed through as they are and
+ * serialize themselves when the line is written (toJSON, or a typed array's elements).
+ * @param value The object to classify.
+ * @returns True for a Date, Buffer, typed array or DataView.
+ */
+function isOpaqueValue(value: object): boolean {
+	return value instanceof Date || ArrayBuffer.isView(value);
+}
+
+/**
+ * A URL is logged as its href string, not passed through: pino's `*.password` redact path reads a
+ * URL's own `password` getter on a copy it makes, which throws and takes the log call down with it.
+ * Any username and password in it are dropped, and the rest goes through redactText.
+ * @param url The URL to log.
+ * @returns The URL's href without credentials, with registered secrets and assignments censored.
+ */
+function scrubUrl(url: URL): string {
+	const copy = new URL(url.href);
+	copy.username = '';
+	copy.password = '';
+	return redactText(copy.href);
+}
+
+/**
+ * The logged form of a value under a secret-named key. Pino's redact paths only reach fixed depths,
+ * so this is what censors a password or token nested deeper or inside an array element.
+ * @param value The value found under a key matching SENSITIVE_KEY.
+ * @returns The redaction marker, or the value itself when it is null or undefined.
+ */
+function redactSecretKeyValue(value: unknown): unknown {
+	if (value === null || value === undefined) return value;
+	return REDACTED;
+}
+
+function scrubObject(value: object, seen: WeakMap<object, unknown>): Record<string, unknown> {
+	const clone: Record<string, unknown> = {};
+	seen.set(value, clone);
+	for (const [key, child] of Object.entries(value)) {
+		clone[key] = SENSITIVE_KEY.test(key)
+			? redactSecretKeyValue(child)
+			: scrubLogValue(child, seen);
+	}
+	return clone;
+}
+
 function scrubLogValue(value: unknown, seen: WeakMap<object, unknown>): unknown {
 	if (typeof value === 'string') return redactText(value);
 	if (value === null || typeof value !== 'object') return value;
 	const existing = seen.get(value);
 	if (existing !== undefined) return existing;
 	if (value instanceof Error) return scrubError(value, seen);
+	if (value instanceof URL) return scrubUrl(value);
+	if (isOpaqueValue(value)) return value;
 	if (Array.isArray(value)) {
 		const clone: unknown[] = [];
 		seen.set(value, clone);
 		for (const child of value) clone.push(scrubLogValue(child, seen));
 		return clone;
 	}
-
-	const clone: Record<string, unknown> = {};
-	seen.set(value, clone);
-	for (const [key, child] of Object.entries(value)) clone[key] = scrubLogValue(child, seen);
-	return clone;
+	return scrubObject(value, seen);
 }
 
 function scrubLogArguments(args: Parameters<LogFn>): Parameters<LogFn> {

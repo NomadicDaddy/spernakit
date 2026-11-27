@@ -41,6 +41,11 @@ const bearerToken = `${marker}.bearer-token.signature`;
 const assignmentSecret = `${marker}-assignment-secret`;
 const splitSecret = `${marker}-split-file-value`;
 const shortSecret = 'q7!';
+/** Logged as a Date and a URL; each must reach the destination as its own string form. */
+const PROBE_DATE = '2026-11-27T00:00:00.000Z';
+const PROBE_URL = 'https://example.test/probe-path?view=1';
+/** A URL carrying credentials: its href arrives, without the username or the password. */
+const credentialUrl = `https://${marker}-url-user:${marker}-URL-PASS@example.test/hook`;
 
 const base = initializeConfig();
 
@@ -85,16 +90,25 @@ configLogger.info(
 logger.error(
 	{
 		array: [`${marker}-array ${configuredSecret}`],
-		authorizationText: `Bearer ${bearerToken}`,
+		// Neither key names a secret, so these two exercise the Bearer and assignment text rules
+		// rather than the secret-key rule.
+		assignmentText: `${marker}-assignment token=${assignmentSecret}`,
 		bearerLabel: `${marker}-bearer`,
+		callbackUrl: new URL(credentialUrl),
 		category: 'probe',
+		// Unregistered values under secret-named keys deeper than pino's paths reach: depth 3, and
+		// inside an array element. Only the key rule in the scrub hook can censor them.
+		deepObject: { level2: { label: `${marker}-deep`, password: `${marker}-DEEP-SECRET` } },
 		err: loggedError,
 		escapedText: `${marker}-escaped ${escapedSecret}`,
 		genericObject: { nested: `${marker}-generic ${configuredSecret}` },
+		headerText: `Bearer ${bearerToken}`,
+		occurredAt: new Date(PROBE_DATE),
 		password: `${marker}-PLAINTEXT`,
+		probeUrl: new URL(PROBE_URL),
+		sessions: [{ label: `${marker}-in-array`, token: `${marker}-ARRAY-SECRET` }],
 		shortText: `${marker}-short ${shortSecret}`,
 		splitText: `${marker}-split ${splitSecret}`,
-		tokenText: `${marker}-assignment token=${assignmentSecret}`,
 		uriText: `${marker}-uri ${encodedSecret}`,
 	},
 	`${marker} error entry ${configuredSecret}`,

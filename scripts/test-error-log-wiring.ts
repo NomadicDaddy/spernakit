@@ -18,6 +18,9 @@
  *  4. Process-level stderr still lands in the error log.
  *  5. The same holds whether the process was spawned the way start.ts spawns one (stderr straight
  *     to the file descriptor) or the way dev-with-logs.ts does (stderr piped and written on).
+ *  6. A secret under a secret-named key deeper than pino's paths reach (depth 3, or inside an array
+ *     element) is censored in every destination while its neighbouring labels still arrive, a
+ *     logged Date and URL arrive as their ISO and href strings, and a URL's credentials do not.
  *
  * The probe is spawned through the real spawnBackground for the descriptor cases, so a change to
  * that wiring fails here rather than passing on a re-implementation of it.
@@ -105,6 +108,35 @@ function assertSecretScrubbing(text: string, label: string, marker: string): voi
 	assert(
 		forbiddenValues.every((secret) => !text.includes(secret)),
 		`${label}: configured, encoded, Bearer, or assignment secret material reached the destination`,
+	);
+	assertDeepValues(text, label, marker);
+}
+
+/**
+ * Secret-named keys below pino's fixed paths, and values the scrub hook must not rebuild.
+ * @param text The destination's contents.
+ * @param label The destination's name, for failure messages.
+ * @param marker The run's marker.
+ */
+function assertDeepValues(text: string, label: string, marker: string): void {
+	assert(
+		!text.includes(`${marker}-DEEP-SECRET`) && !text.includes(`${marker}-ARRAY-SECRET`),
+		`${label}: a secret under a password or token key at depth 3 or in an array element reached the destination`,
+	);
+	assert(
+		text.includes(`${marker}-deep`) && text.includes(`${marker}-in-array`),
+		`${label}: the labels beside the deep and in-array secrets must still reach the destination`,
+	);
+	assert(
+		text.includes('2026-11-27T00:00:00.000Z') &&
+			text.includes('https://example.test/probe-path?view=1'),
+		`${label}: a logged Date and URL must arrive as their ISO and href strings, not rebuilt as {}`,
+	);
+	assert(
+		text.includes('https://example.test/hook') &&
+			!text.includes(`${marker}-URL-PASS`) &&
+			!text.includes(`${marker}-url-user`),
+		`${label}: a logged URL must arrive as its href without its username and password`,
 	);
 }
 
