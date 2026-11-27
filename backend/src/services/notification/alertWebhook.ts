@@ -11,7 +11,7 @@ import { createHmac } from 'node:crypto';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { logger } from '../../utils/logger.ts';
-import { validateWebhookUrl } from '../../utils/urlValidator.ts';
+import { validateWebhookUrl, type WebhookValidationResult } from '../../utils/urlValidator.ts';
 
 interface AlertData {
 	checkType: string;
@@ -117,6 +117,18 @@ function webhookLogHost(url: string): string {
 	}
 }
 
+/**
+ * The URL a webhook alert may be sent to: only the validated, pinned one. With no resolvedUrl the
+ * call fails rather than falling back to the configured string, which fetch would resolve again.
+ * @param validation - The result of validateWebhookUrl.
+ * @returns The URL to fetch, or the reason there is none.
+ */
+function pinnedTarget(validation: WebhookValidationResult): { error: string } | { url: string } {
+	if (validation.error) return { error: validation.error };
+	if (!validation.resolvedUrl) return { error: 'no validated URL to send to' };
+	return { url: validation.resolvedUrl };
+}
+
 async function sendWebhookAlert(alert: AlertData): Promise<AlertNotificationResult> {
 	const config = getConfig();
 	const { alerting, app, server } = config;
@@ -127,18 +139,15 @@ async function sendWebhookAlert(alert: AlertData): Promise<AlertNotificationResu
 
 	// Validate webhook URL against SSRF and get resolved URL to prevent DNS rebinding
 	const validation = await validateWebhookUrl(alerting.webhook.url);
-	if (validation.error) {
+	const target = pinnedTarget(validation);
+	if ('error' in target) {
 		logger.error(
-			{
-				alertId: alert.id,
-				error: validation.error,
-				host: webhookLogHost(alerting.webhook.url),
-			},
+			{ alertId: alert.id, error: target.error, host: webhookLogHost(alerting.webhook.url) },
 			'Alert webhook URL validation failed',
 		);
 		return {
 			channel: 'webhook',
-			error: `URL validation failed: ${validation.error}`,
+			error: `URL validation failed: ${target.error}`,
 			success: false,
 		};
 	}
@@ -163,7 +172,7 @@ async function sendWebhookAlert(alert: AlertData): Promise<AlertNotificationResu
 	}
 
 	const result = await sendWebhookRequest(
-		validation.resolvedUrl ?? alerting.webhook.url,
+		target.url,
 		payload,
 		headers,
 		alerting.webhook.timeoutMs,

@@ -21,6 +21,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { checkWebhookUrlSsrf } from '../backend/src/config/configValidator-network-checks.ts';
 import {
 	tlsServerName,
 	webhookLogHost,
@@ -29,6 +30,11 @@ import {
 	LOG_SECRET_REDACTION_HOOKS,
 	registerLogSecretValues,
 } from '../backend/src/utils/logSecretRedaction.ts';
+import {
+	isBlockedIpv6,
+	pinToAddress,
+	validateWebhookUrl,
+} from '../backend/src/utils/urlValidator.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const failures: string[] = [];
@@ -123,6 +129,71 @@ equal(
 	'The configured webhook URL is censored anywhere in a log line',
 );
 equal(line.includes(otherUrl), true, 'A url under an unregistered path is left as it was');
+
+// The SSRF validator (webhook-ssrf-ipv6-hardening). Literal IPs only, so nothing here resolves DNS.
+const bare = new URL('https://hooks.example.com/x');
+bare.hostname = '2606:4700::1111';
+equal(bare.hostname, 'hooks.example.com', 'A bare IPv6 hostname assignment is silently ignored');
+equal(
+	pinToAddress('https://hooks.example.com/x?y=1', '203.0.113.10'),
+	'https://203.0.113.10/x?y=1',
+	'An IPv4 address replaces the host',
+);
+equal(
+	pinToAddress('https://hooks.example.com:8443/x', '2606:4700::1111'),
+	'https://[2606:4700::1111]:8443/x',
+	'An IPv6 address replaces the host, bracketed',
+);
+equal(
+	pinToAddress('https://hooks.example.com/x', 'hooks.example.com'),
+	null,
+	'A pin that leaves the host unchanged is refused',
+);
+equal(
+	/resolvedUrl \?\? alerting\.webhook\.url/.test(source),
+	false,
+	'The sender never falls back to the configured URL',
+);
+
+// The listed IPv4-embedding, NAT64, 6to4 and link-local literals, and the six literal metadata and
+// container-credential endpoints. This pure harness makes no claim about the other three,
+// metadata.google.internal, metadata.goog and metadata: they are names, which rely on send-time
+// OS resolution and the address validation in resolveAndValidate, and startup does no DNS.
+// ::ffff:8.8.8.8 is a public address, mapped: the whole IPv4-mapped range is refused (Roger
+// #69143, Morticia #69145), since a mapped literal has no use in a webhook URL.
+const BLOCKED = [
+	'http://[::ffff:8.8.8.8]/',
+	'http://[::169.254.169.254]/',
+	'http://[::7f00:1]/',
+	'http://[::ffff:0:169.254.169.254]/',
+	'http://[::ffff:169.254.169.254]/',
+	'http://[64:ff9b::169.254.169.254]/',
+	'http://[64:ff9b::10.0.0.5]/',
+	'http://[2002:a9fe:a9fe::1]/',
+	'http://[fe90::1]/',
+	'http://[::1]/',
+	'http://[fd00:ec2::254]/',
+	'http://[fd00:ec2::23]/',
+	'http://169.254.169.254/',
+	'http://169.254.170.2/',
+	'http://169.254.170.23/',
+	'http://100.100.100.200/',
+];
+for (const url of BLOCKED) {
+	const result = await validateWebhookUrl(url);
+	equal(result.error !== null, true, `${url} is refused at call time`);
+	equal(checkWebhookUrlSsrf(url).length, 1, `${url} is refused at startup`);
+}
+for (const url of [
+	'http://[2606:4700::1111]/',
+	'http://[2001:4860:4860::8888]/',
+	'https://203.0.113.10/',
+]) {
+	const result = await validateWebhookUrl(url);
+	equal(result.error, null, `${url} is allowed at call time`);
+	equal(checkWebhookUrlSsrf(url).length, 0, `${url} is allowed at startup`);
+}
+equal(isBlockedIpv6('203.0.113.10'), false, 'An IPv4 address is not judged as IPv6');
 
 if (failures.length === 0) {
 	console.log(`Webhook TLS name and log checks passed (${String(checks)} assertions).`);

@@ -254,7 +254,7 @@
 				},
 				{
 					"command": "bun run test:webhook-tls-name",
-					"description": "An alert webhook pinned to a resolved IP verifies its certificate against the configured hostname"
+					"description": "An alert webhook pinned to a resolved IP verifies its certificate against the configured hostname, IPv6 pins keep their brackets, and blocked IPv4 and IPv6 literals are refused at startup and at call time"
 				},
 				{
 					"command": "bun run test:upload-validation",

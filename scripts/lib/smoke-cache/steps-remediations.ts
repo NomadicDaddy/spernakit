@@ -198,12 +198,10 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-vendored-licenses.ts',
 		],
 	},
+	// Imports the webhook sender, the SSRF validator, the startup check and the log redaction hook,
+	// which reach the config loader and logger, so the whole backend source tree is the input.
 	'test:webhook-tls-name': {
 		excludes: COMMON_EXCLUDES,
-		globs: [
-			'backend/src/services/notification/alertWebhook.ts',
-			'backend/src/utils/urlValidator.ts',
-			'scripts/test-webhook-tls-name.ts',
-		],
+		globs: ['backend/src/**', 'scripts/test-webhook-tls-name.ts'],
 	},
 };

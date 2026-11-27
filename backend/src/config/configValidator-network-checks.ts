@@ -1,7 +1,7 @@
 import type { ValidationIssue } from './configValidator-secrets-checks.ts';
 
 import { isLoopbackAddressOrHostname, LOOPBACK_IPS } from '../utils/loopback.ts';
-import { isBlockedIpv4 } from '../utils/urlValidator.ts';
+import { isBlockedIpv4, isBlockedIpv6 } from '../utils/urlValidator.ts';
 
 const PG_SSLMODE_STRICT = /[?&]sslmode=(require|verify-ca|verify-full)\b/i;
 
@@ -115,14 +115,27 @@ function checkWebhookUrlSsrf(webhookUrl: string): ValidationIssue[] {
 		);
 	}
 
-	const hostname = parsed.hostname.toLowerCase();
+	const problem = blockedHostProblem(parsed.hostname.toLowerCase());
+	return problem === null ? [] : ssrfIssue(problem);
+}
+
+/**
+ * Why a webhook host is refused at startup, using the same checks as the call-time validator.
+ * @param hostname - The URL's lower-cased hostname (a bracketed literal for IPv6).
+ * @returns The problem, or null when the host is allowed.
+ */
+function blockedHostProblem(hostname: string): null | string {
 	if (isLoopbackAddressOrHostname(hostname)) {
-		return ssrfIssue('loopback addresses are not allowed - potential SSRF');
+		return 'loopback addresses are not allowed - potential SSRF';
 	}
 	if (isBlockedIpv4(hostname)) {
-		return ssrfIssue('private/internal IP addresses are not allowed - potential SSRF');
+		return 'private/internal IP addresses are not allowed - potential SSRF';
 	}
-	return [];
+	// The same IPv6 ranges the call-time check refuses, so a bracketed literal fails at startup.
+	if (hostname.startsWith('[') && isBlockedIpv6(hostname.slice(1, -1))) {
+		return 'private/link-local IPv6 addresses are not allowed - potential SSRF';
+	}
+	return null;
 }
 
 function checkAuditWhitelistProxy(trustProxy: boolean, ipWhitelist: string[]): ValidationIssue[] {

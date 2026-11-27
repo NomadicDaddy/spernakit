@@ -1,4 +1,5 @@
 import { promises as dns } from 'node:dns';
+import { BlockList, isIP } from 'node:net';
 
 import { isLoopbackAddressOrHostname } from './loopback.ts';
 
@@ -63,16 +64,27 @@ async function validateWebhookUrl(url: string): Promise<WebhookValidationResult>
 		if (result.error) return { error: result.error };
 
 		// Rewrite URL with resolved IP to prevent DNS rebinding TOCTOU
-		const rewritten = new URL(url);
-		rewritten.hostname = result.ip;
-		return {
-			error: null,
-			originalHost: parsed.host,
-			resolvedUrl: rewritten.toString(),
-		};
+		const resolvedUrl = pinToAddress(url, result.ip);
+		if (resolvedUrl === null) return { error: 'Resolved address could not be pinned' };
+		return { error: null, originalHost: parsed.host, resolvedUrl };
 	}
 
 	return { error: null, resolvedUrl: url };
+}
+
+/**
+ * The URL with its host replaced by the address it was validated against, so fetch can't resolve
+ * the name a second time. An IPv6 address is bracketed: the URL hostname setter silently ignores a
+ * bare one, which left the original name in place and the pin dropped.
+ * @param url - The validated URL.
+ * @param ip - The address it resolved to.
+ * @returns The pinned URL, or null when the host could not be replaced.
+ */
+function pinToAddress(url: string, ip: string): null | string {
+	const pinned = new URL(url);
+	const original = pinned.hostname;
+	pinned.hostname = ip.includes(':') ? `[${ip}]` : ip;
+	return pinned.hostname === original ? null : pinned.toString();
 }
 
 interface ResolveResult {
@@ -123,56 +135,38 @@ async function resolveAndValidate(hostname: string): Promise<ResolveResult> {
 }
 
 /**
- * Extract an embedded IPv4 address from an IPv4-mapped or IPv4-compatible
- * IPv6 literal, in either dotted (`::ffff:169.254.169.254`, `::169.254.169.254`)
- * or hex-embedded (`::ffff:a9fe:a9fe`) form. These addresses route to the
- * embedded IPv4 on dual-stack hosts, so the embedded value must be re-checked
- * against the blocked IPv4 ranges.
- *
- * @param normalized - A lowercased IPv6 address string.
- * @returns The embedded dotted-decimal IPv4, or null when none is present.
+ * Blocked IPv6 ranges. Subnets rather than string prefixes, because the URL parser rewrites an
+ * embedded IPv4 to hex (::169.254.169.254 becomes ::a9fe:a9fe), which a dotted or prefix test
+ * misses. Loopback, unspecified, link-local (fe80::/10) and unique-local (fc00::/7) are internal.
+ * IPv4-compatible (::/96), IPv4-mapped (::ffff:0:0/96), IPv4-translated (::ffff:0:0:0/96), NAT64
+ * (64:ff9b::/96, 64:ff9b:1::/48) and 6to4 (2002::/16) addresses carry an IPv4 that a gateway or a
+ * dual-stack host can reach, so they are blocked whole rather than decoded.
  */
-function embeddedIpv4(normalized: string): null | string {
-	// Dotted form: any trailing `:a.b.c.d` (covers ::ffff:1.2.3.4, ::1.2.3.4,
-	// ::ffff:0:1.2.3.4).
-	const dotted = /:((?:\d{1,3}\.){3}\d{1,3})$/.exec(normalized);
-	if (dotted) return dotted[1]!;
-
-	// Hex-embedded mapped form: ::ffff:HHHH:HHHH
-	const hex = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(normalized);
-	if (hex) {
-		const high = Number.parseInt(hex[1]!, 16);
-		const low = Number.parseInt(hex[2]!, 16);
-		return `${(high >> 8) & 0xff}.${high & 0xff}.${(low >> 8) & 0xff}.${low & 0xff}`;
-	}
-
-	return null;
+const BLOCKED_IPV6 = new BlockList();
+for (const [network, prefix] of [
+	['::1', 128],
+	['::', 128],
+	['fe80::', 10],
+	['fc00::', 7],
+	['::', 96],
+	['::ffff:0:0', 96],
+	['::ffff:0:0:0', 96],
+	['64:ff9b::', 96],
+	['64:ff9b:1::', 48],
+	['2002::', 16],
+] as const) {
+	BLOCKED_IPV6.addSubnet(network, prefix, 'ipv6');
 }
 
 /**
- * Check if an IPv6 address string falls within blocked ranges.
+ * Check if an IPv6 address string falls within blocked ranges. The startup check
+ * (configValidator-network-checks.ts) and the call-time check share it.
  *
- * @param ip - The IPv6 address to check.
- * @returns True if the IP is loopback, unspecified, link-local, unique-local,
- * or an IPv4-mapped/compatible literal whose embedded IPv4 is blocked.
+ * @param ip - The IPv6 address to check, without brackets.
+ * @returns True if the address is in a blocked range; false for anything that isn't IPv6.
  */
 function isBlockedIpv6(ip: string): boolean {
-	const normalized = ip.toLowerCase();
-	if (
-		normalized === '::1' ||
-		normalized === '::' ||
-		normalized.startsWith('fe80:') ||
-		normalized.startsWith('fc') ||
-		normalized.startsWith('fd')
-	) {
-		return true;
-	}
-
-	// IPv4-mapped / IPv4-compatible literals (e.g. ::ffff:169.254.169.254) are
-	// routed to the embedded IPv4 on dual-stack hosts, so re-check the embedded
-	// address against the blocked IPv4 ranges.
-	const embedded = embeddedIpv4(normalized);
-	return embedded !== null && isBlockedIpv4(embedded);
+	return isIP(ip) === 6 && BLOCKED_IPV6.check(ip, 'ipv6');
 }
 
 /**
@@ -206,5 +200,5 @@ function isBlockedIpv4(hostname: string): boolean {
 	return false;
 }
 
-export { isBlockedIpv4, validateWebhookUrl };
+export { isBlockedIpv4, isBlockedIpv6, pinToAddress, validateWebhookUrl };
 export type { WebhookValidationResult };

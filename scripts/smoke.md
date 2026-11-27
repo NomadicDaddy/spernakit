@@ -212,7 +212,7 @@ Steps (in order):
 27. `bun run test:logger-configured`
     - The application logger is replaced by the configured one once configuration loads, in every entry point that loads it.
 28. `bun run test:webhook-tls-name`
-    - An alert webhook pinned to a resolved IP verifies its certificate against the configured hostname.
+    - An alert webhook pinned to a resolved IP verifies its certificate against the configured hostname, IPv6 pins keep their brackets, and blocked IPv4 and IPv6 literals are refused at startup and at call time.
 29. `bun run test:upload-validation`
     - Images and PDFs require recognized signatures, binary uploads skip the text line-length check, text formats keep it, and the request-body ceiling leaves room above storage.maxFileSize.
 30. `bun run test:error-log-wiring`
