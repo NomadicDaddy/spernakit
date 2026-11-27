@@ -3,6 +3,18 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.5] - 2026-11-27
+
+### Security
+
+- Logs now hide passwords, tokens and other secret-named fields however deeply they are
+  nested, including inside lists. Before, only the first two levels were covered.
+
+### Fixed
+
+- Dates in logged objects appear as dates again instead of `{}`, and logged URLs appear as
+  addresses with any username and password removed.
+
 ## [3.53.4] - 2026-11-27
 
 ### Security
