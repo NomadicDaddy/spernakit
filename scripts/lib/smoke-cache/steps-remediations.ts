@@ -3,6 +3,12 @@ import { COMMON_EXCLUDES } from './globs.ts';
 import { type StepDependencies } from './types.ts';
 
 export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
+	// Imports configSecrets.ts, which reaches the config logger and the log redaction modules, and
+	// reads secretPermissions.ts, so the whole backend source tree is the input.
+	'test:acl-child-environment': {
+		excludes: COMMON_EXCLUDES,
+		globs: ['backend/src/**', 'scripts/test-acl-child-environment.ts'],
+	},
 	// In-process temp-DB gate over the admin password service, with the mail sender substituted.
 	'test:admin-reset-email': {
 		excludes: COMMON_EXCLUDES,
@@ -152,9 +158,11 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-release-notes-changelog.ts',
 		],
 	},
+	// secretPermissions.ts imports configSecrets.ts (the ACL child's environment), which reaches the
+	// config logger, so the whole backend source tree is the input.
 	'test:secret-permissions': {
 		excludes: COMMON_EXCLUDES,
-		globs: ['backend/src/config/secretPermissions.ts', 'scripts/test-secret-permissions.ts'],
+		globs: ['backend/src/**', 'scripts/test-secret-permissions.ts'],
 	},
 	// Drives the real SMTP config routes through the API app on a migrated temp database, so its
 	// world is the migrations, the backend sources, the two helpers and the gate.

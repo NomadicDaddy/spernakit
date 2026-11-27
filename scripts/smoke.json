@@ -357,6 +357,10 @@
 					"description": "Synthetic config and split-secret paths are repaired to owner-only permissions on this OS, and only the /app/config mount boundary tolerates a refused chmod"
 				},
 				{
+					"command": "bun run test:acl-child-environment",
+					"description": "The Windows ACL helper starts icacls with only the OS variables it needs, so injected application secrets never reach the child"
+				},
+				{
 					"command": "bun run test:smoke-cache-status",
 					"description": "QC cache status loads once, hashes each file once, preserves order, and matches serial decisions"
 				},

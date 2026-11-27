@@ -2,6 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { userInfo } from 'node:os';
 
+import { buildOsChildEnv } from './configSecrets.ts';
+
 type SecretPathKind = 'directory' | 'file';
 type SecretPathOutcome = 'repaired' | 'trusted-mount';
 
@@ -27,7 +29,12 @@ interface PosixSecretIo {
 }
 
 function runIcacls(args: string[]): string {
-	const result = spawnSync('icacls', args, { encoding: 'utf8', windowsHide: true });
+	// An explicit environment: icacls needs the OS variables, never the application's secrets.
+	const result = spawnSync('icacls', args, {
+		encoding: 'utf8',
+		env: buildOsChildEnv(),
+		windowsHide: true,
+	});
 	if (result.status !== 0) {
 		throw new Error(
 			`Unable to secure secret path ${args[0]} (icacls exit ${result.status ?? 1})`,

@@ -1131,14 +1131,29 @@
 						".aidd/**",
 						".claude/**"
 					],
-					"inputs": [
-						"backend/src/config/secretPermissions.ts",
-						"scripts/test-secret-permissions.ts"
-					]
+					"inputs": ["backend/src/**", "scripts/test-secret-permissions.ts"]
 				},
 				"description": "Synthetic config and split-secret paths are repaired to owner-only permissions on this OS, and only the /app/config mount boundary tolerates a refused chmod",
 				"name": "test:secret-permissions",
 				"run": ["bun", "run", "test:secret-permissions"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": ["backend/src/**", "scripts/test-acl-child-environment.ts"]
+				},
+				"description": "The Windows ACL helper starts icacls with only the OS variables it needs, so injected application secrets never reach the child",
+				"name": "test:acl-child-environment",
+				"run": ["bun", "run", "test:acl-child-environment"]
 			},
 			{
 				"cache": {

@@ -127,4 +127,26 @@ function replaceSecretsWithEnvVars(
 	return result;
 }
 
-export { replaceSecretsWithEnvVars };
+/**
+ * The only parent variables an OS tool child (icacls) receives: what Windows needs to start a
+ * system executable and give it a temp folder. The environment can carry injected secrets (the
+ * {SLUG}_* variables above), which such a child has no use for, so nothing else is copied. Read
+ * here because this file is the approved process.env boundary.
+ */
+const OS_CHILD_ENV_NAMES = ['PATH', 'PATHEXT', 'SystemRoot', 'TEMP', 'TMP', 'WINDIR'] as const;
+
+/**
+ * An explicit environment for an OS tool child: only the variables in OS_CHILD_ENV_NAMES that are
+ * set, so application secrets in the parent environment never reach it.
+ * @returns The child environment.
+ */
+function buildOsChildEnv(): Record<string, string> {
+	const env: Record<string, string> = {};
+	for (const name of OS_CHILD_ENV_NAMES) {
+		const value = process.env[name];
+		if (value !== undefined) env[name] = value;
+	}
+	return env;
+}
+
+export { buildOsChildEnv, replaceSecretsWithEnvVars };
