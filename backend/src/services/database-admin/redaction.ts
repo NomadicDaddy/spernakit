@@ -41,15 +41,13 @@ const SENSITIVE_VALUE_PATTERNS: RegExp[] = [
 const REDACTED = '[REDACTED]';
 
 /**
- * Whether a column is a boolean flag (is_*) or a timestamp (*_at). These hold no secret even when
- * their name contains a pattern above (is_encrypted, reset_token_expires_at), so the name rules
- * neither redact them nor block writes to them. Their values still pass the value-shape rules.
- * @param lower - The column name, lower-cased.
- * @returns True for a flag or timestamp column.
+ * Exact base-schema column names that contain a pattern above but hold no secret: the settings
+ * flag that redactRow itself reads, and a reset token's expiry time. Only these names are exempt
+ * from the name rules (redaction and write blocking); any other name containing a pattern, a
+ * derived app's included, is still treated as a credential. Their values still pass the
+ * value-shape rules.
  */
-function isFlagOrTimestampColumn(lower: string): boolean {
-	return lower.startsWith('is_') || lower.endsWith('_at');
-}
+const NON_SECRET_COLUMNS: ReadonlySet<string> = new Set(['is_encrypted', 'reset_token_expires_at']);
 
 /**
  * Check whether a column name matches a sensitive pattern.
@@ -58,7 +56,7 @@ function isFlagOrTimestampColumn(lower: string): boolean {
  */
 function isSensitiveColumn(columnName: string): boolean {
 	const lower = columnName.toLowerCase();
-	if (isFlagOrTimestampColumn(lower)) return false;
+	if (NON_SECRET_COLUMNS.has(lower)) return false;
 	return SENSITIVE_COLUMN_PATTERNS.some((pattern) => lower.includes(pattern));
 }
 

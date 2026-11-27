@@ -15,6 +15,8 @@
  *     a share token aliased in a read-only query is still caught by its value; near misses are not.
  *  4. getSensitiveWriteColumns blocks writes to the credential columns, but not to the flag and
  *     timestamp columns above.
+ *  5. Only those two exact names are exempt: a derived schema's credential column shaped like a
+ *     flag (is_*) or a timestamp (*_at) is still redacted, and writes to it are still refused.
  */
 import {
 	getSensitiveWriteColumns,
@@ -118,10 +120,29 @@ function checkWriteBlocking(): void {
 	);
 }
 
+/** 5. A derived schema's credential columns shaped like flags or timestamps are not exempt. */
+function checkDerivedSchemaNames(): void {
+	const derived = ['is_api_key_secret', 'oauth_refresh_token_at', 'share_token_encrypted_at'];
+	const row = redactRow(Object.fromEntries(derived.map((column) => [column, 'plain-value'])));
+	for (const column of derived) {
+		assert(row[column] === REDACTED, `derived column ${column} is still redacted by name`);
+	}
+	const blocked = getSensitiveWriteColumns([
+		...derived,
+		'Is_Encrypted',
+		'RESET_TOKEN_EXPIRES_AT',
+	]);
+	assert(
+		JSON.stringify(blocked) === JSON.stringify(derived),
+		`writes to the derived columns are refused and only the two exact exemptions pass, in any case (got ${JSON.stringify(blocked)})`,
+	);
+}
+
 checkCredentialColumns();
 checkFlagsAndTimestamps();
 checkValueShapes();
 checkWriteBlocking();
+checkDerivedSchemaNames();
 
 if (failures.length === 0) {
 	console.log(`[OK] db-admin-redaction: ${String(checks)} assertions.`);
