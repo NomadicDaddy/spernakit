@@ -3,6 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.9] - 2026-11-27
+
+### Fixed
+
+- Health alert emails are sent again. The alert email template was looked up in a folder
+  that does not exist, so with alert email turned on every health alert email failed before
+  it was sent.
+
 ## [3.53.8] - 2026-11-27
 
 ### Security
