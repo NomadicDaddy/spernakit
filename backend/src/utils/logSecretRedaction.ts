@@ -6,7 +6,8 @@ const BEARER = /(bearer\s+)[A-Za-z0-9._~+/=-]+/gi;
 const REDACTED = '[REDACTED]';
 const SENSITIVE_KEY =
 	/(?:api[_-]?key|authorization|credential|encryption[_-]?key|password|private[_-]?key|secret|token)/i;
-const SENSITIVE_PATHS = new Set(['database.url']);
+// Config strings whose key names nothing secret but whose value can embed a credential.
+const SENSITIVE_PATHS = new Set(['alerting.webhook.url', 'database.url']);
 
 const registeredSecrets = new Set<string>();
 let sortedSecrets: readonly string[] = [];

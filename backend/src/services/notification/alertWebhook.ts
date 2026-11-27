@@ -103,6 +103,20 @@ async function sendWebhookRequest(
 	}
 }
 
+/**
+ * The part of a webhook URL that is safe to log: its host and port, without the userinfo, path or
+ * query, any of which can carry the credential an incoming-webhook URL embeds.
+ * @param url The configured webhook URL.
+ * @returns The URL's host, or `[unparseable]` when it is not a valid URL.
+ */
+function webhookLogHost(url: string): string {
+	try {
+		return new URL(url).host;
+	} catch {
+		return '[unparseable]';
+	}
+}
+
 async function sendWebhookAlert(alert: AlertData): Promise<AlertNotificationResult> {
 	const config = getConfig();
 	const { alerting, app, server } = config;
@@ -115,7 +129,11 @@ async function sendWebhookAlert(alert: AlertData): Promise<AlertNotificationResu
 	const validation = await validateWebhookUrl(alerting.webhook.url);
 	if (validation.error) {
 		logger.error(
-			{ alertId: alert.id, error: validation.error, url: alerting.webhook.url },
+			{
+				alertId: alert.id,
+				error: validation.error,
+				host: webhookLogHost(alerting.webhook.url),
+			},
 			'Alert webhook URL validation failed',
 		);
 		return {
@@ -167,5 +185,5 @@ async function sendWebhookAlert(alert: AlertData): Promise<AlertNotificationResu
 	return { channel: 'webhook', error: result.error ?? 'Unknown error', success: false };
 }
 
-export { sendWebhookAlert, tlsServerName };
+export { sendWebhookAlert, tlsServerName, webhookLogHost };
 export type { AlertData, AlertNotificationResult };

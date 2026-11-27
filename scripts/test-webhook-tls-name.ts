@@ -11,12 +11,24 @@
  * when the request is pinned and HTTPS, and that the request really carries it. The end-to-end
  * behaviour needs a certificate a public authority signed, so it was measured by hand against a
  * real host when the fix landed rather than in this gate.
+ *
+ * It also holds the webhook URL out of the logs. An incoming-webhook URL often carries its
+ * credential in the path or the userinfo, and a failed URL validation logged the whole URL on every
+ * retry. The validation failure now logs only the host, and the configured URL is registered for
+ * value redaction, so it is censored wherever else it appears in a log line.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { tlsServerName } from '../backend/src/services/notification/alertWebhook.ts';
+import {
+	tlsServerName,
+	webhookLogHost,
+} from '../backend/src/services/notification/alertWebhook.ts';
+import {
+	LOG_SECRET_REDACTION_HOOKS,
+	registerLogSecretValues,
+} from '../backend/src/utils/logSecretRedaction.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const failures: string[] = [];
@@ -65,10 +77,57 @@ equal(
 	'The sender must derive the name from the configured URL and whether it was pinned',
 );
 
+equal(
+	webhookLogHost('https://hook-user:hook-pass@hooks.example.com:8443/services/T0/B0/k3y?t=1'),
+	'hooks.example.com:8443',
+	'The logged host drops the userinfo, path and query',
+);
+equal(
+	webhookLogHost('not a url'),
+	'[unparseable]',
+	'An unparseable webhook URL is logged as a placeholder',
+);
+equal(
+	/url:\s*alerting\.webhook\.url/.test(source),
+	false,
+	'No log entry may carry the configured webhook URL itself',
+);
+equal(
+	/host:\s*webhookLogHost\(alerting\.webhook\.url\)/.test(source),
+	true,
+	'The validation failure logs the webhook host',
+);
+
+/** Runs a value through the redaction hook exactly as pino does, and returns what it would log. */
+function logged(value: unknown): string {
+	let seen: unknown;
+	const capture = (first: unknown): void => {
+		seen = first;
+	};
+	LOG_SECRET_REDACTION_HOOKS.logMethod?.call(
+		{} as never,
+		[value, 'probe'] as never,
+		capture as never,
+		30,
+	);
+	return JSON.stringify(seen);
+}
+
+const webhookUrl = 'https://hooks.example.com/services/T0/B0/webhook-path-credential';
+const otherUrl = 'https://status.example.com/services/not-a-secret-path';
+registerLogSecretValues({ alerting: { webhook: { url: webhookUrl } }, other: { url: otherUrl } });
+const line = logged({ error: `connect failed for ${webhookUrl}`, link: otherUrl });
+equal(
+	line.includes('webhook-path-credential'),
+	false,
+	'The configured webhook URL is censored anywhere in a log line',
+);
+equal(line.includes(otherUrl), true, 'A url under an unregistered path is left as it was');
+
 if (failures.length === 0) {
-	console.log(`Webhook TLS name checks passed (${String(checks)} assertions).`);
+	console.log(`Webhook TLS name and log checks passed (${String(checks)} assertions).`);
 } else {
-	console.error('[FAIL] Webhook TLS name regression:');
+	console.error('[FAIL] Webhook TLS name and log regression:');
 	for (const failure of failures) console.error(' -', failure);
 	process.exit(1);
 }
