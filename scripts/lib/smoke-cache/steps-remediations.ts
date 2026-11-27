@@ -147,6 +147,17 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/verify-compression.ts',
 		],
 	},
+	// Starts real temp databases through the shared helper (migrations included) and checks what
+	// dispose leaves, so its world is the migrations, the backend sources, the helper and the gate.
+	'test:temp-db-teardown': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'scripts/lib/temp-db-app.ts',
+			'scripts/test-temp-db-teardown.ts',
+		],
+	},
 	'test:vendored-licenses': {
 		excludes: COMMON_EXCLUDES,
 		globs: [

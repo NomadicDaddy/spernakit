@@ -16,7 +16,15 @@ function createPreMigrationBackup(db: Database, dbPath: string): string {
 		unlinkSync(backupPath);
 	}
 	db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-	db.prepare('VACUUM INTO ?').run(backupPath);
+	// Finalized here, not left to the garbage collector: bun:sqlite's close() defers the real close
+	// while a prepared statement is alive, so an unfinalized one kept this connection, and the
+	// database files with it, open after runAutoMigrations closed it.
+	const vacuum = db.prepare('VACUUM INTO ?');
+	try {
+		vacuum.run(backupPath);
+	} finally {
+		vacuum.finalize();
+	}
 	return backupPath;
 }
 

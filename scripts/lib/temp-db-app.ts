@@ -8,8 +8,15 @@
  * What does vary stays with each gate: how it mutates the loaded config, which users it seeds and
  * in what order, and what it builds on top. So this takes no options; a gate calls it between its
  * own config setup and its own seeding.
+ *
+ * Removal is checked, not assumed. On Windows a database file still held open cannot be deleted,
+ * and until 3.53.2 one always was: the migration runner's unfinalized VACUUM INTO statement kept
+ * its closed connection alive, so every gate left its directory behind and the silent catch here
+ * hid it. dispose now removes only the directory this call created, confirms it is gone, and
+ * reports a leftover as a [WARN] naming the path and the error code. A leftover never fails the
+ * gate: cleanup is not what the gate is testing.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -23,7 +30,26 @@ import { getSeedUsersWithPasswords } from '../../backend/src/utils/auth/password
 /** An open, migrated temp-file database, and the way to close and remove it. */
 interface TempDatabase {
 	dbPath: string;
+	/** The directory this call created; dispose removes this path and nothing else. */
+	dir: string;
 	dispose: () => Promise<void>;
+}
+
+/**
+ * Remove a directory this module created, confirm it is gone, and warn with the path and the error
+ * code (UNKNOWN when nothing was thrown) when it is not. Never throws.
+ *
+ * @param dir - The exact directory startTempDatabase created.
+ */
+function removeCreatedDirectory(dir: string): void {
+	let code = 'UNKNOWN';
+	try {
+		rmSync(dir, { force: true, recursive: true });
+	} catch (err) {
+		code = (err as NodeJS.ErrnoException).code ?? 'UNKNOWN';
+	}
+	if (existsSync(dir))
+		console.warn(`[WARN] temp database directory left behind: ${dir} (${code})`);
 }
 
 /**
@@ -31,23 +57,20 @@ interface TempDatabase {
  *
  * @param repoRoot - Absolute path to the repository root, which is where the migrations are.
  * @param prefix - The temp directory's name prefix, so a leftover one says which gate made it.
- * @returns The database file's path, and a `dispose` that closes the database, then removes the
- *   directory.
+ * @returns The database file's path, the directory created for it, and a `dispose` that closes the
+ *   database, then removes that directory and warns if it could not.
  */
 function startTempDatabase(repoRoot: string, prefix: string): TempDatabase {
-	const tmpDir = mkdtempSync(join(tmpdir(), prefix));
-	const dbPath = join(tmpDir, 'test.db');
+	const dir = mkdtempSync(join(tmpdir(), prefix));
+	const dbPath = join(dir, 'test.db');
 	runAutoMigrations(dbPath, join(repoRoot, 'backend', 'drizzle'));
 	initializeDatabase(dbPath);
 	return {
 		dbPath,
+		dir,
 		dispose: async () => {
 			await closeDatabase();
-			try {
-				rmSync(tmpDir, { force: true, recursive: true });
-			} catch {
-				// Windows may briefly hold the WAL file handle; temp cleanup is best-effort.
-			}
+			removeCreatedDirectory(dir);
 		},
 	};
 }

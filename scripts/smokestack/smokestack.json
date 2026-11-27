@@ -743,6 +743,29 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/test-temp-db-teardown.ts"
+					]
+				},
+				"description": "A temp-database gate removes exactly the directory it created, and a leftover is reported as a [WARN] with its path and error code instead of hidden",
+				"name": "test:temp-db-teardown",
+				"run": ["bun", "run", "test:temp-db-teardown"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"scripts/dev-with-logs.ts",
 						"scripts/lib/process/scrubbed-child.ts",
 						"scripts/lib/process/secret-scrubber.ts",

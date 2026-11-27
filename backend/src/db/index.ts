@@ -228,7 +228,13 @@ function backupDatabaseTo(targetPath: string): void {
 		throw new Error('Backup target path contains null bytes');
 	}
 	sqlite.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-	sqlite.prepare('VACUUM INTO ?').run(targetPath);
+	// Finalized at once so closeDatabase() can really close the connection (see migrate/backup.ts).
+	const vacuum = sqlite.prepare('VACUUM INTO ?');
+	try {
+		vacuum.run(targetPath);
+	} finally {
+		vacuum.finalize();
+	}
 }
 
 /**

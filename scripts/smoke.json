@@ -285,6 +285,10 @@
 					"description": "Audit rows never store a credential: provider keys, Bearer tokens, credential fields and URL userinfo or query are removed from details, and identifiers survive"
 				},
 				{
+					"command": "bun run test:temp-db-teardown",
+					"description": "A temp-database gate removes exactly the directory it created, and a leftover is reported as a [WARN] with its path and error code instead of hidden"
+				},
+				{
 					"command": "bun run test:child-output-redaction",
 					"description": "Child stdout and stderr redact chunked, multiline, escaped, bearer, and assignment-shaped secrets"
 				},
