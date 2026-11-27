@@ -15,7 +15,9 @@
  *     credential fields and one inside an array, a JSON-encoded string, a Bearer header, and the
  *     userinfo, query and fragment of a URL.
  *  2. Identifiers survive: the entity fields, an ordinary title, numbers and booleans (including
- *     counts under a token-named key), a request path, and a URL's scheme, host and path.
+ *     counts and flags whose names only mention a credential), a request path, and a URL's
+ *     scheme, host and path. A number in a field named for a credential (password, accessToken)
+ *     is removed (Morticia #68306).
  *  3. Attribution survives: userId and impersonatedBy are stored as given.
  *  4. The caller's details object is not modified.
  *  5. A URL registered as a configured secret (alerting.webhook.url, which carries its credential in
@@ -127,13 +129,17 @@ async function run(): Promise<void> {
 	};
 	// Shaped like an explicit caller's details.
 	const explicit = {
+		accessToken: 987_654_321,
+		apiKeyEnabled: true,
 		config: { nested: { deeper: { password: nestedPassword } } },
 		description: JSON.stringify({ name: 'keep-this-name', password: jsonSecret }),
 		durationMs: 42,
 		enabled: true,
 		items: [{ label: 'first' }, { secret: arraySecret }],
 		message: `Authorization: Bearer ${bearer}`,
+		password: 135_792_468,
 		refreshTokensCleaned: 3,
+		tokenCount: 5,
 		webhookTarget: `Delivery to ${registeredWebhook} failed`,
 	};
 	const before = JSON.stringify([pluginShaped, explicit]);
@@ -172,6 +178,16 @@ async function run(): Promise<void> {
 	assert(
 		secondText.includes('"refreshTokensCleaned":3'),
 		'a count under a token-named key survives',
+	);
+	assert(secondText.includes('"tokenCount":5'), 'a count named after tokens survives');
+	assert(secondText.includes('"apiKeyEnabled":true'), 'a flag named after an API key survives');
+	assert(
+		secondText.includes('"password":"[REDACTED]"') && !secondText.includes('135792468'),
+		'a numeric password is a credential and is removed (Morticia #68306)',
+	);
+	assert(
+		secondText.includes('"accessToken":"[REDACTED]"') && !secondText.includes('987654321'),
+		'a number in a field named for a token is removed',
 	);
 	assert(secondText.includes('keep-this-name'), 'an identifier inside a JSON string survives');
 	assert(secondText.includes('"label":"first"'), 'an ordinary array element survives');

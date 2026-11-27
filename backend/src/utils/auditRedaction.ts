@@ -27,6 +27,27 @@ const PROVIDER_KEY_PATTERNS: readonly RegExp[] = [
 	/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
 ];
 
+/**
+ * A field name that ends in a credential noun (password, clientSecret, accessToken, apiKey), so the
+ * field holds the credential itself. A name that only contains one (refreshTokensCleaned,
+ * apiKeyEnabled, tokenCount) describes something about credentials instead.
+ */
+const CREDENTIAL_NOUN =
+	/(?:api[_-]?key|authorization|credentials?|encryption[_-]?key|password|private[_-]?key|secret|token)$/i;
+
+/**
+ * What a credential-named field may keep. Booleans and null carry no secret. A number is a count or
+ * a flag when the name only mentions a credential, but it is the credential (a numeric PIN or
+ * password) when the name ends in one.
+ * @param key The field name, already known to match SENSITIVE_KEY.
+ * @param child The field's value.
+ * @returns Whether the value is stored as it is rather than replaced.
+ */
+function keepUnderCredentialKey(key: string, child: unknown): boolean {
+	if (child === null || typeof child === 'boolean') return true;
+	return typeof child === 'number' && !CREDENTIAL_NOUN.test(key);
+}
+
 /** An absolute URL inside free text, up to the next whitespace, quote or angle bracket. */
 const URL_IN_TEXT = /\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi;
 
@@ -79,10 +100,10 @@ function sanitizeValue(value: unknown, seen: WeakMap<object, unknown>): unknown 
 	const clone: Record<string, unknown> = {};
 	seen.set(value, clone);
 	for (const [key, child] of Object.entries(value)) {
-		// A credential-named field loses its value whatever its shape. Numbers and booleans under
-		// such a name are counts and flags (refreshTokensCleaned, apiKeyEnabled), so they stay.
-		const keep = child === null || typeof child === 'number' || typeof child === 'boolean';
-		clone[key] = SENSITIVE_KEY.test(key) && !keep ? REDACTED : sanitizeValue(child, seen);
+		// A credential-named field loses its value whatever its shape, apart from the flags and counts
+		// keepUnderCredentialKey allows.
+		const redact = SENSITIVE_KEY.test(key) && !keepUnderCredentialKey(key, child);
+		clone[key] = redact ? REDACTED : sanitizeValue(child, seen);
 	}
 	return clone;
 }
@@ -91,7 +112,8 @@ function sanitizeValue(value: unknown, seen: WeakMap<object, unknown>): unknown 
  * A copy of audit details with credentials removed: credential-named fields, provider key and JWT
  * shapes, Bearer tokens, secret assignments, registered configured secrets, and the userinfo,
  * query and fragment of every URL, including inside JSON-encoded strings. Numbers, booleans and
- * other identifiers are kept, and the input is not modified.
+ * other identifiers are kept, except a number in a field named for a credential (a numeric PIN or
+ * password), and the input is not modified.
  * @param value The details an audit row is about to store.
  * @returns The details to store instead.
  */
