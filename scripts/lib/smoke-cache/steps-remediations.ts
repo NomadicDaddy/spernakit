@@ -162,7 +162,7 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	// and reads schedulerLifecycle.ts, so the whole backend source tree is the input.
 	'test:scheduler-long-interval': {
 		excludes: COMMON_EXCLUDES,
-		globs: ['backend/src/**', 'scripts/test-scheduler-long-interval.ts'],
+		globs: ['backend/src/**', 'package.json', 'scripts/test-scheduler-long-interval.ts'],
 	},
 	// secretPermissions.ts imports configSecrets.ts (the ACL child's environment), which reaches the
 	// config logger, so the whole backend source tree is the input.

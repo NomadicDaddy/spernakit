@@ -11,22 +11,27 @@ interface TimerDeps {
 	set: (callback: () => void, delayMs: number) => TimerHandle;
 }
 
+/**
+ * performance.now() is monotonic: a wall-clock change (NTP, DST, a manual set) never moves it, so an
+ * interval measures elapsed time rather than whatever the clock says.
+ */
 const realTimers: TimerDeps = {
-	now: () => Date.now(),
+	now: () => performance.now(),
 	set: (callback, delayMs) => setTimeout(callback, delayMs),
 };
 
 /**
- * Call `onDue` at `deadlineMs`, never earlier, however far away the deadline is. A wait longer than
- * setTimeout's ceiling is armed in chunks of at most MAX_TIMER_DELAY_MS, and each chunk re-checks the
- * clock against the deadline, so an intermediate wake-up only re-arms. Every handle is passed to
- * `onArm`: the caller keeps the current one, and clearing it ends the chain, because each chunk is
- * armed only by the chunk before it.
+ * Call `onDue` once `deps.now()` reaches `deadlineMs`, never before, however far away it is. Every
+ * wake, the last one included, re-checks the clock: a wait longer than setTimeout's ceiling is armed
+ * in chunks of at most MAX_TIMER_DELAY_MS, and a timer that fires before the deadline (an early
+ * timer, or a clock that moved back) only re-arms the remainder. Every handle is passed to `onArm`:
+ * the caller keeps the current one, and clearing it ends the chain, because each timer is armed only
+ * by the one before it.
  *
- * @param deadlineMs - Epoch milliseconds at which `onDue` may run
+ * @param deadlineMs - The `deps.now()` reading at which `onDue` may run
  * @param onDue - Called once, at or after the deadline
- * @param onArm - Receives each armed handle, the current chunk's last
- * @param deps - Clock and timer; the real ones unless a test supplies its own
+ * @param onArm - Receives each armed handle, the current timer's last
+ * @param deps - Clock and timer; the real monotonic ones unless a test supplies its own
  */
 function armUntil(
 	deadlineMs: number,
@@ -35,12 +40,33 @@ function armUntil(
 	deps: TimerDeps = realTimers,
 ): void {
 	const remaining = deadlineMs - deps.now();
-	if (remaining > MAX_TIMER_DELAY_MS) {
-		onArm(deps.set(() => armUntil(deadlineMs, onDue, onArm, deps), MAX_TIMER_DELAY_MS));
+	if (remaining <= 0) {
+		onDue();
 		return;
 	}
-	onArm(deps.set(onDue, Math.max(0, remaining)));
+	const wake = (): void => {
+		armUntil(deadlineMs, onDue, onArm, deps);
+	};
+	onArm(deps.set(wake, Math.min(remaining, MAX_TIMER_DELAY_MS)));
 }
 
-export { armUntil, MAX_TIMER_DELAY_MS };
+/**
+ * Call `onDue` once `intervalMs` has elapsed from now, by the monotonic clock unless a test supplies
+ * its own.
+ *
+ * @param intervalMs - Wait in milliseconds; parseInterval keeps it at or below 2^52
+ * @param onDue - Called once, when the interval has elapsed
+ * @param onArm - Receives each armed handle, the current timer's last
+ * @param deps - Clock and timer
+ */
+function armAfter(
+	intervalMs: number,
+	onDue: () => void,
+	onArm: (handle: TimerHandle) => void,
+	deps: TimerDeps = realTimers,
+): void {
+	armUntil(deps.now() + intervalMs, onDue, onArm, deps);
+}
+
+export { armAfter, armUntil, MAX_TIMER_DELAY_MS };
 export type { TimerDeps, TimerHandle };

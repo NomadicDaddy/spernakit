@@ -122,6 +122,23 @@ const SUFFIX_MULTIPLIERS: Record<string, number> = {
 	s: 1000,
 };
 
+/** The longest interval accepted: 2^52 ms leaves room to add any clock reading and stay safe. */
+const MAX_INTERVAL_MS = 2 ** 52;
+
+/**
+ * Refuse an interval the scheduler cannot meet exactly: at most 2^52 ms (about 142,000 years), so its
+ * deadline, a clock reading plus this value, stays a safe integer.
+ *
+ * @param result - Parsed interval in milliseconds
+ * @param expression - The expression it came from, for the message
+ * @throws Error if the interval is not a safe integer at or below MAX_INTERVAL_MS
+ */
+function assertSchedulable(result: number, expression: string): void {
+	if (!Number.isSafeInteger(result) || result > MAX_INTERVAL_MS) {
+		throw new Error(`Invalid interval: too large to schedule exactly, got "${expression}"`);
+	}
+}
+
 function parseInterval(expression: string): number {
 	const match = /^(\d+)(ms|[dhms])$/.exec(expression);
 	let result: number;
@@ -140,10 +157,7 @@ function parseInterval(expression: string): number {
 	if (result <= 0) {
 		throw new Error(`Invalid interval: must be positive, got ${result}ms from "${expression}"`);
 	}
-	// A value past 2^53 - 1 has lost precision, so the deadline it gives is not the one written.
-	if (!Number.isSafeInteger(result)) {
-		throw new Error(`Invalid interval: too large to schedule exactly, got "${expression}"`);
-	}
+	assertSchedulable(result, expression);
 	return result;
 }
 

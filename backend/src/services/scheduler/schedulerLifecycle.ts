@@ -6,16 +6,16 @@ import { logScheduler } from '../../utils/logger.ts';
 import { loadConfigOverrides } from './schedulerConfigService.ts';
 import { executeTask } from './schedulerExecutor.ts';
 import { applyConfigOverrides, parseInterval, tasks } from './schedulerRegistry.ts';
-import { armUntil, type TimerHandle } from './schedulerTimer.ts';
+import { armAfter, type TimerHandle } from './schedulerTimer.ts';
 
 const timeouts = new Map<string, TimerHandle>();
 const runningTasks = new Set<string>();
 
 /**
- * Schedule a single task tick for `intervalMs` from now, measured from the current wall clock after
- * each execution to prevent the cumulative drift setInterval causes. armUntil arms intervals longer
- * than setTimeout's ceiling in chunks against the deadline; `timeouts` holds the current chunk, so
- * clearing it cancels the wait.
+ * Schedule a single task tick for `intervalMs` from now, re-armed after each execution to prevent the
+ * cumulative drift setInterval causes. armAfter measures the interval on the monotonic clock, so a
+ * wall-clock change never moves it, and arms waits longer than setTimeout's ceiling in chunks;
+ * `timeouts` holds the current timer, so clearing it cancels the wait.
  *
  * @param name - Task name
  * @param intervalMs - Interval in milliseconds
@@ -24,8 +24,8 @@ function scheduleNextTick(name: string, intervalMs: number): void {
 	const onArm = (handle: TimerHandle): void => {
 		timeouts.set(name, handle);
 	};
-	armUntil(
-		Date.now() + intervalMs,
+	armAfter(
+		intervalMs,
 		() => {
 			if (runningTasks.has(name)) {
 				logScheduler('warn', 'Skipping overlapping task execution', { name });
