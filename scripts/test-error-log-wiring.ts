@@ -20,8 +20,8 @@
  *     to the file descriptor) or the way dev-with-logs.ts does (stderr piped and written on).
  *  6. A secret under a secret-named key deeper than pino's paths reach (depth 3, inside an array
  *     element, or an Error's own property) is censored in every destination while its neighbouring
- *     labels still arrive, a logged Date and URL arrive as their ISO and href strings, and a URL's
- *     credentials do not.
+ *     labels still arrive, a logged Date arrives as its ISO string, and a logged URL object arrives
+ *     as the fixed [URL] marker with no part of its address.
  *
  * The probe is spawned through the real spawnBackground for the descriptor cases, so a change to
  * that wiring fails here rather than passing on a re-implementation of it.

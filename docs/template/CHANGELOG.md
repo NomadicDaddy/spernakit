@@ -8,12 +8,14 @@ this release.
 ### Security
 
 - Logs now hide passwords, tokens and other secret-named fields however deeply they are
-  nested, including inside lists. Before, only the first two levels were covered.
+  nested, including inside lists and on logged errors. Before, only the first two levels were
+  covered.
+- A web address logged as a URL object now appears as `[URL]`, so no part of it, including any
+  login it carries, reaches the log.
 
 ### Fixed
 
-- Dates in logged objects appear as dates again instead of `{}`, and logged URLs appear as
-  addresses with any username and password removed.
+- Dates in logged objects appear as dates again instead of `{}`.
 
 ## [3.53.4] - 2026-11-27
 

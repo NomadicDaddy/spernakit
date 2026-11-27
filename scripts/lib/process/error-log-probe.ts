@@ -41,20 +41,17 @@ const bearerToken = `${marker}.bearer-token.signature`;
 const assignmentSecret = `${marker}-assignment-secret`;
 const splitSecret = `${marker}-split-file-value`;
 const shortSecret = 'q7!';
-/** Logged as a Date and a URL; each must reach the destination as its own string form. */
+/** Logged as a Date: it must reach the destination as its ISO string, not rebuilt as {}. */
 const PROBE_DATE = '2026-11-27T00:00:00.000Z';
+/**
+ * Logged as URL objects, each of which must arrive as the fixed [URL] marker with no part of its
+ * href: a plain URL, one with credentials, a webhook registered whole as a secret the way
+ * configLoader registers alerting.webhook.url, and one registered in a spelling a URL object
+ * normalizes (upper-case scheme and host, explicit default port).
+ */
 const PROBE_URL = 'https://example.test/probe-path?view=1';
-/** A URL carrying credentials: its href arrives, without the username or the password. */
 const credentialUrl = `https://${marker}-url-user:${marker}-URL-PASS@example.test/hook`;
-/**
- * A webhook registered whole as a secret, the way configLoader registers alerting.webhook.url, with
- * its credential in the userinfo and the path. It must be matched before its userinfo is dropped.
- */
 const registeredWebhook = `https://hook-user:${marker}-HOOKPASS@hooks.example.test/services/${marker}-WEBHOOK-PATH`;
-/**
- * The same kind of webhook registered in a spelling a URL object normalizes (upper-case scheme and
- * host, explicit default port), so its logged href differs from what was registered.
- */
 const unnormalizedWebhook = `HTTPS://norm-user:${marker}-NORMPASS@Hooks.Example.TEST:443/services/${marker}-NORM-PATH`;
 
 const base = initializeConfig();

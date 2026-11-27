@@ -40,23 +40,26 @@ function assertDeepValues(text: string, label: string, marker: string, assert: A
 		`${label}: the nested Error's own label must still reach the destination`,
 	);
 	assert(
-		text.includes('2026-11-27T00:00:00.000Z') &&
-			text.includes('https://example.test/probe-path?view=1'),
-		`${label}: a logged Date and URL must arrive as their ISO and href strings, not rebuilt as {}`,
+		text.includes('2026-11-27T00:00:00.000Z'),
+		`${label}: a logged Date must arrive as its ISO string, not rebuilt as {}`,
 	);
+	const urlKeys = ['callbackUrl', 'probeUrl', 'webhookUrl', 'webhookUrlNormalized'];
 	assert(
-		text.includes('https://example.test/hook') &&
-			!text.includes(`${marker}-URL-PASS`) &&
-			!text.includes(`${marker}-url-user`),
-		`${label}: a logged URL must arrive as its href without its username and password`,
+		urlKeys.every((key) => new RegExp(`${key}"?:\\s?"\\[URL\\]"`).test(plain)),
+		`${label}: each logged URL object must arrive as the fixed [URL] marker`,
 	);
+	const urlParts = [
+		'example.test',
+		`${marker}-URL-PASS`,
+		`${marker}-url-user`,
+		`${marker}-WEBHOOK-PATH`,
+		`${marker}-HOOKPASS`,
+		`${marker}-NORM-PATH`,
+		`${marker}-NORMPASS`,
+	];
 	assert(
-		!text.includes(`${marker}-WEBHOOK-PATH`) && !text.includes(`${marker}-HOOKPASS`),
-		`${label}: a URL registered whole as a secret must be censored before its userinfo is dropped`,
-	);
-	assert(
-		!text.includes(`${marker}-NORM-PATH`) && !text.includes(`${marker}-NORMPASS`),
-		`${label}: a URL registered in a spelling its href normalizes must still be censored`,
+		urlParts.every((part) => !text.toLowerCase().includes(part.toLowerCase())),
+		`${label}: no host, path, user or password of a logged URL may reach the destination`,
 	);
 	assert(
 		/refreshCleaned"?:\s?4/.test(plain) && /resetCleaned"?:\s?5/.test(plain),

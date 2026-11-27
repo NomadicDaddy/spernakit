@@ -17,27 +17,8 @@ interface SecretRegistrationOptions {
 	includeEveryString?: boolean;
 }
 
-/**
- * The canonical href of a configured absolute URL, when it differs from the configured spelling.
- * A logged URL object carries its normalized href (lower-cased scheme and host, default port
- * dropped), so a registered URL is also registered in that form (Roger #68996).
- * @param value A registered value.
- * @returns The canonical href, or undefined when the value is no absolute URL or is already canonical.
- */
-function canonicalUrl(value: string): string | undefined {
-	if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(value)) return undefined;
-	try {
-		const href = new URL(value).href;
-		return href === value ? undefined : href;
-	} catch {
-		return undefined;
-	}
-}
-
 function addVariants(value: string): void {
 	if (value.length === 0) return;
-	const canonical = canonicalUrl(value);
-	if (canonical !== undefined) addVariants(canonical);
 	const variants = [value, JSON.stringify(value).slice(1, -1)];
 	try {
 		const encoded = encodeURIComponent(value);
@@ -164,31 +145,13 @@ function isOpaqueValue(value: object): boolean {
 }
 
 /**
- * Whether a text holds any registered secret, in any registered spelling.
- * @param text The text to search.
- * @returns True when a registered secret occurs in it.
- */
-function holdsRegisteredSecret(text: string): boolean {
-	return sortedSecrets.some((secret) => text.includes(secret));
-}
-
-/**
- * A URL is logged as its href string, not passed through: pino's `*.password` redact path reads a
+ * What a URL object is logged as. It can't pass through: pino's `*.password` redact path reads a
  * URL's own `password` getter on a copy it makes, which throws and takes the log call down with it.
- * The username and password are removed from a copy of the URL itself, and that safe href is what
- * goes through redactText. A secret that only the full canonical href holds (one registered as a
- * whole URL, such as alerting.webhook.url, which canonicalUrl also registers in this form) would no
- * longer match once the userinfo is gone, so such a URL is censored whole (Roger #68992, #68996).
- * @param url The URL to log.
- * @returns The censored href without credentials, or the redaction marker.
+ * Its href isn't logged either, since a URL can carry credentials in its userinfo, path or query,
+ * registered in a spelling its href normalizes. A safe URL form is its own record (Steward #68997,
+ * Roger #69001); log a URL's host explicitly where it is needed.
  */
-function scrubUrl(url: URL): string {
-	const safe = new URL(url.href);
-	safe.username = '';
-	safe.password = '';
-	if (holdsRegisteredSecret(url.href) && !holdsRegisteredSecret(safe.href)) return REDACTED;
-	return redactText(safe.href);
-}
+const URL_MARKER = '[URL]';
 
 /**
  * The logged form of a value under a secret-named key. Pino's redact paths only reach fixed depths,
@@ -218,7 +181,7 @@ function scrubLogValue(value: unknown, seen: WeakMap<object, unknown>): unknown 
 	const existing = seen.get(value);
 	if (existing !== undefined) return existing;
 	if (value instanceof Error) return scrubError(value, seen);
-	if (value instanceof URL) return scrubUrl(value);
+	if (value instanceof URL) return URL_MARKER;
 	if (isOpaqueValue(value)) return value;
 	if (Array.isArray(value)) {
 		const clone: unknown[] = [];
