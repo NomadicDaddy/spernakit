@@ -3,6 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.3] - 2026-11-27
+
+### Security
+
+- Saving the SMTP settings no longer sends the stored settings record back to the browser.
+  The reply used to include the saved value with the SMTP password in its encrypted form; it
+  now returns the same masked settings the page reads, with the password shown as `***`.
+
 ## [3.53.2] - 2026-11-26
 
 ### Fixed
