@@ -47,6 +47,12 @@ this release.
 
 ## [3.53.4] - 2026-11-27
 
+### Changed
+
+- Carries Smokestack 1.0.8 in place of 1.0.7. The leak guard's setup check now reports a pattern
+  lane whose file is missing, empty or only partly read as a failure, where before it could stop
+  without saying so.
+
 ### Security
 
 - The database console now hides more credentials: dashboard share tokens, password-reset
