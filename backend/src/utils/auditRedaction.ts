@@ -57,7 +57,10 @@ function sanitizeText(text: string, seen: WeakMap<object, unknown>): string {
 			// Not JSON after all; it is scrubbed as text below.
 		}
 	}
-	let out = redactText(text.replace(URL_IN_TEXT, stripUrl));
+	// Registered secrets are matched on the text as written, before any URL is shortened. A secret
+	// registered as a whole URL (alerting.webhook.url) would otherwise lose its query first and
+	// never match, and its credential-bearing path would be kept.
+	let out = redactText(text).replace(URL_IN_TEXT, stripUrl);
 	for (const pattern of PROVIDER_KEY_PATTERNS) out = out.replace(pattern, REDACTED);
 	return out;
 }

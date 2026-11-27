@@ -18,6 +18,9 @@
  *     counts under a token-named key), a request path, and a URL's scheme, host and path.
  *  3. Attribution survives: userId and impersonatedBy are stored as given.
  *  4. The caller's details object is not modified.
+ *  5. A URL registered as a configured secret (alerting.webhook.url, which carries its credential in
+ *     its path) is censored whole, even though it also has a query, while an unregistered URL keeps
+ *     its path (Roger #68303).
  */
 import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
@@ -28,6 +31,7 @@ import { getDb } from '../backend/src/db/index.ts';
 import { auditLogs } from '../backend/src/db/schema/auditLogs.ts';
 import { users } from '../backend/src/db/schema/users.ts';
 import { log } from '../backend/src/services/auditService.ts';
+import { registerLogSecretValues } from '../backend/src/utils/logSecretRedaction.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -54,7 +58,10 @@ const urlUser = `uu${marker}${token(6)}`;
 const urlPass = `up${marker}${token(10)}`;
 const queryToken = `qt${marker}${token(16)}`;
 const fragmentToken = `ft${marker}${token(16)}`;
+const pathCredential = `pc${marker}${token(24)}`;
+const registeredWebhook = `https://hooks.example.com/services/T0/B0/${pathCredential}?v=1`;
 const sentinels = [
+	pathCredential,
 	providerKey,
 	nestedPassword,
 	arraySecret,
@@ -104,6 +111,8 @@ function writeAndRead(
 
 async function run(): Promise<void> {
 	initializeConfig();
+	// Registered the way configLoader registers the merged config's alerting.webhook.url.
+	registerLogSecretValues({ alerting: { webhook: { url: registeredWebhook } } });
 
 	// Shaped like the audit plugin's own rows: request metadata plus the picked identifier fields.
 	const pluginShaped = {
@@ -125,6 +134,7 @@ async function run(): Promise<void> {
 		items: [{ label: 'first' }, { secret: arraySecret }],
 		message: `Authorization: Bearer ${bearer}`,
 		refreshTokensCleaned: 3,
+		webhookTarget: `Delivery to ${registeredWebhook} failed`,
 	};
 	const before = JSON.stringify([pluginShaped, explicit]);
 
@@ -165,6 +175,10 @@ async function run(): Promise<void> {
 	);
 	assert(secondText.includes('keep-this-name'), 'an identifier inside a JSON string survives');
 	assert(secondText.includes('"label":"first"'), 'an ordinary array element survives');
+	assert(
+		secondText.includes('Delivery to [REDACTED] failed'),
+		'a registered webhook URL is censored whole, around its surrounding text',
+	);
 
 	assert(first?.entityType === 'items' && first.entityId === '7', 'the entity fields survive');
 	assert(first?.userId === 2 && first.impersonatedBy === 1, 'both attribution fields survive');
