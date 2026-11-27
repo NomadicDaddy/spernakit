@@ -289,6 +289,10 @@
 					"description": "A temp-database gate removes exactly the directory it created, and a leftover is reported as a [WARN] with its path and error code instead of hidden"
 				},
 				{
+					"command": "bun run test:smtp-config-masked",
+					"description": "The SMTP config routes return the masked configuration, never the stored settings row with its encrypted password"
+				},
+				{
 					"command": "bun run test:child-output-redaction",
 					"description": "Child stdout and stderr redact chunked, multiline, escaped, bearer, and assignment-shaped secrets"
 				},

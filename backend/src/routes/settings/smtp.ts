@@ -30,6 +30,23 @@ import { dataResponse, successResponse } from '../../utils/apiResponse.ts';
 import { setCacheHeaders } from '../../utils/caching.ts';
 import { badRequestError, internalError } from '../../utils/errorResponse.ts';
 
+/**
+ * What both SMTP config routes return: the configuration with its password masked, never the
+ * stored settings row. The password can only be '***' (set) or '' (unset), so a ciphertext or a
+ * plaintext password cannot leave in a 200.
+ */
+const SMTP_CONFIG_RESPONSE = t.Object({
+	data: t.Object({
+		fromAddress: t.String(),
+		fromName: t.String(),
+		host: t.String(),
+		password: t.Union([t.Literal('***'), t.Literal('')]),
+		port: t.Integer(),
+		secure: t.Boolean(),
+		user: t.String(),
+	}),
+});
+
 /* ------------------------------------------------------------------ */
 /*  Extracted handlers                                                 */
 /* ------------------------------------------------------------------ */
@@ -119,13 +136,14 @@ const settingsSmtpRoutes = new Elysia({
 				summary: 'Get SMTP configuration (SYSOP only)',
 			},
 			requireRole: 'SYSOP',
+			response: { 200: SMTP_CONFIG_RESPONSE },
 		},
 	)
 	.put(
 		'/smtp/config',
 		async ({ body, user }) => {
 			const authUser = assertUser(user);
-			const config = await updateSmtpConfig(body, authUser.id);
+			await updateSmtpConfig(body, authUser.id);
 			logAudit({
 				action: 'SETTINGS_UPDATE',
 				details: {
@@ -136,7 +154,9 @@ const settingsSmtpRoutes = new Elysia({
 				entityType: 'settings',
 				...actorFields(authUser),
 			});
-			return dataResponse(config);
+			// The same masked shape GET returns, never the stored settings row: that row's value
+			// is the JSON holding the encrypted password.
+			return dataResponse(await getSmtpConfigMasked());
 		},
 		{
 			body: t.Object({
@@ -178,6 +198,7 @@ const settingsSmtpRoutes = new Elysia({
 				summary: 'Update SMTP configuration (SYSOP only)',
 			},
 			requireRole: 'SYSOP',
+			response: { 200: SMTP_CONFIG_RESPONSE },
 		},
 	)
 	.post('/smtp/test', handleSmtpTest, {

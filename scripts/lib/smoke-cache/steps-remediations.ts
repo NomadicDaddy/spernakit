@@ -138,6 +138,18 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: ['backend/src/config/secretPermissions.ts', 'scripts/test-secret-permissions.ts'],
 	},
+	// Drives the real SMTP config routes through the API app on a migrated temp database, so its
+	// world is the migrations, the backend sources, the two helpers and the gate.
+	'test:smtp-config-masked': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'scripts/lib/temp-db-app.ts',
+			'scripts/lib/test-auth-keys.ts',
+			'scripts/test-smtp-config-masked.ts',
+		],
+	},
 	'test:static-delivery-probe': {
 		excludes: COMMON_EXCLUDES,
 		globs: [

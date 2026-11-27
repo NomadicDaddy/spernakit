@@ -229,241 +229,243 @@ Steps (in order):
     - Audit rows never store a credential: provider keys, Bearer tokens, credential fields and URL userinfo or query are removed from details, and identifiers survive.
 36. `bun run test:temp-db-teardown`
     - A temp-database gate removes exactly the directory it created, and a leftover is reported as a [WARN] with its path and error code instead of hidden.
-37. `bun run test:child-output-redaction`
+37. `bun run test:smtp-config-masked`
+    - The SMTP config routes return the masked configuration, never the stored settings row with its encrypted password.
+38. `bun run test:child-output-redaction`
     - Child stdout and stderr redact chunked, multiline, escaped, bearer, and assignment-shaped secrets.
-38. `bun run test:cookie-headers`
+39. `bun run test:cookie-headers`
     - Auth cookie set and clear headers derive Secure only from validated configuration.
-39. `bun run test:date-format-preferences`
+40. `bun run test:date-format-preferences`
     - Every date, time, seconds, and timezone preference reaches shared and dashboard timestamps.
-40. `bun run test:field-encryption-rotation`
+41. `bun run test:field-encryption-rotation`
     - Every shared-helper encrypted database field rotates atomically with previous-key fallback.
-41. `bun run test:lockout-refresh`
+42. `bun run test:lockout-refresh`
     - Refresh replay and ambiguous rotation collisions clear cookies and end that sign-in, access tokens included.
-42. `bun run test:logout-audit-attribution`
+43. `bun run test:logout-audit-attribution`
     - A sign-out audit row names the user who signed out, not System.
-43. `bun run test:mfa-token-transport`
+44. `bun run test:mfa-token-transport`
     - MFA challenge tokens use router state or a one-time URL fragment, the fragment is replaced before the form renders, and query-string tokens are ignored.
-44. `bun run test:password-policy`
+45. `bun run test:password-policy`
     - Common and application-derived passwords are rejected at registration, reset, and profile boundaries.
-45. `bun run test:prettier-cache`
+46. `bun run test:prettier-cache`
     - Prettier's persistent cache reuses unchanged files and invalidates changed misformatted content.
-46. `bun run test:function-size-gate`
+47. `bun run test:function-size-gate`
     - The function-size ratchet reads rule offenders with their measures, refuses fatal, rule-less, empty and non-JSON ESLint reports, refuses to re-record a baseline, and its cache entry covers everything it measures.
-47. `bun run test:runtime-cache-inputs`
+48. `bun run test:runtime-cache-inputs`
     - Each cached step keys the files it reads at run time (copied assets, documents, licence material, migrations), checked through the runner's own input collector.
-48. `bun run test:run-tests`
+49. `bun run test:run-tests`
     - bun run test selects every qc test step and only the setup they name, refuses setup it cannot meet, replays nothing, runs to the end and names each step that failed or did not run.
-49. `bun run test:refresh-sessions`
+50. `bun run test:refresh-sessions`
     - One user signed in on several browsers keeps each sign-in: refresh, replay, logout and password change end only the sign-ins they mean.
-50. `bun run test:secret-permissions`
+51. `bun run test:secret-permissions`
     - Synthetic config and split-secret paths are repaired to owner-only permissions on this OS, and only the /app/config mount boundary tolerates a refused chmod.
-51. `bun run test:smoke-cache-status`
+52. `bun run test:smoke-cache-status`
     - QC cache status loads once, hashes each file once, preserves order, and matches serial decisions.
-52. `bun run test:smoke-failure-policy`
+53. `bun run test:smoke-failure-policy`
     - Fast QC stops after the first failure while full QC aggregates independent failures.
-53. `bun run test:static-delivery-probe`
+54. `bun run test:static-delivery-probe`
     - Binary gzip and Brotli bodies plus every nginx delivery policy branch fail closed.
-54. `bun run test:claim-app-license`
+55. `bun run test:claim-app-license`
     - A new derived app's LICENSE names whoever runs init, or a placeholder, never the template author, and keeps the template's MIT notice.
-55. `bun run test:vendored-licenses`
+56. `bun run test:vendored-licenses`
     - Vendored shadcn provenance pins an immutable commit and rejects unrecorded generated UI files.
-56. `bun run test:license-collect-workspace`
+57. `bun run test:license-collect-workspace`
     - The licence collector reports the version installed for the declaring workspace and falls back to the root copy.
-57. `bun run test:image-store-listing`
+58. `bun run test:image-store-listing`
     - The image licence check keys each Bun store package by its own manifest, probes every copy's own directory, and treats image metadata as data.
-58. `bun run test:nginx-security`
+59. `bun run test:nginx-security`
     - Nginx security policy regression catches missing COOP or CORP and forced COEP.
-59. `bun run test:auth-before-validation`
+60. `bun run test:auth-before-validation`
     - A caller the route would reject is answered 401 or 403 before the body is validated, the rejection says nothing about the schema, public routes still return 400, and no route guards from beforeHandle.
-60. `bun run test:api-key-request-signing`
+61. `bun run test:api-key-request-signing`
     - Native ESM/CJS numeric parameters preserve transformation, invalid values are rejected, and encoded and wildcard paths retain their behavior. Mandatory API-key request signing then refuses a bare key, each missing signing header, an empty header, a duplicate nonce, a nonce-substitution replay and a malformed timestamp; a correctly signed request authenticates.
-61. `bun run test:auth-rate-limit-state`
+62. `bun run test:auth-rate-limit-state`
     - Settings reports the pre-boot rateLimit.authEnabled kill-switch alongside the editable auth rate limit switch, so the page cannot say requests are throttled while they go through, and the plugin and the settings API decide that from one shared rule.
-62. `bun run test:auth-session-rate-limit`
+63. `bun run test:auth-session-rate-limit`
     - Refresh and logout have their own rate-limit bucket, keyed by the verified refresh-token user or else the IP, so a burst of failed logins from one address cannot answer that address's sessions 429 on refresh.
-63. `bun run test:public-route-surface`
+64. `bun run test:public-route-surface`
     - Every route the application registers refuses an anonymous caller unless it is listed as public with a reason, and the list carries no entry that is stale or already guarded.
-64. `bun run test:swagger-dev-only`
+65. `bun run test:swagger-dev-only`
     - Production loads neither swagger nor the zod it carries; the docs load only through a dynamic import in development and in the spec extractor.
-65. `bun run test:bug-report-supersede`
+66. `bun run test:bug-report-supersede`
     - A corrected bug report can name the one that replaced it, both reports read the link back, the default inbox stops counting the superseded one as open work, and a link that is circular, self-referential, or points at nothing is refused.
-66. `bun run test:bug-report-whitespace`
+67. `bun run test:bug-report-whitespace`
     - A bug report whose description is empty once trimmed is refused rather than stored, every field the service trims is trimmed before the schema sees it, and a description opening with a blank line still gets a title.
-67. `bun run test:dashboard-not-found`
+68. `bun run test:dashboard-not-found`
     - A deleted dashboard renders the page not-found state with a route back, is not retried, and the error boundary still renders readable text for errors that are genuinely unexpected.
-68. `bun run test:dashboard-share-revoke`
+69. `bun run test:dashboard-share-revoke`
     - A dashboard share link can be revoked, answers like an unknown token afterwards, rotates on the next share, and is cleared when the dashboard is deleted.
-69. `bun run test:view-transition-abort`
+70. `bun run test:view-transition-abort`
     - Navigating again before a view transition has finished raises nothing, a transition that failed for another reason is still reported, a navigation that ran no transition is untouched, the cross-document opt-in stays out of the stylesheet, and the crawl is not taught to ignore the message.
-70. `bun run test:dialog-focus-return`
+71. `bun run test:dialog-focus-return`
     - A dialog dismissed after being opened from a data-table row actions menu puts focus back on that row's menu button rather than on the document body, because the origin an overlay is handed is resolved to something that is still on the page once the menu has closed.
-71. `bun run test:dialog-form-survival`
+72. `bun run test:dialog-form-survival`
     - A dialog form is put back to its starting state when it opens and at no other time, so a submission the server refuses leaves every field as it was and a dialog the parent closes on success opens empty next time.
-72. `bun run test:step-up-password-message`
+73. `bun run test:step-up-password-message`
     - A form that asks an already signed-in user for their current password says that the current password is wrong when it is, from every surface that asks for one, and answers with a status that does not send the client off to refresh the session or sign the user out.
-73. `bun run test:unique-constraint-conflicts`
+74. `bun run test:unique-constraint-conflicts`
     - A uniqueness check judges the same rows as the unique index behind it: a revoked API key name can be used again; a username or email held by a soft-deleted account answers 409 on user update and email-change confirm instead of a 500, and check-username reports it as not available.
-74. `bun run test:user-delete-owner-guard`
+75. `bun run test:user-delete-owner-guard`
     - Deleting a user who owns an active workspace answers 409 RESOURCE_PROTECTED and says to delete the workspaces first, bulk delete fails that user's item the same way, and bulk delete and bulk role change evict the user cache.
-75. `bun run test:username-parity`
+76. `bun run test:username-parity`
     - The browser refuses exactly the usernames the API refuses, because the rule lives once in the shared policy and nothing under frontend or backend keeps its own copy of the allowed characters or builds its own verdict out of the shared bounds.
-76. `bun run test:render-phase-sync`
+77. `bun run test:render-phase-sync`
     - A component that adjusts state during render compares against a sentinel nothing else writes, so a form seeded from the record it was opened for still holds what the user typed.
-77. `bun run test:bad-request-recovery`
+78. `bun run test:bad-request-recovery`
     - A read the API refuses as malformed is not retried and does not replace the page it came from, so a stale filter in the address leaves the table, the search box and the actions usable and says what happened.
-78. `bun run test:workspace-header-contract`
+79. `bun run test:workspace-header-contract`
     - A request that names no workspace is refused with one status and one message on every route, the caller's role is settled before the header is read, a workspace a SYSOP names scopes the listing rather than being discarded, a workspace that does not exist is answered 404 on every listing that reads the header rather than an empty page on some of them, and no route reads the header without authorizing it or words the header's messages itself.
-79. `bun run test:workspace-subresource-existence`
+80. `bun run test:workspace-subresource-existence`
     - A workspace sub-resource answers 404 for a name that points at nothing, whether that is a workspace a soft delete left members behind in or a user id no account carries, while a non-member still hears the same status either way, a real duplicate member still conflicts and an existing workspace answers as before.
-80. `bun run test:wait-for-http`
+81. `bun run test:wait-for-http`
     - Docker readiness failures print bounded container log diagnostics.
-81. `bun run test:wait-for-port`
+82. `bun run test:wait-for-port`
     - bun run start tells a crashed service from a slow one and never gives up before the runbook's own readiness wait.
-82. `bun run check:db-location`
+83. `bun run check:db-location`
     - Database location guard (ASSERT-010: DB files only under data/).
-83. `bun run check:no-inline-references`
+84. `bun run check:no-inline-references`
     - Inline .references() ban (ASSERT-012).
-84. `bun run check:secrets-shape`
+85. `bun run check:secrets-shape`
     - Secrets file shape parity.
-85. `bun run check:nginx-security`
+86. `bun run check:nginx-security`
     - Every nginx frontend response block retains COOP and CORP while COEP remains opt-in.
-86. `bun run check:leak-guard`
+87. `bun run check:leak-guard`
     - Leak-guard hook self-test (synthetic fixtures).
-87. `bun run check:licenses`
+88. `bun run check:licenses`
     - Third-party license inventory matches the installed graph.
-88. `bun run check:shared-core`
+89. `bun run check:shared-core`
     - Delivered shared-core files match their locked owner release.
-89. `bun run test:fleet-manifest`
+90. `bun run test:fleet-manifest`
     - Fleet manifest validator regression self-test.
-90. `bun run test:fleet-manifest-sync`
+91. `bun run test:fleet-manifest-sync`
     - Fleet manifest writer regression self-test.
-91. `bun run check:fleet-manifest`
+92. `bun run check:fleet-manifest`
     - Fleet manifest matches packages and runtime configs.
-92. `bun run check:image-publication`
+93. `bun run check:image-publication`
     - Template image publication guard.
-93. `bun run check:process-env`
+94. `bun run check:process-env`
     - Process environment access check.
-94. `bun run check:env-spread`
+95. `bun run check:env-spread`
     - Child processes receive only the environment they need.
-95. `bun run check:git-window-hide`
+96. `bun run check:git-window-hide`
     - Direct Git subprocesses hide their Windows console window.
-96. `bun run check:audit-artifact-hygiene`
+97. `bun run check:audit-artifact-hygiene`
     - No audit report claims a date that has not happened yet.
-97. `bun run check:max-lines`
+98. `bun run check:max-lines`
     - 300-line max-lines gate.
-98. `bun run check:function-size`
+99. `bun run check:function-size`
     - Function-size ratchet: no change may add functions over complexity 7 or over 40 lines beyond the repository's committed baseline.
-99. `bun run check:script-targets`
-    - Every package.json script resolves to a real file and task.
-100. `bun run check:gates-wired`
+100. `bun run check:script-targets`
+     - Every package.json script resolves to a real file and task.
+101. `bun run check:gates-wired`
      - Every test:* script is run by a smoke step, or excused by name with a reason.
-101. `bun run test:gates-wired`
+102. `bun run test:gates-wired`
      - The wired-gates check fails on an unwired script, a prefix of a wired name, and a reasonless or stale excuse.
-102. `bun run test:gate-conventions`
+103. `bun run test:gate-conventions`
      - Gate conventions meta-gate regression self-test.
-103. `bun run check:gate-conventions`
+104. `bun run check:gate-conventions`
      - Every gate follows scripts/smokestack/docs/gate-conventions.md.
-104. `bun run check-application`
+105. `bun run check-application`
      - Application check.
-105. `bun run test:destructive-comments`
+106. `bun run test:destructive-comments`
      - Destructive-confirmation reads code not prose (comment stripping and waiver honouring).
-106. `bun run test:destructive-evidence`
+107. `bun run test:destructive-evidence`
      - Destructive-confirmation evidence resolver assertion (window and one-level handler hop).
-107. `bun run check:destructive-confirmation`
+108. `bun run check:destructive-confirmation`
      - Destructive mutation confirmation check.
-108. `bun run test:mutation-denylist`
+109. `bun run test:mutation-denylist`
      - Database-admin mutation-denylist assertion (api_keys, audit_logs, token_blacklist, users).
-109. `bun run check:docs`
+110. `bun run check:docs`
      - Documentation consistency check.
-110. `bun run test:seed-credentials-never-logged`
+111. `bun run test:seed-credentials-never-logged`
      - Seed credentials never reach a log file: display is a TTY-gated direct console write.
-111. `bun run test:seed-rerun-honesty`
+112. `bun run test:seed-rerun-honesty`
      - Seed reruns display only credentials they apply and the non-TTY pointer is first-start-only.
-112. `bun run test:seed-announcement`
+113. `bun run test:seed-announcement`
      - The production seed notice states the password-change requirement only when the toggle that sets it is on.
-113. `bun run test:alert-cooldown`
+114. `bun run test:alert-cooldown`
      - A check that stays degraded or unhealthy keeps one open alert and reminds from it once per cooldown, escalation sends a critical at once, and a healthy check resolves its alert.
-114. `bun run test:ws-revalidation-ceiling`
+115. `bun run test:ws-revalidation-ceiling`
      - The WebSocket revalidation timer always runs the full check, so a recent message-driven check cannot push the next one past the configured two-minute interval.
-115. `bun run test:websocket-token-revocation`
+116. `bun run test:websocket-token-revocation`
      - An open WebSocket closes once the access token it was opened with is revoked on its own, as a logout does, while another browser keeps its socket.
-116. `bun run test:totp-replay`
+117. `bun run test:totp-replay`
      - An accepted TOTP code consumes its time step, so the same code can't be used again while it is still valid, at login or for the MFA lifecycle checks.
-117. `bun run test:workspace-deleted-hook`
+118. `bun run test:workspace-deleted-hook`
      - Workspace deletion runs the handlers registered with onWorkspaceDeleted in order inside its own transaction, so a failing handler rolls the delete back and is named, and with none registered deletion is unchanged.
-118. `bun run test:worktree-hooks-path`
+119. `bun run test:worktree-hooks-path`
      - Installing in an upgrade worktree with extensions.worktreeConfig on writes that worktree's own core.hooksPath, so the main checkout keeps running its own guards, and the template's hooks-path reader judges each checkout by the hooks git dispatches.
-119. `bun run test:domain-route-aggregator`
+120. `bun run test:domain-route-aggregator`
      - An app initialized from HEAD ships routes/domain.ts mounted once by create-api-app.ts with no route override, and with the documented app aggregator added, ReturnType<typeof createApiApp> keeps the template's and the app's routes fully typed.
-120. `bun run test:migration-runner-safety`
+121. `bun run test:migration-runner-safety`
      - The CLI and startup migration runners refuse unknown journal hashes and orphaned files, check foreign keys before COMMIT, record content hashes, and refuse startup when a failed migration cannot be restored.
-121. `bun run test:deploy-local-prod-config`
+122. `bun run test:deploy-local-prod-config`
      - deploy:local-prod writes a config the production validator accepts and refuses plain-HTTP non-loopback URLs.
-122. `bun run check:version-refs`
+123. `bun run check:version-refs`
      - Current-state version claims in docs match package.json.
-123. `bun run check:crawl-route-coverage`
+124. `bun run check:crawl-route-coverage`
      - Every page the router registers is one the crawl is required to visit, or is exempt with a reason.
-124. `bun run check:smoke-docs`
+125. `bun run check:smoke-docs`
      - Smoke runbook matches scripts/smoke.json.
-125. `bun run typecheck`
+126. `bun run typecheck`
      - Typecheck.
-126. `bun run lint`
+127. `bun run lint`
      - Lint.
-127. `bun run build`
+128. `bun run build`
      - Build.
-128. `bun run verify-minification`
+129. `bun run verify-minification`
      - Verify bundle minification and total size budget.
-129. `bun run regression:fingerprint`
+130. `bun run regression:fingerprint`
      - Record the browser, Bun and puppeteer the regression suite runs on.
-130. `bun run test:regression-suite`
+131. `bun run test:regression-suite`
      - The application's never-break flows in tests/regression-suite.md pass end to end in a browser.
-131. `bun run check:critical-path`
+132. `bun run check:critical-path`
      - Verify critical-path size, React runtime placement, and no preload waterfall.
-132. `bun run check:api-types`
+133. `bun run check:api-types`
      - API type contract validation.
-133. `bun run check:feature-integration`
+134. `bun run check:feature-integration`
      - Feature integration check.
-134. `bun run test:feature-integration`
+135. `bun run test:feature-integration`
      - Feature integration rejects unmounted flat route modules.
-135. `bun run check:schema-parity`
+136. `bun run check:schema-parity`
      - SQLite/PG schema parity check.
-136. `bun run test:backup-compression`
+137. `bun run test:backup-compression`
      - Backup decompression guard rejects high-ratio archives and cleans up.
-137. `bun run test:bundle-budget`
+138. `bun run test:bundle-budget`
      - Bundle budget stays app-owned and is only enforced with matching provenance.
-138. `bun run test:crawl-credentials`
+139. `bun run test:crawl-credentials`
      - Crawl login resolves from the seed account and never from a tracked config file.
-139. `bun run test:critical-path-budget`
+140. `bun run test:critical-path-budget`
      - Critical-path budget stays app-owned and regenerates both recorded limits.
-140. `bun run test:lost-lines`
+141. `bun run test:lost-lines`
      - Upgrade audit reports app-authored lines the template copy deleted.
-141. `bun run test:override-deltas`
+142. `bun run test:override-deltas`
      - Override report names the template content each .templateoverrides entry withholds.
-142. `bun run test:override-ahead-expiry`
+143. `bun run test:override-ahead-expiry`
      - An AHEAD .templateoverrides entry fails the upgrade check once the selected target reaches its expiry version or blob.
-143. `bun run test:regression-suite-parser`
+144. `bun run test:regression-suite-parser`
      - The regression-suite parser refuses commented-out, unfailable, gapped, off-origin and CSS-selector cases.
-144. `bun run test:smoke-steps`
+145. `bun run test:smoke-steps`
      - Smoke step comparison names a template step a derived app's runbook lost.
-145. `bun run test:reset-packages`
+146. `bun run test:reset-packages`
      - Package reset preserves dependencies when the frozen-install preflight fails.
-146. `bun run test:clear-logs`
+147. `bun run test:clear-logs`
      - Clearing logs removes this repository's own runtime and runbook output and nothing else.
-147. `bun run test:scaffolded-hooks`
+148. `bun run test:scaffolded-hooks`
      - Scaffolded pre-push hook replays refs through both release guards.
-148. `bun run test:gate-scripts`
+149. `bun run test:gate-scripts`
      - Sanctioned gate-command mapping holds: exact forms only, drift-equal.
-149. `bun run test:template-drift`
+150. `bun run test:template-drift`
      - Drift reports build-critical structural lines and files removed by the template.
-150. `bun run format:check`
+151. `bun run format:check`
      - Format check.
-151. `bun run test:aidd-format`
+152. `bun run test:aidd-format`
      - aidd metadata format gate self-test (synthetic fixtures).
-152. `bun run check:aidd-format`
+153. `bun run check:aidd-format`
      - Tracked .aidd metadata matches the repository Prettier shape.
-153. `bun run check-deps`
+154. `bun run check-deps`
      - Check dependency versions.
-154. `bun run check:dead-code`
+155. `bun run check:dead-code`
      - Dead code detection (knip).
 
 ### 5. Docker Prod

@@ -1,5 +1,3 @@
-import type { SettingRow } from '../settingsService.ts';
-
 import { Type } from '../../config/configSchemaHelpers.ts';
 import { decrypt, encrypt } from '../../utils/encryption.ts';
 import { logger } from '../../utils/logger.ts';
@@ -27,6 +25,9 @@ interface SmtpConfig {
 	secure: boolean;
 	user: string;
 }
+
+/** The configuration as the API shows it: the password is '***' when one is set, '' when not. */
+type MaskedSmtpConfig = { password: '' | '***' } & Omit<SmtpConfig, 'password'>;
 
 const DEFAULT_SMTP_CONFIG: SmtpConfig = {
 	fromAddress: '',
@@ -116,7 +117,7 @@ async function getSmtpConfig(): Promise<SmtpConfig> {
  *
  * @returns SMTP config with password field masked
  */
-async function getSmtpConfigMasked(): Promise<SmtpConfig> {
+async function getSmtpConfigMasked(): Promise<MaskedSmtpConfig> {
 	const config = await getSmtpConfig();
 	return { ...config, password: config.password ? '***' : '' };
 }
@@ -146,9 +147,11 @@ async function getSmtpConfigMasked(): Promise<SmtpConfig> {
  *
  * @param updates - Partial SMTP config fields to merge with the current configuration
  * @param userId - ID of the user performing the update (for audit trail)
- * @returns The updated settings row from the database
+ *
+ * Returns nothing on purpose: the stored row's value holds the encrypted password, so a caller
+ * that needs the configuration reads it back through getSmtpConfigMasked().
  */
-async function updateSmtpConfig(updates: Partial<SmtpConfig>, userId: number): Promise<SettingRow> {
+async function updateSmtpConfig(updates: Partial<SmtpConfig>, userId: number): Promise<void> {
 	const current = await getSmtpConfig();
 
 	// If the password is the mask value or empty, keep the existing password
@@ -168,7 +171,7 @@ async function updateSmtpConfig(updates: Partial<SmtpConfig>, userId: number): P
 	cachedSmtpConfig = null;
 	smtpCacheExpiresAt = 0;
 
-	return update({
+	update({
 		description: 'SMTP server configuration (host, port, credentials)',
 		// Triggers API-level masking: settingsService replaces the entire value with
 		// '[encrypted]' in generic API responses. This is independent of the field-level
