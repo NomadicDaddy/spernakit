@@ -68,8 +68,9 @@ jobs:
                   echo "::error::deleted. Re-run CI on the commit before tagging it."
                   exit 1
 
-            # The first release uses the complete changelog baseline. Later releases use the
-            # conventional-commit range since the preceding tag.
+            # The first release uses the complete changelog baseline. A later Spernakit release
+            # uses its changelog sections since the preceding tag, read from the tagged commit;
+            # a derived app's later releases use the conventional-commit range since that tag.
             - name: Build release notes
               env:
                   TAG_NAME: ${{ github.ref_name }}

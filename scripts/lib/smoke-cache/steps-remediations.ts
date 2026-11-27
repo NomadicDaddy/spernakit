@@ -142,6 +142,16 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-refresh-sessions.ts',
 		],
 	},
+	// Copies the notes script and its changelog helper into a throwaway repository and runs them,
+	// so its world is those two files and the gate.
+	'test:release-notes-changelog': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'scripts/lib/release-changelog.ts',
+			'scripts/release-notes.ts',
+			'scripts/test-release-notes-changelog.ts',
+		],
+	},
 	'test:secret-permissions': {
 		excludes: COMMON_EXCLUDES,
 		globs: ['backend/src/config/secretPermissions.ts', 'scripts/test-secret-permissions.ts'],

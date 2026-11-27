@@ -1,9 +1,11 @@
 #!/usr/bin/env bun
 /**
- * Build release notes for the current baseline or for a later conventional-commit range.
+ * Build release notes for the current baseline or for a later release.
  *
  * A release with no predecessor uses its complete CHANGELOG entry and has no comparison link.
- * Later releases use conventional-commit subjects between two resolvable tags.
+ * A later Spernakit release uses its CHANGELOG sections since the predecessor, read from the
+ * tagged commit. A derived app, whose docs/template/CHANGELOG.md is the template's history rather
+ * than its own, uses conventional-commit subjects between two resolvable tags.
  *
  * Usage:
  *   bun scripts/release-notes.ts <tag>
@@ -13,6 +15,8 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argv, exit } from 'node:process';
+
+import { renderChangelogRange } from './lib/release-changelog.ts';
 
 /** Published sections, in the order they appear in the notes. */
 const SECTIONS: readonly { heading: string; type: string }[] = [
@@ -24,9 +28,9 @@ const SECTIONS: readonly { heading: string; type: string }[] = [
 ];
 
 /**
- * Types omitted from the notes: they describe the repo's own plumbing, not a change a consumer
- * of the release can act on. They are still counted in the summary line, so a release made up
- * entirely of plumbing reports that honestly instead of rendering as an empty set of notes.
+ * Types omitted from a derived app's commit-based notes: they describe the repo's own plumbing,
+ * not a change a consumer of the release can act on. They are still counted in the summary line,
+ * so a release made up entirely of plumbing reports that honestly. Template notes don't use them.
  */
 const OMITTED_TYPES = new Set(['build', 'chore', 'ci', 'style', 'test']);
 
@@ -159,12 +163,27 @@ function buildBaselineNotes(tag: string): string {
 	return renderBaselineNotes(changelog, tag);
 }
 
+/**
+ * A template release after the first: its changelog sections since the predecessor, read from the
+ * tagged commit so a local run in any checkout gives what release.yml publishes.
+ */
+function buildChangelogNotes(tag: string, previous: string): string {
+	if (!refExists(previous)) throw new Error(`Previous tag "${previous}" does not resolve.`);
+	const changelog = git('show', `${tag}:docs/template/CHANGELOG.md`);
+	const sections = renderChangelogRange(changelog, tag, previous);
+	return `${sections}\n**Full Changelog**: ${repositoryUrl()}/compare/${previous}...${tag}\n`;
+}
+
 function isSpernakitTemplate(): boolean {
 	return packageMetadata().name === 'spernakit';
 }
 
 function buildNotes(tag: string, previous: null | string): string {
-	if (!previous && isSpernakitTemplate()) return buildBaselineNotes(tag);
+	// The template's notes come from its changelog; a derived app's template changelog is not its
+	// own history, so its notes stay commit-based below.
+	if (isSpernakitTemplate()) {
+		return previous ? buildChangelogNotes(tag, previous) : buildBaselineNotes(tag);
+	}
 
 	const range = previous ? `${previous}..${tag}` : tag;
 	const commits = parseCommits(range);

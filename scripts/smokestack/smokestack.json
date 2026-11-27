@@ -810,6 +810,28 @@
 						".claude/**"
 					],
 					"inputs": [
+						"scripts/lib/release-changelog.ts",
+						"scripts/release-notes.ts",
+						"scripts/test-release-notes-changelog.ts"
+					]
+				},
+				"description": "A Spernakit release's notes are its changelog sections since the previous release, read from the tagged commit, build- and chore-typed changes included; a derived app's stay commit-based",
+				"name": "test:release-notes-changelog",
+				"run": ["bun", "run", "test:release-notes-changelog"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"scripts/dev-with-logs.ts",
 						"scripts/lib/process/scrubbed-child.ts",
 						"scripts/lib/process/secret-scrubber.ts",
