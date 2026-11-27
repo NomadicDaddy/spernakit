@@ -3,6 +3,15 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.0] - 2026-11-26
+
+### Security
+
+- A failed alert webhook URL check no longer writes the whole webhook URL to the log. Webhook
+  URLs often carry their credential in the path or before the host, and the URL was logged on
+  every retry. The log now names only the host, and the configured URL is censored wherever
+  else it would appear in a log line or error message.
+
 ## [3.52.7] - 2026-11-26
 
 ### Security
