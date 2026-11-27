@@ -51,6 +51,11 @@ const credentialUrl = `https://${marker}-url-user:${marker}-URL-PASS@example.tes
  * its credential in the userinfo and the path. It must be matched before its userinfo is dropped.
  */
 const registeredWebhook = `https://hook-user:${marker}-HOOKPASS@hooks.example.test/services/${marker}-WEBHOOK-PATH`;
+/**
+ * The same kind of webhook registered in a spelling a URL object normalizes (upper-case scheme and
+ * host, explicit default port), so its logged href differs from what was registered.
+ */
+const unnormalizedWebhook = `HTTPS://norm-user:${marker}-NORMPASS@Hooks.Example.TEST:443/services/${marker}-NORM-PATH`;
 
 const base = initializeConfig();
 
@@ -81,6 +86,7 @@ registerLogSecretValues(
 	{ includeEveryString: true },
 );
 registerLogSecretValues({ alerting: { webhook: { url: registeredWebhook } } });
+registerLogSecretValues({ alerting: { webhook: { url: unnormalizedWebhook } } });
 const logger = createLoggerForConfig(configForMode());
 
 const cause = new Error(`${marker}-error-cause ${configuredSecret}`);
@@ -132,6 +138,7 @@ logger.error(
 		splitText: `${marker}-split ${splitSecret}`,
 		uriText: `${marker}-uri ${encodedSecret}`,
 		webhookUrl: new URL(registeredWebhook),
+		webhookUrlNormalized: new URL(unnormalizedWebhook),
 	},
 	`${marker} error entry ${configuredSecret}`,
 );

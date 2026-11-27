@@ -55,6 +55,10 @@ function assertDeepValues(text: string, label: string, marker: string, assert: A
 		`${label}: a URL registered whole as a secret must be censored before its userinfo is dropped`,
 	);
 	assert(
+		!text.includes(`${marker}-NORM-PATH`) && !text.includes(`${marker}-NORMPASS`),
+		`${label}: a URL registered in a spelling its href normalizes must still be censored`,
+	);
+	assert(
 		/refreshCleaned"?:\s?4/.test(plain) && /resetCleaned"?:\s?5/.test(plain),
 		`${label}: cleanup counts logged under keys that name no secret must arrive`,
 	);
