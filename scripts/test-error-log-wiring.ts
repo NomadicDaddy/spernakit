@@ -31,6 +31,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { kill } from 'node:process';
 
+import { assertCleanupLogKeys, assertDeepValues } from './lib/process/error-log-deep-checks.ts';
 import { spawnBackground } from './lib/process/spawn-background.ts';
 
 interface Case {
@@ -110,43 +111,7 @@ function assertSecretScrubbing(text: string, label: string, marker: string): voi
 		forbiddenValues.every((secret) => !text.includes(secret)),
 		`${label}: configured, encoded, Bearer, or assignment secret material reached the destination`,
 	);
-	assertDeepValues(text, label, marker);
-}
-
-/**
- * Secret-named keys below pino's fixed paths, and values the scrub hook must not rebuild.
- * @param text The destination's contents.
- * @param label The destination's name, for failure messages.
- * @param marker The run's marker.
- */
-function assertDeepValues(text: string, label: string, marker: string): void {
-	assert(
-		!text.includes(`${marker}-DEEP-SECRET`) && !text.includes(`${marker}-ARRAY-SECRET`),
-		`${label}: a secret under a password or token key at depth 3 or in an array element reached the destination`,
-	);
-	assert(
-		text.includes(`${marker}-deep`) && text.includes(`${marker}-in-array`),
-		`${label}: the labels beside the deep and in-array secrets must still reach the destination`,
-	);
-	assert(
-		!text.includes(`${marker}-ERROR-SECRET`) && !text.includes(`${marker}-ERROR-TOKEN`),
-		`${label}: an Error's own clientSecret or apiToken property at depth 3 reached the destination`,
-	);
-	assert(
-		text.includes(`${marker}-error-label`),
-		`${label}: the nested Error's own label must still reach the destination`,
-	);
-	assert(
-		text.includes('2026-11-27T00:00:00.000Z') &&
-			text.includes('https://example.test/probe-path?view=1'),
-		`${label}: a logged Date and URL must arrive as their ISO and href strings, not rebuilt as {}`,
-	);
-	assert(
-		text.includes('https://example.test/hook') &&
-			!text.includes(`${marker}-URL-PASS`) &&
-			!text.includes(`${marker}-url-user`),
-		`${label}: a logged URL must arrive as its href without its username and password`,
-	);
+	assertDeepValues(text, label, marker, assert);
 }
 
 /** Whether a spawned probe is still alive. Signal 0 asks without sending anything. */
@@ -259,6 +224,8 @@ function assertRolledFile(rollPath: string, marker: string): void {
 	);
 	assertSecretScrubbing(contents, 'prod-file rotated log', marker);
 }
+
+assertCleanupLogKeys(ROOT, assert);
 
 const workRoot = mkdtempSync(join(tmpdir(), 'spernakit-error-log-'));
 

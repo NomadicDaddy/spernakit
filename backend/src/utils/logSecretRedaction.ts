@@ -144,18 +144,21 @@ function isOpaqueValue(value: object): boolean {
 	return value instanceof Date || ArrayBuffer.isView(value);
 }
 
+/** A URL's scheme and userinfo at the start of its href: `scheme://user:pass@`. */
+const HREF_USERINFO = /^([a-z][a-z0-9+.-]*:\/\/)[^@/?#]*@/i;
+
 /**
  * A URL is logged as its href string, not passed through: pino's `*.password` redact path reads a
  * URL's own `password` getter on a copy it makes, which throws and takes the log call down with it.
- * Any username and password in it are dropped, and the rest goes through redactText.
+ * Registered secrets are matched on the href as written first, as auditRedaction.ts does: a secret
+ * registered as a whole URL (alerting.webhook.url) would no longer match once its userinfo was gone,
+ * and its credential-bearing path would be logged (Roger #68992). Any username and password still
+ * left are then dropped.
  * @param url The URL to log.
- * @returns The URL's href without credentials, with registered secrets and assignments censored.
+ * @returns The censored href, without credentials.
  */
 function scrubUrl(url: URL): string {
-	const copy = new URL(url.href);
-	copy.username = '';
-	copy.password = '';
-	return redactText(copy.href);
+	return redactText(url.href).replace(HREF_USERINFO, '$1');
 }
 
 /**

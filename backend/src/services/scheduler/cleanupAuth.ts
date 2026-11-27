@@ -103,11 +103,12 @@ function tokenCleanupTask(): { refreshTokensCleaned: number; resetTokensCleaned:
 	// Clean up expired PKCE code verifiers (OAuth flow state)
 	cleanupExpiredPKCECodes();
 
+	// Counts only, so the keys name no secret: the log hook redacts any value under a token-named key.
 	logScheduler('info', 'Token cleanup task completed', {
 		blacklistBatches: blacklistResult.batches,
 		blacklistCleaned: blacklistResult.cleaned,
-		refreshTokensCleaned,
-		resetTokensCleaned,
+		refreshCleaned: refreshTokensCleaned,
+		resetCleaned: resetTokensCleaned,
 	});
 
 	// Audit log for token purge (system-initiated, no userId)

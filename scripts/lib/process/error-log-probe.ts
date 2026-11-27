@@ -46,6 +46,11 @@ const PROBE_DATE = '2026-11-27T00:00:00.000Z';
 const PROBE_URL = 'https://example.test/probe-path?view=1';
 /** A URL carrying credentials: its href arrives, without the username or the password. */
 const credentialUrl = `https://${marker}-url-user:${marker}-URL-PASS@example.test/hook`;
+/**
+ * A webhook registered whole as a secret, the way configLoader registers alerting.webhook.url, with
+ * its credential in the userinfo and the path. It must be matched before its userinfo is dropped.
+ */
+const registeredWebhook = `https://hook-user:${marker}-HOOKPASS@hooks.example.test/services/${marker}-WEBHOOK-PATH`;
 
 const base = initializeConfig();
 
@@ -75,6 +80,7 @@ registerLogSecretValues(
 	{ provider: { opaqueValues: [shortSecret, splitSecret] } },
 	{ includeEveryString: true },
 );
+registerLogSecretValues({ alerting: { webhook: { url: registeredWebhook } } });
 const logger = createLoggerForConfig(configForMode());
 
 const cause = new Error(`${marker}-error-cause ${configuredSecret}`);
@@ -103,6 +109,8 @@ logger.error(
 		bearerLabel: `${marker}-bearer`,
 		callbackUrl: new URL(credentialUrl),
 		category: 'probe',
+		// Counts under keys that name no secret, as the token cleanup task logs them: they must arrive.
+		cleanupCounts: { refreshCleaned: 4, resetCleaned: 5 },
 		// Unregistered values under secret-named keys deeper than pino's paths reach: depth 3, and
 		// inside an array element. Only the key rule in the scrub hook can censor them.
 		deepObject: {
@@ -123,6 +131,7 @@ logger.error(
 		shortText: `${marker}-short ${shortSecret}`,
 		splitText: `${marker}-split ${splitSecret}`,
 		uriText: `${marker}-uri ${encodedSecret}`,
+		webhookUrl: new URL(registeredWebhook),
 	},
 	`${marker} error entry ${configuredSecret}`,
 );
