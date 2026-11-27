@@ -37,9 +37,16 @@ function renderTemplate(template: string, variables: TemplateVariables): string 
 	return result;
 }
 
+/**
+ * Reads an email template from backend/src/templates/email/, a sibling of this services folder.
+ * Bun.file takes the URL object: a file URL passed as a string is read as a plain path.
+ *
+ * @param templateName - Template file name without the .html extension
+ * @returns The template's HTML with its {{placeholders}} unfilled
+ */
 async function loadEmailTemplate(templateName: string): Promise<string> {
-	const path = new URL(`../../templates/email/${templateName}.html`, import.meta.url);
-	const template = await Bun.file(path.href).text();
+	const path = new URL(`../templates/email/${templateName}.html`, import.meta.url);
+	const template = await Bun.file(path).text();
 	return template;
 }
 

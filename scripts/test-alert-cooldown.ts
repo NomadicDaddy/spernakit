@@ -28,6 +28,7 @@ import {
 	resolveAlert,
 } from '../backend/src/services/health/healthAlertService.ts';
 import { cleanupStaleAlerts } from '../backend/src/services/health/healthHistoryService.ts';
+import { loadEmailTemplate } from '../backend/src/services/templateService.ts';
 import { getSeedUsersWithPasswords } from '../backend/src/utils/auth/passwordGenerator.ts';
 import {
 	ageOpenRow,
@@ -251,6 +252,12 @@ config.alerting.webhook.enabled = false;
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'spernakit-alert-cooldown-'));
 try {
+	// The email channel's template must load from its real path, with no SMTP and no send.
+	const html = await loadEmailTemplate('health-check-alert').catch((err: unknown) => String(err));
+	assert(
+		html.includes('{{severityLabel}}'),
+		`health-check-alert template loads (${html.slice(0, 80)})`,
+	);
 	const dbPath = join(tmpDir, 'test.db');
 	// The disk check measures the database's folder, so point it at this throwaway one.
 	config.database.url = dbPath;
