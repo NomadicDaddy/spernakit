@@ -588,8 +588,7 @@
 						".claude/**"
 					],
 					"inputs": [
-						"backend/src/config/**",
-						"backend/src/utils/logger.ts",
+						"backend/src/**",
 						"config/**",
 						"scripts/lib/process/**",
 						"scripts/test-error-log-wiring.ts"

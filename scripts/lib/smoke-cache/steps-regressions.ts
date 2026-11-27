@@ -82,11 +82,12 @@ export const REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	},
 	// Spawns a probe through the real spawn-background wiring and reads the log files back, so
 	// its world is the logger and the configuration it reads, the spawn helpers, and the probe.
+	// The logger and config modules reach the redaction, path and transport modules beside them,
+	// and those reach further, so the whole backend source tree is the input.
 	'test:error-log-wiring': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
-			'backend/src/config/**',
-			'backend/src/utils/logger.ts',
+			'backend/src/**',
 			'config/**',
 			'scripts/lib/process/**',
 			'scripts/test-error-log-wiring.ts',
