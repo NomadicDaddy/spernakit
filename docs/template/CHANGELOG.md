@@ -3,6 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.8] - 2026-11-27
+
+### Security
+
+- On Windows, securing the config and secrets files no longer passes the whole environment
+  to the permission tool it runs. That tool now receives only the system variables it
+  needs, so secrets supplied through environment variables stay out of it.
+
 ## [3.53.7] - 2026-11-27
 
 ### Security
