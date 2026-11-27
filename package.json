@@ -260,6 +260,7 @@
 		"test:scaffolded-hooks": "bun scripts/test-scaffolded-hooks.ts",
 		"test:secret-permissions": "bun scripts/test-secret-permissions.ts",
 		"test:acl-child-environment": "bun scripts/test-acl-child-environment.ts",
+		"test:scheduler-long-interval": "bun scripts/test-scheduler-long-interval.ts",
 		"test:secrets-file": "bun scripts/test-secrets-file.ts",
 		"test:security-fixes": "bun scripts/test-security-fixes.ts",
 		"test:seed-announcement": "bun scripts/test-seed-announcement.ts",

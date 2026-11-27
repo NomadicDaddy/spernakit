@@ -1167,6 +1167,24 @@
 						".aidd/**",
 						".claude/**"
 					],
+					"inputs": ["backend/src/**", "scripts/test-scheduler-long-interval.ts"]
+				},
+				"description": "A scheduled task whose interval passes setTimeout's 24.8-day ceiling waits in chunks and runs once at its deadline, cancels cleanly mid-wait, and an interval past 2^53 - 1 is refused",
+				"name": "test:scheduler-long-interval",
+				"run": ["bun", "run", "test:scheduler-long-interval"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
 					"inputs": [
 						"scripts/lib/smoke-cache/**/*.ts",
 						"scripts/smoke-cache.ts",

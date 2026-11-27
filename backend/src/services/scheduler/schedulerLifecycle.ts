@@ -6,37 +6,44 @@ import { logScheduler } from '../../utils/logger.ts';
 import { loadConfigOverrides } from './schedulerConfigService.ts';
 import { executeTask } from './schedulerExecutor.ts';
 import { applyConfigOverrides, parseInterval, tasks } from './schedulerRegistry.ts';
+import { armUntil, type TimerHandle } from './schedulerTimer.ts';
 
-const timeouts = new Map<string, ReturnType<typeof setTimeout>>();
+const timeouts = new Map<string, TimerHandle>();
 const runningTasks = new Set<string>();
 
 /**
- * Schedule a single task tick using wall-clock-aligned setTimeout.
- * After each execution, the next timeout is computed from the current wall clock
- * to prevent cumulative drift that setInterval causes.
+ * Schedule a single task tick for `intervalMs` from now, measured from the current wall clock after
+ * each execution to prevent the cumulative drift setInterval causes. armUntil arms intervals longer
+ * than setTimeout's ceiling in chunks against the deadline; `timeouts` holds the current chunk, so
+ * clearing it cancels the wait.
  *
  * @param name - Task name
  * @param intervalMs - Interval in milliseconds
  */
 function scheduleNextTick(name: string, intervalMs: number): void {
-	const handle = setTimeout(() => {
-		if (runningTasks.has(name)) {
-			logScheduler('warn', 'Skipping overlapping task execution', { name });
-			scheduleNextTick(name, intervalMs);
-			return;
-		}
-		runningTasks.add(name);
-		executeTask(name)
-			.catch((err: unknown) => {
-				logScheduler('error', 'Scheduled task execution error', { error: err, name });
-			})
-			.finally(() => {
-				runningTasks.delete(name);
+	const onArm = (handle: TimerHandle): void => {
+		timeouts.set(name, handle);
+	};
+	armUntil(
+		Date.now() + intervalMs,
+		() => {
+			if (runningTasks.has(name)) {
+				logScheduler('warn', 'Skipping overlapping task execution', { name });
 				scheduleNextTick(name, intervalMs);
-			});
-	}, intervalMs);
-
-	timeouts.set(name, handle);
+				return;
+			}
+			runningTasks.add(name);
+			executeTask(name)
+				.catch((err: unknown) => {
+					logScheduler('error', 'Scheduled task execution error', { error: err, name });
+				})
+				.finally(() => {
+					runningTasks.delete(name);
+					scheduleNextTick(name, intervalMs);
+				});
+		},
+		onArm,
+	);
 }
 
 /**

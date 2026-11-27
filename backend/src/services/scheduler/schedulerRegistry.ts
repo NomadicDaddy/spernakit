@@ -140,6 +140,10 @@ function parseInterval(expression: string): number {
 	if (result <= 0) {
 		throw new Error(`Invalid interval: must be positive, got ${result}ms from "${expression}"`);
 	}
+	// A value past 2^53 - 1 has lost precision, so the deadline it gives is not the one written.
+	if (!Number.isSafeInteger(result)) {
+		throw new Error(`Invalid interval: too large to schedule exactly, got "${expression}"`);
+	}
 	return result;
 }
 

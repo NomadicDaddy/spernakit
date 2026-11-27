@@ -361,6 +361,10 @@
 					"description": "The Windows ACL helper starts icacls with only the OS variables it needs, so injected application secrets never reach the child"
 				},
 				{
+					"command": "bun run test:scheduler-long-interval",
+					"description": "A scheduled task whose interval passes setTimeout's 24.8-day ceiling waits in chunks and runs once at its deadline, cancels cleanly mid-wait, and an interval past 2^53 - 1 is refused"
+				},
+				{
 					"command": "bun run test:smoke-cache-status",
 					"description": "QC cache status loads once, hashes each file once, preserves order, and matches serial decisions"
 				},
