@@ -3,6 +3,17 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.2] - 2026-11-26
+
+### Fixed
+
+- After migrations ran, the database connection they used was not really closed until the
+  next garbage collection, so the database files stayed open. On Windows that meant every
+  test database the regression gates create stayed behind in the temp folder, thousands of
+  them over time, and a start that ran migrations kept a second handle on the database. The
+  database backup taken by the app had the same fault. Both now close properly, and the gates
+  report any test folder they cannot remove instead of hiding it.
+
 ## [3.53.1] - 2026-11-26
 
 ### Security
