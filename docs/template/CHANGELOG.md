@@ -3,6 +3,17 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.1] - 2026-11-26
+
+### Security
+
+- The audit log no longer keeps a copy of a credential typed into an ordinary field. A key,
+  token or password pasted into a title, name or location, or passed in an audit entry by the
+  code, used to be stored as written. Each entry is now checked before it is saved: credential
+  fields, recognisable API keys and tokens, and the login and query parts of web addresses are
+  replaced with `[REDACTED]`, while names, numbers and paths are kept. Entries already in the
+  log are not changed.
+
 ## [3.53.0] - 2026-11-26
 
 ### Security
