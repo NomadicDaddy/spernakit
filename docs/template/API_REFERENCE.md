@@ -229,14 +229,14 @@ Register a new user account (public endpoint).
 
 Logout user and clear authentication cookie. Ends this sign-in only; the user's sign-ins on other browsers stay signed in.
 
-**Auth:** authenticated session cookie
+**Auth:** none required. With a valid browser session, send the `X-CSRF-Token` header. Without
+one, the cookies are still cleared, once the request passes the origin check.
 
 **Response (200):**
 
 ```json
 {
-	"message": "Logout successful",
-	"success": true
+	"data": null
 }
 ```
 
