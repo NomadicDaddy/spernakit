@@ -18,7 +18,6 @@ by license family, and it does not inventory the Alpine base system.
 | -------------------------------------------------------------------------------------- | ------- | ------------- |
 | [@elysiajs/swagger](https://www.npmjs.com/package/@elysiajs/swagger)                   | 1.3.1   | MIT           |
 | [@sinclair/typebox](https://www.npmjs.com/package/@sinclair/typebox)                   | 0.34.52 | MIT           |
-| [@types/pg](https://www.npmjs.com/package/@types/pg)                                   | 8.23.1  | MIT           |
 | [@zxcvbn-ts/core](https://www.npmjs.com/package/@zxcvbn-ts/core)                       | 4.3.0   | MIT           |
 | [@zxcvbn-ts/language-common](https://www.npmjs.com/package/@zxcvbn-ts/language-common) | 4.2.0   | MIT           |
 | [drizzle-orm](https://www.npmjs.com/package/drizzle-orm)                               | 0.45.4  | Apache-2.0    |
@@ -122,7 +121,7 @@ Applies to: lucide-react.
 
 ### MIT License
 
-Applies to: @elysiajs/swagger, @radix-ui/react-alert-dialog, @radix-ui/react-avatar, @radix-ui/react-checkbox, @radix-ui/react-dialog, @radix-ui/react-dropdown-menu, @radix-ui/react-label, @radix-ui/react-popover, @radix-ui/react-progress, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-tabs, @radix-ui/react-tooltip, @sinclair/typebox, @tanstack/react-query, @tanstack/react-table, @tanstack/react-virtual, @types/pg, @zxcvbn-ts/core, @zxcvbn-ts/language-common, clsx, cmdk, elysia, jsonwebtoken, openapi-types, otpauth, pg, pino, pino-roll, qrcode, react, react-dom, react-grid-layout, react-router, recharts, sonner, tailwind-merge, zustand.
+Applies to: @elysiajs/swagger, @radix-ui/react-alert-dialog, @radix-ui/react-avatar, @radix-ui/react-checkbox, @radix-ui/react-dialog, @radix-ui/react-dropdown-menu, @radix-ui/react-label, @radix-ui/react-popover, @radix-ui/react-progress, @radix-ui/react-select, @radix-ui/react-separator, @radix-ui/react-slot, @radix-ui/react-switch, @radix-ui/react-tabs, @radix-ui/react-tooltip, @sinclair/typebox, @tanstack/react-query, @tanstack/react-table, @tanstack/react-virtual, @zxcvbn-ts/core, @zxcvbn-ts/language-common, clsx, cmdk, elysia, jsonwebtoken, openapi-types, otpauth, pg, pino, pino-roll, qrcode, react, react-dom, react-grid-layout, react-router, recharts, sonner, tailwind-merge, zustand.
 
 Each MIT-licensed dependency is provided under the standard MIT License, with
 copyright held by the respective package authors as stated in that package.
@@ -169,8 +168,8 @@ are included in the distributed asset tree.
 ## Conservative production closure
 
 The tables above enumerate the direct production dependencies. The lockfile-resolved
-closure follows everything they pull in transitively and covers **229**
-third-party package versions (226 unique names). It includes backend runtime
+closure follows everything they pull in transitively and covers **225**
+third-party package versions (223 unique names). It includes backend runtime
 packages, frontend bundle inputs, and any optional packages the lockfile resolves for them,
 regardless of the platform generating this file. It can therefore be larger than the
 package-directory count in the Linux image, but it must never be smaller. Development-only
@@ -178,7 +177,7 @@ tooling is excluded. Its license distribution is:
 
 | License          | Packages |
 | ---------------- | -------- |
-| MIT              | 194      |
+| MIT              | 190      |
 | ISC              | 22       |
 | Apache-2.0       | 4        |
 | BSD-3-Clause     | 2        |
