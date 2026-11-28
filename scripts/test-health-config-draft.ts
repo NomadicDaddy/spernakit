@@ -18,16 +18,21 @@
  * 8. Saving retention leaves an untouched fractional threshold (0.851) out of the patch, and the
  *    pair check uses the stored value of an untouched field: degraded 85 against a stored
  *    unhealthy 0.854 (shown as 85) is valid.
- * 9. After a save, only fields still holding the submitted text restart from the saved values; a
- *    field edited while the save was in flight keeps the newer text.
+ * 9. After a save, only edits still holding the submitted text are dropped (those fields then show
+ *    the saved value); a field edited while the save was in flight keeps the newer text.
+ * 10. The form holds only the operator's edits: after another session saves retention 90 and this
+ *    tab refetches, editing the memory threshold sends that field alone, the untouched retention
+ *    shows 90, and the pair check uses the refetched values.
+ * Cases 1 to 8 pass whole drafts; a field equal to what the saved config shows counts as unedited.
  */
 import { exit } from 'node:process';
 
 import {
 	checkDraft,
-	draftAfterSave,
 	draftFromConfig,
+	editsAfterSave,
 	type NumericHealthConfig,
+	viewOf,
 } from '../frontend/src/pages/settings/health/healthConfigDraft.ts';
 
 const failures: string[] = [];
@@ -163,15 +168,48 @@ expect(
 	`8: the pair uses the stored 0.854, got ${JSON.stringify(nearCheck)}`,
 );
 
-const submitted = { ...shown, logRetentionDays: '14' };
-const current = { ...submitted, memoryHeapDegradedThreshold: '80' };
-const after = draftAfterSave(current, submitted, { ...saved, logRetentionDays: 14 });
+const submitted = { logRetentionDays: '14' };
+const during = { logRetentionDays: '14', memoryHeapDegradedThreshold: '80' };
+const after = editsAfterSave(during, submitted);
 expect(
-	after.logRetentionDays === '14' && after.memoryHeapDegradedThreshold === '80',
-	`9: an edit made during the save survives, got ${JSON.stringify(after)}`,
+	after.logRetentionDays === undefined && after.memoryHeapDegradedThreshold === '80',
+	`9: the saved edit is dropped and one made during the save survives, got ${JSON.stringify(after)}`,
 );
-const resaved = draftAfterSave(submitted, submitted, { ...saved, logRetentionDays: 21 });
-expect(resaved.logRetentionDays === '21', '9: an unchanged field takes the saved value');
+const retyped = editsAfterSave({ logRetentionDays: '21' }, submitted);
+expect(
+	retyped.logRetentionDays === '21',
+	'9: a field retyped during the save keeps the newer text',
+);
+expect(
+	viewOf(after, { ...saved, logRetentionDays: 14 }).logRetentionDays === '14',
+	'9: a dropped edit shows the saved value',
+);
+
+// 10. Refetch (Roger #71497): the page opened with retention 30, another session saved 90, and
+// this tab refetched. Editing only the memory threshold must not send retention, and the
+// untouched field must show the new 90.
+const opened = { ...saved };
+const refetched = { ...saved, logRetentionDays: 90 };
+const memoryOnly = { memoryHeapDegradedThreshold: '80' };
+const afterRefetch = checkDraft(memoryOnly, refetched);
+expect(
+	JSON.stringify(afterRefetch.patch) === JSON.stringify({ memoryHeapDegradedThreshold: 0.8 }),
+	`10: an untouched field is left out after a refetch, got ${JSON.stringify(afterRefetch.patch)}`,
+);
+expect(
+	viewOf(memoryOnly, refetched).logRetentionDays === '90' &&
+		viewOf(memoryOnly, opened).logRetentionDays === '30',
+	'10: the untouched field shows the latest saved value',
+);
+const pairAfterRefetch = checkDraft(
+	{ memoryHeapDegradedThreshold: '90' },
+	{ ...saved, memoryHeapUnhealthyThreshold: 0.88 },
+);
+expect(
+	pairAfterRefetch.patch === null &&
+		pairAfterRefetch.errors.memoryHeapDegradedThreshold !== undefined,
+	'10: the pair check uses the refetched unhealthy value (0.88), not the one the page opened with',
+);
 
 if (failures.length > 0) {
 	console.error(

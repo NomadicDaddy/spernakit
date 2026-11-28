@@ -93,17 +93,37 @@ export interface DraftCheck {
 }
 
 /**
- * The fields the operator changed: a field whose text differs from what the saved config shows.
- * An untouched field keeps its stored value exactly, so a stored 0.851, shown as 85, is never
- * rewritten as 0.85 by saving another field.
+ * The operator's own edits: text for the fields they typed in, and nothing for the rest. The form
+ * keeps only these, so a field the operator never touched always shows, validates against and
+ * leaves alone the latest saved value, even when another session changes it and this one refetches.
+ */
+export type DraftEdits = Partial<NumericDraft>;
+
+/**
+ * What the five fields show: the operator's edits over the latest saved values.
  *
- * @param draft - The text in the five fields.
- * @param config - The saved configuration.
+ * @param edits - The operator's edits.
+ * @param config - The latest saved configuration.
+ * @returns One string per field.
+ */
+export function viewOf(edits: DraftEdits, config: NumericHealthConfig): NumericDraft {
+	return { ...draftFromConfig(config), ...edits };
+}
+
+/**
+ * The fields to send: those the operator edited to text that differs from what the latest saved
+ * config shows. An untouched field is never sent, so saving one field can neither round a stored
+ * 0.851 to 0.85 nor revert a value another session saved since this page loaded.
+ *
+ * @param edits - The operator's edits.
+ * @param config - The latest saved configuration.
  * @returns The edited fields, in page order.
  */
-export function editedKeys(draft: NumericDraft, config: NumericHealthConfig): NumericKey[] {
+export function editedKeys(edits: DraftEdits, config: NumericHealthConfig): NumericKey[] {
 	const shown = draftFromConfig(config);
-	return NUMERIC_KEYS.filter((key) => draft[key].trim() !== shown[key]);
+	return NUMERIC_KEYS.filter(
+		(key) => edits[key] !== undefined && edits[key].trim() !== shown[key],
+	);
 }
 
 /** The value an edited field's text stands for, or the message that refuses it. */
@@ -133,18 +153,18 @@ function crossingPair(message: string): ThresholdKey[] {
  *
  * Only edited fields (editedKeys) are parsed and sent. Each edited threshold must be a whole
  * percentage from 0 through 100 and an edited retention a whole number of days from 1 through
- * 3650. With every edited field valid, the edited values combined with the stored values of the
- * rest must pass validateThresholdCrossing; a crossing error marks both fields of its pair.
+ * 3650. With every edited field valid, the edited values combined with the latest saved values of
+ * the rest must pass validateThresholdCrossing; a crossing error marks both fields of its pair.
  *
- * @param draft - The text in the five fields.
- * @param config - The saved configuration the draft started from.
+ * @param edits - The operator's edits.
+ * @param config - The latest saved configuration.
  * @returns The errors, the first invalid field and the patch (null when invalid or unchanged).
  */
-export function checkDraft(draft: NumericDraft, config: NumericHealthConfig): DraftCheck {
+export function checkDraft(edits: DraftEdits, config: NumericHealthConfig): DraftCheck {
 	const errors: Partial<Record<NumericKey, string>> = {};
 	const patch: Partial<NumericHealthConfig> = {};
-	for (const key of editedKeys(draft, config)) {
-		const parsed = parseField(key, draft[key]);
+	for (const key of editedKeys(edits, config)) {
+		const parsed = parseField(key, edits[key] ?? '');
 		if ('error' in parsed) errors[key] = parsed.error;
 		else patch[key] = parsed.value;
 	}
@@ -158,22 +178,19 @@ export function checkDraft(draft: NumericDraft, config: NumericHealthConfig): Dr
 }
 
 /**
- * After a successful save, restart from the saved values only the fields still holding what was
- * submitted. The inputs stay editable while the save is in flight, so a field changed since then
- * keeps the operator's newer text.
+ * After a successful save, drop the edits still holding what was submitted, so those fields show
+ * the saved value again. The inputs stay editable while the save is in flight, so an edit changed
+ * since then is kept.
  *
- * @param current - The draft now.
- * @param submitted - The draft that was saved.
- * @param saved - The configuration the server returned.
- * @returns The next draft.
+ * @param current - The edits now.
+ * @param submitted - The edits that were saved.
+ * @returns The edits that remain.
  */
-export function draftAfterSave(
-	current: NumericDraft,
-	submitted: NumericDraft,
-	saved: NumericHealthConfig,
-): NumericDraft {
-	const fresh = draftFromConfig(saved);
-	const next = { ...current };
-	for (const key of NUMERIC_KEYS) if (current[key] === submitted[key]) next[key] = fresh[key];
+export function editsAfterSave(current: DraftEdits, submitted: DraftEdits): DraftEdits {
+	const next: DraftEdits = {};
+	for (const key of NUMERIC_KEYS) {
+		const text = current[key];
+		if (text !== undefined && text !== submitted[key]) next[key] = text;
+	}
 	return next;
 }

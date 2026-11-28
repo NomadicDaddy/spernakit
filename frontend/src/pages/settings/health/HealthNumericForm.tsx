@@ -9,12 +9,12 @@ import { Label } from '@/components/ui/label';
 
 import {
 	checkDraft,
-	draftAfterSave,
-	draftFromConfig,
-	type NumericDraft,
+	type DraftEdits,
+	editsAfterSave,
 	type NumericKey,
 	RETENTION_MAX_DAYS,
 	RETENTION_MIN_DAYS,
+	viewOf,
 } from './healthConfigDraft';
 
 /** The slice of the update mutation the form uses: one patch, with per-call callbacks. */
@@ -81,18 +81,19 @@ const fields: readonly NumericField[] = [
 ];
 
 /**
- * The form's draft state and its one Save. Drafts start from the loaded config and a refetch never
- * overwrites them; an invalid draft focuses its first invalid field and sends nothing; a failed
- * save keeps the drafts for retry, and a successful one restarts only the fields still holding
- * what was submitted (draftAfterSave), so an edit made during the save survives it.
+ * The form's edit state and its one Save. Only the fields the operator typed in are held; every
+ * other field shows the latest saved config, refetches included, and is never sent. An invalid
+ * draft focuses its first invalid field and sends nothing; a failed save keeps the edits for
+ * retry, and a successful one drops only the edits still holding what was submitted
+ * (editsAfterSave), so an edit made during the save survives it.
  */
 function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMutation) {
-	const [draft, setDraft] = useState<NumericDraft>(() => draftFromConfig(config));
+	const [edits, setEdits] = useState<DraftEdits>({});
 	const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({});
 	const inputs = useRef<Partial<Record<NumericKey, HTMLInputElement | null>>>({});
 
 	function save() {
-		const result = checkDraft(draft, config);
+		const result = checkDraft(edits, config);
 		setErrors(result.errors);
 		if (result.firstInvalid !== null) {
 			inputs.current[result.firstInvalid]?.focus();
@@ -102,19 +103,19 @@ function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMuta
 			toast.info('No changes to save');
 			return;
 		}
-		const submitted = draft;
+		const submitted = edits;
 		mutate(result.patch, {
-			onSuccess: (response) => {
-				setDraft((current) => draftAfterSave(current, submitted, response.data));
+			onSuccess: () => {
+				setEdits((current) => editsAfterSave(current, submitted));
 				toast.success('Health configuration saved');
 			},
 		});
 	}
 
 	const setField = (key: NumericKey, text: string) => {
-		setDraft((prev) => ({ ...prev, [key]: text }));
+		setEdits((prev) => ({ ...prev, [key]: text }));
 	};
-	return { draft, errors, inputs, save, setField };
+	return { draft: viewOf(edits, config), errors, inputs, save, setField };
 }
 
 /** One labelled number field, with its inline error tied to it by aria-describedby. */
