@@ -7,11 +7,15 @@
  * 18. The private-DACL check accounts for every entry, through SDDL samples: this account alone,
  *     protected, passes. An extra account, a missing protection flag, an empty DACL, or a
  *     conditional entry the parser cannot classify is refused, the last one naming that reason.
+ *     So is a DACL with text after its entries, an unclosed entry or a stray bracket (Roger #70415).
+ * 19. system32Program stays an absolute System32 path when SystemRoot is unset, blank, relative or
+ *     drive-relative, and follows it when it is absolute.
  */
 import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { getConfig } from '../../backend/src/config/configLoader.ts';
+import { system32Program } from '../../backend/src/config/configSecrets.ts';
 import { verifyPrivateDacl } from '../../backend/src/config/windowsDaclParse.ts';
 import { createBackup } from '../../backend/src/services/backup/backupCore.ts';
 
@@ -65,6 +69,9 @@ function wholeDaclRule(ctx: PathContext): void {
 			`D:P(A;OICI;FA;;;${self})(XA;;FA;;;${other};(@User.dept=="x"))`,
 			'cannot classify',
 		],
+		['text after the entries', `D:P(A;OICI;FA;;;${self})junk`, 'cannot classify'],
+		['an unclosed entry', `D:P(A;OICI;FA;;;${self}`, 'cannot classify'],
+		['a stray closing bracket', `D:P(A;OICI;FA;;;${self}))`, 'cannot classify'],
 	];
 	for (const [label, sddl, expected] of cases) {
 		const error = refusal(() => verifyPrivateDacl(sddl, self, 'C:\\probe'));
@@ -73,8 +80,32 @@ function wholeDaclRule(ctx: PathContext): void {
 	}
 }
 
-/** Cases 17 and 18. */
+/** 19. system32Program stays absolute whatever SystemRoot holds. */
+function system32Guard(ctx: PathContext): void {
+	const saved = process.env.SystemRoot;
+	const cases: [string, string | undefined, string][] = [
+		['unset', undefined, 'C:\\Windows\\System32\\icacls.exe'],
+		['blank', '   ', 'C:\\Windows\\System32\\icacls.exe'],
+		['relative', 'Windows', 'C:\\Windows\\System32\\icacls.exe'],
+		['drive-relative', 'C:Windows', 'C:\\Windows\\System32\\icacls.exe'],
+		['absolute', 'D:\\WinRoot', 'D:\\WinRoot\\System32\\icacls.exe'],
+	];
+	try {
+		for (const [label, value, expected] of cases) {
+			if (value === undefined) Reflect.deleteProperty(process.env, 'SystemRoot');
+			else process.env.SystemRoot = value;
+			const got = system32Program('icacls.exe');
+			ctx.assert(got === expected, `19: SystemRoot ${label} gives ${expected}, got ${got}`);
+		}
+	} finally {
+		if (saved === undefined) Reflect.deleteProperty(process.env, 'SystemRoot');
+		else process.env.SystemRoot = saved;
+	}
+}
+
+/** Cases 17, 18 and 19. */
 export async function pathCases(ctx: PathContext): Promise<void> {
 	await linkedParentRefusal(ctx);
 	wholeDaclRule(ctx);
+	system32Guard(ctx);
 }

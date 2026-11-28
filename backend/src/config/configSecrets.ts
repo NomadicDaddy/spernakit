@@ -1,4 +1,4 @@
-import { join } from 'node:path';
+import { win32 } from 'node:path';
 
 import { configLogger } from './configLogger.ts';
 
@@ -156,11 +156,16 @@ function buildOsChildEnv(): Record<string, string> {
  * in the current directory and then PATH, so a planted `icacls.exe` there would run with the
  * app's rights; a System32 path is never searched (Morticia #70375).
  *
+ * SystemRoot is used only when it is an absolute Windows path: a blank or relative value would
+ * make the result relative and searched again, so it falls back to `C:\Windows` (Roger #70415).
+ *
  * @param program - The executable's file name, such as `icacls.exe`
- * @returns `%SystemRoot%\System32\<program>`
+ * @returns `%SystemRoot%\System32\<program>`, always absolute
  */
 function system32Program(program: string): string {
-	return join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', program);
+	const root = process.env.SystemRoot?.trim() ?? '';
+	const base = /^[A-Za-z]:\\/.test(root) && win32.isAbsolute(root) ? root : 'C:\\Windows';
+	return win32.join(base, 'System32', program);
 }
 
 export { buildOsChildEnv, replaceSecretsWithEnvVars, system32Program };

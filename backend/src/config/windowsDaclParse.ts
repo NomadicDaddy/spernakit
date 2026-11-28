@@ -55,6 +55,14 @@ function toSid(token: string): string {
 	return sid;
 }
 
+/**
+ * An ACE list that is nothing but bracketed entries, back to back, with balanced brackets nested at
+ * most two levels inside an entry (enough for a conditional entry's expression). Anything else,
+ * such as text between or after entries, a stray or missing bracket, or deeper nesting, is
+ * malformed, and the whole DACL then counts as unclassified (Roger #70415).
+ */
+const WELL_FORMED_LIST = /^(?:\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\))*$/;
+
 /** The text inside each top-level `(...)` of an ACE list, by bracket depth. */
 function topLevelEntries(list: string): string[] {
 	const entries: string[] = [];
@@ -112,7 +120,8 @@ function splitHeader(sddl: string): { flags: string; list: string } {
 function parseDacl(sddl: string): ParsedDacl {
 	const { flags, list } = splitHeader(sddl);
 	const entries: DaclEntry[] = [];
-	const unclassified: string[] = [];
+	// A list that is not consumed in full by well-formed entries fails closed as a whole.
+	const unclassified: string[] = WELL_FORMED_LIST.test(list) ? [] : [`malformed DACL: ${list}`];
 	for (const text of topLevelEntries(list)) {
 		const entry = classify(text);
 		if (entry) entries.push(entry);
