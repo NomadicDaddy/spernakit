@@ -406,7 +406,7 @@ Steps (in order):
 124. `bun run test:domain-route-aggregator`
      - An app initialized from HEAD ships routes/domain.ts mounted once by create-api-app.ts with no route override, and with the documented app aggregator added, ReturnType<typeof createApiApp> keeps the template's and the app's routes fully typed.
 125. `bun run test:migration-runner-safety`
-     - The CLI and startup migration runners refuse unknown journal hashes and orphaned files, check foreign keys before COMMIT, record content hashes, and refuse startup when a failed migration cannot be restored.
+     - The CLI and startup migration runners refuse unknown journal hashes and orphaned files, check foreign keys before COMMIT, record content hashes, and refuse startup when a failed migration cannot be restored, when the pre-migration backup cannot be written, or when a missing or empty journal leaves .sql files unlisted.
 126. `bun run test:deploy-local-prod-config`
      - deploy:local-prod writes a config the production validator accepts and refuses plain-HTTP non-loopback URLs.
 127. `bun run check:version-refs`

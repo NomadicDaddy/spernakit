@@ -3491,15 +3491,16 @@
 			{
 				"cache": {
 					"inputs": [
-						"backend/src/db/migrate/**/*.ts",
+						"backend/src/**",
 						"scripts/lib/migrate/**/*.ts",
 						"scripts/lib/migration-retention-cases.ts",
 						"scripts/lib/migration-safety-fixtures.ts",
+						"scripts/lib/migration-startup-cases.ts",
 						"scripts/test-migration-runner-safety.ts",
 						"package.json"
 					]
 				},
-				"description": "The CLI and startup migration runners refuse unknown journal hashes and orphaned files, check foreign keys before COMMIT, record content hashes, and refuse startup when a failed migration cannot be restored",
+				"description": "The CLI and startup migration runners refuse unknown journal hashes and orphaned files, check foreign keys before COMMIT, record content hashes, and refuse startup when a failed migration cannot be restored, when the pre-migration backup cannot be written, or when a missing or empty journal leaves .sql files unlisted",
 				"name": "test:migration-runner-safety",
 				"run": ["bun", "run", "test:migration-runner-safety"]
 			},

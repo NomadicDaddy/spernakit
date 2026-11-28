@@ -22,14 +22,27 @@ function assertPreMigrationIntegrity(db: Database): void {
 	);
 }
 
-function tryCreatePreMigrationBackup(db: Database, dbPath: string): string | undefined {
+/**
+ * Take the pre-migration backup or refuse startup. A migration applied without a backup cannot be
+ * undone if the post-migration check then fails, so a failed snapshot stops startup before any
+ * migration SQL runs or any pending migration is recorded; the previous backup is left as it was.
+ *
+ * @param db - The migration connection
+ * @param dbPath - The database file being migrated
+ * @returns The path of the new backup
+ * @throws Error naming the destination when the snapshot cannot be written
+ */
+function requirePreMigrationBackup(db: Database, dbPath: string): string {
 	try {
 		const backupPath = createPreMigrationBackup(db, dbPath);
 		logger.info(`Pre-migration backup created: ${backupPath}`);
 		return backupPath;
 	} catch (err) {
-		logger.warn({ err }, 'Failed to create pre-migration backup - proceeding without backup');
-		return undefined;
+		logger.error({ err }, 'Failed to create pre-migration backup - no migration applied');
+		throw new Error(
+			`${err instanceof Error ? err.message : String(err)}. No migration was applied. Startup refused.`,
+			{ cause: err },
+		);
 	}
 }
 
@@ -192,5 +205,5 @@ export {
 	applyMigrationEntry,
 	assertPostMigrationIntegrity,
 	assertPreMigrationIntegrity,
-	tryCreatePreMigrationBackup,
+	requirePreMigrationBackup,
 };

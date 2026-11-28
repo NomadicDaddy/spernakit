@@ -11,9 +11,9 @@ import {
 	applyMigrationEntry,
 	assertPostMigrationIntegrity,
 	assertPreMigrationIntegrity,
-	tryCreatePreMigrationBackup,
+	requirePreMigrationBackup,
 } from './execution.ts';
-import { readJournal } from './journal.ts';
+import { assertJournalCoversMigrations, readJournal } from './journal.ts';
 
 /**
  * Auto-run pending Drizzle migrations on startup (SQLite only).
@@ -27,7 +27,9 @@ import { readJournal } from './journal.ts';
  * - No-op: all migrations already applied
  *
  * Safety features:
- * - Pre-migration backup in data/ directory
+ * - A missing or empty journal while .sql files exist refuses startup before the database opens
+ * - Pre-migration backup beside the database; if it cannot be written, no migration runs and the
+ *   previous backup is kept
  * - Integrity check before and after migration
  * - Automatic restore from backup if post-migration validation fails
  *
@@ -38,6 +40,9 @@ import { readJournal } from './journal.ts';
 function runAutoMigrations(dbPath: string, migrationsDir: string): void {
 	const journalPath = join(migrationsDir, 'meta', '_journal.json');
 	const journal = readJournal(journalPath);
+	// A missing or empty journal with .sql files beside it is drift, never "nothing to do": the
+	// runner refuses before it opens the database.
+	assertJournalCoversMigrations(journalPath, journal, migrationsDir);
 	if (!journal || journal.entries.length === 0) {
 		return;
 	}
@@ -54,7 +59,7 @@ function runAutoMigrations(dbPath: string, migrationsDir: string): void {
 		logger.info(`Applying ${pending.length} pending migration(s) on startup...`);
 
 		assertPreMigrationIntegrity(db);
-		const backupPath = tryCreatePreMigrationBackup(db, dbPath);
+		const backupPath = requirePreMigrationBackup(db, dbPath);
 
 		for (const entry of pending) {
 			applyMigrationEntry(db, entry, migrationsDir);
@@ -66,9 +71,7 @@ function runAutoMigrations(dbPath: string, migrationsDir: string): void {
 			`All ${pending.length} migration(s) applied successfully (schema version: ${pending[pending.length - 1]?.tag ?? 'unknown'})`,
 		);
 
-		if (backupPath) {
-			removePreMigrationBackup(backupPath);
-		}
+		removePreMigrationBackup(backupPath);
 	} finally {
 		try {
 			db.close();
