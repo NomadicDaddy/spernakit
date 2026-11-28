@@ -12,10 +12,11 @@ this release.
   into an owner-only `.staging` folder, and move only the finished archive into the backup
   directory. An off-host copy taken while a job runs can no longer pick up plaintext rows, even
   when the backup directory had broad access: the app now keeps that directory owner-only and
-  refuses one, or a staging folder, that is a link, a junction or owned by another account. On
-  Linux and macOS it also refuses a backup directory under a folder other accounts can change. On
-  Windows it checks the backup directory itself, by account ID, and the deployment guide says
-  which parent folders to avoid. A
+  refuses one, or a staging folder, that is a link, a junction or owned by another account, and a
+  backup directory reached through a link anywhere in its path. On Linux and macOS it also
+  refuses a backup directory under a folder other accounts can change. On Windows it checks the
+  backup directory itself, by account ID, refuses access entries it cannot classify, and logs an
+  advisory for each parent folder other accounts can change. A
   job that was killed or crashed leaves its staging folder behind, and the next job now removes
   it. Before a restore replaces the database, it now keeps a consistent emergency copy with the
   same compression and encryption as a scheduled backup, and does not start if it cannot. It no

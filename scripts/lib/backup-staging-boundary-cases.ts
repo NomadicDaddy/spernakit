@@ -20,6 +20,7 @@ import { rollbackFromEmergency } from '../../backend/src/services/backup/backupR
 import { assertTrustedDirectory } from '../../backend/src/services/backup/backupStaging.ts';
 import { getRawClient } from '../../backend/src/services/database-admin/rawClient.ts';
 import { accessCases } from './backup-staging-access-cases.ts';
+import { pathCases } from './backup-staging-path-cases.ts';
 import { isOwnerOnly, makePermissive } from './backup-staging-probe.ts';
 import {
 	leftoverSweep,
@@ -53,7 +54,7 @@ async function configuredParentCases(ctx: BoundaryContext): Promise<void> {
 	try {
 		const result = await createBackup();
 		ctx.assert(
-			!result.success && result.error?.includes('not a plain directory') === true,
+			!result.success && result.error?.includes('is reached through a link') === true,
 			`11: a linked backup directory is refused, got ${String(result.error)}`,
 		);
 		ctx.assert(!isOwnerOnly(target), '11: the folder it points at was not repaired');
@@ -105,7 +106,7 @@ function missingRollbackSource(ctx: BoundaryContext): void {
 	ctx.assert(readFileSync(ctx.dbPath).equals(before), '13: the live file is unchanged');
 }
 
-/** Every review-fix case after the main cases, in order: 8 to 15. */
+/** Every review-fix case after the main cases, in order: 8 to 18. */
 export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await linkRefusal(ctx);
 	await unkeepableRecovery(ctx);
@@ -114,4 +115,5 @@ export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await walSnapshotRefusal(ctx, join(ctx.backupDir, listBackups()[0]?.filename ?? ''));
 	missingRollbackSource(ctx);
 	await accessCases(ctx);
+	await pathCases(ctx);
 }

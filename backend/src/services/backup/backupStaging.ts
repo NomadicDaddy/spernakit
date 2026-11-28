@@ -25,7 +25,7 @@ import {
 	rmSync,
 	statSync,
 } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { secureSecretPath } from '../../config/secretPermissions.ts';
 import {
@@ -202,9 +202,44 @@ function sweepLeftoverJobs(root: string): void {
 }
 
 /**
- * Open an owner-only working folder for one backup, restore or re-encryption job.
+ * Refuse a backup directory reached through a link anywhere in its path: its real path must equal
+ * the configured one (case-insensitive on Windows). Every later step re-resolves the configured
+ * path, so a link in it could point the job somewhere else between steps; refusing indirect paths
+ * keeps one path for the whole job (Roger #70376, Steward #70377).
  *
- * On POSIX the backup directory's parent chain must first be one no other account can rewrite.
+ * @param backupDir - The configured backup directory, already created
+ * @throws Error naming both paths when they differ
+ */
+function assertDirectPath(backupDir: string): void {
+	const configured = resolve(backupDir);
+	const real = realpathSync.native(configured);
+	const same =
+		process.platform === 'win32'
+			? real.toLowerCase() === configured.toLowerCase()
+			: real === configured;
+	if (!same) {
+		throw new Error(
+			`Backup staging refused: ${configured} is reached through a link (its real path is ${real}); set the backup location to the real path`,
+		);
+	}
+}
+
+/**
+ * Open an owner-only working folder for one backup, restore or re-encryption job, in the
+ * configured backup directory.
+ *
+ * @returns The job's staging area
+ * @throws Error when the backup directory or staging folders cannot be secured or trusted
+ */
+function openStagingArea(): StagingArea {
+	return openStagingAreaIn(getBackupDirectory());
+}
+
+/**
+ * Open an owner-only working folder for one job in `backupDir`.
+ *
+ * The backup directory must be reached without any link (its real path is the configured one),
+ * and on POSIX its parent chain must be one no other account can rewrite.
  * The backup directory, the staging root's parent, must be a plain directory this account
  * owns (checked before anything is repaired, so a link is never followed), and is then made
  * owner-only: permissions on `.staging` alone do not stop another user who can write the parent from
@@ -213,11 +248,12 @@ function sweepLeftoverJobs(root: string): void {
  * junction. Any step that cannot be made trustworthy throws before a byte is written. Leftovers
  * from jobs that never finished are swept before the new folder is made.
  *
+ * @param backupDir - The backup directory (the configured one, or the container probe's)
  * @returns The job's staging area
  * @throws Error when the backup directory or staging folders cannot be secured or trusted
  */
-function openStagingArea(): StagingArea {
-	const backupDir = getBackupDirectory();
+function openStagingAreaIn(backupDir: string): StagingArea {
+	assertDirectPath(backupDir);
 	assertTrustedAncestors(backupDir);
 	assertTrustedDirectory(backupDir);
 	makePrivate(backupDir);
@@ -253,5 +289,11 @@ function openStagingArea(): StagingArea {
 	};
 }
 
-export { assertTrustedDirectory, findUntrustedAncestor, openStagingArea, STAGING_DIRNAME };
+export {
+	assertTrustedDirectory,
+	findUntrustedAncestor,
+	openStagingArea,
+	openStagingAreaIn,
+	STAGING_DIRNAME,
+};
 export type { StagingArea };

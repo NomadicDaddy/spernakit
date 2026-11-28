@@ -2977,6 +2977,7 @@
 						"backend/src/**",
 						"scripts/lib/backup-staging-access-cases.ts",
 						"scripts/lib/backup-staging-boundary-cases.ts",
+						"scripts/lib/backup-staging-path-cases.ts",
 						"scripts/lib/backup-staging-probe.ts",
 						"scripts/lib/backup-staging-recovery-cases.ts",
 						"scripts/test-backup-staging.ts",

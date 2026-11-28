@@ -13,29 +13,12 @@ import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from 'bun:ffi
 import { spawnSync } from 'node:child_process';
 
 import { buildOsChildEnv, system32Program } from './configSecrets.ts';
+import { parseDacl, toSid, verifyPrivateDacl } from './windowsDaclParse.ts';
 
 const SE_FILE_OBJECT = 1;
 const OWNER_SECURITY_INFORMATION = 1;
 const DACL_SECURITY_INFORMATION = 4;
 const SDDL_REVISION_1 = 1;
-
-/** SDDL's two-letter aliases for well-known SIDs, so every ACE compares as a SID. */
-const SDDL_ALIASES: Readonly<Record<string, string>> = {
-	AN: 'S-1-5-7',
-	AU: 'S-1-5-11',
-	BA: 'S-1-5-32-544',
-	BG: 'S-1-5-32-546',
-	BU: 'S-1-5-32-545',
-	CG: 'S-1-3-1',
-	CO: 'S-1-3-0',
-	IU: 'S-1-5-4',
-	LS: 'S-1-5-19',
-	NS: 'S-1-5-20',
-	OW: 'S-1-3-4',
-	PU: 'S-1-5-32-547',
-	SY: 'S-1-5-18',
-	WD: 'S-1-1-0',
-};
 
 function openWin32() {
 	const advapi = dlopen('advapi32.dll', {
@@ -75,13 +58,6 @@ function readWide(at: Pointer): string {
 	let units = 0;
 	while (read.u16(at, units * 2) !== 0) units += 1;
 	return Buffer.from(toArrayBuffer(at, 0, units * 2)).toString('utf16le');
-}
-
-function toSid(token: string): string {
-	if (token.startsWith('S-1-')) return token;
-	const sid = SDDL_ALIASES[token];
-	if (!sid) throw new Error(`Unrecognised SDDL account alias ${token}`);
-	return sid;
 }
 
 /**
@@ -155,21 +131,6 @@ function windowsDaclSddl(path: string): string {
 }
 
 /**
- * A directory's DACL: whether it is protected from inheritance, and the SID of every ACE.
- *
- * @param path - The directory to inspect
- * @returns The protection flag and each ACE's SID, in order
- */
-function windowsDacl(path: string): { protected: boolean; sids: string[] } {
-	const sddl = windowsDaclSddl(path);
-	const flags = /^D:([A-Z]*)/.exec(sddl)?.[1] ?? '';
-	const sids = [...sddl.matchAll(/\([^;()]*;[^;()]*;[^;()]*;[^;()]*;[^;()]*;([^;()]+)\)/g)].map(
-		(ace) => toSid(ace[1] ?? ''),
-	);
-	return { protected: flags.includes('P'), sids };
-}
-
-/**
  * The SID of the account this process runs as, read once from System32's whoami.exe.
  *
  * @returns The current account's SID
@@ -208,7 +169,7 @@ function icacls(args: string[]): void {
 /**
  * Make a directory reachable by this account alone, by SID. It grants this SID full control,
  * cuts inheritance, removes every other SID's entries, then reads the DACL back: it must be
- * protected and hold this SID and no other.
+ * protected, hold this SID and no other, and contain no entry the parser cannot classify.
  *
  * @param path - A directory that this account owns (checked by the caller first)
  * @throws Error naming the path when the DACL does not end up this account's alone
@@ -217,13 +178,13 @@ function makeWindowsDirectoryPrivate(path: string): void {
 	const sid = currentWindowsSid();
 	icacls([path, '/grant:r', `*${sid}:(OI)(CI)F`]);
 	icacls([path, '/inheritance:r']);
-	for (const other of new Set(windowsDacl(path).sids)) {
+	for (const other of new Set(
+		parseDacl(windowsDaclSddl(path)).entries.map((entry) => entry.sid),
+	)) {
 		if (other !== sid) icacls([path, '/remove', `*${other}`]);
 	}
-	const dacl = windowsDacl(path);
-	if (!dacl.protected || dacl.sids.length === 0 || dacl.sids.some((entry) => entry !== sid)) {
-		throw new Error(`Access to ${path} remains broader than this account (${sid})`);
-	}
+	// Every entry must be classified and be this account's: an entry the parser cannot read refuses.
+	verifyPrivateDacl(windowsDaclSddl(path), sid, path);
 }
 
-export { currentWindowsSid, makeWindowsDirectoryPrivate, toSid, windowsDaclSddl, windowsOwnerSid };
+export { currentWindowsSid, makeWindowsDirectoryPrivate, windowsDaclSddl, windowsOwnerSid };

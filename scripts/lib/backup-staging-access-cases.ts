@@ -111,24 +111,31 @@ function ancestorRule(ctx: AccessContext): void {
 function windowsWriteGrantRule(ctx: AccessContext): void {
 	const self = 'S-1-5-21-1-2-3-1001';
 	const other = 'S-1-5-21-9-9-9-1500';
-	const cases: [string, string, string[]][] = [
-		['inherited Modify for Authenticated Users', 'D:AI(A;OICIID;0x1301bf;;;AU)', ['S-1-5-11']],
-		['an account granted full control', `D:(A;OICI;FA;;;${other})`, [other]],
-		['delete-child alone', `D:(A;;DT;;;${other})`, [other]],
-		['read and execute only', 'D:(A;OICI;0x1200a9;;;BU)', []],
-		['inherit-only for CREATOR OWNER', 'D:(A;OICIIO;GA;;;CO)', []],
-		['a deny entry', `D:(D;;FA;;;${other})`, []],
+	const cases: [string, string, string[], number][] = [
+		[
+			'inherited Modify for Authenticated Users',
+			'D:AI(A;OICIID;0x1301bf;;;AU)',
+			['S-1-5-11'],
+			0,
+		],
+		['an account granted full control', `D:(A;OICI;FA;;;${other})`, [other], 0],
+		['delete-child alone', `D:(A;;DT;;;${other})`, [other], 0],
+		['read and execute only', 'D:(A;OICI;0x1200a9;;;BU)', [], 0],
+		['inherit-only for CREATOR OWNER', 'D:(A;OICIIO;GA;;;CO)', [], 0],
+		['a deny entry', `D:(D;;FA;;;${other})`, [], 0],
 		[
 			'this account, SYSTEM and Administrators',
 			`D:(A;;FA;;;${self})(A;;FA;;;SY)(A;;FA;;;BA)`,
 			[],
+			0,
 		],
+		['a conditional entry, unverified', `D:(XA;;FA;;;${other};(@User.dept=="x"))`, [], 1],
 	];
-	for (const [label, sddl, expected] of cases) {
-		const found = findWindowsWriteGrants(sddl, self).join(',');
+	for (const [label, sddl, accounts, unclassified] of cases) {
+		const found = findWindowsWriteGrants(sddl, self);
 		ctx.assert(
-			found === expected.join(','),
-			`16: ${label} expected [${expected.join(',')}], got [${found}]`,
+			found.accounts.join(',') === accounts.join(',') && found.unclassified === unclassified,
+			`16: ${label} expected [${accounts.join(',')}] and ${String(unclassified)} unclassified, got [${found.accounts.join(',')}] and ${String(found.unclassified)}`,
 		);
 	}
 }

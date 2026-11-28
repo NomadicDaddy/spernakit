@@ -4,15 +4,17 @@
  *
  * Windows enforces the backup directory itself but not its parents, because the default ACLs on
  * non-system drives and in the profile's Temp grant other accounts Modify. Such a parent could
- * swap the backup directory out, so the condition is logged once per run, naming the folder and
- * each account, with the text DEPLOYMENT.md gives.
+ * swap the backup directory out, so the condition is logged once per run as an advisory, naming
+ * the folder and each account, with the text DEPLOYMENT.md gives. Entries the parser cannot
+ * classify are reported as unverified, not silently skipped (Roger #70376).
  *
  * @module backupAncestorWarning
  */
 
 import { dirname } from 'node:path';
 
-import { toSid, windowsDaclSddl } from '../../config/windowsAccess.ts';
+import { windowsDaclSddl } from '../../config/windowsAccess.ts';
+import { parseDacl } from '../../config/windowsDaclParse.ts';
 import { logger } from '../../utils/logger.ts';
 
 /** Accounts a parent may grant write to: this account, SYSTEM, Administrators, TrustedInstaller. */
@@ -64,51 +66,33 @@ function rightsMask(rights: string): number {
 
 /**
  * The accounts, other than `self` and the trusted writers, that a DACL lets add, delete or rewrite
- * entries in the folder itself. Deny entries, inherit-only entries (they apply only to children)
- * and entries without replacing rights are ignored.
+ * entries in the folder itself, and how many entries could not be classified at all (a
+ * conditional or object entry, for example), whose access is therefore unverified. Deny entries,
+ * inherit-only entries (they apply only to children) and entries without replacing rights are
+ * ignored.
  *
  * @param sddl - The folder's DACL as SDDL
  * @param self - This account's SID
- * @returns Each such account's SID, once
+ * @returns Each such account's SID, once, and the count of unclassified entries
  */
-function findWindowsWriteGrants(sddl: string, self: string): string[] {
+function findWindowsWriteGrants(
+	sddl: string,
+	self: string,
+): { accounts: string[]; unclassified: number } {
+	const dacl = parseDacl(sddl);
 	const found = new Set<string>();
-	for (const match of sddl.matchAll(
-		/\(([^;()]*);([^;()]*);([^;()]*);[^;()]*;[^;()]*;([^;()]+)\)/g,
-	)) {
-		const ace = aceOf(match);
-		if (!grantsReplace(ace.type, ace.flags, ace.rights)) continue;
-		const sid = toSid(ace.account);
-		if (sid !== self && !TRUSTED_WRITERS.includes(sid)) found.add(sid);
+	for (const entry of dacl.entries) {
+		if (!grantsReplace(entry.type, entry.flags, entry.rights)) continue;
+		if (entry.sid !== self && !TRUSTED_WRITERS.includes(entry.sid)) found.add(entry.sid);
 	}
-	return [...found];
-}
-
-/**
- * The four ACE fields the warning reads, from one SDDL ACE match.
- *
- * @param match - A match of the ACE pattern
- * @returns Its type, flags, rights and account
- */
-function aceOf(match: RegExpMatchArray): {
-	account: string;
-	flags: string;
-	rights: string;
-	type: string;
-} {
-	return {
-		account: match[4] ?? '',
-		flags: match[2] ?? '',
-		rights: match[3] ?? '',
-		type: match[1] ?? '',
-	};
+	return { accounts: [...found], unclassified: dacl.unclassified.length };
 }
 
 /**
  * Whether one ACE lets its account replace entries in the folder itself: an allow entry that is
  * not inherit-only and carries a replacing right.
  *
- * @param type - The ACE type (`A` allow, `D` deny, …)
+ * @param type - The ACE type (`A` allow, `D` deny)
  * @param flags - The ACE flags, such as `OICIID`
  * @param rights - The access rights, as letters or a hex mask
  * @returns True when the entry grants replacement
@@ -121,6 +105,9 @@ function grantsReplace(type: string, flags: string, rights: string): boolean {
 /** Folders already checked this run, so each is named once. */
 const reported = new Set<string>();
 
+/** The advisory label every parent warning carries: scope B enforces no Windows parent. */
+const ADVISORY = 'Advisory (Windows does not enforce parent folders):';
+
 /**
  * Warn about one folder. This only reports: a DACL that cannot be read is itself a warning, never a
  * refusal.
@@ -129,21 +116,28 @@ const reported = new Set<string>();
  * @param self - This account's SID
  */
 function reportFolder(folder: string, self: string): void {
-	let accounts: string[];
+	let grants: { accounts: string[]; unclassified: number };
 	try {
-		accounts = findWindowsWriteGrants(windowsDaclSddl(folder), self);
+		grants = findWindowsWriteGrants(windowsDaclSddl(folder), self);
 	} catch (err) {
 		logger.warn(
 			{ error: err instanceof Error ? err.message : 'Unknown error', folder },
-			'Could not read the permissions of a folder above the backup directory',
+			`${ADVISORY} could not read the permissions of a folder above the backup directory`,
 		);
 		return;
 	}
-	if (accounts.length === 0) return;
-	logger.warn(
-		{ accounts, folder },
-		'A folder above the backup directory lets other accounts change it; move the backup directory under a folder only this account can write',
-	);
+	if (grants.accounts.length > 0) {
+		logger.warn(
+			{ accounts: grants.accounts, folder },
+			`${ADVISORY} a folder above the backup directory lets other accounts change it; move the backup directory under a folder only this account can write`,
+		);
+	}
+	if (grants.unclassified > 0) {
+		logger.warn(
+			{ folder, unclassified: grants.unclassified },
+			`${ADVISORY} a folder above the backup directory has access entries this check cannot classify, so its write access is unverified`,
+		);
+	}
 }
 
 /**
