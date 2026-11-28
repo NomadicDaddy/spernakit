@@ -12,7 +12,7 @@
  */
 import { strict as assert } from 'node:assert';
 
-import { parseSuite, SuiteError, withRunId } from './lib/regression/suite.ts';
+import { parseSuite, SuiteError, urlMatches, withRunId } from './lib/regression/suite.ts';
 import { isFileExcluded, isInitExcluded } from './lib/template/exclusions.ts';
 
 const SIGN_IN =
@@ -141,9 +141,46 @@ refuses(
 			'{ "role": "SYSOP", "steps": [{ "signIn": true }, { "restartBackend": true }, { "expectUrl": "/x" }] }',
 		),
 	),
-	/restartBackend needs a click or fill/,
+	/restartBackend needs a click, press or fill/,
 	'a restart with nothing to persist',
 );
+
+// ===== Keyboard activation. =====
+const pressCase =
+	'{ "role": "SYSOP", "steps": [{ "signIn": true }, { "press": { "role": "button", "name": "Open" }, "key": "Enter" }, { "restartBackend": true }, { "expectUrl": "/x?a=1" }] }';
+const pressSteps = parseSuite(suite(five(pressCase)))[0]?.steps;
+assert.deepEqual(
+	pressSteps?.[1],
+	{ key: 'Enter', press: { name: 'Open', role: 'button' } },
+	'a press step parses, and counts as an interaction before restartBackend',
+);
+assert.deepEqual(pressSteps?.[3], { expectUrl: '/x?a=1' }, 'an expectUrl query is kept');
+refuses(
+	suite(
+		five(
+			'{ "role": "SYSOP", "steps": [{ "press": { "testId": "a" }, "key": "Tab" }, { "expectUrl": "/x" }] }',
+		),
+	),
+	/press key is "Enter" or " "/,
+	'a press key other than Enter or Space',
+);
+refuses(
+	suite(
+		five(
+			'{ "role": "SYSOP", "steps": [{ "press": { "testId": "a" } }, { "expectUrl": "/x" }] }',
+		),
+	),
+	/press takes exactly "key"/,
+	'a press without a key',
+);
+
+// ===== expectUrl matching. =====
+assert.equal(urlMatches('/x', '?a=1', '/x'), true, 'a path alone ignores the query');
+assert.equal(urlMatches('/y', '', '/x'), false, 'a different path fails');
+assert.equal(urlMatches('/x', '?b=2&a=1', '/x?a=1&b=2'), true, 'query order does not matter');
+assert.equal(urlMatches('/x', '?a=1', '/x?a=1&b=2'), false, 'a missing parameter fails');
+assert.equal(urlMatches('/x', '?a=1&b=2&c=3', '/x?a=1&b=2'), false, 'an extra parameter fails');
+assert.equal(urlMatches('/x', '?a=2', '/x?a=1'), false, 'a different value fails');
 refuses(
 	suite(
 		five(

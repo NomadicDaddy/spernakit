@@ -117,6 +117,9 @@ export function writeConfig(run: Run, port: number, frontendOrigin: string, dbFi
 			backup: { ...(defaults.database?.backup as object), enabled: false },
 			url: `file:${relativeDb}`,
 		},
+		// On for this loopback instance only, so the suite can reach Settings > Database; it is off
+		// by default and every case runs on throwaway keys and a copy of the seeded database.
+		databaseAdmin: { ...defaults.databaseAdmin, enabled: true },
 		logging: {
 			...defaults.logging,
 			file: {

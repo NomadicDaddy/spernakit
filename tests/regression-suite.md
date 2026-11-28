@@ -8,7 +8,8 @@ a flow, delete its entry so review sees it. A commented-out case is refused.
 Each case is a `## TC-NNN: title` heading followed by one fenced `tc` block. The block is the
 executable contract; write the prose around it for people. The steps, and the rules the parser
 holds them to, are documented in `scripts/lib/regression/suite.ts`. In short: `goto`, `signIn`,
-`click`, `fill`, `expectUrl`, `expectText`, `expectSelector` and `restartBackend`; selectors by
+`click`, `press` (Enter or Space), `fill`, `expectUrl` (a path, optionally with the exact query),
+`expectText`, `expectSelector` and `restartBackend`; selectors by
 `testId` or by ARIA `role` and `name`, never CSS; same-origin paths only; at least one expect step
 per case; and `${runId}` in a value or expected text for this run's unique id.
 
@@ -89,5 +90,28 @@ Role: SYSOP (not used: this case never signs in). A protected page redirects to 
 {
 	"role": "SYSOP",
 	"steps": [{ "goto": "/dashboard" }, { "expectUrl": "/login" }]
+}
+```
+
+## TC-006: Choosing an ERD table opens it in Schema
+
+Role: SYSOP. In Settings > Database > ERD, choosing a table opens Schema with that table, by
+pointer from no selection and by keyboard from another table's selection. An unrelated query
+parameter survives, and the Data panel's page does not.
+
+```tc
+{
+	"role": "SYSOP",
+	"steps": [
+		{ "signIn": true },
+		{ "goto": "/settings/database?panel=erd&keep=1" },
+		{ "click": { "name": "View table users", "role": "button" } },
+		{ "expectUrl": "/settings/database?table=users&keep=1" },
+		{ "expectText": "Columns: users" },
+		{ "goto": "/settings/database?panel=erd&table=workspaces&dataPage=2&keep=1" },
+		{ "press": { "name": "View table users", "role": "button" }, "key": "Enter" },
+		{ "expectUrl": "/settings/database?table=users&keep=1" },
+		{ "expectText": "Columns: users" }
+	]
 }
 ```

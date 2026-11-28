@@ -15,7 +15,7 @@
  */
 import type { ElementHandle, Page } from 'puppeteer';
 
-import { type Selector, type Step, withRunId } from './suite.ts';
+import { type PressKey, type Selector, type Step, urlMatches, withRunId } from './suite.ts';
 
 const WAIT_MS = 15_000;
 
@@ -57,17 +57,18 @@ async function only(page: Page, selector: Selector): Promise<ElementHandle> {
 	return match;
 }
 
-async function waitForPath(page: Page, path: string): Promise<void> {
-	try {
-		await page.waitForFunction(
-			(expected: string) => location.pathname === expected,
-			{ timeout: WAIT_MS },
-			path,
-		);
-	} catch {
-		throw new Error(
-			`expected to be on ${path}, but the page is on ${new URL(page.url()).pathname}.`,
-		);
+/** Wait for the page's URL to satisfy urlMatches(expected), polling page.url(). */
+async function waitForUrl(page: Page, expected: string): Promise<void> {
+	const deadline = Date.now() + WAIT_MS;
+	for (;;) {
+		const url = new URL(page.url());
+		if (urlMatches(url.pathname, url.search, expected)) return;
+		if (Date.now() >= deadline) {
+			throw new Error(
+				`expected to be on ${expected}, but the page is on ${url.pathname}${url.search}.`,
+			);
+		}
+		await Bun.sleep(100);
 	}
 }
 
@@ -83,10 +84,15 @@ async function waitForText(page: Page, text: string): Promise<void> {
 	}
 }
 
-/** A user's press: pointer and mouse down and up, then click, all dispatched in the page. */
+/**
+ * A user's pointer press: pointer and mouse down and up, then click, all dispatched in the page.
+ * An SVG element has no `.click()`, so it gets the click event a browser would fire.
+ */
 async function press(element: ElementHandle): Promise<void> {
 	await element.evaluate((el) => {
-		if (!(el instanceof HTMLElement)) throw new Error('the target is not an HTML element.');
+		if (!(el instanceof HTMLElement) && !(el instanceof SVGElement)) {
+			throw new Error('the target is not an HTML or SVG element.');
+		}
 		el.scrollIntoView({ block: 'center' });
 		const pointer = {
 			bubbles: true,
@@ -100,8 +106,25 @@ async function press(element: ElementHandle): Promise<void> {
 		el.focus();
 		el.dispatchEvent(new PointerEvent('pointerup', pointer));
 		el.dispatchEvent(new MouseEvent('mouseup', pointer));
-		el.click();
+		if (el instanceof HTMLElement) el.click();
+		else el.dispatchEvent(new MouseEvent('click', { ...pointer, detail: 1 }));
 	});
+}
+
+/** Keyboard activation: focus the element, then keydown and keyup for `key`, in the page. */
+async function pressKey(element: ElementHandle, key: PressKey): Promise<void> {
+	await element.evaluate((el, pressed) => {
+		if (!(el instanceof HTMLElement) && !(el instanceof SVGElement)) {
+			throw new Error('the target is not an HTML or SVG element.');
+		}
+		el.scrollIntoView({ block: 'center' });
+		el.focus();
+		if (document.activeElement !== el) throw new Error('the target did not take focus.');
+		const code = pressed === 'Enter' ? 'Enter' : 'Space';
+		const init = { bubbles: true, cancelable: true, code, key: pressed };
+		el.dispatchEvent(new KeyboardEvent('keydown', init));
+		el.dispatchEvent(new KeyboardEvent('keyup', init));
+	}, key);
 }
 
 /** Replace a text field's value the way React notices: the native setter, then `input`. */
@@ -137,10 +160,12 @@ export async function runStep(step: Step, ctx: StepContext): Promise<void> {
 		await ctx.signIn();
 	} else if ('click' in step) {
 		await press(await only(ctx.page, step.click));
+	} else if ('press' in step) {
+		await pressKey(await only(ctx.page, step.press), step.key);
 	} else if ('fill' in step) {
 		await fill(await only(ctx.page, step.fill), withRunId(step.value, ctx.runId));
 	} else if ('expectUrl' in step) {
-		await waitForPath(ctx.page, step.expectUrl);
+		await waitForUrl(ctx.page, step.expectUrl);
 	} else if ('expectText' in step) {
 		await waitForText(ctx.page, withRunId(step.expectText, ctx.runId));
 	} else if ('expectSelector' in step) {

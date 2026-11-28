@@ -11,18 +11,23 @@
  *
  *   { "goto": "/path" }                         same-origin path only, starting with a single `/`
  *   { "signIn": true }                          sign in as the case's role
- *   { "click": <selector> }
+ *   { "click": <selector> }                     HTML or SVG element
+ *   { "press": <selector>, "key": "Enter" }     keyboard activation; the key is "Enter" or " "
  *   { "fill": <selector>, "value": "text" }     `${runId}` in the value is the run's unique id
- *   { "expectUrl": "/path" }
+ *   { "expectUrl": "/path" }                    the pathname; with `?a=1&b=2`, also exactly those
+ *                                               query parameters, in any order
  *   { "expectText": "text" }                    `${runId}` allowed
  *   { "expectSelector": <selector> }
- *   { "restartBackend": true }                  only after a click or fill in the same case
+ *   { "restartBackend": true }                  only after a click, press or fill in the same case
  *
  * A selector is `{ "testId": "..." }` or `{ "role": "...", "name": "..." }`, never CSS or XPath, so
  * a flow survives restyling. Anything else is refused with the case and step it is in: an unknown
  * key, a case with no expect step, a commented-out block, a heading without a block or a block
  * without a heading.
  */
+
+/** The keys a `press` step may send: the two that activate a button. */
+export type PressKey = ' ' | 'Enter';
 
 export type Selector = { name: string; role: string } | { testId: string };
 
@@ -33,6 +38,7 @@ export type Step =
 	| { expectUrl: string }
 	| { fill: Selector; value: string }
 	| { goto: string }
+	| { key: PressKey; press: Selector }
 	| { restartBackend: true }
 	| { signIn: true };
 
@@ -105,6 +111,11 @@ function asStep(raw: unknown, where: string): Step {
 		if (keys.sort().join(',') !== 'fill,value') fail(`${where}: fill takes exactly "value".`);
 		return { fill: asSelector(raw.fill, where), value: asText(raw.value, where) };
 	}
+	if ('press' in raw) {
+		if (keys.sort().join(',') !== 'key,press') fail(`${where}: press takes exactly "key".`);
+		if (raw.key !== 'Enter' && raw.key !== ' ') fail(`${where}: press key is "Enter" or " ".`);
+		return { key: raw.key, press: asSelector(raw.press, where) };
+	}
 	if (keys.length !== 1) fail(`${where}: a step has exactly one action key.`);
 	const [action] = keys;
 	const value = raw[action as string];
@@ -155,10 +166,10 @@ function asCase(id: string, title: string, json: string, where: string): TestCas
 	}
 	let wrote = false;
 	for (const [index, step] of steps.entries()) {
-		if ('click' in step || 'fill' in step) wrote = true;
+		if ('click' in step || 'fill' in step || 'press' in step) wrote = true;
 		if ('restartBackend' in step && !wrote) {
 			fail(
-				`${where} step ${String(index + 1)}: restartBackend needs a click or fill before it.`,
+				`${where} step ${String(index + 1)}: restartBackend needs a click, press or fill before it.`,
 			);
 		}
 	}
@@ -210,6 +221,22 @@ export function parseSuite(text: string): TestCase[] {
 		);
 	}
 	return cases;
+}
+
+/**
+ * Whether a page at `pathname` + `search` satisfies an `expectUrl` value: the pathname always,
+ * and when the value carries a `?query`, exactly those parameters in any order.
+ */
+export function urlMatches(pathname: string, search: string, expected: string): boolean {
+	const at = expected.indexOf('?');
+	if (pathname !== (at === -1 ? expected : expected.slice(0, at))) return false;
+	if (at === -1) return true;
+	const sorted = (query: string): string => {
+		const params = new URLSearchParams(query);
+		params.sort();
+		return params.toString();
+	};
+	return sorted(search) === sorted(expected.slice(at));
 }
 
 /** Replace the one allowed token, `${runId}`, in a fill value or expected text. */
