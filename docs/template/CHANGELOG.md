@@ -3,7 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.53.18] - 2026-11-28
+
+### Added
+
+- Setting `alerting.cooldownMinutes` to `0` now turns health alert reminders off: each alert is
+  sent once and not again until it resolves, while a send that no channel delivered is still
+  retried at the next check. The default stays 15 minutes, and any value of 1 or more keeps the
+  existing reminder rhythm.
 
 ### Documentation
 
