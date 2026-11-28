@@ -3,6 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.14] - 2026-11-28
+
+### Fixed
+
+- Choosing a table in Settings > Database > ERD now opens Schema with that table selected. Before,
+  Schema opened with no table chosen, or with the table that was selected before, whether the table
+  was clicked or chosen with the keyboard.
+
 ## [3.53.13] - 2026-11-28
 
 ### Fixed
