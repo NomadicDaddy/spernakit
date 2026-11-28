@@ -3,6 +3,15 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.16] - 2026-11-28
+
+### Fixed
+
+- `bun run crawltest` no longer reports success after testing no pages. A crawl whose route
+  discovery finds nothing, or whose `--start-from` prefix matches no discovered route, now fails and
+  names the prefix and how many routes were found. A crawl also needs at least one page's content
+  check to pass, so the 404 check and screenshots on their own no longer count.
+
 ## [3.53.15] - 2026-11-28
 
 ### Fixed
