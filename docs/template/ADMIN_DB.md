@@ -25,7 +25,7 @@
 
 ### 2. API Routes (Backend)
 
-- **Route file:** `backend/src/routes/database-admin.ts`
+- **Route file:** `backend/src/routes/database-admin/index.ts`
 - **Route prefix:** `/database-admin`
 - **Registration:** Import `databaseAdminRoutes` in `backend/src/routes/domain.ts` and add `.use(databaseAdminRoutes)` to the `domainRoutes` chain, which `create-api-app.ts` mounts
 
@@ -50,21 +50,21 @@
 ### 3. Schema Explorer (Frontend)
 
 - **New Settings tab:** `{ label: 'Database', to: '/settings/database' }` added to `SettingsLayout.tsx` tabs array (after Backup)
-- **Main page:** `frontend/src/pages/settings/DatabaseTab.tsx` - orchestrates sub-panels
+- **Main page:** `frontend/src/pages/settings/database/DatabaseTab.tsx` - orchestrates sub-panels
 - **Sub-components in `frontend/src/pages/settings/database/`:**
     - `SchemaExplorerPanel.tsx` - Searchable/filterable table list using shadcn/ui Card, Input, Badge. Click table → column details panel showing name, type, nullable, default, PK, FK references.
     - `ErdPanel.tsx` - Interactive SVG-based ERD. Table nodes (rectangles with table name header + column list). FK relationship lines with directional arrows. Click table node → navigate to that table's data view.
 - **API module:** `frontend/src/api/databaseAdmin.ts` with typed functions for all endpoints, using `apiClient`
-- **API types:** Independently defined in `frontend/src/api/types.ts` (no backend imports): `TableMetadata`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `SafeModeState`, `QueryResult`
+- **API types:** Independently defined in `frontend/src/api/types/` (no backend imports): `TableMetadata`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `SafeModeState`, `QueryResult`
 - **TanStack Query keys:** `['database-admin', 'schema']`, `['database-admin', 'table', tableName]`, `['database-admin', 'data', tableName, page]`
 - **Role-gating:** `useAuthorization()` hook - `isAdmin()` to view tab, `isSysop()` for mutation controls
-- **Lazy loading:** `React.lazy()` with `.then((m) => ({ default: m.DatabaseTab }))` pattern in `routes.tsx`
+- **Lazy loading:** `React.lazy()` with `.then((m) => ({ default: m.DatabaseTab }))` pattern in `frontend/src/routes/lazyPages.ts` (route in `frontend/src/routes/settingsRoutes.tsx`)
 - **Route:** `{ path: 'database', element: <LazyPage Component={DatabaseTab} /> }` under `/settings` children
 
 ### 4. Data Viewer (Frontend)
 
 - **Component:** `frontend/src/pages/settings/database/DataViewerPanel.tsx`
-- **Data grid:** Uses existing `DataTable` component (`frontend/src/components/shared/DataTable.tsx`) with server-side pagination
+- **Data grid:** Uses existing `DataTable` component (`frontend/src/components/shared/data-table/DataTable.tsx`) with server-side pagination
 - **Inline editing:** Click cell → edit mode with type-aware inputs:
     - TEXT columns → text input
     - INTEGER/REAL columns → number input
@@ -110,8 +110,9 @@
 | ------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
 | `backend/src/routes/domain.ts`                   | Import + `.use(databaseAdminRoutes)` in the `domainRoutes` chain                                 |
 | `frontend/src/pages/settings/SettingsLayout.tsx` | Add `{ label: 'Database', to: '/settings/database' }` to tabs                                    |
-| `frontend/src/routes.tsx`                        | Lazy import `DatabaseTab`, add route under `/settings` children                                  |
-| `frontend/src/api/types.ts`                      | Add `TableMetadata`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `SafeModeState`, `QueryResult` |
+| `frontend/src/routes/lazyPages.ts`               | Lazy import `DatabaseTab`                                                                        |
+| `frontend/src/routes/settingsRoutes.tsx`         | Add the route under `/settings` children                                                         |
+| `frontend/src/api/types/`                        | Add `TableMetadata`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `SafeModeState`, `QueryResult` |
 
 **No new database tables.** This feature introspects the existing database schema; it does not create new tables. Safe mode state is in-memory only.
 

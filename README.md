@@ -113,17 +113,18 @@ authoritative and update this README.
 ## Prerequisites
 
 - [Bun 1.4.5+](https://bun.sh) as the required package manager and runtime
-- Node.js 24.x as optional compatibility tooling
+- Node.js is optional, for npm-based tooling only; no version is pinned
 - SQLite runtime with a PostgreSQL schema mirror for parity checks
 
 ## Quick Start
 
 ```bash
-# Install dependencies and initialize the app
+bun install
+
+# Choose the app name, slug and ports; writes config/{slug}.json with generated keys
 bun run setup
 
-# For an existing checkout, install dependencies and prepare the database
-bun install
+# Create and seed the database
 bun run db:setup
 
 # Start frontend and backend development servers
@@ -184,10 +185,11 @@ Primary config files:
 | `config/config-schema.json`        | Generated JSON schema for editor validation                 |
 
 Spernakit itself uses the inline secrets pattern: its cryptographic material lives in
-`config/spernakit.json` directly, and the template ships no `*Ref` config fields and no
-`getSecret()` call sites. Derived apps that need operator-provided third-party credentials
-can opt into the split pattern by adding a gitignored `config/{slug}.secrets.json` alongside
-a committed `config/{slug}.secrets.json.example` holding placeholder values only. When both
+`config/spernakit.json` directly, and its own keys use no `*Ref` indirection. The template does
+ship the split-secrets mechanism: `oauth.<provider>.clientSecretRef` and
+`config/spernakit.secrets.json.example`. Derived apps that need operator-provided third-party
+credentials can opt into the split pattern by adding a gitignored `config/{slug}.secrets.json`
+alongside a committed `config/{slug}.secrets.json.example` holding placeholder values only. When both
 exist, `bun run check:secrets-shape` enforces that their key structures match, so operators
 can discover every secret path from the example alone. See "Secrets file pattern" in
 [docs/template/STACK.md](docs/template/STACK.md) for how to choose between the two.
@@ -297,9 +299,9 @@ Validation is through smoke checks, crawl tests, and integration scripts.
 The pre-commit hook is installed by the package `prepare` script and runs fast local
 checks before each commit:
 
-- `format:check`
-- `lint`
-- `typecheck`
+- the leak guard on the staged diff
+- `bun run smoke:qc:fast` (smoke-step parity, max-lines, typecheck, format check, lint)
+- `bun run check:licenses` when `bun.lock` or a `package.json` is staged
 
 The full `bun run smoke:qc` gate still runs in CI and remains required before treating
 changes as complete.
@@ -348,3 +350,9 @@ only and is absent from the local verification image. That image does contain Bu
 components and GPL/LGPL Alpine packages, documented in `licenses/` and verified against the built
 artifact. Spernakit does not publish the image; derived projects that choose to do so must follow
 [the container distribution guidance](./licenses/CONTAINER-DISTRIBUTION.md).
+
+### Historical releases
+
+Source archives for v3.28.2 through v3.47.0 include the vendored shadcn/ui components, which are
+MIT-licensed, but omit their notice. The notice is
+[licenses/shadcn-ui-MIT.txt](licenses/shadcn-ui-MIT.txt), shipped from v3.47.1 on.

@@ -32,6 +32,10 @@ More development guides live in `docs/template/`:
 
 - `DEVELOPMENT.md` - core development patterns and workflows
 
+### `testing/` - Test plans
+
+- `OAUTH-TEST-PLAN.md` - OAuth test plan
+
 ### `scripts/smokestack/docs/` - Delivered Fleet References
 
 `scripts/smokestack/docs/` holds fleet reference documents delivered by smokestack so the paths
@@ -54,7 +58,7 @@ file.
 
 ### Adding Documentation
 
-1. **Template features**: add to `docs/template/` or `docs/template/advanced/`
+1. **Template features**: add to `docs/template/`
 2. **App-specific features**: add to `docs/` root or an app-specific location
 
 ### Updating Documentation

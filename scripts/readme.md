@@ -331,11 +331,14 @@ If you run scripts in a derived application repo, ensure:
 
 - **Purpose**
     - Generates a read-only review packet for syncing template changes into a derived app.
-    - Writes pure-copy, branded-copy, infrastructure-review, infrastructure diff, blocked/app-owned, and summary artifacts under `upgrade-review/<app>/`.
+    - Writes pure-copy, branded-copy, infrastructure-review, infrastructure diff, blocked/app-owned, and summary artifacts under `upgrade-review/<app>/` by default, or under the directory given by `--out <directory>`.
     - Does not write to the target app source.
+    - Replaces the whole output directory on every run, so use a separate `--out` directory for each packet you need to keep.
 - **Run**
     - `bun run template:sync-plan -- --app ../acme-monitor`
-    - `bun run template:sync-plan -- --app ../acme-monitor --from 3.7.0 --to 3.7.1`
+    - `bun run template:sync-plan -- --app ../acme-monitor --from 3.29.0 --to 3.30.0`
+    - `bun run template:sync-plan -- --app ../acme-monitor --out upgrade-review/acme-monitor-3.29.0`
+    - `--from` must be a template version at or above 3.29.0; older sources are rejected.
 
 ### `sync-fleet-manifest.ts`
 

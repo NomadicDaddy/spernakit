@@ -67,11 +67,11 @@ sequenceDiagram
     C->>N: HTTP Request
     N->>P: Proxy to :3331
 
+    Note over P: clientIpPlugin
     Note over P: requestIdPlugin
     Note over P: loggerPlugin (start)
     Note over P: corsPlugin
     Note over P: securityHeadersPlugin
-    Note over P: apiKeyPlugin
     Note over P: authPlugin (derive user)
     Note over P: passwordChangeGuardPlugin
     Note over P: csrfPlugin

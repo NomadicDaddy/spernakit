@@ -25,7 +25,7 @@ issue first** so we can agree on the approach.
 ## Security
 
 Please do **not** open public issues for security problems. See
-[docs/template/SECURITY.md](docs/template/SECURITY.md) for how to report privately.
+[SECURITY.md](SECURITY.md) for how to report privately.
 
 ## Development
 

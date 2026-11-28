@@ -127,7 +127,7 @@ Additional verification commands (not part of `smoke:qc`):
     - After changing a feature section: `bun scripts/crawltest.ts --start-from /settings`
     - Verify 404 handling: `bun scripts/crawltest.ts --404`
     - Add `--screenshot-pages` to any of the above for visual capture
-- `bun run supertest` - Full validation chain (reset + dev + docker-local + docker-prod + screenshots)
+- `bun run supertest` - Full validation chain (reset + docker-prod + screenshots)
 - `bun run qc:fix` - Repair lint/format drift, then run the check-only QC gate
 - `bun run qc:status` - Show cached, pending, and intentionally uncacheable `smoke:qc` steps
 
@@ -222,7 +222,7 @@ template instead of using the sync workflow.
 9. Bump `spernakit_version` in `package.json`
 10. Run `bun run smoke:qc` - this includes `bun run check:smoke-steps`, which compares the app's `scripts/smoke.json` against the template's copy at the version just stamped and names any step the merge missed. An override on the runbook does not suppress it. See [Smoke Step Comparison](#smoke-step-comparison).
 11. Commit with `chore: sync spernakit template to vX.Y.Z` (or the short form `svX.Y.Z`)
-12. `bun run audit:lost-lines -- --app-dir ../{app} --rev {upgrade-commit}` - **blocking**. A non-zero exit means the copy deleted app-authored lines. Restore each one, or drop it deliberately, and amend the sync commit before cutting the release commit. See [Lost App Lines Audit](#lost-app-lines-audit).
+12. `bun run audit:lost-lines -- --app-dir ../{app} --rev {upgrade-commit}` - **blocking**. Exit 1 blocks the upgrade. `LOST APP LINES` is the deletion report: the copy deleted app-authored lines. Any other exit-1 message is an input or analysis problem, so fix the call and rerun. Restore each reported line, or drop it deliberately, and amend the sync commit before cutting the release commit. See [Lost App Lines Audit](#lost-app-lines-audit).
 
 Plan for ~3-5 minutes per app for small deltas. The manual process is deterministic and cannot silently clobber domain code, at the cost of per-file judgment.
 
@@ -281,7 +281,7 @@ Nothing in `smoke:qc` can catch that. During the 2026-07-27 upgrade round one de
 
 **Running**: `bun run audit:lost-lines -- --app-dir <path> [--rev <commit>]`. `--rev` defaults to `HEAD` and is compared against its first parent, so run it against the sync commit itself - step 12 of [Template Upgrade](#template-upgrade), after the copy and before the release commit. `--template <path>` overrides the spernakit location (otherwise `SPERNAKIT_PATH`, then `../spernakit`).
 
-**A non-zero exit is blocking.** Every reported line is app-authored content the copy removed, and each one is either restored or dropped deliberately before the release is cut.
+**Exit 1 is blocking.** `LOST APP LINES` followed by file listings is the deletion report: every reported line is app-authored content the copy removed, and each one is either restored or dropped deliberately before the release is cut. Any other exit-1 message (missing input, an unresolved `--rev`, or an analysis failure) means the audit never classified the commit: fix the call and rerun it.
 
 **How a line is classified**: for each line the commit removed from a template-managed path, the audit asks whether _any_ revision of the corresponding template path ever contained it (scaffold-mapped paths resolve through `scaffolding/`, so `.prettierignore` is compared against `scaffolding/.prettierignore`). A line the template once shipped is stale content the upgrade exists to replace. A line the template never had was written by the app. Trailing commas are normalized on both sides of that comparison only - the v3.31.0 switch to `trailingComma: all` would otherwise rewrite the last line of every multi-line list in the tree and drown the signal - and findings still print the line as the file actually had it.
 
@@ -477,7 +477,8 @@ services/
 │   ├── userCrud.ts
 │   ├── userSettingsService.ts
 │   └── userValidationService.ts
-├── websocket/                  # WebSocket modules (no facade - imported directly by WS routes)
+├── websocketService.ts         # Facade: re-exports the public API from websocket/
+├── websocket/                  # Internal modules
 │   ├── wsBroadcast.ts
 │   └── wsHelpers.ts
 ├── settingsService.ts          # Simple service (no subdirectory needed)
@@ -488,6 +489,10 @@ services/
 **When to create a subdirectory**: When a service file exceeds ~200 lines or handles multiple distinct responsibilities, split it into a subdirectory with a facade.
 
 **Facade pattern**: The top-level file imports from subdirectory modules and re-exports a unified public API. Route files and other consumers import only from the facade, never from subdirectory modules directly.
+
+Two deliberate, commented direct imports are the only exceptions: `backend/src/create-api-app.ts`
+imports `services/health/healthChecks.ts`, and `backend/src/routes/ws/rate-limit.ts` imports
+`services/websocket/wsBroadcast.ts`.
 
 ```typescript
 // services/userService.ts (facade)
@@ -503,8 +508,7 @@ items the facade omits. The facade at the services root is the one source of tru
 API.
 
 This rule applies to `auth/`, `notification/`, `user/`, `metrics/`, `oauth/`, `workspace/`, and any
-future service subdirectory. The `index.ts` barrels in `backup/`, `dashboard/`, `scheduler/`,
-`file/`, and `health/` are exceptions and removal candidates; do not replicate them.
+future service subdirectory.
 
 ### **Configuration Boundary Rules**
 
@@ -639,7 +643,7 @@ Confirm the new endpoint is reachable from a user-facing path:
 
 - [ ] Route group is mounted through `routes/domain.ts` (Step 3 above)
 - [ ] Frontend API module in `frontend/src/api/` calls the endpoint
-- [ ] A page or component consumes the API module and is routed in `routes.tsx`
+- [ ] A page or component consumes the API module and is routed in `routes/routeGroups.tsx`
 - [ ] Navigation link exists for the feature (sidebar, menu, or in-page link)
 - [ ] Endpoint appears in OpenAPI docs at `/api/v1/docs/json` (development mode only)
 - [ ] If new enum/union types are introduced, they are validated by `bun run check:api-types`
@@ -792,6 +796,14 @@ frontend/src/
 - Create a hook subdirectory only when 2+ hooks share a domain (e.g., `hooks/dashboards/useDashboardLayout.ts` + `hooks/dashboards/useDashboardWidgets.ts`)
 - Do not create subdirectories for single-file hooks
 - Top-level `hooks/` does not have a barrel file; consumers import directly
+- Shared hooks, used by two or more page domains or by shared components or layout, live under
+  `hooks/`. A hook used by one page domain stays beside its page as `pages/<domain>/use<Name>.ts(x)`,
+  and one that imports page-local modules must stay there, because shared hooks may not import from
+  `pages/` (`check:feature-integration`)
+- Promote a page hook to `hooks/` only when a second page domain uses it and its page-local imports
+  have moved to a shared layer
+- A hook private to one shared component stays in that component's directory (e.g.,
+  `components/shared/data-table/useDataTableConfig.ts`)
 
 ### **Creating New Pages**
 
@@ -912,26 +924,24 @@ export function ProductsPage() {
 4. **Add Route**
 
 ```typescript
-// frontend/src/routes.tsx - add to the router definition
-// Uses lazy loading via lazyNamed() helper
-{
-	path: '/products',
-	element: (
-		<ProtectedRoute requiredRole="VIEWER">
-			<ProductsPage />
-		</ProtectedRoute>
-	),
-}
+// frontend/src/routes/lazyPages.ts
+export const ProductsPage = lazyNamed(
+	() => import('@/pages/products/ProductsPage'),
+	'ProductsPage',
+);
 
-// ProtectedRoute accepts a single requiredRole (minimum role level),
-// not an array - the hierarchy handles the rest automatically.
+// frontend/src/routes/routeGroups.tsx - a child route in the matching role group
+{ element: <LazyPage Component={ProductsPage} />, path: '/products' },
 ```
+
+`ProtectedRoute` is a layout route with a single `requiredRole`, and pages are its child routes, not
+its JSX children. Do not add page entries to `frontend/src/routes.tsx`.
 
 5. **Verify Integration** (End-to-End Reachability)
 
 Confirm the new page is accessible to users:
 
-- [ ] Route is registered in `routes.tsx` (Step 4 above)
+- [ ] Route is registered in `routes/routeGroups.tsx` and lazy-imported in `routes/lazyPages.ts` (Step 4 above)
 - [ ] Navigation link added to sidebar or relevant menu component
 - [ ] Backend API endpoints called by the page are registered in `create-api-app.ts`
 - [ ] Page is accessible by navigating the UI (not just by direct URL entry)
@@ -1236,7 +1246,7 @@ bun run test:auth-reset-api
 bun run test:auth-reset-ui-dev   # Development mode
 bun run test:auth-reset-ui-preview  # Preview mode
 
-# Run full validation chain (QC + all environments)
+# Reset (includes QC), docker-prod and screenshots
 bun run supertest
 
 # Run crawl tests
@@ -1254,15 +1264,15 @@ bun scripts/crawltest.ts --page /users --screenshot-pages  # Single page + scree
 
 Smoke tests verify that the application is running correctly:
 
-| Mode          | Command                      | Purpose                                       |
-| ------------- | ---------------------------- | --------------------------------------------- |
-| dev           | `bun run smoke:dev`          | Development environment checks                |
-| preview       | `bun run smoke:preview`      | Preview environment checks                    |
-| docker-local  | `bun run smoke:docker-local` | Local Docker environment                      |
-| docker-prod   | `bun run smoke:docker-prod`  | Production Docker environment                 |
-| qc            | `bun run smoke:qc`           | Full quality control suite                    |
-| reset         | `bun run smoke:reset`        | Reset and rebuild everything                  |
-| **supertest** | `bun run supertest`          | Full validation chain (QC + all environments) |
+| Mode          | Command                      | Purpose                                          |
+| ------------- | ---------------------------- | ------------------------------------------------ |
+| dev           | `bun run smoke:dev`          | Development environment checks                   |
+| preview       | `bun run smoke:preview`      | Preview environment checks                       |
+| docker-local  | `bun run smoke:docker-local` | Local Docker environment                         |
+| docker-prod   | `bun run smoke:docker-prod`  | Production Docker environment                    |
+| qc            | `bun run smoke:qc`           | Full quality control suite                       |
+| reset         | `bun run smoke:reset`        | Reset and rebuild everything                     |
+| **supertest** | `bun run supertest`          | Reset (includes QC), docker-prod and screenshots |
 
 For detailed testing information, see the [Testing Guide](./TESTING.md).
 

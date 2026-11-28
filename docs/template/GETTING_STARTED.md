@@ -26,7 +26,7 @@ Node.js is **not required** - Spernakit runs on Bun, and no Node version is pinn
 ### Verify Your Environment
 
 ```bash
-# Check Bun version (should be 1.4.0+)
+# Check Bun version (must satisfy engines.bun in package.json)
 bun --version
 
 # Check Git
@@ -88,7 +88,7 @@ Spernakit reads its settings from **JSON configuration files** - they're the sin
 - **Consistency**: the same approach across every deployment environment
 - **Version control**: config can be committed and versioned (except secrets)
 - **No runtime confusion**: nothing depends on environment-variable injection
-- **Validation**: the TypeScript interfaces in `backend/src/config/configLoader.ts` enforce the structure
+- **Validation**: the TypeBox schema in `backend/src/config/configSchemas/` is validated at startup
 
 ### Environment Variables in Scripts
 
@@ -114,9 +114,13 @@ bun run dev
 
 Your app is now running:
 
-- **Frontend**: http://localhost:3330
-- **Backend**: http://localhost:3331
-- **Health check**: http://localhost:3331/api/v1/health
+Ports 3330 (frontend) and 3331 (backend) are the defaults. If you chose other ports during setup,
+use the URLs setup printed, or read `server.frontendUrl` and `server.backendUrl` in
+`config/{slug}.json`.
+
+- **Frontend** (default): http://localhost:3330
+- **Backend** (default): http://localhost:3331
+- **Health check** (default): http://localhost:3331/api/v1/health
 
 ---
 
@@ -161,7 +165,8 @@ my-new-app/
 
 ### 1. Log In
 
-Go to http://localhost:3330 and log in as any of the [default users](#default-users).
+Go to your frontend URL (default http://localhost:3330) and log in as any of the [default
+users](#default-users).
 
 ### 2. Explore the Dashboard
 
@@ -172,7 +177,8 @@ Go to http://localhost:3330 and log in as any of the [default users](#default-us
 
 ### 3. Check the API
 
-Visit http://localhost:3331/api/v1/health to confirm the backend is up.
+Visit your backend's `/api/v1/health` (default http://localhost:3331/api/v1/health) to confirm the
+backend is up.
 
 ### 4. Read the Code
 
@@ -231,7 +237,7 @@ Edit `config/{appname}.json`:
 
 ### Replace the Favicon
 
-Replace `frontend/public/vite.svg` with your logo.
+Replace `frontend/public/favicon.svg` and `frontend/public/apple-touch-icon.svg` with your logo.
 
 ---
 
@@ -240,6 +246,7 @@ Replace `frontend/public/vite.svg` with your logo.
 Confirm everything is working:
 
 ```bash
+# default ports; substitute your configured URLs
 # Check backend health
 curl http://localhost:3331/api/v1/health
 

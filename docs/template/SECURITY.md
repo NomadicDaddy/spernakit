@@ -458,13 +458,14 @@ Key rotation failure:
 
 **Frontend Pages**:
 
-- Audit logs viewer: `frontend/src/pages/settings/AuditLogsPage.tsx`
-- Authentication settings: `frontend/src/pages/settings/AuthenticationSettings.tsx`
+- Audit logs viewer: `frontend/src/pages/settings/audit/AuditLogsTab.tsx`
+- Authentication settings: `frontend/src/pages/settings/auth/AuthenticationTab.tsx`
 
 **Database**:
 
 - Drizzle schema: `backend/src/db/schema/` (e.g., `users.ts`, `auditLogs.ts`)
-- Schema changes applied via Drizzle schema push (no migration files)
+- Schema changes ship as generated migrations in `backend/drizzle/` (`bun run db:generate`,
+  `bun run db:migrate`), and SQLite applies pending migrations at startup
 
 **Utilities**:
 

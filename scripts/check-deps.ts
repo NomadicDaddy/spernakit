@@ -4,8 +4,8 @@
  * backend, frontend, shared) are pinned to exact semver versions.
  *
  * Enforces: every dependency spec is exact semver or `workspace:*`, in dependency blocks and in
- * `overrides`/`resolutions` alike. No assertion ID: the pinning policy lives in `docs/stack.md`
- * rather than in the assertion catalog.
+ * `overrides`/`resolutions` alike. No assertion ID: the pinning policy lives in
+ * `docs/template/STACK.md` rather than in the assertion catalog.
  *
  * Rejects any spec that is not exact semver or `workspace:*` — this catches
  * `^`/`~` prefixes as well as `>=`, `*`, `latest`, ranges, and git/url specs.
@@ -16,7 +16,7 @@
  * present in their respective manifests (guards against accidental removal),
  * including the shared workspace both of them import from.
  *
- * See docs/stack.md for the version pinning policy.
+ * See docs/template/STACK.md for the version pinning policy.
  */
 
 import { readFileSync } from 'fs';

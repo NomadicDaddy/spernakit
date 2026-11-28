@@ -105,7 +105,7 @@ Best Practices:
 
 Safety Guidelines:
   - Never add NOT NULL columns without defaults to non-empty tables
-  - See backend/drizzle/MIGRATION_SAFETY.md for detailed safety checklist
-  - See backend/drizzle/ROLLBACK.md for rollback procedures
+  - See docs/template/DEVELOPMENT.md, "Migration Workflow (Production)", for the safety checklist
+  - See docs/template/DEPLOYMENT.md, "Rollback and Recovery", for rollback procedures
 `);
 }

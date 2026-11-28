@@ -17,8 +17,8 @@ Spernakit uses smoke tests, crawl tests, and integration scripts to check applic
 | `bun run smoke:docker-local`         | Docker Compose local stack + crawltest                                            |
 | `bun run smoke:docker-prod`          | Production Docker stack + crawltest                                               |
 | `bun run smoke:reset`                | Full reset - clear logs, reset packages, QC, Docker build                         |
-| `bun run smoke:screenshots`          | Dev crawltest with screenshot capture                                             |
-| `bun run supertest`                  | Full validation chain across all environments                                     |
+| `bun run smoke:screenshots`          | Preview-build crawltest with screenshot capture                                   |
+| `bun run supertest`                  | Reset, production Docker and screenshots chain                                    |
 | `bun run crawltest`                  | Crawl test in dev mode                                                            |
 | `bun run crawltest:preview`          | Crawl test in preview mode                                                        |
 | `bun run test:regression-suite`      | The app's never-break flows (`tests/regression-suite.md`) in a browser            |
@@ -57,15 +57,14 @@ two in-memory tests that need no browser or server, `test:crawltest-empty-crawl`
 bun run supertest
 ```
 
-Runs the complete validation chain across all environments:
+Runs reset, the production Docker stack and the release screenshot capture. `smoke:dev` and
+`smoke:docker-local` are separate commands.
 
-| Step | Command                      | What It Does                           |
-| ---- | ---------------------------- | -------------------------------------- |
-| 1    | `bun run smoke:reset`        | Reset packages, database, run QC       |
-| 2    | `bun run smoke:dev`          | Start dev servers, crawltest all pages |
-| 3    | `bun run smoke:docker-local` | Docker Compose local stack, crawltest  |
-| 4    | `bun run smoke:docker-prod`  | Production Docker stack, crawltest     |
-| 5    | `bun run smoke:screenshots`  | Dev crawltest with screenshot capture  |
+| Step | Command                     | What It Does                                                                                             |
+| ---- | --------------------------- | -------------------------------------------------------------------------------------------------------- |
+| 1    | `bun run smoke:reset`       | Stop, clear logs, reset the database and packages, migrate and seed, run `smoke:qc`, build Docker images |
+| 2    | `bun run smoke:docker-prod` | Production Docker stack, crawltest                                                                       |
+| 3    | `bun run smoke:screenshots` | Build the frontend, preview-mode crawl with screenshot capture                                           |
 
 **When to use**: Before releases, after major refactors, or when you need to confirm everything works across all deployment targets.
 

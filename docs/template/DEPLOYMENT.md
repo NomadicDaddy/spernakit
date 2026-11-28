@@ -18,11 +18,11 @@ Spernakit uses **JSON configuration files** as the single source of truth for ap
 - **Consistency**: Same configuration approach across deployment environments
 - **Version control**: Configuration can be committed and versioned (except secrets)
 - **No runtime surprises**: No environment variable injection required
-- **Validation**: TypeScript interfaces in `backend/src/config/configLoader.ts` enforce structure
+- **Validation**: the TypeBox schema in `backend/src/config/configSchemas/` is validated at startup
 
 ### Environment Variables: Secrets Only
 
-All application configuration is read from JSON config files - **except security secrets**. In production (Docker, Kubernetes), secrets MUST be injected via environment variables rather than stored in config files. See [Environment Variables for Secrets](#environment-variables-for-secrets) for the supported variables.
+All application configuration is read from JSON config files - **except security secrets**. Security secrets may be overridden by environment variables. By default `deploy:local-prod` writes generated keys into the host-side `config/<slug>.json`, outside the image and the repository. See [Environment Variables for Secrets](#environment-variables-for-secrets) for the supported variables.
 
 Other environment variables you may see in Docker configs (e.g., `NODE_ENV`, `VITE_API_URL`, `BACKEND_PORT`) are Docker-specific runtime variables - they are NOT used by the application's config loader.
 
@@ -220,7 +220,7 @@ Work through these before deploying to production:
 ### **Security**
 
 - [ ] Changed all default passwords
-- [ ] Generated secure JWT secrets (32+ characters)
+- [ ] Generated the EC P-256 JWT key pairs and secrets with `bun run generate-keys`
 - [ ] Configured proper CORS origins
 - [ ] Reviewed and updated JSON configuration
 - [ ] Enabled HTTPS/SSL certificates
@@ -257,18 +257,14 @@ Create `config/{appname}.json` with production settings:
 		"slug": "your-app"
 	},
 	"cors": {
-		"frontendDevOrigins": ["https://your-domain.com", "https://www.your-domain.com"]
+		"allowedOrigins": ["https://your-domain.com", "https://www.your-domain.com"]
 	},
 	"database": {
 		"url": "file:./data/your-app.db"
 	},
 	"email": {
-		"from": "noreply@your-domain.com",
-		"host": "smtp.your-provider.com",
-		"pass": "your-email-password",
-		"port": 587,
-		"secure": true,
-		"user": "your-email@your-domain.com"
+		"retryAttempts": 2,
+		"retryDelayMs": 1000
 	},
 	"rateLimit": {
 		"enabled": true,
@@ -297,6 +293,9 @@ Create `config/{appname}.json` with production settings:
 }
 ```
 
+SMTP host, port, user, password, sender and TLS are runtime settings stored in the database. Set
+them under Settings, Email, after first login.
+
 **Generate secure keys:**
 
 ```bash
@@ -319,9 +318,8 @@ cp config/myapp.json config/myapp.production.json
 
 # Update values in JSON:
 # - server.frontendUrl / server.backendUrl
-# - cors.frontendDevOrigins
+# - cors.allowedOrigins
 # - database.url (SQLite/libSQL)
-# - email settings
 ```
 
 ### **Security Best Practices**
@@ -442,10 +440,10 @@ What `docker-compose.production.yml` actually ships, and why each directive matt
 - `/app/config` bind mount - the trusted mount boundary for secret files. `secureSecretPath` (`backend/src/config/secretPermissions.ts`) repairs every config and split-secret path to owner-only before reading it, and inside the container that `chmod` is refused: a Windows Docker Desktop mount is a 9p/drvfs filesystem that answers `EPERM`, and a Linux host directory owned by another uid does the same. The guard accepts that refusal only for paths under `/app/config` and only while `/app/config` is an actual mount point in the container's mount table; a bare `/app/config` inside the image and every other path still abort startup with a path-only diagnostic. The host therefore secures the directory before mounting it: owner-only, readable by uid 1000 (the image's `bun` user) and nobody else.
 - `security_opt: [no-new-privileges:true]` + `cap_drop: [ALL]` - the process cannot gain privileges via setuid binaries and starts with zero Linux capabilities. This shrinks the kernel-privilege blast radius.
 - `stop_grace_period: 30s` - gives supervisord/nginx/Elysia time to drain in-flight requests and close the SQLite file cleanly before Docker sends SIGKILL.
-- `healthcheck:` - probes `http://127.0.0.1:${FRONTEND_PORT}/api/v1/health` (unauthenticated, minimal payload) every 30s. supervisord restarts failed processes inside the container, but Docker/Compose only restart an unhealthy container when a healthcheck is declared. Without it, a wedged-but-running container is invisible to orchestrators.
+- `healthcheck:` - probes `http://127.0.0.1:${FRONTEND_PORT}/api/v1/health` (unauthenticated, minimal payload) every 30s. supervisord restarts failed processes inside the container. `restart: unless-stopped` restarts the container only when its process exits; an unhealthy status alone does not restart it, so the healthcheck serves orchestrators and monitoring. Without it, a wedged-but-running container is invisible to orchestrators.
 - `${APP_IMAGE:?…}` - the image reference is required; compose never guesses a registry or publisher. Spernakit's verification build produces `<slug>-test:<version>` locally.
 - `deploy.resources.limits` - caps memory/CPU so a runaway request or memory leak cannot starve neighbors on the same host.
-- `logging.options` - `json-file` with `max-file` + `max-size` caps Docker's log ring buffer. Without it, `docker logs` can grow without bound and fill the host disk (see [audit-deployment-1776984102-pino-file-no-rotation], tracked separately for pino file logs).
+- `logging.options` - `json-file` with `max-file` + `max-size` caps Docker's log ring buffer. Without it, `docker logs` can grow without bound and fill the host disk (pino file logs rotate through pino-roll; see `backend/src/utils/logger.ts`).
 
 Keep these directives when copying into your own repo. If one genuinely does not apply (say, you already run behind a Docker-internal network and the loopback bind is redundant), document the exception in the derived app's `docs/` - never silently drop container hardening.
 
@@ -778,17 +776,24 @@ Keep `security.backupEncryptionKey` somewhere other than the backup destination.
 
 ### **Environment Variables for Secrets**
 
-In production deployments (Docker, Kubernetes), inject security secrets via environment variables rather than storing them in config files. The config loader derives env var names from your app's slug (`app.slug` in `defaults.json`), uppercased with hyphens replaced by underscores:
+In production deployments (Docker, Kubernetes), inject security secrets via environment variables; a set variable overrides the value in the config file. The config loader derives env var names from your app's slug (`app.slug` in `defaults.json`), uppercased with hyphens replaced by underscores:
 
-| Environment Variable                   | Config Path                     | Description                           |
-| -------------------------------------- | ------------------------------- | ------------------------------------- |
-| `{SLUG_UPPER}_JWT_PRIVATE_KEY`         | `security.jwtPrivateKey`        | EC P-256 private key (PEM)            |
-| `{SLUG_UPPER}_JWT_PUBLIC_KEY`          | `security.jwtPublicKey`         | EC P-256 public key (PEM)             |
-| `{SLUG_UPPER}_JWT_REFRESH_PRIVATE_KEY` | `security.jwtRefreshPrivateKey` | EC P-256 refresh private key (PEM)    |
-| `{SLUG_UPPER}_JWT_REFRESH_PUBLIC_KEY`  | `security.jwtRefreshPublicKey`  | EC P-256 refresh public key (PEM)     |
-| `{SLUG_UPPER}_COOKIE_SECRET`           | `security.cookieSecret`         | Cookie signing secret (min 32 chars)  |
-| `{SLUG_UPPER}_ENCRYPTION_KEY`          | `security.encryptionKey`        | Data encryption key (64 hex chars)    |
-| `{SLUG_UPPER}_API_KEY`                 | `security.applicationApiKey`    | API authentication key (min 32 chars) |
+| Environment Variable                   | Config Path                     | Description                              |
+| -------------------------------------- | ------------------------------- | ---------------------------------------- |
+| `{SLUG_UPPER}_JWT_PRIVATE_KEY`         | `security.jwtPrivateKey`        | EC P-256 private key (PEM)               |
+| `{SLUG_UPPER}_JWT_PUBLIC_KEY`          | `security.jwtPublicKey`         | EC P-256 public key (PEM)                |
+| `{SLUG_UPPER}_JWT_REFRESH_PRIVATE_KEY` | `security.jwtRefreshPrivateKey` | EC P-256 refresh private key (PEM)       |
+| `{SLUG_UPPER}_JWT_REFRESH_PUBLIC_KEY`  | `security.jwtRefreshPublicKey`  | EC P-256 refresh public key (PEM)        |
+| `{SLUG_UPPER}_COOKIE_SECRET`           | `security.cookieSecret`         | Cookie signing secret (min 32 chars)     |
+| `{SLUG_UPPER}_ENCRYPTION_KEY`          | `security.encryptionKey`        | Data encryption key (64 hex chars)       |
+| `{SLUG_UPPER}_API_KEY`                 | `security.applicationApiKey`    | API authentication key (min 32 chars)    |
+| `{SLUG_UPPER}_BACKUP_ENCRYPTION_KEY`   | `security.backupEncryptionKey`  | Backup encryption key (64 hex chars)     |
+| `{SLUG_UPPER}_MFA_PRIVATE_KEY`         | `security.mfaPrivateKey`        | EC P-256 MFA challenge private key (PEM) |
+| `{SLUG_UPPER}_MFA_PUBLIC_KEY`          | `security.mfaPublicKey`         | EC P-256 MFA challenge public key (PEM)  |
+| `{SLUG_UPPER}_ALERTING_WEBHOOK_SECRET` | `alerting.webhook.secret`       | Alert webhook HMAC-SHA256 signing secret |
+
+The full list, including the `*_PREVIOUS` rotation variables, is in
+`backend/src/config/configSecrets.ts`.
 
 For an app with slug `spernakit`, the variables are `SPERNAKIT_JWT_PRIVATE_KEY`, `SPERNAKIT_COOKIE_SECRET`, etc. For slug `my-app`, they become `MY_APP_JWT_PRIVATE_KEY`, etc.
 
@@ -881,25 +886,7 @@ your-domain.com {
 
 Traefik integrates well with Docker and provides automatic certificate management:
 
-```yaml
-# docker-compose.traefik.yml
-version: '3.8'
-services:
-    traefik:
-        image: traefik:v2.10
-        command:
-            - '--api.insecure=true'
-            - '--providers.docker=true'
-            - '--entrypoints.websecure.address=:443'
-            - '--certificatesresolvers.myresolver.acme.tlschallenge=true'
-            - '--certificatesresolvers.myresolver.acme.email=your-email@example.com'
-            - '--certificatesresolvers.myresolver.acme.storage=/letsencrypt/acme.json'
-        ports:
-            - '443:443'
-        volumes:
-            - '/var/run/docker.sock:/var/run/docker.sock:ro'
-            - './letsencrypt:/letsencrypt'
-```
+See `docker/examples/traefik/docker-compose.yml` (Traefik v3.4, `--api.insecure=false`).
 
 **Option 3: Nginx Proxy Manager**
 
@@ -966,7 +953,7 @@ The `logger` utility in `backend/src/utils/logger.ts` handles logging. It uses P
 # Create health check script
 #!/bin/bash
 # health-check.sh
-curl -f http://localhost:3331/api/v1/health || exit 1
+curl -f http://127.0.0.1:3330/api/v1/health || exit 1
 curl -f http://localhost:3330 || exit 1
 ```
 

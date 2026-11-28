@@ -42,7 +42,7 @@ bun --version
 ls config/*.json
 
 # Inspect key settings (example uses jq)
-jq '.server.backendPort, .server.frontendPort, .security.jwtPrivateKey' config/*.json
+jq '.server.backendPort, .server.frontendPort, (.security.jwtPrivateKey | type == "string" and length > 0)' config/*.json
 ```
 
 ---
@@ -196,8 +196,8 @@ bun run dev
 1. **Check security keys in JSON config:**
 
 ```bash
-# Inspect security keys
-jq '.security.jwtPrivateKey // empty' config/*.json
+# Confirm the signing key is present (prints true or false, never the key)
+jq '.security.jwtPrivateKey | type == "string" and length > 0' config/*.json
 
 # Generate fresh keys if missing
 bun run generate-keys
@@ -526,7 +526,7 @@ bun run db:migrate
 
 ```bash
 # Clear cookies and localStorage
-# Check security.jwtPrivateKey in config/*.json
+# Confirm security.jwtPrivateKey is present with the check above; never print it
 # Restart backend server
 ```
 
@@ -586,7 +586,9 @@ When reporting issues, please include:
 - **Complete error messages** (with stack traces)
 - **Steps to reproduce** the issue
 - **Expected vs actual behavior**
-- **Configuration files** (config/\*.json, package.json)
+- **Configuration excerpt**: only the relevant keys, with private keys, secrets, tokens and
+  credentialed URLs removed. Report security problems privately as described in
+  [SECURITY.md](../../SECURITY.md).
 
 ### Useful Debug Commands
 

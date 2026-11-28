@@ -1,7 +1,7 @@
 # Required environment variables (set with --env-file compose.vars or export before running):
 #   APP_SLUG        - Application identifier, e.g. "myapp" (required)
 #   APP_IMAGE       - Exact local or explicitly configured image reference (required)
-#   APP_VERSION     - Application version recorded alongside the deployment (required)
+#   APP_VERSION     - Application version recorded for rollback (not used by this file)
 #   FRONTEND_PORT   - Nginx listen port, e.g. 3330 (default: 3330)
 #   BACKEND_PORT    - Elysia backend port, e.g. 3331 (default: 3331)
 #   APPDATA_ROOT    - Host path for persistent data, e.g. /opt/appdata (required)

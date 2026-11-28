@@ -269,10 +269,14 @@ The table has one row per registered task.
 | -------- | ------------------------------------------------- |
 | Task     | Name of the scheduled task                        |
 | Enabled  | Switch that turns future scheduled runs on or off |
-| Schedule | Editable interval such as `6h` or `30m`           |
+| Schedule | Editable interval such as `30m`, `6h` or `1d`     |
 | Last Run | Timestamp of most recent execution                |
 | Duration | Execution time in milliseconds                    |
 | Status   | Most recent execution status                      |
+
+The Schedule field is an interval, not a calendar cron expression. Values use a duration suffix
+(`ms`, `s`, `m`, `h` or `d`), such as `30m`, `6h` or `1d`. The API field is still named
+`cronExpression`; it stores this interval and also accepts a bare number of milliseconds.
 
 ### Actions
 

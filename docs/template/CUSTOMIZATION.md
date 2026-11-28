@@ -92,7 +92,7 @@ Update your application identity and ports in `config/{appname}.json`:
     ```
 
 2. **Favicon and Logo**
-    - Replace `frontend/public/vite.svg` with your logo
+    - Replace `frontend/public/favicon.svg` and `frontend/public/apple-touch-icon.svg` with your logo
     - Update favicon in `frontend/index.html`
 
 3. **Navigation Branding**
@@ -534,25 +534,30 @@ export function ProductsPage() {
 
 ### 5. Add Route
 
-```typescript
-// frontend/src/App.tsx
-import { ProductsPage } from './pages/products/ProductsPage';
+Add the lazy import to `frontend/src/routes/lazyPages.ts`:
 
-// Add to your routes
-<Route
-	path="/products"
-	element={
-		<ProtectedRoute roles={['VIEWER', 'OPERATOR', 'MANAGER', 'ADMIN', 'SYSOP']}>
-			<ProductsPage />
-		</ProtectedRoute>
-	}
-/>;
+```typescript
+// frontend/src/routes/lazyPages.ts
+export const ProductsPage = lazyNamed(
+	() => import('@/pages/products/ProductsPage'),
+	'ProductsPage',
+);
 ```
+
+Add the route object to the matching role group in `frontend/src/routes/routeGroups.tsx`
+(`protectedAppRoutes` for every signed-in user):
+
+```typescript
+// frontend/src/routes/routeGroups.tsx
+{ element: <LazyPage Component={ProductsPage} />, path: '/products' },
+```
+
+Do not add page entries to `frontend/src/routes.tsx`.
 
 ### 6. Update Navigation
 
 ```typescript
-// frontend/src/components/layout/Sidebar.tsx
+// frontend/src/components/layout/navConfig.tsx
 import { ShoppingBag } from 'lucide-react';
 
 const navItems: NavItem[] = [
@@ -699,27 +704,9 @@ To customize your theme, update the CSS custom properties in `:root` (light mode
 
 ### Environment-Specific Configuration
 
-Environment-specific settings are managed through the JSON config file (`config/{appname}.json`):
-
-```json
-{
-	"app": {
-		"apiTimeout": 10000,
-		"debug": true
-	}
-}
-```
-
-For production, update the values accordingly:
-
-```json
-{
-	"app": {
-		"apiTimeout": 5000,
-		"debug": false
-	}
-}
-```
+The `app` section accepts only `name`, `slug` and `description`, and unknown keys are stripped at
+load. To add a static setting, extend the TypeBox schema in `backend/src/config/configSchemas/` and
+run `bun run config:schema`.
 
 ---
 
@@ -730,7 +717,7 @@ For production, update the values accordingly:
 1. **Create Tab Component**
 
     ```typescript
-    // frontend/src/pages/Profile.tsx
+    // frontend/src/pages/profile/ProfileLayout.tsx
     import { User, Settings, KeyRound, Bell, Puzzle } from 'lucide-react';
 
     // Add new tab to tabs array
@@ -886,7 +873,7 @@ For production, update the values accordingly:
 1. **Extend Navigation**
 
     ```typescript
-    // frontend/src/components/layout/Sidebar.tsx
+    // frontend/src/components/layout/navConfig.tsx
     import { LayoutDashboard, Bell, Settings, User, FileText } from 'lucide-react';
 
     const navItems: NavItem[] = [
@@ -901,8 +888,8 @@ For production, update the values accordingly:
 2. **Add Custom Route**
 
     ```typescript
-    // frontend/src/App.tsx
-    <Route path="/custom-page" element={wrapRoute(<CustomPage />, undefined, true)} />
+    // frontend/src/routes/routeGroups.tsx
+    { element: <LazyPage Component={CustomPage} />, path: '/custom-page' },
     ```
 
 ### Profile Data Persistence
@@ -1001,10 +988,10 @@ The template provides a modular layout system in `frontend/src/components/layout
 
 ### Navigation Configuration
 
-Nav items are configured directly in `Sidebar.tsx` for easy extension:
+Nav items are configured in `navConfig.tsx` for easy extension:
 
 ```typescript
-// frontend/src/components/layout/Sidebar.tsx
+// frontend/src/components/layout/navConfig.tsx
 import { Folder } from 'lucide-react';
 
 // Add to the navItems array:
@@ -1039,12 +1026,8 @@ The `CommandPalette` component in `frontend/src/components/layout/` provides app
 
 ### Routing Architecture
 
-Routes are organized into authenticated and unauthenticated groups in `App.tsx`. The `wrapRoute` helper simplifies protected route creation:
-
-```typescript
-<Route path="/admin" element={wrapRoute(<AdminPage />, 'ADMIN')} />
-<Route path="/dashboard" element={wrapRoute(<Dashboard />)} />
-```
+Route objects live in `frontend/src/routes/routeGroups.tsx`, settings routes in
+`settingsRoutes.tsx`, and `routes.tsx` assembles them under `ProtectedRoute` and `AppShell`.
 
 ---
 

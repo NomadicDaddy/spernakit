@@ -66,10 +66,11 @@ Spernakit follows a straightforward deprecation process for API changes.
 
 ### OpenAPI / Swagger
 
-The backend provides an OpenAPI 3.0 specification and an interactive Swagger UI.
+The backend provides an OpenAPI 3.0 specification and an interactive Swagger UI. Both endpoints are
+served in development only; production builds do not mount them.
 
-- **Interactive UI**: `GET /api/v1/docs`
-- **Raw JSON Spec**: `GET /api/v1/docs/json`
+- **Interactive UI** (development only): `GET /api/v1/docs`
+- **Raw JSON Spec** (development only): `GET /api/v1/docs/json`
 
 #### OpenAPI Version Info
 
@@ -77,14 +78,13 @@ The backend provides an OpenAPI 3.0 specification and an interactive Swagger UI.
 
 ### Authentication
 
-All protected endpoints require JWT authentication via HTTP-only cookies or Authorization header:
+Sessions authenticate with an HTTP-only cookie set at login. Its name is `security.authCookieName`
+(template default `spernakit_auth`). A bearer token does not establish a session.
 
 ```bash
-# Cookie-based (automatic after login)
-Cookie: token=your-jwt-token
-
-# Header-based
-Authorization: Bearer your-jwt-token
+curl -c cookies.txt -H 'Content-Type: application/json' \
+	-d '{"username":"...","password":"..."}' http://localhost:3331/api/v1/auth/login
+curl -b cookies.txt http://localhost:3331/api/v1/auth/me
 ```
 
 Programmatic API-key access is also supported: an `X-API-Key` header **plus a mandatory
@@ -229,7 +229,7 @@ Register a new user account (public endpoint).
 
 Logout user and clear authentication cookie. Ends this sign-in only; the user's sign-ins on other browsers stay signed in.
 
-**Headers:** `Authorization: Bearer token` or authenticated cookie
+**Auth:** authenticated session cookie
 
 **Response (200):**
 
@@ -2444,7 +2444,7 @@ All fields are optional. Changes are logged in the audit trail.
 
 ## Additional Endpoints
 
-The following endpoints exist in the codebase but are not fully documented above. Refer to the OpenAPI spec at `/api/v1/docs/json` for complete details.
+The following endpoints exist in the codebase but are not fully documented above. Refer to the OpenAPI spec at `/api/v1/docs/json` (development only) for complete details.
 
 ### Authentication
 

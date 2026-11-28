@@ -16,12 +16,15 @@ This file is the canonical tech stack and architecture reference for the Spernak
 ### Initial Setup
 
 ```bash
-# Install dependencies and initialize everything
+bun install
+
+# Choose the app name, slug and ports; writes config/{slug}.json with generated keys
 bun run setup
 
-# Quick setup for existing installations
-bun install
+# Create and seed the database
 bun run db:setup
+
+# Start frontend and backend development servers
 bun run dev
 ```
 
@@ -137,7 +140,7 @@ bun scripts/crawltest.ts --page /settings/users    # Test single page
 bun scripts/crawltest.ts --start-from /settings    # Test section
 bun scripts/crawltest.ts --404                     # Verify 404 page
 
-# Full validation chain (reset + dev + docker-local + docker-prod + screenshots)
+# Full validation chain (reset + docker-prod + screenshots)
 bun run supertest
 
 # Bundle/compression verification
@@ -196,7 +199,7 @@ graph TD
 
 - **Soft delete pattern**: Core entities support recoverable deletion (ephemeral/security tables like `token_blacklist`, `password_history`, `rate_limit_entries` use hard delete)
 - **Audit trail**: Logs all user actions and system events
-- **Drizzle ORM**: Type-safe database operations with schema push
+- **Drizzle ORM**: Type-safe database operations with generated migrations
 - **Virtual scrolling**: Renders large datasets (10,000+ items) without rendering every row
 
 #### Frontend Architecture
@@ -251,7 +254,7 @@ graph TD
 
 #### Frontend Hooks & Stores
 
-**Hook organization**: All hooks live under `frontend/src/hooks/` (never colocated under `pages/*/hooks/`). Keep a hook flat at `hooks/{name}.ts` unless a single domain has **2 or more** related hooks - then group them under `hooks/{domain}/{name}.ts` (e.g., `hooks/dashboards/`, `hooks/notifications/`, `hooks/layout/`). Do not nest more than one level deep.
+**Hook organization**: Shared hooks, used by two or more page domains or by shared components or layout, live under `frontend/src/hooks/` (never under `pages/*/hooks/`). Keep a hook flat at `hooks/{name}.ts` unless a single domain has **2 or more** related hooks - then group them under `hooks/{domain}/{name}.ts` (e.g., `hooks/dashboards/`, `hooks/notifications/`, `hooks/layout/`). Do not nest more than one level deep. A hook used by one page domain stays beside its page as `pages/<domain>/use<Name>.ts(x)`, and one that imports page-local modules must stay there, because shared hooks may not import from `pages/` (`check:feature-integration`). Promote it to `hooks/` only when a second page domain uses it and its page-local imports have moved to a shared layer. A hook private to one shared component stays in that component's directory, for example `components/shared/data-table/useDataTableConfig.ts`.
 
 - **useAuth** (`hooks/useAuth.ts`): Authentication state, user info, login/logout methods
 - **useAuthorization** (`hooks/useAuthorization.ts`): Hierarchical role-based permission checking (`hasMinRole()`, `hasRole()`, `can()`, `isSysop`, `isAdmin`)
@@ -360,7 +363,7 @@ Key files:
 
 - **API versioning**: All API endpoints use `/api/v1` prefix for forward-compatible versioning
 - **RESTful endpoints**: Consistent URL structure with proper HTTP methods
-- **Request/Response format**: Standardized JSON responses with success flags
+- **Request/Response format**: success responses are `{ data }` or `{ data, limit, page, total }`; errors are `{ code, error, message }`
 - **Rate limiting**: Environment-configurable limits with IP-based tracking
 - **CORS configuration**: Environment-specific origin allowlists
 
@@ -368,7 +371,7 @@ Key files:
 
 - **Single source of truth**: `shared/` workspace contains canonical type definitions consumed by both backend and frontend
 - **Shared types**: `ErrorCode`, `UserRole`, `ROLE_HIERARCHY`, `ROLES`, `DataResponse<T>`, `PaginatedResponse<T>`, `SuccessResponse`, `ErrorResponse`, `BulkOperationResult`, `AppFeaturesDefaults`
-- **Shared constants**: `AUTH_ERROR_CODES`, `ERROR_CODES`, `RATE_ERROR_CODES`, `RESOURCE_ERROR_CODES`, `SERVER_ERROR_CODES`, `VALIDATION_ERROR_CODES`, `APP_FEATURES_DEFAULTS`
+- **Shared constants**: `AUTH_ERROR_CODES`, `RATE_ERROR_CODES`, `RESOURCE_ERROR_CODES`, `SERVER_ERROR_CODES`, `VALIDATION_ERROR_CODES`, `APP_FEATURES_DEFAULTS`
 - **Shared functions**: `hasMinimumRole()`, `validateUserRole()`
 - **Zero runtime deps**: `shared/` contains only types, constants, and pure functions - Vite tree-shakes it
 - **Re-export shims**: Backend and frontend maintain thin re-export files at their original import paths, so consuming code does not need import path changes
@@ -385,7 +388,7 @@ Key files:
 #### Module Export Standards
 
 - **Named exports only**: All modules use named exports exclusively (no `export default`)
-- **Barrel files**: Use `index.ts` barrels to re-export in subdirectories (e.g., `services/auth/index.ts`, `routes/auth/index.ts`). Exception: `components/ui/` uses direct file imports (`@/components/ui/button`) - no barrel file. Top-level `hooks/` and `services/` do not have barrel files; consumers import directly
+- **Barrel files**: Use `index.ts` barrels to re-export in subdirectories (e.g., `routes/auth/index.ts`). Exception: `components/ui/` uses direct file imports (`@/components/ui/button`) - no barrel file. Top-level `hooks/` and `services/` do not have barrel files; consumers import directly
 - **Lazy loading**: For `React.lazy()`, adapt named exports with `.then()`:
     ```typescript
     const Component = lazy(() => import('./Component').then((m) => ({ default: m.Component })));
@@ -553,7 +556,7 @@ The `config:validate` command runs the full config pipeline (load defaults, deep
 
 - **Smoke tests**: Check-only quality gate (typecheck, lint, build, format check) via `bun run smoke:qc`
 - **Crawl tests**: Automated page discovery, content assertions, and interaction testing
-- **Supertest**: Full validation chain across dev, Docker local, Docker prod, and screenshots
+- **Supertest**: Full validation chain across reset, Docker prod, and screenshots
 - **Integration scripts**: Auth reset API/UI verification, compression/minification checks
 - **No unit test frameworks**: Spernakit does not use vitest, jest, @testing-library, or similar; crawltest verifies features end-to-end in the running application
 
@@ -567,6 +570,14 @@ Spernakit uses a **monolithic container** approach:
 - **supervisord** manages both processes
 
 See [DEPLOYMENT.md](DEPLOYMENT.md) for the deployment guide.
+
+### Recorded Holds
+
+- **`typescript` is pinned to 6.0.3** because typescript-eslint does not support TypeScript 7 yet.
+  Lift the hold when it does.
+- **The root `overrides.esbuild` is 0.25.12.** It forces one esbuild across `drizzle-kit`, `tsx` and
+  `@esbuild-kit/core-utils`. Lift it when the pinned `drizzle-kit` no longer depends on
+  `@esbuild-kit/esm-loader`, and remove the override in the same change.
 
 ### Template Version
 

@@ -8,12 +8,12 @@ Plugins register in order and run as an onion-model middleware stack:
 
 ```mermaid
 graph LR
-    req["Request"] --> rid["requestId"]
+    req["Request"] --> cip["clientIp"]
+    cip --> rid["requestId"]
     rid --> log["logger"]
     log --> cors["cors"]
     cors --> sec["securityHeaders"]
-    sec --> apk["apiKey"]
-    apk --> auth["authPlugin<br/>(derive user)"]
+    sec --> auth["authPlugin<br/>(derive user)"]
     auth --> pcg["passwordChangeGuard"]
     pcg --> csrf["csrf"]
     csrf --> rl["rateLimit"]

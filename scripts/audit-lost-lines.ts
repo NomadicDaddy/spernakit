@@ -13,9 +13,11 @@
  * type and was caught only because one page happened to consume it. A green `smoke:qc` is not
  * evidence that app-owned work survived an upgrade.
  *
- * Run it against the upgrade commit, after the template copy and before the release commit. A
- * non-zero exit is blocking: every reported line is app work the copy removed, and each one is
- * either restored or deliberately dropped before the release is cut.
+ * Run it against the upgrade commit, after the template copy and before the release commit.
+ * Exit 1 blocks the upgrade. `LOST APP LINES` followed by file listings means the copy removed
+ * app-authored lines: restore each one or drop it deliberately before the release. Any other
+ * exit-1 message (missing input, an unresolved --rev, or an analysis failure) means the audit
+ * never classified the commit: correct the call and rerun it.
  *
  * Usage:
  *   bun scripts/audit-lost-lines.ts --app-dir ../myapp
@@ -37,7 +39,8 @@ interface Options {
 	template: string | undefined;
 }
 
-const USAGE = 'Usage: bun run audit:lost-lines -- --app-dir <path> [--rev <commit>]';
+const USAGE =
+	'Usage: bun run audit:lost-lines -- --app-dir <path> [--rev <commit>] [--template <path>]';
 
 function fail(message: string): never {
 	console.error(`   ${message}`);

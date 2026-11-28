@@ -208,9 +208,9 @@ All routes below are relative to the `/api/v1` prefix.
 
 ### API Documentation
 
-Interactive Swagger UI is available at `/api/v1/docs`.
+In development only, interactive Swagger UI is available at `/api/v1/docs`.
 
-OpenAPI spec JSON is available at `/api/v1/docs/json`.
+In development only, OpenAPI spec JSON is available at `/api/v1/docs/json`.
 
 ## Architecture Patterns
 
