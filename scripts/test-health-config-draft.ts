@@ -23,6 +23,8 @@
  * 10. The form holds only the operator's edits: after another session saves retention 90 and this
  *    tab refetches, editing the memory threshold sends that field alone, the untouched retention
  *    shows 90, and the pair check uses the refetched values.
+ * 11. editField: typing a field back to its saved value clears the override, so an undo followed
+ *    by a refetch of 90 is never reverted; any other text, an in-flight edit included, is kept.
  * Cases 1 to 8 pass whole drafts; a field equal to what the saved config shows counts as unedited.
  */
 import { exit } from 'node:process';
@@ -30,6 +32,7 @@ import { exit } from 'node:process';
 import {
 	checkDraft,
 	draftFromConfig,
+	editField,
 	editsAfterSave,
 	type NumericHealthConfig,
 	viewOf,
@@ -209,6 +212,34 @@ expect(
 	pairAfterRefetch.patch === null &&
 		pairAfterRefetch.errors.memoryHeapDegradedThreshold !== undefined,
 	'10: the pair check uses the refetched unhealthy value (0.88), not the one the page opened with',
+);
+
+// 11. Undo, then refetch (Roger #71530): typing 14 and then 30 back over a saved 30 clears the
+// override, so after a refetch of 90 a Save of only memory leaves retention alone. Text that
+// differs from the saved value, an edit made while a save is in flight included, is kept.
+let typed = editField({}, 'logRetentionDays', '14', opened);
+typed = editField(typed, 'logRetentionDays', '30', opened);
+expect(
+	typed.logRetentionDays === undefined,
+	`11: typing the saved value back clears it, got ${JSON.stringify(typed)}`,
+);
+const withMemory = editField(typed, 'memoryHeapDegradedThreshold', '80', opened);
+const undoThenRefetch = checkDraft(withMemory, refetched);
+expect(
+	JSON.stringify(undoThenRefetch.patch) ===
+		JSON.stringify({ memoryHeapDegradedThreshold: 0.8 }) &&
+		viewOf(withMemory, refetched).logRetentionDays === '90',
+	`11: after undo and a refetch, retention is not sent, got ${JSON.stringify(undoThenRefetch.patch)}`,
+);
+const kept = editField({}, 'logRetentionDays', '14', opened);
+expect(kept.logRetentionDays === '14', '11: a real edit is kept');
+const inFlight = editField({ logRetentionDays: '14' }, 'memoryHeapDegradedThreshold', '80', {
+	...opened,
+	logRetentionDays: 14,
+});
+expect(
+	inFlight.logRetentionDays === '14' && inFlight.memoryHeapDegradedThreshold === '80',
+	'11: an edit made while the save is in flight is kept beside the submitted one',
 );
 
 if (failures.length > 0) {

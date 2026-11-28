@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label';
 import {
 	checkDraft,
 	type DraftEdits,
+	editField,
 	editsAfterSave,
 	type NumericKey,
 	RETENTION_MAX_DAYS,
@@ -113,7 +114,7 @@ function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMuta
 	}
 
 	const setField = (key: NumericKey, text: string) => {
-		setEdits((prev) => ({ ...prev, [key]: text }));
+		setEdits((prev) => editField(prev, key, text, config));
 	};
 	return { draft: viewOf(edits, config), errors, inputs, save, setField };
 }

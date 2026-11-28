@@ -111,6 +111,30 @@ export function viewOf(edits: DraftEdits, config: NumericHealthConfig): NumericD
 }
 
 /**
+ * Record one keystroke's text for a field. Text equal to what the latest saved config shows is not
+ * an edit, so it clears the field's override: typing 14 and then 30 back over a saved 30 leaves
+ * the field untouched, and a later refetch of 90 shows 90 and is never reverted by a Save of
+ * another field. Any other text, an edit made while a save is in flight included, is kept.
+ *
+ * @param edits - The operator's edits so far.
+ * @param key - The field typed in.
+ * @param text - The field's text now.
+ * @param config - The latest saved configuration.
+ * @returns The next edits.
+ */
+export function editField(
+	edits: DraftEdits,
+	key: NumericKey,
+	text: string,
+	config: NumericHealthConfig,
+): DraftEdits {
+	const next = { ...edits };
+	if (text.trim() === draftFromConfig(config)[key]) delete next[key];
+	else next[key] = text;
+	return next;
+}
+
+/**
  * The fields to send: those the operator edited to text that differs from what the latest saved
  * config shows. An untouched field is never sent, so saving one field can neither round a stored
  * 0.851 to 0.85 nor revert a value another session saved since this page loaded.
