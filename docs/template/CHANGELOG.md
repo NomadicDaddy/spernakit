@@ -3,6 +3,43 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.19] - 2026-11-28
+
+### Changed
+
+- The database admin panel keeps one list of read-only tables (`api_keys`, `audit_logs`,
+  `scheduled_task_executions`, `token_blacklist` and `users`) in place of two overlapping lists.
+  The same tables stay read-only.
+- `@types/pg` is a backend development dependency, so production installs and the image no
+  longer carry it.
+- The bug report self-reference is named `fk_bug_reports_superseded_by_id_bug_reports`, matching
+  the foreign-key naming rule. A migration rebuilds the `bug_reports` table and keeps every row.
+
+### Fixed
+
+- `licenses/BUN-LICENSE.md` is Bun 1.4.5's own licence, with that release's relink steps and
+  library list, and `check:licenses` now fails when it names a different Bun from the one
+  `packageManager` pins.
+- `check:feature-integration` now checks that `backend/src/app.ts` mounts the WebSocket routes,
+  instead of skipping them by name.
+
+### Removed
+
+- The UI barrel codemod, which needed a barrel file the template no longer ships, and the
+  `OAuthProviderName` and `OAUTH_PROVIDER_NAMES` aliases of the shared OAuth provider names.
+- Exports nothing imported, in the backend, the shared package and the template sync facade, and
+  ESLint and knip entries for files and folders that no longer exist.
+
+### Documentation
+
+- Corrected the template docs against the code: cookie sessions and development-only Swagger in
+  the API reference, signing-key checks that never print the key, default ports and URLs, the
+  setup order, route registration through `lazyPages.ts` and `routeGroups.tsx`, the plugin chain
+  and response envelope, where hooks live, the deployment secrets table and production config
+  example, the supertest chain, generated migrations, and the scheduler's interval format.
+- STACK.md records the TypeScript 6.0.3 and esbuild version holds, and the README notes that
+  source archives v3.28.2 to v3.47.0 omit the shadcn/ui notice.
+
 ## [3.53.18] - 2026-11-28
 
 ### Added
