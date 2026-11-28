@@ -3,6 +3,16 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.17] - 2026-11-28
+
+### Fixed
+
+- The Alert List dashboard widget now lists the unresolved health alerts, with each one's severity,
+  check type and message, instead of always saying "No active alerts". It says that only after
+  the alerts load and none is unresolved, and shows "Couldn't load alerts" when the request fails.
+  Alerts are for administrators: a public shared link, or a viewer below ADMIN, sees "Alerts are not
+  shown in this view" and no alert content.
+
 ## [3.53.16] - 2026-11-28
 
 ### Fixed
