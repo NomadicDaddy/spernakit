@@ -3,6 +3,18 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.12] - 2026-11-27
+
+### Security
+
+- Unencrypted database copies no longer appear in the backup directory. Backups, restores and
+  key rotation now write the raw snapshot, the gzip and decrypted copies and the emergency copy
+  into an owner-only `.staging` folder, and move only the finished archive into the backup
+  directory. An off-host copy taken while a job runs can no longer pick up plaintext rows, even
+  when the backup directory has broad access. The emergency copy is now kept with the same
+  compression and encryption as a scheduled backup. With encryption on, the backup list shows
+  only encrypted archives. The deployment guide copies finished archives only.
+
 ## [3.53.11] - 2026-11-27
 
 ### Fixed
