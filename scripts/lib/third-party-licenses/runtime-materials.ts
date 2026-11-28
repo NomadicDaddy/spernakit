@@ -12,7 +12,29 @@ const REQUIRED_RUNTIME_LICENSE_FILES = [
 	'licenses/base-image-packages.md',
 ];
 
-export async function assertRuntimeLicenseFiles(root: string): Promise<void> {
+/**
+ * Why licenses/BUN-LICENSE.md does not match the pinned Bun, or null when it does. Its first line
+ * names the upstream tag it was copied from (`bun-v<version>`); a notice from another release can
+ * carry a different relink recipe or library list from the runtime the image ships.
+ *
+ * @param root - The repository root
+ * @param bunVersion - The Bun version pinned by package.json packageManager
+ * @returns The mismatch to report, or null
+ */
+export async function bunLicenseTagError(root: string, bunVersion: string): Promise<null | string> {
+	const text = await Bun.file(join(root, 'licenses/BUN-LICENSE.md')).text();
+	const firstLine = text.split('\n', 1)[0] ?? '';
+	const tag = /`bun-v([^`]+)`/.exec(firstLine)?.[1];
+	if (!tag) {
+		return 'licenses/BUN-LICENSE.md must start with a Source line naming the `bun-v<version>` tag it was copied from';
+	}
+	if (tag !== bunVersion) {
+		return `licenses/BUN-LICENSE.md was copied from bun-v${tag}, but package.json packageManager pins Bun ${bunVersion}: copy LICENSE.md from tag bun-v${bunVersion}`;
+	}
+	return null;
+}
+
+export async function assertRuntimeLicenseFiles(root: string, bunVersion: string): Promise<void> {
 	const missing: string[] = [];
 	for (const path of REQUIRED_RUNTIME_LICENSE_FILES) {
 		if (!(await Bun.file(join(root, path)).exists())) missing.push(path);
@@ -21,6 +43,12 @@ export async function assertRuntimeLicenseFiles(root: string): Promise<void> {
 	if (missing.length > 0) {
 		console.error('Required runtime license material is missing:');
 		for (const path of missing) console.error(`  - ${path}`);
+		exit(1);
+	}
+
+	const tagError = await bunLicenseTagError(root, bunVersion);
+	if (tagError) {
+		console.error(tagError);
 		exit(1);
 	}
 

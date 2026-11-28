@@ -207,8 +207,10 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'frontend/src/components/ui/**/*.tsx',
+			'licenses/BUN-LICENSE.md',
 			'licenses/shadcn-ui-MIT.txt',
 			'licenses/vendored-materials.json',
+			'scripts/lib/third-party-licenses/runtime-materials.ts',
 			'scripts/lib/third-party-licenses/vendored.ts',
 			'scripts/test-vendored-licenses.ts',
 		],

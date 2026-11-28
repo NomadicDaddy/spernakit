@@ -63,7 +63,7 @@ async function pinnedBunVersion(root: string): Promise<string> {
 }
 
 export async function generate(root: string): Promise<GeneratedDocuments> {
-	await assertRuntimeLicenseFiles(root);
+	await assertRuntimeLicenseFiles(root, await pinnedBunVersion(root));
 	const { dependencies, unresolved } = await collectDirectDependencies(root, WORKSPACES);
 
 	if (unresolved.length > 0) {

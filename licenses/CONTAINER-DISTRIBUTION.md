@@ -20,7 +20,8 @@ and satisfy the licenses that apply to it. At minimum:
 For a network-distributed image, generic links to current upstream branches are not an adequate
 substitute for source matching the distributed binary. The GNU license FAQ explains source
 delivery options at <https://www.gnu.org/licenses/gpl-faq.html>. Bun records its linked libraries
-and relink procedure at <https://github.com/oven-sh/bun/blob/main/LICENSE.md>.
+and relink procedure in its LICENSE.md; `licenses/BUN-LICENSE.md` is that file from the tag of the
+pinned Bun release, and `check:licenses` fails when the two differ.
 
 Derived-project owners should obtain legal advice for their own distribution model. Spernakit's
 local build and image checks prove buildability and inventory coverage; they do not grant a
