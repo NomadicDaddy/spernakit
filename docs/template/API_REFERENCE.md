@@ -67,7 +67,9 @@ Spernakit follows a straightforward deprecation process for API changes.
 ### OpenAPI / Swagger
 
 The backend provides an OpenAPI 3.0 specification and an interactive Swagger UI. Both endpoints are
-served in development only; production builds do not mount them.
+served in development only; production builds do not mount them. The examples use the default
+backend port, 3331; yours is `server.backendPort` in `config/{slug}.json`, and setup prints the
+backend URL.
 
 - **Interactive UI** (development only): `GET /api/v1/docs`
 - **Raw JSON Spec** (development only): `GET /api/v1/docs/json`
