@@ -1,7 +1,7 @@
 import { Elysia, t } from 'elysia';
 
 import type { AuthPayload } from '../../plugins/auth.ts';
-import type { AuthSecuritySettings } from '../../services/auth/authSecurityService.ts';
+import type { AuthSecuritySettings } from '../../services/authService.ts';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { HTTP_STATUS } from '../../constants/httpStatus.ts';

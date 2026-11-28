@@ -53,10 +53,10 @@ async function decompressBackupFile(inputPath: string, outputPath: string): Prom
 			createWriteStream(outputPath),
 		);
 	} catch (err) {
-		// The guard aborts mid-stream, so whatever passed it is already on disk. Callers record the
-		// output path only after this resolves, which means nothing downstream knows the partial file
-		// exists — a decompression bomb would otherwise leave the guard's own limit worth of bytes in
-		// the backup directory on every rejected attempt. Clean it up here, where the path is known.
+		// The guard aborts mid-stream, so the bytes that passed it are already in outputPath. Remove
+		// that partial file here, best effort, and rethrow the original error. The restore caller
+		// passes a path inside its owner-only staging directory and disposes of that whole directory
+		// when the job ends, which is the outer cleanup.
 		try {
 			rmSync(outputPath, { force: true });
 		} catch {

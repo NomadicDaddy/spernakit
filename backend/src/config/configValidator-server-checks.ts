@@ -2,13 +2,13 @@ import type { AppConfig } from './configSchema.ts';
 import type { ValidationIssue } from './configValidator-secrets-checks.ts';
 
 const DEMO_EMAILS = [
-	'sysop@example.com',
 	'admin@example.com',
 	'manager@example.com',
 	'operator@example.com',
+	'sysop@example.com',
 	'viewer@example.com',
 ];
-const DEMO_PASSWORDS = ['sysop123', 'admin123', 'manager123', 'operator123', 'viewer123'];
+const DEMO_PASSWORDS = ['admin123', 'manager123', 'operator123', 'sysop123', 'viewer123'];
 const JWT_EXPIRY_PATTERN = /^\d+[dhms]$/;
 function checkDemoCredentials(
 	isDevOrTest: boolean,

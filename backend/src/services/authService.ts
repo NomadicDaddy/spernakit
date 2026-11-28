@@ -19,6 +19,7 @@ export {
 	verifyEmail,
 } from './auth/authPasswordReset.ts';
 export {
+	type AuthSecuritySettings,
 	getAuthSettings,
 	isAuthRateLimitInEffect,
 	isPasswordExpired,
