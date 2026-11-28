@@ -111,20 +111,22 @@ export function viewOf(edits: DraftEdits, config: NumericHealthConfig): NumericD
 }
 
 /**
- * Record one keystroke's text for a field. With no save in flight, text equal to what the saved
- * config shows is not an edit, so it clears the field's override: typing 14 and then 30 back over
- * a saved 30 leaves the field untouched, and a later refetch of 90 shows 90 and is never reverted
- * by a Save of another field.
+ * Record one keystroke's text for a field. Text equal to what the saved config shows is not an
+ * edit, so it clears the field's override: typing 14 and then 30 back over a saved 30 leaves the
+ * field untouched, and a later refetch of 90 shows 90 and is never reverted by a Save of another
+ * field. That holds for every field outside a pending save, a save of other fields in flight
+ * included, since the optimistic config only moves the fields being saved.
  *
- * While a save is in flight the config is the optimistic one, which a failed save rolls back, so
- * nothing is cleared against it: saving 14, then typing 15 and 14 again while pending, keeps the
- * 14, so a failure leaves it for retry and a success drops it as submitted (editsAfterSave).
+ * A field that is in the pending save's patch shows the optimistic value, which a failed save
+ * rolls back, so it is never cleared against it: saving 14, then typing 15 and 14 again (or 30)
+ * while pending, keeps the text, so a failure leaves it for retry and a success drops it only if
+ * it still equals what was submitted (editsAfterSave).
  *
  * @param edits - The operator's edits so far.
  * @param key - The field typed in.
  * @param text - The field's text now.
- * @param config - The latest saved configuration (optimistic while a save is in flight).
- * @param saving - Whether a save is in flight.
+ * @param config - The latest saved configuration (optimistic for the pending keys).
+ * @param pendingKeys - The fields in the save that is in flight; empty when none is.
  * @returns The next edits.
  */
 export function editField(
@@ -132,10 +134,11 @@ export function editField(
 	key: NumericKey,
 	text: string,
 	config: NumericHealthConfig,
-	saving: boolean,
+	pendingKeys: readonly NumericKey[],
 ): DraftEdits {
 	const next = { ...edits };
-	if (!saving && text.trim() === draftFromConfig(config)[key]) delete next[key];
+	if (!pendingKeys.includes(key) && text.trim() === draftFromConfig(config)[key])
+		delete next[key];
 	else next[key] = text;
 	return next;
 }

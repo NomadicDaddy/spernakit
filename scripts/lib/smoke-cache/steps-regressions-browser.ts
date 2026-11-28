@@ -84,6 +84,7 @@ export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependenci
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'frontend/src/pages/settings/health/healthConfigDraft.ts',
+			'scripts/lib/health-config-draft-edit-cases.ts',
 			'scripts/test-health-config-draft.ts',
 		],
 	},

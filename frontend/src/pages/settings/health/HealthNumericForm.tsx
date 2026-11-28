@@ -23,7 +23,10 @@ export interface HealthConfigMutation {
 	isPending: boolean;
 	mutate: (
 		updates: Partial<HealthCheckConfig>,
-		options?: { onSuccess?: (response: { data: HealthCheckConfig }) => void },
+		options?: {
+			onSettled?: () => void;
+			onSuccess?: (response: { data: HealthCheckConfig }) => void;
+		},
 	) => void;
 }
 
@@ -86,11 +89,13 @@ const fields: readonly NumericField[] = [
  * other field shows the latest saved config, refetches included, and is never sent. An invalid
  * draft focuses its first invalid field and sends nothing; a failed save keeps the edits for
  * retry, and a successful one drops only the edits still holding what was submitted
- * (editsAfterSave), so an edit made during the save survives it. While the save is pending the
- * config is optimistic, so editField clears nothing against it.
+ * (editsAfterSave), so an edit made during the save survives it. While a save is pending, the
+ * fields in its patch show optimistic values, so editField clears nothing for those keys
+ * (pendingKeys) and clears an undo for every other field as usual.
  */
-function useNumericDraft(config: HealthCheckConfig, { isPending, mutate }: HealthConfigMutation) {
+function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMutation) {
 	const [edits, setEdits] = useState<DraftEdits>({});
+	const [pendingKeys, setPendingKeys] = useState<NumericKey[]>([]);
 	const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({});
 	const inputs = useRef<Partial<Record<NumericKey, HTMLInputElement | null>>>({});
 
@@ -106,7 +111,9 @@ function useNumericDraft(config: HealthCheckConfig, { isPending, mutate }: Healt
 			return;
 		}
 		const submitted = edits;
+		setPendingKeys(Object.keys(result.patch) as NumericKey[]);
 		mutate(result.patch, {
+			onSettled: () => setPendingKeys([]),
 			onSuccess: () => {
 				setEdits((current) => editsAfterSave(current, submitted));
 				toast.success('Health configuration saved');
@@ -115,7 +122,7 @@ function useNumericDraft(config: HealthCheckConfig, { isPending, mutate }: Healt
 	}
 
 	const setField = (key: NumericKey, text: string) => {
-		setEdits((prev) => editField(prev, key, text, config, isPending));
+		setEdits((prev) => editField(prev, key, text, config, pendingKeys));
 	};
 	return { draft: viewOf(edits, config), errors, inputs, save, setField };
 }

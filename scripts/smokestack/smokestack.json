@@ -921,6 +921,7 @@
 					],
 					"inputs": [
 						"frontend/src/pages/settings/health/healthConfigDraft.ts",
+						"scripts/lib/health-config-draft-edit-cases.ts",
 						"scripts/test-health-config-draft.ts"
 					]
 				},

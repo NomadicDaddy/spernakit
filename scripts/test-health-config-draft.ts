@@ -25,20 +25,24 @@
  *    shows 90, and the pair check uses the refetched values.
  * 11. editField: typing a field back to its saved value clears the override, so an undo followed
  *    by a refetch of 90 is never reverted; any other text, an in-flight edit included, is kept.
- * 12. While a save is pending nothing is cleared against the optimistic value: a 14 retyped during
+ * 12. A field in the pending save is never cleared against its optimistic value: a 14 retyped during
  *    the save survives a failed save's rollback to 30 for retry, and is dropped after a success.
+ * 13. Only the pending patch's keys are held: during a memory-only save, retention typed 14 and back
+ *    to 30 still clears, so a later refetch of 90 is not reverted; and a pending field typed back
+ *    to its pre-save value (30 during a save of 14) stays as the operator's edit.
  * Cases 1 to 8 pass whole drafts; a field equal to what the saved config shows counts as unedited.
+ * Cases 11 to 13 live in scripts/lib/health-config-draft-edit-cases.ts.
  */
 import { exit } from 'node:process';
 
 import {
 	checkDraft,
 	draftFromConfig,
-	editField,
 	editsAfterSave,
 	type NumericHealthConfig,
 	viewOf,
 } from '../frontend/src/pages/settings/health/healthConfigDraft.ts';
+import { runEditCases } from './lib/health-config-draft-edit-cases.ts';
 
 const failures: string[] = [];
 let checks = 0;
@@ -216,64 +220,7 @@ expect(
 	'10: the pair check uses the refetched unhealthy value (0.88), not the one the page opened with',
 );
 
-// 11. Undo, then refetch (Roger #71530): typing 14 and then 30 back over a saved 30 clears the
-// override, so after a refetch of 90 a Save of only memory leaves retention alone. Text that
-// differs from the saved value, an edit made while a save is in flight included, is kept.
-let typed = editField({}, 'logRetentionDays', '14', opened, false);
-typed = editField(typed, 'logRetentionDays', '30', opened, false);
-expect(
-	typed.logRetentionDays === undefined,
-	`11: typing the saved value back clears it, got ${JSON.stringify(typed)}`,
-);
-const withMemory = editField(typed, 'memoryHeapDegradedThreshold', '80', opened, false);
-const undoThenRefetch = checkDraft(withMemory, refetched);
-expect(
-	JSON.stringify(undoThenRefetch.patch) ===
-		JSON.stringify({ memoryHeapDegradedThreshold: 0.8 }) &&
-		viewOf(withMemory, refetched).logRetentionDays === '90',
-	`11: after undo and a refetch, retention is not sent, got ${JSON.stringify(undoThenRefetch.patch)}`,
-);
-const kept = editField({}, 'logRetentionDays', '14', opened, false);
-expect(kept.logRetentionDays === '14', '11: a real edit is kept');
-const optimistic = { ...opened, logRetentionDays: 14 };
-const inFlight = editField(
-	{ logRetentionDays: '14' },
-	'memoryHeapDegradedThreshold',
-	'80',
-	optimistic,
-	true,
-);
-expect(
-	inFlight.logRetentionDays === '14' && inFlight.memoryHeapDegradedThreshold === '80',
-	'11: an edit made while the save is in flight is kept beside the submitted one',
-);
-
-// 12. Same-field rollback (Roger #71567): save retention 14 over 30, the optimistic update
-// publishes 14, and while the save is pending the operator types 15 and then 14 again. Nothing is
-// cleared against the optimistic value, so if the save fails and the query rolls back to 30 the
-// 14 is still there to retry; if it succeeds, the 14 is dropped as submitted.
-const submittedRetention = { logRetentionDays: '14' };
-let pending = editField(submittedRetention, 'logRetentionDays', '15', optimistic, true);
-pending = editField(pending, 'logRetentionDays', '14', optimistic, true);
-expect(
-	pending.logRetentionDays === '14',
-	`12: the 14 retyped while pending is kept, got ${JSON.stringify(pending)}`,
-);
-const retry = checkDraft(pending, opened);
-expect(
-	JSON.stringify(retry.patch) === JSON.stringify({ logRetentionDays: 14 }) &&
-		viewOf(pending, opened).logRetentionDays === '14',
-	`12: after a failed save rolls back to 30, the 14 is shown and sent on retry, got ${JSON.stringify(retry.patch)}`,
-);
-expect(
-	editsAfterSave(pending, submittedRetention).logRetentionDays === undefined,
-	'12: after a successful save, the 14 is dropped as submitted',
-);
-const settledUndo = editField({ logRetentionDays: '14' }, 'logRetentionDays', '30', opened, false);
-expect(
-	settledUndo.logRetentionDays === undefined,
-	'12: with no save pending, the settled undo still clears',
-);
+runEditCases(expect, opened);
 
 if (failures.length > 0) {
 	console.error(
