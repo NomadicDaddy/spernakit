@@ -174,6 +174,33 @@ refuses(
 	'a press without a key',
 );
 
+// ===== A control's live value. =====
+const valueCase =
+	'{ "role": "SYSOP", "steps": [{ "goto": "/x" }, { "expectValue": { "role": "spinbutton", "name": "Days" }, "value": "30" }] }';
+assert.deepEqual(
+	parseSuite(suite(five(valueCase)))[0]?.steps[1],
+	{ expectValue: { name: 'Days', role: 'spinbutton' }, value: '30' },
+	'an expectValue step parses, and is the case expect step',
+);
+refuses(
+	suite(
+		five(
+			'{ "role": "SYSOP", "steps": [{ "goto": "/x" }, { "expectValue": { "testId": "a" } }] }',
+		),
+	),
+	/expectValue takes exactly "value"/,
+	'an expectValue without a value',
+);
+refuses(
+	suite(
+		five(
+			'{ "role": "SYSOP", "steps": [{ "goto": "/x" }, { "expectValue": { "css": "#a" }, "value": "1" }] }',
+		),
+	),
+	/a selector is/,
+	'an expectValue with a CSS selector',
+);
+
 // ===== expectUrl matching. =====
 assert.equal(urlMatches('/x', '?a=1', '/x'), true, 'a path alone ignores the query');
 assert.equal(urlMatches('/y', '', '/x'), false, 'a different path fails');

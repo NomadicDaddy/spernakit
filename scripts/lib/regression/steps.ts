@@ -85,6 +85,34 @@ async function waitForText(page: Page, text: string): Promise<void> {
 }
 
 /**
+ * Wait until the one control `selector` names, an input, textarea or select, has exactly `value`
+ * as its live `.value`. The failure names what it read, so a case can tell a stale value from a
+ * missing one.
+ */
+async function waitForValue(page: Page, selector: Selector, value: string): Promise<void> {
+	const element = await only(page, selector);
+	const read = () =>
+		element.evaluate((el) =>
+			el instanceof HTMLInputElement ||
+			el instanceof HTMLTextAreaElement ||
+			el instanceof HTMLSelectElement
+				? el.value
+				: null,
+		);
+	const deadline = Date.now() + WAIT_MS;
+	for (;;) {
+		const actual = await read();
+		if (actual === null)
+			throw new Error(`${describe(selector)} is not an input, textarea or select.`);
+		if (actual === value) return;
+		if (Date.now() >= deadline) {
+			throw new Error(`${describe(selector)} reads "${actual}", expected "${value}".`);
+		}
+		await Bun.sleep(100);
+	}
+}
+
+/**
  * A user's pointer press: pointer and mouse down and up, then click, all dispatched in the page.
  * An SVG element has no `.click()`, so it gets the click event a browser would fire.
  */
@@ -170,6 +198,8 @@ export async function runStep(step: Step, ctx: StepContext): Promise<void> {
 		await waitForText(ctx.page, withRunId(step.expectText, ctx.runId));
 	} else if ('expectSelector' in step) {
 		await only(ctx.page, step.expectSelector);
+	} else if ('expectValue' in step) {
+		await waitForValue(ctx.page, step.expectValue, withRunId(step.value, ctx.runId));
 	} else {
 		await ctx.restartBackend();
 	}

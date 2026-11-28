@@ -9,7 +9,8 @@ Each case is a `## TC-NNN: title` heading followed by one fenced `tc` block. The
 executable contract; write the prose around it for people. The steps, and the rules the parser
 holds them to, are documented in `scripts/lib/regression/suite.ts`. In short: `goto`, `signIn`,
 `click`, `press` (Enter or Space), `fill`, `expectUrl` (a path, optionally with the exact query),
-`expectText`, `expectSelector` and `restartBackend`; selectors by
+`expectText`, `expectSelector`, `expectValue` (a control's live value) and `restartBackend`;
+selectors by
 `testId` or by ARIA `role` and `name`, never CSS; same-origin paths only; at least one expect step
 per case; and `${runId}` in a value or expected text for this run's unique id.
 
@@ -112,6 +113,39 @@ parameter survives, and the Data panel's page does not.
 		{ "press": { "name": "View table users", "role": "button" }, "key": "Enter" },
 		{ "expectUrl": "/settings/database?table=users&keep=1" },
 		{ "expectText": "Columns: users" }
+	]
+}
+```
+
+## TC-007: System Health saves its numbers only on Save
+
+Role: SYSOP. Typing into Log Retention, first `1` and then `14`, stores nothing: after a second
+page load the saved 30 is still there. Saving 14 with the Save button stores it. A memory degraded
+threshold above the unhealthy one is refused with its message and stores nothing. The visit to the
+dashboard between the typing and the reload gives any write the typing sent time to land, so a
+page that saved while the operator typed is caught reading `1` or `14`.
+
+```tc
+{
+	"role": "SYSOP",
+	"steps": [
+		{ "signIn": true },
+		{ "goto": "/settings/system-health" },
+		{ "fill": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "1" },
+		{ "fill": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "14" },
+		{ "goto": "/dashboard" },
+		{ "goto": "/settings/system-health" },
+		{ "expectValue": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "30" },
+		{ "fill": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "14" },
+		{ "click": { "name": "Save Health Configuration", "role": "button" } },
+		{ "expectText": "Health configuration saved" },
+		{ "goto": "/settings/system-health" },
+		{ "expectValue": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "14" },
+		{ "fill": { "name": "Memory Degraded Threshold (%)", "role": "spinbutton" }, "value": "96" },
+		{ "click": { "name": "Save Health Configuration", "role": "button" } },
+		{ "expectText": "Memory degraded threshold must be less than the unhealthy threshold." },
+		{ "goto": "/settings/system-health" },
+		{ "expectValue": { "name": "Memory Degraded Threshold (%)", "role": "spinbutton" }, "value": "85" }
 	]
 }
 ```

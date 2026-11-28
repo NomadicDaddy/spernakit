@@ -18,6 +18,8 @@
  *                                               query parameters, in any order
  *   { "expectText": "text" }                    `${runId}` allowed
  *   { "expectSelector": <selector> }
+ *   { "expectValue": <selector>, "value": "30" }  the one input, textarea or select it names has
+ *                                               exactly that live `.value`
  *   { "restartBackend": true }                  only after a click, press or fill in the same case
  *
  * A selector is `{ "testId": "..." }` or `{ "role": "...", "name": "..." }`, never CSS or XPath, so
@@ -36,6 +38,7 @@ export type Step =
 	| { expectSelector: Selector }
 	| { expectText: string }
 	| { expectUrl: string }
+	| { expectValue: Selector; value: string }
 	| { fill: Selector; value: string }
 	| { goto: string }
 	| { key: PressKey; press: Selector }
@@ -104,18 +107,30 @@ function asText(raw: unknown, where: string): string {
 	return raw;
 }
 
-function asStep(raw: unknown, where: string): Step {
-	if (!isRecord(raw)) fail(`${where}: a step must be an object.`);
-	const keys = Object.keys(raw);
+/** The steps that take a selector and one more key (fill, press, expectValue), or null. */
+function asPairedStep(raw: Record<string, unknown>, where: string): null | Step {
+	const keys = Object.keys(raw).sort().join(',');
 	if ('fill' in raw) {
-		if (keys.sort().join(',') !== 'fill,value') fail(`${where}: fill takes exactly "value".`);
+		if (keys !== 'fill,value') fail(`${where}: fill takes exactly "value".`);
 		return { fill: asSelector(raw.fill, where), value: asText(raw.value, where) };
 	}
 	if ('press' in raw) {
-		if (keys.sort().join(',') !== 'key,press') fail(`${where}: press takes exactly "key".`);
+		if (keys !== 'key,press') fail(`${where}: press takes exactly "key".`);
 		if (raw.key !== 'Enter' && raw.key !== ' ') fail(`${where}: press key is "Enter" or " ".`);
 		return { key: raw.key, press: asSelector(raw.press, where) };
 	}
+	if ('expectValue' in raw) {
+		if (keys !== 'expectValue,value') fail(`${where}: expectValue takes exactly "value".`);
+		return { expectValue: asSelector(raw.expectValue, where), value: asText(raw.value, where) };
+	}
+	return null;
+}
+
+function asStep(raw: unknown, where: string): Step {
+	if (!isRecord(raw)) fail(`${where}: a step must be an object.`);
+	const paired = asPairedStep(raw, where);
+	if (paired !== null) return paired;
+	const keys = Object.keys(raw);
 	if (keys.length !== 1) fail(`${where}: a step has exactly one action key.`);
 	const [action] = keys;
 	const value = raw[action as string];
@@ -159,7 +174,11 @@ function asCase(id: string, title: string, json: string, where: string): TestCas
 	);
 	if (
 		!steps.some(
-			(step) => 'expectUrl' in step || 'expectText' in step || 'expectSelector' in step,
+			(step) =>
+				'expectUrl' in step ||
+				'expectText' in step ||
+				'expectSelector' in step ||
+				'expectValue' in step,
 		)
 	) {
 		fail(`${where}: a case needs at least one expect step, or it can never fail.`);
