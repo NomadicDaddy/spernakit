@@ -19,9 +19,10 @@
  *    (an archive that cannot be decrypted) leave no staged files and no new archive.
  * 6. Key rotation re-encrypts in staging: no `.plain` or partial file appears beside the archive.
  * 7. A restore path inside `.staging/` is refused.
- * 4b, 8, 9 (scripts/lib/backup-staging-recovery-cases.ts, Roger #70210): the emergency archive holds
- *    the replaced rows; a linked `.staging` is refused; a restore that cannot keep its recovery
- *    copy stops before the swap. Case 1 also checks the permissive parent was repaired owner-only.
+ * 4b, 8, 9, 10 (scripts/lib/backup-staging-recovery-cases.ts, Roger #70210, Morticia #70221): the
+ *    emergency archive holds the replaced rows; a linked `.staging` is refused; a restore that
+ *    cannot keep its recovery copy stops before the swap; leftovers of unfinished jobs are swept
+ *    while a running process's folder is kept. Case 1 also checks the parent was repaired.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,6 +44,7 @@ import { openStagingArea, type StagingArea } from '../backend/src/services/backu
 import { isOwnerOnly, makePermissive, recordNames } from './lib/backup-staging-probe.ts';
 import {
 	checkEmergencyCopy,
+	leftoverSweep,
 	linkRefusal,
 	unkeepableRecovery,
 } from './lib/backup-staging-recovery-cases.ts';
@@ -278,6 +280,7 @@ try {
 	await rotation();
 	await linkRefusal(recoveryContext);
 	await unkeepableRecovery(recoveryContext);
+	await leftoverSweep(recoveryContext);
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
 } finally {

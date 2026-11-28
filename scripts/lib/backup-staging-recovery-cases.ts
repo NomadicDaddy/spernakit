@@ -1,5 +1,5 @@
 /**
- * Review-fix cases for test-backup-staging (Roger #70210).
+ * Review-fix cases for test-backup-staging (Roger #70210, Morticia #70221).
  * 4b. The emergency archive a restore publishes is a complete copy of the database as it was
  *     before the restore: decrypted and gunzipped, it holds the rows the restore replaced.
  * 8. A `.staging` replaced by a link or junction to another folder is refused before anything is
@@ -7,12 +7,16 @@
  * 9. A restore whose recovery copy cannot be kept (here, encryption fails because the key is
  *    gone) stops before the swap. The live rows are unchanged, nothing is left in staging and no
  *    emergency file appears. So a rollback that fails afterwards can never be left without one.
+ * 10. Folders left in `.staging` by jobs that never reached their cleanup (a dead process, an
+ *     earlier job of this process, an unnamed entry) are swept by the next job, while a folder of a
+ *     process that is still running is kept (Morticia #70221).
  */
 import { Database } from 'bun:sqlite';
-import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { getConfig } from '../../backend/src/config/configLoader.ts';
+import { buildOsChildEnv } from '../../backend/src/config/configSecrets.ts';
 import { decompressBackupFile } from '../../backend/src/services/backup/backupCompressionService.ts';
 import { createBackup, restoreFromBackup } from '../../backend/src/services/backup/backupCore.ts';
 import { decryptBackupFile } from '../../backend/src/services/backup/backupEncryptionService.ts';
@@ -107,4 +111,46 @@ export async function unkeepableRecovery(ctx: RecoveryContext): Promise<void> {
 		'9: no emergency file appeared',
 	);
 	if (plain.backupPath) rmSync(plain.backupPath);
+}
+
+/** A process that has exited, so its id names no running process. */
+async function deadPid(): Promise<number> {
+	const child = Bun.spawn(['bun', '-e', ''], {
+		env: buildOsChildEnv(),
+		stderr: 'ignore',
+		stdout: 'ignore',
+	});
+	await child.exited;
+	return child.pid;
+}
+
+/** 10. Leftovers of jobs that never finished are swept; a live process's folder is kept. */
+export async function leftoverSweep(ctx: RecoveryContext): Promise<void> {
+	const live = Bun.spawn(['bun', '-e', 'setTimeout(() => {}, 30_000)'], {
+		env: buildOsChildEnv(),
+		stderr: 'ignore',
+		stdout: 'ignore',
+	});
+	try {
+		mkdirSync(ctx.stagingRoot, { recursive: true });
+		const crashed = join(ctx.stagingRoot, `${String(await deadPid())}-crashed`);
+		const earlier = join(ctx.stagingRoot, `${String(process.pid)}-earlier`);
+		const unnamed = join(ctx.stagingRoot, 'unnamed');
+		const running = join(ctx.stagingRoot, `${String(live.pid)}-running`);
+		for (const dir of [crashed, earlier, unnamed, running]) {
+			mkdirSync(dir);
+			writeFileSync(join(dir, 'raw.db'), 'plaintext rows');
+		}
+		const backup = await createBackup();
+		ctx.assert(backup.success, `10: the backup runs, got ${String(backup.error)}`);
+		ctx.assert(
+			!existsSync(crashed) && !existsSync(earlier) && !existsSync(unnamed),
+			`10: leftovers are swept, left ${ctx.stagedLeft().join(',')}`,
+		);
+		ctx.assert(existsSync(join(running, 'raw.db')), "10: a running process's folder is kept");
+		rmSync(running, { force: true, recursive: true });
+	} finally {
+		live.kill();
+		await live.exited;
+	}
 }

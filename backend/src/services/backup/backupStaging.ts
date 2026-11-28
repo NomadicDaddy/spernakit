@@ -15,7 +15,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, renameSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { secureSecretPath } from '../../config/secretPermissions.ts';
@@ -61,6 +61,45 @@ function assertOwnPlainDirectory(path: string): void {
 	}
 }
 
+/** Job folders this process holds open; the sweep never touches them. */
+const liveJobs = new Set<string>();
+
+/**
+ * Whether a process with this id exists. EPERM means it exists but is not ours to signal.
+ *
+ * @param pid - The process id a job folder's name records
+ * @returns True while that process is running
+ */
+function isProcessAlive(pid: number): boolean {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch (err) {
+		return err instanceof Error && 'code' in err && err.code === 'EPERM';
+	}
+}
+
+/**
+ * Remove what jobs that never reached their dispose left in the staging root: a process killed,
+ * crashed or powered off mid-job leaves its folder holding raw or decrypted database bytes. A
+ * folder is named `<pid>-<uuid>`, and it is kept while this process holds it open or while the
+ * process that made it is still running, so an overlapping job is never swept. Anything else in
+ * the root is removed. A link is removed as itself, never followed.
+ *
+ * @param root - The trusted staging root
+ */
+function sweepLeftoverJobs(root: string): void {
+	for (const name of readdirSync(root)) {
+		const path = join(root, name);
+		if (liveJobs.has(path)) continue;
+		const pid = Number(/^(\d+)-/.exec(name)?.[1]);
+		if (Number.isInteger(pid) && pid !== process.pid && isProcessAlive(pid)) continue;
+		const isFolder = lstatSync(path).isDirectory();
+		rmSync(path, { force: true, recursive: isFolder });
+		logger.warn({ path }, 'Removed a backup staging leftover from a job that did not finish');
+	}
+}
+
 /**
  * Open an owner-only working folder for one backup, restore or re-encryption job.
  *
@@ -68,7 +107,8 @@ function assertOwnPlainDirectory(path: string): void {
  * first: permissions on `.staging` alone do not stop another user who can write the parent from
  * replacing it between these checks and the job's writes. Then the staging root and the job folder
  * are created owner-only (0o700) and each must be this user's plain directory, never a link or
- * junction. Any step that cannot be made trustworthy throws before a byte is written.
+ * junction. Any step that cannot be made trustworthy throws before a byte is written. Leftovers
+ * from jobs that never finished are swept before the new folder is made.
  *
  * @returns The job's staging area
  * @throws Error when the backup directory or staging folders cannot be secured or trusted
@@ -80,13 +120,16 @@ function openStagingArea(): StagingArea {
 	if (!existsSync(root)) mkdirSync(root, { mode: 0o700 });
 	assertOwnPlainDirectory(root);
 	secureSecretPath(root, 'directory');
-	const dir = join(root, randomUUID());
+	sweepLeftoverJobs(root);
+	const dir = join(root, `${String(process.pid)}-${randomUUID()}`);
 	mkdirSync(dir, { mode: 0o700 });
 	assertOwnPlainDirectory(dir);
+	liveJobs.add(dir);
 	return {
 		dispose: () => {
 			try {
 				rmSync(dir, { force: true, recursive: true });
+				liveJobs.delete(dir);
 			} catch (err) {
 				// Runs in a finally, so it must not replace the job's own outcome. The folder is
 				// owner-only and outside the archive listing, but it may hold plaintext: say so loudly.
