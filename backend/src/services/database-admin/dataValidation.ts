@@ -29,7 +29,7 @@ export type DataRow = Record<string, unknown>;
 /**
  * Assert that a table may be mutated via the admin panel.
  * @param tableName - Target table name (must be pre-validated).
- * @throws Error for append-only system tables (audit_logs, scheduled_task_executions).
+ * @throws Error for tables in MUTATION_DENIED_TABLES (security-managed and append-only).
  */
 export function assertTableMutable(tableName: string): void {
 	if (!isTableMutable(tableName)) {

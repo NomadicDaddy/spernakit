@@ -2624,7 +2624,7 @@
 						"scripts/test-mutation-denylist.ts"
 					]
 				},
-				"description": "Database-admin mutation-denylist assertion (api_keys, audit_logs, token_blacklist, users)",
+				"description": "Database-admin mutation-denylist assertion (api_keys, audit_logs, scheduled_task_executions, token_blacklist, users)",
 				"name": "test:mutation-denylist",
 				"run": ["bun", "run", "test:mutation-denylist"]
 			},

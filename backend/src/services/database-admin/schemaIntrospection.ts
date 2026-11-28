@@ -17,19 +17,19 @@ import {
 } from './schemaMetadata.ts';
 
 /**
- * Tables that must never be mutated through the database admin panel. These are
- * owned by dedicated, audited code paths (auth, API keys, token revocation,
- * audit history); editing them through the raw data editor would bypass those
- * integrity/security invariants. Reads stay allowed via the redaction layer.
+ * Tables that must never be mutated through the database admin panel. Two groups share
+ * this one list: security-managed tables owned by dedicated, audited code paths (auth,
+ * API keys, token revocation) and append-only history (audit logs, scheduled task runs).
+ * Editing either through the raw data editor would bypass those integrity and security
+ * invariants. Reads stay allowed via the redaction layer.
  */
-const MUTATION_DENIED_TABLES = new Set(['api_keys', 'audit_logs', 'token_blacklist', 'users']);
-
-/**
- * Legacy append-only set. @deprecated Superseded by MUTATION_DENIED_TABLES
- * (which also covers api_keys/token_blacklist/users); retained so
- * scheduled_task_executions remains denied without changing its exclusion.
- */
-const IMMUTABLE_TABLES = new Set(['audit_logs', 'scheduled_task_executions']);
+const MUTATION_DENIED_TABLES = new Set([
+	'api_keys',
+	'audit_logs',
+	'scheduled_task_executions',
+	'token_blacklist',
+	'users',
+]);
 
 /**
  * Check whether a table may be mutated via the database admin panel.
@@ -37,7 +37,7 @@ const IMMUTABLE_TABLES = new Set(['audit_logs', 'scheduled_task_executions']);
  * @returns False for security-managed and append-only system tables.
  */
 function isTableMutable(tableName: string): boolean {
-	return !MUTATION_DENIED_TABLES.has(tableName) && !IMMUTABLE_TABLES.has(tableName);
+	return !MUTATION_DENIED_TABLES.has(tableName);
 }
 
 /** Cache TTL for allowed table names (60 seconds). */
@@ -81,7 +81,7 @@ function validateTableName(tableName: string): boolean {
 /**
  * Validate that a table name is a real user table AND mutable through the
  * admin data editor. Combines the sqlite_master allowlist with the
- * MUTATION_DENIED_TABLES / IMMUTABLE_TABLES denylist. Reads against denied
+ * MUTATION_DENIED_TABLES denylist. Reads against denied
  * tables use validateTableName; this gates only insert/update/delete.
  * @param tableName - The table name to validate for mutation.
  * @returns True if the table exists and may be mutated via the admin panel.

@@ -26,30 +26,27 @@ function expect(cond: boolean, msg: string): void {
 	}
 }
 
+const DENIED = ['api_keys', 'audit_logs', 'scheduled_task_executions', 'token_blacklist', 'users'];
+
 console.log('--- MUTATION_DENIED_TABLES contents ---');
-for (const t of ['api_keys', 'audit_logs', 'token_blacklist', 'users']) {
+for (const t of DENIED) {
 	expect(MUTATION_DENIED_TABLES.has(t), `MUTATION_DENIED_TABLES contains "${t}"`);
 }
 expect(
-	!MUTATION_DENIED_TABLES.has('scheduled_task_executions'),
-	'MUTATION_DENIED_TABLES does NOT contain "scheduled_task_executions" (legacy IMMUTABLE set)',
+	MUTATION_DENIED_TABLES.size === DENIED.length,
+	'MUTATION_DENIED_TABLES holds exactly those tables',
 );
 
 console.log('\n--- isTableMutable (pure logic, no DB needed) ---');
-for (const t of ['api_keys', 'audit_logs', 'token_blacklist', 'users']) {
+for (const t of DENIED) {
 	expect(isTableMutable(t) === false, `isTableMutable("${t}") === false`);
 }
-// scheduled_task_executions still denied via legacy IMMUTABLE set
-expect(
-	isTableMutable('scheduled_task_executions') === false,
-	'isTableMutable("scheduled_task_executions") === false (legacy immutable)',
-);
 // A normal mutable table passes the *logic* check (it will only fail validateTableName
 // against sqlite_master if not present, but isTableMutable is denylist-only)
 expect(isTableMutable('notifications') === true, 'isTableMutable("notifications") === true');
 
 console.log('\n--- assertTableMutable throws standard error for denied tables ---');
-for (const t of ['api_keys', 'audit_logs', 'token_blacklist', 'users']) {
+for (const t of DENIED) {
 	let threw = false;
 	let msg = '';
 	try {
