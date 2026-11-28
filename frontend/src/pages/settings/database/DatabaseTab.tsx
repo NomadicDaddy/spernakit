@@ -12,6 +12,8 @@ import { useAuthorization } from '@/hooks/useAuthorization';
 import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 import { cn } from '@/lib/utils';
 
+import { type Panel, withPanel, withSelectedTable } from './databaseTabParams';
+
 const DataViewerPanel = lazy(() =>
 	import('./DataViewerPanel').then((m) => ({ default: m.DataViewerPanel })),
 );
@@ -22,8 +24,6 @@ const SchemaExplorerPanel = lazy(() =>
 const SqlSandboxPanel = lazy(() =>
 	import('./SqlSandboxPanel').then((m) => ({ default: m.SqlSandboxPanel })),
 );
-
-type Panel = 'data' | 'erd' | 'schema' | 'sql';
 
 const VALID_PANELS = new Set<string>(['data', 'erd', 'schema', 'sql']);
 
@@ -45,23 +45,6 @@ const panels: { icon: typeof Database; id: Panel; label: string }[] = [
  */
 const PANEL_LINK = 'rounded-sm border-b-2 px-1 pb-3 text-sm font-medium whitespace-nowrap';
 
-/**
- * Applies the panel selection to a query string.
- *
- * `schema` is the default panel and is expressed by the parameter's absence, so a link to it and a
- * programmatic switch to it have to agree on removing rather than setting. They read the rule from
- * here so they cannot disagree.
- */
-function withPanel(params: URLSearchParams, panel: Panel) {
-	const next = new URLSearchParams(params);
-	if (panel === 'schema') {
-		next.delete('panel');
-	} else {
-		next.set('panel', panel);
-	}
-	return next;
-}
-
 function DatabaseTab() {
 	const { isSysop } = useAuthorization();
 	const [searchParams, setSearchParams] = useSearchParams();
@@ -72,30 +55,18 @@ function DatabaseTab() {
 	const { data: runtimeConfig, isLoading: runtimeConfigLoading } = useRuntimeConfig(sysop);
 	const databaseAdminEnabled = runtimeConfig?.data.databaseAdmin?.enabled === true;
 
-	const setActivePanel = (panel: Panel) => {
-		setSearchParams((prev) => withPanel(prev, panel), { replace: true });
-	};
-
 	/** The `to` for a panel link — the current query with the panel rule applied. */
 	const panelSearch = (panel: Panel) => {
 		const query = withPanel(searchParams, panel).toString();
 		return query ? `?${query}` : '';
 	};
 
-	const setSelectedTable = (table: string | undefined) => {
-		setSearchParams(
-			(prev) => {
-				const next = new URLSearchParams(prev);
-				if (table) {
-					next.set('table', table);
-				} else {
-					next.delete('table');
-				}
-				next.delete('dataPage');
-				return next;
-			},
-			{ replace: true },
-		);
+	/**
+	 * Selects a table, and switches panel in the same URL update when `panel` is given. One update,
+	 * not two: two `setSearchParams` calls in one handler each start from this render's query.
+	 */
+	const setSelectedTable = (table: string | undefined, panel?: Panel) => {
+		setSearchParams((prev) => withSelectedTable(prev, table, panel), { replace: true });
 	};
 
 	const { error: schemaError } = useQuery({
@@ -154,11 +125,9 @@ function DatabaseTab() {
 		);
 	}
 
+	/** Choosing a table in the ERD opens it in Schema: table and panel change in one update. */
 	function handleSelectTable(tableName: string) {
-		setSelectedTable(tableName);
-		if (activePanel === 'erd') {
-			setActivePanel('schema');
-		}
+		setSelectedTable(tableName, activePanel === 'erd' ? 'schema' : undefined);
 	}
 
 	return (
@@ -168,7 +137,7 @@ function DatabaseTab() {
 			 * each one has a real address, and rendering that address means the rail can be opened
 			 * in a new tab and read by assistive tech as navigation — which is what it is — rather
 			 * than as four toggle buttons. `replace` keeps panel switching out of the back stack,
-			 * matching what `setActivePanel` already did.
+			 * matching the programmatic updates in `setSelectedTable`.
 			 */}
 			<nav aria-label="Database panels" className="flex items-center border-b">
 				<div className="-mb-px flex scrollbar-none gap-4 overflow-x-auto">

@@ -71,6 +71,15 @@ export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependenci
 			'scripts/test-dialog-form-survival.ts',
 		],
 	},
+	// Pure query-string rule plus a read of the one component that must use it.
+	'test:erd-table-select': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'frontend/src/pages/settings/database/DatabaseTab.tsx',
+			'frontend/src/pages/settings/database/databaseTabParams.ts',
+			'scripts/test-erd-table-select.ts',
+		],
+	},
 	// Drives the route-neutral token reader in process, then reads the MFA page to prove the
 	// fragment migration, verification calls and expired-token redirect remain wired to it.
 	'test:mfa-token-transport': {

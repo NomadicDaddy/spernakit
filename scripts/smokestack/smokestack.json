@@ -899,6 +899,28 @@
 						".claude/**"
 					],
 					"inputs": [
+						"frontend/src/pages/settings/database/DatabaseTab.tsx",
+						"frontend/src/pages/settings/database/databaseTabParams.ts",
+						"scripts/test-erd-table-select.ts"
+					]
+				},
+				"description": "Choosing a table in the Database ERD opens Schema with that table, in one URL update that keeps unrelated parameters",
+				"name": "test:erd-table-select",
+				"run": ["bun", "run", "test:erd-table-select"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/config/**",
 						"backend/src/db/schema/**",
