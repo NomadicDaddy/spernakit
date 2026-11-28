@@ -3,6 +3,15 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.13] - 2026-11-28
+
+### Fixed
+
+- A scheduled database backup or vacuum that fails now shows as failed in the Scheduler's task
+  history, with the reason, instead of completed. This covers both scheduled runs and a run started
+  with Run now. Successful runs still record their usual result, and the Backup API itself still
+  reports a failed backup in its response as before.
+
 ## [3.53.12] - 2026-11-27
 
 ### Security
