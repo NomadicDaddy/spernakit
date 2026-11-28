@@ -47,6 +47,12 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-crawl-credentials.ts',
 		],
 	},
+	// Runs the real crawler and reporter with in-memory stand-ins for the browser seams, so every
+	// crawltest module it loads is an input.
+	'test:crawltest-empty-crawl': {
+		excludes: COMMON_EXCLUDES,
+		globs: ['scripts/crawltest-*.ts', 'scripts/test-crawltest-empty-crawl.ts'],
+	},
 	'test:critical-path-budget': {
 		// The classifier is an input because the test also pins the budget file's drift/init
 		// classification, not just the budget evaluator's behavior.

@@ -451,37 +451,39 @@ Steps (in order):
      - Bundle budget stays app-owned and is only enforced with matching provenance.
 147. `bun run test:crawl-credentials`
      - Crawl login resolves from the seed account and never from a tracked config file.
-148. `bun run test:critical-path-budget`
+148. `bun run test:crawltest-empty-crawl`
+     - A crawl that finds no routes, or whose --start-from matches none, fails; only a real route content assertion lets a crawl pass.
+149. `bun run test:critical-path-budget`
      - Critical-path budget stays app-owned and regenerates both recorded limits.
-149. `bun run test:lost-lines`
+150. `bun run test:lost-lines`
      - Upgrade audit reports app-authored lines the template copy deleted.
-150. `bun run test:override-deltas`
+151. `bun run test:override-deltas`
      - Override report names the template content each .templateoverrides entry withholds.
-151. `bun run test:override-ahead-expiry`
+152. `bun run test:override-ahead-expiry`
      - An AHEAD .templateoverrides entry fails the upgrade check once the selected target reaches its expiry version or blob.
-152. `bun run test:regression-suite-parser`
+153. `bun run test:regression-suite-parser`
      - The regression-suite parser refuses commented-out, unfailable, gapped, off-origin and CSS-selector cases.
-153. `bun run test:smoke-steps`
+154. `bun run test:smoke-steps`
      - Smoke step comparison names a template step a derived app's runbook lost.
-154. `bun run test:reset-packages`
+155. `bun run test:reset-packages`
      - Package reset preserves dependencies when the frozen-install preflight fails.
-155. `bun run test:clear-logs`
+156. `bun run test:clear-logs`
      - Clearing logs removes this repository's own runtime and runbook output and nothing else.
-156. `bun run test:scaffolded-hooks`
+157. `bun run test:scaffolded-hooks`
      - Scaffolded pre-push hook replays refs through both release guards.
-157. `bun run test:gate-scripts`
+158. `bun run test:gate-scripts`
      - Sanctioned gate-command mapping holds: exact forms only, drift-equal.
-158. `bun run test:template-drift`
+159. `bun run test:template-drift`
      - Drift reports build-critical structural lines and files removed by the template.
-159. `bun run format:check`
+160. `bun run format:check`
      - Format check.
-160. `bun run test:aidd-format`
+161. `bun run test:aidd-format`
      - aidd metadata format gate self-test (synthetic fixtures).
-161. `bun run check:aidd-format`
+162. `bun run check:aidd-format`
      - Tracked .aidd metadata matches the repository Prettier shape.
-162. `bun run check-deps`
+163. `bun run check-deps`
      - Check dependency versions.
-163. `bun run check:dead-code`
+164. `bun run check:dead-code`
      - Dead code detection (knip).
 
 ### 5. Docker Prod

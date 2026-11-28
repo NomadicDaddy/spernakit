@@ -3105,6 +3105,24 @@
 						".aidd/**",
 						".claude/**"
 					],
+					"inputs": ["scripts/crawltest-*.ts", "scripts/test-crawltest-empty-crawl.ts"]
+				},
+				"description": "A crawl that finds no routes, or whose --start-from matches none, fails; only a real route content assertion lets a crawl pass",
+				"name": "test:crawltest-empty-crawl",
+				"run": ["bun", "run", "test:crawltest-empty-crawl"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
 					"inputs": [
 						"scripts/critical-path-budget.json",
 						"scripts/lib/critical-path-budget.ts",

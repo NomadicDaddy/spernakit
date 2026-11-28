@@ -179,6 +179,51 @@ export class WebCrawler {
 		console.log('   Re-run with --allow-writes to let these through.');
 	}
 
+	/**
+	 * The routes this crawl visits: the single page, or discovery narrowed by --start-from. Full
+	 * discovery that finds nothing, or a --start-from prefix that matches nothing, records a
+	 * CRAWL_NO_ROUTES error naming the prefix and the discovered count and returns no routes, so the
+	 * crawl fails instead of passing without visiting a page.
+	 */
+	private async routesToTest(page: Page): Promise<string[]> {
+		if (this.singlePage) {
+			this.results.routesDiscovered = 1;
+			console.log(`\n📍 Single page mode: testing ${this.singlePage}\n`);
+			return [`${this.baseUrl}${this.singlePage}`];
+		}
+		const routes = await discoverRoutes(page, this.opts, this.seedRoutes, this.maxDepth, () =>
+			flushRateLimits(this.readOnly),
+		);
+		this.results.routesDiscovered = routes.length;
+		if (routes.length === 0) {
+			this.results.addError('CRAWL_NO_ROUTES', 'Route discovery found no routes to test.', {
+				discovered: 0,
+			});
+			console.log('\n❌ Route discovery found no routes to test.');
+			return [];
+		}
+		const prefix = this.startFromRoute;
+		if (!prefix) {
+			console.log(`\n📍 Discovered ${routes.length} routes to test\n`);
+			return routes;
+		}
+		const filtered = routes.filter((url) => new URL(url).pathname.startsWith(prefix));
+		if (filtered.length === 0) {
+			this.results.addError(
+				'CRAWL_NO_ROUTES',
+				`No discovered route starts with "${prefix}" (${String(routes.length)} discovered).`,
+				{ discovered: routes.length, startFrom: prefix },
+			);
+			console.log(`\n❌ No routes found starting from "${prefix}". Discovered routes:`);
+			for (const r of routes) console.log(`   ${new URL(r).pathname}`);
+			return [];
+		}
+		console.log(
+			`\n📍 Discovered ${routes.length} routes, filtered to ${filtered.length} starting from "${prefix}"\n`,
+		);
+		return filtered;
+	}
+
 	private async crawlRoutes(): Promise<void> {
 		if (!this.session.page) return;
 
@@ -188,48 +233,9 @@ export class WebCrawler {
 			this.seedRoutes.push(...(await workspaceSettingsRoutes(this.session.page)));
 		}
 
-		let routes: string[];
-
-		if (this.singlePage) {
-			routes = [`${this.baseUrl}${this.singlePage}`];
-			this.results.routesDiscovered = 1;
-			console.log(`\n📍 Single page mode: testing ${this.singlePage}\n`);
-		} else {
-			routes = await discoverRoutes(
-				this.session.page,
-				this.opts,
-				this.seedRoutes,
-				this.maxDepth,
-				() => flushRateLimits(this.readOnly),
-			);
-
-			if (this.startFromRoute) {
-				const filtered = routes.filter((url) => {
-					const pathname = new URL(url).pathname;
-					return pathname.startsWith(this.startFromRoute!);
-				});
-
-				if (filtered.length === 0) {
-					console.log(
-						`\n⚠️  No routes found starting from "${this.startFromRoute}". Discovered routes:`,
-					);
-					for (const r of routes) {
-						console.log(`   ${new URL(r).pathname}`);
-					}
-					this.results.routesDiscovered = routes.length;
-					return;
-				}
-
-				console.log(
-					`\n📍 Discovered ${routes.length} routes, filtered to ${filtered.length} starting from "${this.startFromRoute}"\n`,
-				);
-				this.results.routesDiscovered = routes.length;
-				routes = filtered;
-			} else {
-				this.results.routesDiscovered = routes.length;
-				console.log(`\n📍 Discovered ${routes.length} routes to test\n`);
-			}
-		}
+		const routes = await this.routesToTest(this.session.page);
+		// Nothing to visit is a failed crawl, recorded by routesToTest, never a silent pass.
+		if (routes.length === 0) return;
 
 		// Phase 2: Visit each route with full element testing
 		for (const [i, route] of routes.entries()) {

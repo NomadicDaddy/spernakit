@@ -97,7 +97,11 @@ export class TestResults {
 			(a) => a.isErrorPage || a.is404Page || !a.hasContent,
 		).length;
 
+		// A crawl proves something only if it asserted at least one route's content. The special 404
+		// check and screenshots record no content assertion, so they cannot satisfy this by
+		// themselves; a crawl that visited nothing fails even with no error recorded.
 		const success =
+			this.contentAssertions.length > 0 &&
 			this.errors.length === 0 &&
 			this.consoleErrors.length === 0 &&
 			this.networkErrors.length === 0 &&

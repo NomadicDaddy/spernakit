@@ -79,6 +79,9 @@ export function printReport(report: CrawlReport, reportPath: string): void {
 
 	console.log(`\n📄 Full report saved to: ${reportPath}`);
 
+	if (report.summary.contentAssertions === 0) {
+		console.log('\n❌ No route content assertion ran, so this crawl tested nothing.');
+	}
 	if (!report.summary.success) {
 		console.log('\n❌ Test failed due to errors');
 		process.exit(1);
