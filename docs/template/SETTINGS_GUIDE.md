@@ -263,25 +263,25 @@ View and manage background scheduled tasks.
 
 ### Task List
 
-Each task is displayed as a card showing:
+The table has one row per registered task.
 
-| Field     | Description                                 |
-| --------- | ------------------------------------------- |
-| Task Name | Name of the scheduled task                  |
-| Status    | Enabled or Disabled (badge)                 |
-| Schedule  | Cron expression defining when the task runs |
-| Last Run  | Timestamp of most recent execution          |
-| Duration  | Execution time in milliseconds              |
-| Result    | Success, running, or failed (with icon)     |
+| Field    | Description                                       |
+| -------- | ------------------------------------------------- |
+| Task     | Name of the scheduled task                        |
+| Enabled  | Switch that turns future scheduled runs on or off |
+| Schedule | Editable interval such as `6h` or `30m`           |
+| Last Run | Timestamp of most recent execution                |
+| Duration | Execution time in milliseconds                    |
+| Status   | Most recent execution status                      |
 
 ### Actions
 
-| Action  | Description                                                              |
-| ------- | ------------------------------------------------------------------------ |
-| Trigger | Manually execute the task immediately                                    |
-| History | View up to 20 recent executions with status, duration, and error details |
+| Action       | Description                                                                           |
+| ------------ | ------------------------------------------------------------------------------------- |
+| Run now      | Confirm an immediate run of the task                                                  |
+| View history | Expand the task row to see up to 20 runs with status, duration, error, and start time |
 
-Failed executions display the error message in the history panel. Toast notifications confirm successful triggers.
+A failed backup or vacuum appears as a failed run with its error in the expanded row.
 
 ---
 

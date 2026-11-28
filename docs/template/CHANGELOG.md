@@ -8,6 +8,7 @@ this release.
 ### Documentation
 
 - Clarified that the template runs on SQLite and retains a PostgreSQL schema mirror for parity checks.
+- Updated the Scheduled Tasks guide to show how to edit intervals, run tasks, and read failure history.
 
 ## [3.53.17] - 2026-11-28
 
