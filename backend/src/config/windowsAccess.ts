@@ -11,9 +11,8 @@
 
 import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from 'bun:ffi';
 import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
 
-import { buildOsChildEnv } from './configSecrets.ts';
+import { buildOsChildEnv, system32Program } from './configSecrets.ts';
 
 const SE_FILE_OBJECT = 1;
 const OWNER_SECURITY_INFORMATION = 1;
@@ -178,9 +177,8 @@ function windowsDacl(path: string): { protected: boolean; sids: string[] } {
  */
 function currentWindowsSid(): string {
 	if (currentSid) return currentSid;
-	const whoami = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe');
 	// An explicit environment: whoami needs the OS variables, never the application's secrets.
-	const result = spawnSync(whoami, ['/user', '/fo', 'csv', '/nh'], {
+	const result = spawnSync(system32Program('whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {
 		encoding: 'utf8',
 		env: buildOsChildEnv(),
 		windowsHide: true,
@@ -196,8 +194,8 @@ function currentWindowsSid(): string {
 }
 
 function icacls(args: string[]): void {
-	// An explicit environment: icacls needs the OS variables, never the application's secrets.
-	const result = spawnSync('icacls', args, {
+	// System32's icacls, never a bare name, and the OS variables only, never the app's secrets.
+	const result = spawnSync(system32Program('icacls.exe'), args, {
 		encoding: 'utf8',
 		env: buildOsChildEnv(),
 		windowsHide: true,

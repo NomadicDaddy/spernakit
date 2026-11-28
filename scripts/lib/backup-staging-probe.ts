@@ -7,13 +7,13 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, type FSWatcher, readdirSync, statSync, watch } from 'node:fs';
 import { userInfo } from 'node:os';
 
-import { buildOsChildEnv } from '../../backend/src/config/configSecrets.ts';
+import { buildOsChildEnv, system32Program } from '../../backend/src/config/configSecrets.ts';
 
 /** The Everyone group's well-known SID, so the grant works on any Windows display language. */
 const EVERYONE_SID = '*S-1-1-0';
 
 function icacls(args: string[]): string {
-	const result = spawnSync('icacls', args, {
+	const result = spawnSync(system32Program('icacls.exe'), args, {
 		encoding: 'utf8',
 		env: buildOsChildEnv(),
 		windowsHide: true,

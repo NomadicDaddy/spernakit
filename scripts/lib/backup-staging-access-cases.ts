@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { buildOsChildEnv } from '../../backend/src/config/configSecrets.ts';
+import { buildOsChildEnv, system32Program } from '../../backend/src/config/configSecrets.ts';
 import { findWindowsWriteGrants } from '../../backend/src/services/backup/backupAncestorWarning.ts';
 import { createBackup } from '../../backend/src/services/backup/backupCore.ts';
 import { findUntrustedAncestor } from '../../backend/src/services/backup/backupStaging.ts';
@@ -49,7 +49,7 @@ function run(command: string, args: string[]): string {
 /** The protection flag and ACE SIDs of `path`, from `icacls /save`'s SDDL. */
 function savedDacl(ctx: AccessContext, path: string): { protected: boolean; sids: string[] } {
 	const out = join(ctx.tmp, 'acl-save.txt');
-	run('icacls', [path, '/save', out]);
+	run(system32Program('icacls.exe'), [path, '/save', out]);
 	const sddl = new TextDecoder('utf-16le').decode(readFileSync(out)).split(/\r?\n/)[1] ?? '';
 	const sids = [...sddl.matchAll(/\([^;()]*;[^;()]*;[^;()]*;[^;()]*;[^;()]*;([^;()]+)\)/g)].map(
 		(ace) => ALIASES[ace[1] ?? ''] ?? ace[1] ?? '',
@@ -60,7 +60,7 @@ function savedDacl(ctx: AccessContext, path: string): { protected: boolean; sids
 /** 14. Backup access is this account's SID alone. */
 async function sidOnlyAccess(ctx: AccessContext): Promise<void> {
 	if (process.platform !== 'win32') return;
-	const whoami = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe');
+	const whoami = system32Program('whoami.exe');
 	const mine = /"(S-1-[\d-]+)"\s*$/.exec(run(whoami, ['/user', '/fo', 'csv', '/nh']).trim())?.[1];
 	const backup = await createBackup();
 	ctx.assert(backup.success, `14: the backup runs, got ${String(backup.error)}`);

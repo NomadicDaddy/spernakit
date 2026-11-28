@@ -81,8 +81,12 @@ if (platform === 'win32') assert(report?.[3] === 'true', 'the child sees SystemR
 
 const source = readFileSync(join(ROOT, 'backend/src/config/secretPermissions.ts'), 'utf8');
 assert(
-	/spawnSync\('icacls', args, \{[^}]*env: buildOsChildEnv\(\)/.test(source),
+	/spawnSync\(ICACLS, args, \{[^}]*env: buildOsChildEnv\(\)/.test(source),
 	'runIcacls passes env: buildOsChildEnv() to icacls',
+);
+assert(
+	/const ICACLS = system32Program\('icacls\.exe'\);/.test(source),
+	'runIcacls runs icacls by its System32 path, never a bare name',
 );
 
 if (failures.length === 0) {

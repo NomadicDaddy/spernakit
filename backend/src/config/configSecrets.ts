@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import { configLogger } from './configLogger.ts';
 
 /**
@@ -149,4 +151,16 @@ function buildOsChildEnv(): Record<string, string> {
 	return env;
 }
 
-export { buildOsChildEnv, replaceSecretsWithEnvVars };
+/**
+ * The full path of a Windows system program in System32. A bare name such as `icacls` is looked up
+ * in the current directory and then PATH, so a planted `icacls.exe` there would run with the
+ * app's rights; a System32 path is never searched (Morticia #70375).
+ *
+ * @param program - The executable's file name, such as `icacls.exe`
+ * @returns `%SystemRoot%\System32\<program>`
+ */
+function system32Program(program: string): string {
+	return join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', program);
+}
+
+export { buildOsChildEnv, replaceSecretsWithEnvVars, system32Program };
