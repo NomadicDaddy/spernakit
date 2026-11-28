@@ -121,6 +121,36 @@ try {
 		`The passing fixture must print the success marker and what it examined:\n${result.output}`,
 	);
 
+	// The WebSocket routes mount on the root instance in app.ts, not in create-api-app.ts, and carry
+	// no exemption by name: unmounted, they fail with their own message; mounted there, they pass.
+	write(
+		'backend/src/routes/ws/ws.ts',
+		[
+			"import { Elysia } from 'elysia';",
+			"export const wsRoutes = new Elysia({ name: 'ws' }).ws('/ws', {});",
+			'',
+		].join('\n'),
+	);
+	result = runCheck();
+	assert(
+		result.exitCode !== 0 && result.output.includes('backend/src/app.ts must .use(wsRoutes)'),
+		`Unmounted WebSocket routes must fail with their own message:\n${result.output}`,
+	);
+	write(
+		'backend/src/app.ts',
+		[
+			"import { Elysia } from 'elysia';",
+			"import { wsRoutes } from './routes/ws/ws.ts';",
+			'export const app = new Elysia().use(wsRoutes);',
+			'',
+		].join('\n'),
+	);
+	result = runCheck();
+	assert(
+		result.exitCode === 0,
+		`WebSocket routes mounted in app.ts must pass:\n${result.output}`,
+	);
+
 	const pageDependencyFixtures = [
 		[
 			'frontend/src/components/PageLeak.tsx',

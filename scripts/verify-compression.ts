@@ -6,8 +6,8 @@
  * `Content-Encoding` header and by checking that every frontend build artifact above the
  * precompression threshold has a `.gz` and a `.br` sibling.
  *
- * Enforces: ASSERT-040 -- the production frontend MUST be served with `Content-Encoding: gzip`
- * for text assets >= 1 KiB.
+ * Enforces: ASSERT-040 -- eligible production frontend responses of 1 KiB or more MUST be served
+ * with negotiated Brotli or gzip `Content-Encoding` when the client accepts it.
  *
  * Modes (--mode, default "dev", matching scripts/smoke.json invocations):
  *   dev          — backend Content-Encoding is warn-only (the dev backend does

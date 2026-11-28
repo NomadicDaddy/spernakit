@@ -56,14 +56,18 @@ function listTypeScriptFiles(dir: string): string[] {
 	return files;
 }
 
+/**
+ * The files whose .use() calls mount routes: every create-api-app*.ts, which builds the API, and
+ * backend/src/app.ts, the root Elysia instance that mounts the WebSocket routes beside it.
+ */
 function listApiAssemblyFiles(root: string): string[] {
 	const backendSource = resolve(root, 'backend/src');
 	return readdirSync(backendSource, { withFileTypes: true })
 		.filter(
 			(entry) =>
 				entry.isFile() &&
-				entry.name.startsWith('create-api-app') &&
-				entry.name.endsWith('.ts'),
+				((entry.name.startsWith('create-api-app') && entry.name.endsWith('.ts')) ||
+					entry.name === 'app.ts'),
 		)
 		.map((entry) => resolve(backendSource, entry.name));
 }
@@ -119,10 +123,12 @@ export function checkBackendRoutes(root: string): string[] {
 
 	for (const module of modules) {
 		for (const routeExport of module.exports) {
-			if (routeExport === 'wsRoutes' || reachable.has(routeExport)) continue;
+			if (reachable.has(routeExport)) continue;
 			const path = relative(root, module.file).replaceAll('\\', '/');
 			errors.push(
-				`  Route "${routeExport}" exported from ${path} but not reachable from backend/src/create-api-app.ts through .use() calls`,
+				routeExport === 'wsRoutes'
+					? `  WebSocket route "wsRoutes" exported from ${path} is not mounted: backend/src/app.ts must .use(wsRoutes) on the root instance`
+					: `  Route "${routeExport}" exported from ${path} but not reachable from backend/src/create-api-app.ts or backend/src/app.ts through .use() calls`,
 			);
 		}
 	}
