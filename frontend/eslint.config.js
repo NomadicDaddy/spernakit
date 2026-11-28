@@ -32,15 +32,7 @@ const __dirname = path.dirname(__filename);
 
 export default defineConfig([
 	{
-		ignores: [
-			'dist',
-			'dev-dist',
-			'eslint.config.js',
-			'tailwind.config.js',
-			'vite.config.ts',
-			'artifacts/**/*',
-			'node_modules',
-		],
+		ignores: ['dist', 'eslint.config.js', 'vite.config.ts', 'node_modules'],
 	},
 	{
 		extends: [js.configs.recommended, ...tseslint.configs.recommendedTypeChecked],
@@ -152,23 +144,6 @@ export default defineConfig([
 				{ ignoreCase: false, order: 'asc', type: 'alphabetical' },
 			],
 			'sort-keys': 'off',
-		},
-	},
-	{
-		files: ['**/*.js'],
-		languageOptions: {
-			ecmaVersion: 2022,
-			globals: { ...globals.node, ...globals.es2021 },
-			sourceType: 'module',
-		},
-		rules: {
-			'@typescript-eslint/no-require-imports': 'off',
-		},
-	},
-	{
-		files: ['src/contexts/**/*.{ts,tsx}'],
-		rules: {
-			'react-refresh/only-export-components': 'off',
 		},
 	},
 	{

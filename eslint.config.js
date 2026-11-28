@@ -1,8 +1,6 @@
 import js from '@eslint/js';
 import jsdoc from 'eslint-plugin-jsdoc';
 import perfectionist from 'eslint-plugin-perfectionist';
-import reactHooks from 'eslint-plugin-react-hooks';
-import reactRefresh from 'eslint-plugin-react-refresh';
 import unusedImports from 'eslint-plugin-unused-imports';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
@@ -158,17 +156,6 @@ export default defineConfig([
 		},
 	},
 	{
-		files: ['frontend/**/*.{ts,tsx}'],
-		plugins: {
-			'react-hooks': reactHooks,
-			'react-refresh': reactRefresh,
-		},
-		rules: {
-			...reactHooks.configs.flat.recommended.rules,
-			'react-refresh/only-export-components': ['warn', { allowConstantExport: true }],
-		},
-	},
-	{
 		files: [
 			'backend/src/constants/**/*.ts',
 			'backend/src/services/**/*.ts',
@@ -197,9 +184,6 @@ export default defineConfig([
 		languageOptions: {
 			globals: globals.node,
 		},
-		rules: {
-			'@typescript-eslint/no-require-imports': 'off',
-		},
 	},
 	{
 		files: ['backend/**/*.{ts,tsx}', 'scripts/**/*.ts'],
@@ -207,8 +191,6 @@ export default defineConfig([
 			globals: globals.node,
 		},
 		rules: {
-			'@typescript-eslint/no-require-imports': 'off',
-			'no-console': 'off',
 			'no-restricted-syntax': [
 				'error',
 				{

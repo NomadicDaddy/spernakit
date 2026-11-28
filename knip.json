@@ -23,7 +23,6 @@
 		},
 		"backend": {
 			"entry": ["src/create-api-app.ts"],
-			"ignoreBinaries": ["icacls"],
 			"ignoreDependencies": ["pino-pretty", "pino-roll"],
 			"project": ["src/**/*.ts"]
 		},
