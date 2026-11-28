@@ -72,7 +72,7 @@ const bugReports = pgTable(
 		foreignKey({
 			columns: [table.supersededById],
 			foreignColumns: [table.id],
-			name: 'fk_bug_reports_superseded_by_id',
+			name: 'fk_bug_reports_superseded_by_id_bug_reports',
 		}).onDelete('set null'),
 		index('idx_bug_reports_created_at').on(table.createdAt),
 		index('idx_bug_reports_superseded_by_id').on(table.supersededById),
