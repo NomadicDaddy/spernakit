@@ -8,4 +8,3 @@ export {
 	getOAuthProviderSettingsAsync,
 	updateOAuthProviderSettings,
 } from './oauth/oauthProviderSettingsService.ts';
-export type { OAuthProviderName } from './oauth/oauthProviderSettingsService.ts';

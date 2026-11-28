@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia';
-import { OAUTH_PROVIDERS } from 'spernakit-shared';
+import { OAUTH_PROVIDERS, type OAuthProvider } from 'spernakit-shared';
 
 import { HTTP_STATUS } from '../../constants/httpStatus.ts';
 import { assertUser } from '../../guards/role.ts';
@@ -7,7 +7,6 @@ import { authPlugin } from '../../plugins/auth.ts';
 import { actorFields, log as logAudit } from '../../services/auditService.ts';
 import {
 	getOAuthProviderSettingsAsync,
-	type OAuthProviderName,
 	updateOAuthProviderSettings,
 } from '../../services/oauthService.ts';
 import { dataResponse, successResponse } from '../../utils/apiResponse.ts';
@@ -23,7 +22,7 @@ async function handleOAuthProviderTest({
 	params: { provider: string };
 	set: { headers: Record<string, number | string>; status?: number | string };
 }) {
-	const provider = params.provider as OAuthProviderName;
+	const provider = params.provider as OAuthProvider;
 
 	// Basic connectivity test — verify the provider's authorization URL is reachable
 	const urls: Record<string, string> = {
@@ -84,7 +83,7 @@ const settingsOAuthProvidersRoutes = new Elysia({
 		'/oauth-providers/:provider',
 		async ({ body, params, user }) => {
 			const authUser = assertUser(user);
-			const provider = params.provider as OAuthProviderName;
+			const provider = params.provider as OAuthProvider;
 
 			await updateOAuthProviderSettings(provider, body, authUser.id);
 

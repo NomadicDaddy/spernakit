@@ -1,10 +1,10 @@
+import { OAUTH_PROVIDERS, type OAuthProvider } from 'spernakit-shared';
+
 import { decrypt, encrypt } from '../../utils/encryption.ts';
 import { logger } from '../../utils/logger.ts';
 import { update } from '../settingsService.ts';
 import {
 	getStoredSettings,
-	OAUTH_PROVIDER_NAMES,
-	type OAuthProviderName,
 	type OAuthProviderSettingsInternal,
 	type OAuthProviderSettingsResponseInternal,
 	readStoredSettings,
@@ -46,7 +46,7 @@ async function resolveClientSecretLast4(stored: null | StoredSettingsRow): Promi
  */
 async function getOAuthProviderSettingsAsync(): Promise<OAuthProviderSettingsResponseInternal[]> {
 	return Promise.all(
-		OAUTH_PROVIDER_NAMES.map(async (provider) => {
+		OAUTH_PROVIDERS.map(async (provider) => {
 			const stored = readStoredSettings(provider);
 			return {
 				callbackUrlOverride: stored?.settings.callbackUrlOverride ?? null,
@@ -74,7 +74,7 @@ interface UpdateOAuthProviderPayload {
  * @returns Promise that resolves when update is complete
  */
 async function updateOAuthProviderSettings(
-	provider: OAuthProviderName,
+	provider: OAuthProvider,
 	payload: UpdateOAuthProviderPayload,
 	updatedBy: number,
 ): Promise<void> {
@@ -121,12 +121,11 @@ async function updateOAuthProviderSettings(
  * @param provider - OAuth provider name
  * @returns Whether the provider is enabled
  */
-function isProviderEnabled(provider: OAuthProviderName): boolean {
+function isProviderEnabled(provider: OAuthProvider): boolean {
 	const stored = getStoredSettings(provider);
 	return stored?.enabled ?? false;
 }
 
 export { resolveLiveProviderConfig } from './oauthProviderConfigResolver.ts';
-export type { OAuthProviderName } from './oauthProviderSettingsStore.ts';
 
 export { getOAuthProviderSettingsAsync, isProviderEnabled, updateOAuthProviderSettings };

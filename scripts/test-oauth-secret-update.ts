@@ -27,11 +27,9 @@ import {
 	getOAuthProviderSettingsAsync,
 	updateOAuthProviderSettings,
 } from '../backend/src/services/oauth/oauthProviderSettingsService.ts';
-import {
-	OAUTH_PROVIDER_NAMES,
-	readStoredSettings,
-} from '../backend/src/services/oauth/oauthProviderSettingsStore.ts';
+import { readStoredSettings } from '../backend/src/services/oauth/oauthProviderSettingsStore.ts';
 import { decrypt } from '../backend/src/utils/encryption.ts';
+import { OAUTH_PROVIDERS } from '../shared/src/oauthProviders.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SECRET = 'client-secret-value-wxyz';
@@ -43,14 +41,14 @@ function check(condition: boolean, message: string): void {
 	if (!condition) failures.push(message);
 }
 
-async function storedSecret(provider: (typeof OAUTH_PROVIDER_NAMES)[number]): Promise<string> {
+async function storedSecret(provider: (typeof OAUTH_PROVIDERS)[number]): Promise<string> {
 	const stored = readStoredSettings(provider);
 	const secret = stored?.settings.clientSecret ?? '';
 	return secret === '' ? '' : await decrypt(secret);
 }
 
 async function checkSecretSurvivesPartialUpdates(): Promise<void> {
-	const provider = OAUTH_PROVIDER_NAMES[0];
+	const provider = OAUTH_PROVIDERS[0];
 	if (provider === undefined) throw new Error('No OAuth provider is defined');
 
 	await updateOAuthProviderSettings(provider, { clientId: 'id', clientSecret: SECRET }, 1);

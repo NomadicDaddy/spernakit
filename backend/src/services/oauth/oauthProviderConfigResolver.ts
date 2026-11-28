@@ -1,14 +1,12 @@
+import type { OAuthProvider } from 'spernakit-shared';
+
 import type { OAuthProviderConfig } from './oauthTypes.ts';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { resolveSecretRef } from '../../config/configSecretsFile.ts';
 import { decrypt } from '../../utils/encryption.ts';
 import { logger } from '../../utils/logger.ts';
-import {
-	type OAuthProviderName,
-	readStoredSettings,
-	type StoredSettingsRow,
-} from './oauthProviderSettingsStore.ts';
+import { readStoredSettings, type StoredSettingsRow } from './oauthProviderSettingsStore.ts';
 
 function buildLiveProviderConfig(
 	clientId: string,
@@ -29,7 +27,7 @@ async function resolveStoredProviderConfig(
 	stored: StoredSettingsRow,
 	fallbackCallbackUrl: string,
 	tenantId: string | undefined,
-	provider: OAuthProviderName,
+	provider: OAuthProvider,
 ): Promise<null | OAuthProviderConfig> {
 	let clientSecret = stored.settings.clientSecret;
 	if (stored.isEncrypted && clientSecret) {
@@ -57,7 +55,7 @@ async function resolveStoredProviderConfig(
 }
 
 function resolveFileProviderConfig(
-	fileConfig: ReturnType<typeof getConfig>['oauth'][OAuthProviderName],
+	fileConfig: ReturnType<typeof getConfig>['oauth'][OAuthProvider],
 	tenantId: string | undefined,
 ): null | OAuthProviderConfig {
 	if (!fileConfig?.enabled || !fileConfig.clientId || !fileConfig.callbackUrl) {
@@ -92,7 +90,7 @@ function resolveFileProviderConfig(
  * @returns Live provider config or null
  */
 async function resolveLiveProviderConfig(
-	provider: OAuthProviderName,
+	provider: OAuthProvider,
 ): Promise<null | OAuthProviderConfig> {
 	const config = getConfig();
 	const fileConfig = config.oauth[provider];

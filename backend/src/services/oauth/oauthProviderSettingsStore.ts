@@ -1,16 +1,7 @@
-import { OAUTH_PROVIDERS, type OAuthProvider } from 'spernakit-shared';
+import type { OAuthProvider } from 'spernakit-shared';
 
 import { logger } from '../../utils/logger.ts';
 import { getByKeyRaw } from '../settingsService.ts';
-
-/**
- * Legacy alias preserved so existing backend call sites
- * (routes/settings/oauth-providers.ts, services/oauthService.ts re-export)
- * keep compiling. New code should import `OAuthProvider` from `spernakit-shared`.
- */
-export type OAuthProviderName = OAuthProvider;
-
-export const OAUTH_PROVIDER_NAMES: readonly OAuthProviderName[] = OAUTH_PROVIDERS;
 
 /**
  * Internal, secret-bearing provider settings as stored in the settings table.
@@ -29,10 +20,10 @@ export interface OAuthProviderSettingsResponseInternal {
 	clientId: string;
 	clientSecretLast4: null | string;
 	enabled: boolean;
-	provider: OAuthProviderName;
+	provider: OAuthProvider;
 }
 
-export function settingsKey(provider: OAuthProviderName): string {
+export function settingsKey(provider: OAuthProvider): string {
 	return `oauth.${provider}`;
 }
 
@@ -47,7 +38,7 @@ export interface StoredSettingsRow {
  * @param provider - OAuth provider name
  * @returns Parsed settings + isEncrypted flag, or null if no row / unparseable
  */
-export function readStoredSettings(provider: OAuthProviderName): null | StoredSettingsRow {
+export function readStoredSettings(provider: OAuthProvider): null | StoredSettingsRow {
 	const row = getByKeyRaw(settingsKey(provider));
 	if (!row?.value) return null;
 
@@ -71,8 +62,6 @@ export function readStoredSettings(provider: OAuthProviderName): null | StoredSe
  * @param provider - OAuth provider name
  * @returns Stored settings or null
  */
-export function getStoredSettings(
-	provider: OAuthProviderName,
-): null | OAuthProviderSettingsInternal {
+export function getStoredSettings(provider: OAuthProvider): null | OAuthProviderSettingsInternal {
 	return readStoredSettings(provider)?.settings ?? null;
 }

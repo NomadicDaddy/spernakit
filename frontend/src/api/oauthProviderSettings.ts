@@ -2,19 +2,12 @@ import type { OAuthProvider } from 'spernakit-shared';
 
 import { apiClient } from './client';
 
-/**
- * Legacy alias preserved for the frontend barrel re-export and call sites
- * that import `OAuthProviderName` from this module. New code should import
- * `OAuthProvider` from `spernakit-shared`.
- */
-type OAuthProviderName = OAuthProvider;
-
 interface OAuthProviderSettings {
 	callbackUrlOverride: null | string;
 	clientId: string;
 	clientSecretLast4: null | string;
 	enabled: boolean;
-	provider: OAuthProviderName;
+	provider: OAuthProvider;
 }
 
 interface OAuthProviderSettingsResponse {
@@ -31,7 +24,7 @@ interface UpdateOAuthProviderPayload {
 interface TestOAuthProviderResponse {
 	data: {
 		error?: string;
-		provider: OAuthProviderName;
+		provider: OAuthProvider;
 		reachable: boolean;
 		statusCode?: number;
 	};
@@ -42,7 +35,7 @@ function listOAuthProviderSettings(): Promise<OAuthProviderSettingsResponse> {
 }
 
 function updateOAuthProviderSetting(
-	provider: OAuthProviderName,
+	provider: OAuthProvider,
 	payload: UpdateOAuthProviderPayload,
 ): Promise<{ success: boolean }> {
 	return apiClient.patch<{ success: boolean }>(`/settings/oauth-providers/${provider}`, {
@@ -50,9 +43,7 @@ function updateOAuthProviderSetting(
 	});
 }
 
-function testOAuthProviderConnection(
-	provider: OAuthProviderName,
-): Promise<TestOAuthProviderResponse> {
+function testOAuthProviderConnection(provider: OAuthProvider): Promise<TestOAuthProviderResponse> {
 	return apiClient.post<TestOAuthProviderResponse>(`/settings/oauth-providers/${provider}/test`, {
 		body: {},
 	});

@@ -1,4 +1,5 @@
 import { eq } from 'drizzle-orm';
+import { OAUTH_PROVIDERS } from 'spernakit-shared';
 
 import { getDb } from '../db/index.ts';
 import { apiKeys } from '../db/schema/apiKeys.ts';
@@ -6,7 +7,7 @@ import { mfaSettings } from '../db/schema/mfaSettings.ts';
 import { oauthAccounts } from '../db/schema/oauthAccounts.ts';
 import { settings } from '../db/schema/settings.ts';
 import { decryptWithKeys, encryptWithKey } from '../utils/encryption.ts';
-import { OAUTH_PROVIDER_NAMES, settingsKey } from './oauth/oauthProviderSettingsStore.ts';
+import { settingsKey } from './oauth/oauthProviderSettingsStore.ts';
 import { settingsCache } from './settings/settingsQueries.ts';
 import { SMTP_CONFIG_KEY } from './smtp/smtpConfigService.ts';
 
@@ -35,7 +36,7 @@ async function rotateValue(value: null | string, keys: RotationKeys): Promise<nu
 const HYBRID_SECRET_FIELDS: Readonly<Record<string, string>> = {
 	[SMTP_CONFIG_KEY]: 'password',
 	...Object.fromEntries(
-		OAUTH_PROVIDER_NAMES.map((provider) => [settingsKey(provider), 'clientSecret']),
+		OAUTH_PROVIDERS.map((provider) => [settingsKey(provider), 'clientSecret']),
 	),
 };
 
