@@ -2973,11 +2973,8 @@
 						"backend/src/app.ts",
 						"backend/src/create-api-app*.ts",
 						"backend/src/routes/**/*.ts",
-						"frontend/src/components/**/*.ts",
-						"frontend/src/components/**/*.tsx",
-						"frontend/src/pages/**/*.ts",
-						"frontend/src/pages/**/*.tsx",
-						"frontend/src/routes/lazyPages.ts",
+						"frontend/src/**/*.ts",
+						"frontend/src/**/*.tsx",
 						"scripts/check-feature-integration.ts",
 						"scripts/lib/feature-integration/**/*.ts"
 					]

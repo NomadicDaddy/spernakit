@@ -52,7 +52,8 @@ const hasAssertions = existsSync(join(root, ASSERTIONS));
 const EXPECTED: Record<string, string[]> = {
 	build: ['frontend/public/og-image.svg'],
 	// check:feature-integration reads app.ts for the WebSocket mount with readFileSync (Roger #73762).
-	'check:feature-integration': ['backend/src/app.ts'],
+	// It also walks every frontend source file; main.tsx is one that no component or page imports.
+	'check:feature-integration': ['backend/src/app.ts', 'frontend/src/main.tsx'],
 	'check:gate-conventions': hasAssertions ? [ASSERTIONS] : [],
 	'check:licenses': ['Dockerfile', 'licenses/GPL-3.0.txt', '.prettierrc'],
 	'check:version-refs': ['docs/template/STACK.md'],
