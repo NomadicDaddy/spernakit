@@ -49,9 +49,9 @@ backend/src/
 │   └── defaults.json      # Default configuration values
 ├── constants/             # Named constants for magic numbers
 ├── db/
-│   ├── index.ts           # Database initialization (SQLite + PostgreSQL)
-│   ├── schema/            # Drizzle ORM table definitions (SQLite)
-│   ├── schema-pg/         # Drizzle ORM table definitions (PostgreSQL)
+│   ├── index.ts           # Database initialization (SQLite; rejects postgres)
+│   ├── schema/            # Drizzle ORM table definitions (SQLite runtime)
+│   ├── schema-pg/         # PostgreSQL mirror checked by check:schema-parity
 │   └── seed/              # Demo data seeding
 │       ├── index.ts       # Seed orchestrator
 │       ├── constants.ts   # Seed constants

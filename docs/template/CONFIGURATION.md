@@ -483,14 +483,14 @@ authentication, proxy, and production configuration described in
 			"location": "./backups", // Backup storage path
 			"retentionDays": 30 // Days to keep backups
 		},
-		"dialect": "sqlite", // Database dialect (sqlite/postgres)
+		"dialect": "sqlite", // Keep "sqlite": startup rejects "postgres" (KNOWN_ISSUES.md)
 		"integrityCheck": {
 			"enabled": true, // Enable integrity checks
 			"intervalHours": 6, // Check interval
 			"mode": "quick" // Check mode
 		},
 		"ssl": {
-			"enabled": false, // Enable SSL (for postgres)
+			"enabled": false, // Unused while the runtime is SQLite only
 			"rejectUnauthorized": true // Reject unauthorized certs
 		},
 		"url": "file:./data/spernakit.db", // Database file path

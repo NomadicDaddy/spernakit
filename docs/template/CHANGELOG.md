@@ -9,6 +9,9 @@ this release.
 
 - Clarified that the template runs on SQLite and retains a PostgreSQL schema mirror for parity checks.
 - Updated the Scheduled Tasks guide to show how to edit intervals, run tasks, and read failure history.
+- Removed the remaining PostgreSQL runtime claims from the configuration reference, the backend
+  README and the configuration table, which now lists `dialect` (`sqlite` only) and marks `ssl`
+  unused.
 
 ## [3.53.17] - 2026-11-28
 

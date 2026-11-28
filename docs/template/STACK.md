@@ -481,28 +481,28 @@ All application configuration is JSON-based via `config/{app-slug}.json`. Enviro
 
 **Key configuration sections (config.json - static, loaded at startup):**
 
-| Section        | Purpose                                                               |
-| -------------- | --------------------------------------------------------------------- |
-| `app`          | Application identity (slug, name, description)                        |
-| `server`       | Ports, URLs, host binding, timezone, trusted proxies                  |
-| `database`     | SQLite path, migration, backup, integrity checks, and vacuum          |
-| `security`     | JWT ES256 key pairs, encryption keys, bcrypt rounds, CSRF cookie name |
-| `cors`         | CORS origin allowlists, allow-no-origin flag                          |
-| `email`        | Email retry settings (retryAttempts, retryDelayMs)                    |
-| `healthCheck`  | Health monitoring thresholds and intervals                            |
-| `rateLimit`    | API rate limiting configuration                                       |
-| `websocket`    | WebSocket connection parameters                                       |
-| `alerting`     | Alert channels (email, webhook, in-app) and cooldown                  |
-| `audit`        | Audit logging enable/disable and IP whitelist                         |
-| `dashboards`   | Dashboard feature limits (maxPerUser, sharing)                        |
-| `logging`      | Log file rotation, path, and level                                    |
-| `metrics`      | System metrics collection interval                                    |
-| `oauth`        | OAuth provider configuration (GitHub, Google, Microsoft)              |
-| `retention`    | Data retention policies for audit logs, metrics, events               |
-| `roles`        | Custom role labels and descriptions                                   |
-| `storage`      | File storage adapter (local/S3), allowed MIME types, max file size    |
-| `testing`      | Crawl test configuration (login credentials, timeouts, depths)        |
-| `tokenCleanup` | JWT blacklist cleanup scheduling                                      |
+| Section        | Purpose                                                                                           |
+| -------------- | ------------------------------------------------------------------------------------------------- |
+| `app`          | Application identity (slug, name, description)                                                    |
+| `server`       | Ports, URLs, host binding, timezone, trusted proxies                                              |
+| `database`     | SQLite path, `dialect` (`sqlite` only), migration, backup, integrity checks, vacuum; `ssl` unused |
+| `security`     | JWT ES256 key pairs, encryption keys, bcrypt rounds, CSRF cookie name                             |
+| `cors`         | CORS origin allowlists, allow-no-origin flag                                                      |
+| `email`        | Email retry settings (retryAttempts, retryDelayMs)                                                |
+| `healthCheck`  | Health monitoring thresholds and intervals                                                        |
+| `rateLimit`    | API rate limiting configuration                                                                   |
+| `websocket`    | WebSocket connection parameters                                                                   |
+| `alerting`     | Alert channels (email, webhook, in-app) and cooldown                                              |
+| `audit`        | Audit logging enable/disable and IP whitelist                                                     |
+| `dashboards`   | Dashboard feature limits (maxPerUser, sharing)                                                    |
+| `logging`      | Log file rotation, path, and level                                                                |
+| `metrics`      | System metrics collection interval                                                                |
+| `oauth`        | OAuth provider configuration (GitHub, Google, Microsoft)                                          |
+| `retention`    | Data retention policies for audit logs, metrics, events                                           |
+| `roles`        | Custom role labels and descriptions                                                               |
+| `storage`      | File storage adapter (local/S3), allowed MIME types, max file size                                |
+| `testing`      | Crawl test configuration (login credentials, timeouts, depths)                                    |
+| `tokenCleanup` | JWT blacklist cleanup scheduling                                                                  |
 
 **Runtime settings (database `settings` table - editable via UI without restart):**
 
