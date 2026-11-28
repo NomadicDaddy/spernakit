@@ -3,6 +3,12 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Documentation
+
+- Clarified that the template runs on SQLite and retains a PostgreSQL schema mirror for parity checks.
+
 ## [3.53.17] - 2026-11-28
 
 ### Fixed

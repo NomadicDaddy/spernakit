@@ -47,7 +47,7 @@ Spernakit separates concerns across three layers - shared code, frontend, and ba
 - **Elysia** HTTP framework on Bun runtime
 - **Drizzle ORM** for type-safe database operations
 - **JWT Authentication** with HTTP-only cookies
-- **SQLite** (default) or **PostgreSQL** (via `config.database.dialect`)
+- **SQLite** runtime with a PostgreSQL schema mirror for parity checks
 - **Bun native WebSocket** for real-time features
 
 ### **Key Architectural Principles**
@@ -1034,13 +1034,13 @@ bun run db:migrate:status
 
 ### **Database Technology**
 
-**Database Dialects**: Spernakit v3 supports both SQLite and PostgreSQL, configured via `config.database.dialect` (`sqlite` or `postgres`).
+Spernakit v3 runs on SQLite. Keep `database.dialect` set to `sqlite`.
 
 **Current Setup**:
 
-- **SQLite (default)**: Drizzle ORM + Bun's built-in `bun:sqlite` module. Schema files in `backend/src/db/schema/`
-- **PostgreSQL**: Drizzle ORM + `pg` driver. Schema files in `backend/src/db/schema-pg/`
-- **Auto-migration**: SQLite auto-applies pending migrations on startup via `autoMigrate.ts`; PostgreSQL requires explicit `db:migrate`
+- **SQLite**: Drizzle ORM and Bun's built-in `bun:sqlite` module. Schema files live in `backend/src/db/schema/`.
+- **Schema parity**: `backend/src/db/schema-pg/` mirrors the SQLite schema. Startup rejects the `postgres` dialect until the service layer is ported.
+- **Auto-migration**: SQLite applies pending migrations at startup via `autoMigrate.ts`.
 - **Schema management (development)**: `db:generate` followed by `db:migrate`
 - **Schema management (production)**: `db:migrate` via custom `scripts/migrate.ts` with transaction-wrapped migrations
 - **Runner safety (both runners)**: the startup runner and `db:migrate` refuse to run when a `.sql` file is missing from `_journal.json`, or when `__drizzle_migrations` holds a hash that matches no journal tag. `db:migrate` checks integrity and foreign keys inside each migration's transaction, before it commits, so a failed check rolls back the migration and its journal row. The startup runner checks foreign keys before commit only after a migration that turns them off, then checks integrity and foreign keys across the whole database once every pending migration is applied. Both runners record each migration's `content_hash`, and both warn when an applied file has changed since. If the post-migration check fails on startup, the server refuses to start, and the error says whether a pre-migration backup was restored, failed to restore, or did not exist.

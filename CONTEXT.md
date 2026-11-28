@@ -28,7 +28,8 @@ These map to database tables (see `backend/src/db/schema/`; PostgreSQL mirror in
   protection via `api_key_nonces`.
 - **FileUpload** (`file_uploads`) - Metadata for uploaded files; bytes stored via the storage
   abstraction (local filesystem or S3).
-- **ScheduledTask** - Cron-driven job. Config in `scheduled_task_configs`, run history in
+- **ScheduledTask** - Background job with a default schedule and optional overrides in
+  `scheduled_task_configs`. Run outcomes, including failed maintenance runs, are recorded in
   `scheduled_task_executions`.
 - **Setting** (`settings`) - Runtime-editable key/value config stored in the database (distinct
   from static JSON config).
@@ -75,7 +76,8 @@ These map to database tables (see `backend/src/db/schema/`; PostgreSQL mirror in
   `services/{domain}/` subdirectories behind a top-level facade file (e.g. `emailService.ts`).
 - **autoMigrate / autoSeed** - On startup, SQLite applies pending Drizzle migrations
   (`db/autoMigrate.ts`) and seeds default accounts when the users table is empty
-  (`db/autoSeed.ts`). PostgreSQL requires manual migration management.
+  (`db/autoSeed.ts`). `schema-pg/` mirrors the schema for parity checks. Startup currently
+  requires SQLite.
 - **smoke:qc** - The required quality gate (`bun run smoke:qc`): drift/config/schema checks,
   typecheck, lint, build, API type contract, format, and dependency versions.
 - **downstream / derived apps** - Applications scaffolded from this template (your derived

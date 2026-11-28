@@ -59,7 +59,7 @@ bun run db:migrate:baseline            # Mark migrations as applied (for existin
 
 # Note: SQLite databases auto-apply pending migrations on startup (autoMigrate.ts)
 # and auto-seed when the users table is empty (autoSeed.ts).
-# Manual db:migrate/db:seed is only needed for PostgreSQL or explicit control.
+# Use db:migrate/db:seed when deliberately running the SQLite steps by hand.
 ```
 
 ### Build and Production
@@ -169,7 +169,10 @@ graph TD
 - **Backend**: Bun runtime + Elysia HTTP framework + Drizzle ORM + SQLite
 - **Frontend**: React 19 + TanStack Query + Zustand + Vite 8 + Tailwind CSS + shadcn/ui
 - **Authentication**: JWT (ES256) with HTTP-only cookies + a 5-tier RBAC system
-- **Database**: SQLite (default) or PostgreSQL with Drizzle ORM; auto-migration and auto-seed on startup for SQLite, generated migrations for schema changes, idempotent transaction-wrapped `db:migrate` for production. Dialect configured via `config.database.dialect` (`sqlite` | `postgres`)
+- **Database**: SQLite with Drizzle ORM, automatic migrations and seeding at startup, and
+  idempotent transaction-wrapped `db:migrate` for explicit migration runs. Keep
+  `database.dialect` set to `sqlite`. The PostgreSQL schema mirror supports parity checks, and
+  startup rejects the `postgres` dialect until the service layer is ported.
 - **Deployment**: Docker monolithic container with nginx + supervisord
 
 ### Key Architectural Patterns
@@ -482,7 +485,7 @@ All application configuration is JSON-based via `config/{app-slug}.json`. Enviro
 | -------------- | --------------------------------------------------------------------- |
 | `app`          | Application identity (slug, name, description)                        |
 | `server`       | Ports, URLs, host binding, timezone, trusted proxies                  |
-| `database`     | Database URL, dialect (sqlite/postgres), migration, backup, SSL       |
+| `database`     | SQLite path, migration, backup, integrity checks, and vacuum          |
 | `security`     | JWT ES256 key pairs, encryption keys, bcrypt rounds, CSRF cookie name |
 | `cors`         | CORS origin allowlists, allow-no-origin flag                          |
 | `email`        | Email retry settings (retryAttempts, retryDelayMs)                    |

@@ -103,7 +103,7 @@ Cons:
 
 Chosen alternative: SQLite (file-based) as the primary/default dialect.
 
-> **v3 Update**: PostgreSQL is now supported as an alternative dialect. Both SQLite and PostgreSQL schemas are maintained, with parity enforced at the TypeScript type level. See [Migration Path](#migration-path) for details.
+> **v3 status**: SQLite is the runtime database. The PostgreSQL schema mirror is maintained for parity checks. See [Migration Path](#migration-path) for the work a future port would require.
 
 **Why SQLite:**
 
@@ -117,7 +117,7 @@ Chosen alternative: SQLite (file-based) as the primary/default dialect.
 
 5. **Adequate performance**: for typical applications (1,000-10,000 users, moderate concurrent writes), SQLite is more than enough. The write limits rarely come up in practice.
 
-6. **A path forward**: Drizzle ORM supports both SQLite and PostgreSQL. When an app outgrows SQLite, moving to PostgreSQL is straightforward - the schema is already defined and Drizzle generates the SQL.
+6. **A path forward**: Drizzle ORM supports both engines. The PostgreSQL schema mirror gives a future service-layer port a starting point.
 
 7. **Cost**: no managed database service (RDS, Cloud SQL) needed for smaller deployments. SQLite is free.
 
@@ -133,7 +133,6 @@ Chosen alternative: SQLite (file-based) as the primary/default dialect.
 - **Fast development**: no database server to install or manage
 - **Lower cost**: no separate database service for most use cases
 - **Reliable**: fewer moving parts, fewer failure points
-- **Easy migration**: Drizzle lets you switch to PostgreSQL when needed
 
 ### Negative
 
@@ -145,17 +144,9 @@ Chosen alternative: SQLite (file-based) as the primary/default dialect.
 
 ## Migration Path
 
-As of v3, Spernakit ships dual-dialect schema support. Both the SQLite (`backend/src/db/schema/`) and PostgreSQL (`backend/src/db/schema-pg/`) schemas live in the repository, with parity enforced through TypeScript type assertions at build time.
+The SQLite schema in `backend/src/db/schema/` drives the runtime. `check:schema-parity` compares it with the PostgreSQL mirror in `backend/src/db/schema-pg/`.
 
-When SQLite is no longer enough (for example, >10,000 concurrent users, very high write volume, or multi-region deployment):
-
-1. Set `database.dialect` to `"postgres"` in the application configuration
-2. Set `database.url` to a PostgreSQL connection string
-3. Run `bun run db:migrate` to apply schema migrations to PostgreSQL
-4. Export data from SQLite and import it into PostgreSQL
-5. Deploy PostgreSQL alongside the application
-
-Helper functions like `getCurrentDialect()` and `validatePgConnection()` in `backend/src/db/index.ts` support dialect switching. You don't convert `sqliteTable` to `pgTable` by hand - both schemas already exist.
+A PostgreSQL port would require adapting the service layer to the PostgreSQL query API and providing PostgreSQL migration tooling. The current `db:migrate` command handles SQLite, and `initializeDatabase` rejects the `postgres` dialect at startup.
 
 ## Related ADRs
 

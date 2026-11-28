@@ -14,7 +14,7 @@ audit logging, real-time notifications, file uploads, scheduled tasks, health mo
 and an admin UI covering all of it.
 
 Built with Elysia, Drizzle ORM, React 19, Vite 8, shadcn/ui, TanStack Query, Zustand,
-Tailwind CSS 4, SQLite/PostgreSQL, and Bun.
+Tailwind CSS 4, SQLite, and Bun.
 
 ## Source of Truth
 
@@ -114,7 +114,7 @@ authoritative and update this README.
 
 - [Bun 1.4.5+](https://bun.sh) as the required package manager and runtime
 - Node.js 24.x as optional compatibility tooling
-- SQLite by default, with PostgreSQL support through `config.database.dialect`
+- SQLite runtime with a PostgreSQL schema mirror for parity checks
 
 ## Quick Start
 
@@ -159,7 +159,7 @@ spernakit/
 | --------------------------- | ----------------------------------------------- |
 | Runtime and package manager | Bun 1.4.5+                                      |
 | Backend                     | Elysia + Drizzle ORM                            |
-| Database                    | SQLite by default, PostgreSQL supported         |
+| Database                    | SQLite                                          |
 | Frontend                    | React 19 + Vite 8                               |
 | UI                          | Tailwind CSS 4 + shadcn/ui                      |
 | Server state                | TanStack Query                                  |

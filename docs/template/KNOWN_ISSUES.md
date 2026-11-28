@@ -7,6 +7,14 @@ If something here turns into a real failure, escalate it into tracked work and f
 
 ---
 
+## PostgreSQL runtime support is pending
+
+The configuration schema accepts the `postgres` dialect, but database initialization rejects it.
+Set `database.dialect` to `sqlite`. The PostgreSQL schema mirror is maintained for parity checks
+while the services use the SQLite query API.
+
+---
+
 ## Destructive-confirmation check is file-level, not AST
 
 **Problem.** `scripts/smokestack/check-destructive-confirmation.ts` scans for nearby confirmation evidence

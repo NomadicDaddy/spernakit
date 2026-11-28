@@ -1,8 +1,9 @@
 # Database Schema
 
-SQLite (default) or PostgreSQL database managed by Drizzle ORM.
+The application runs on SQLite with Drizzle ORM. Startup rejects the `postgres` dialect.
 
-> **Note:** Drizzle schema definitions live in two directories: `backend/src/db/schema/` for SQLite and `backend/src/db/schema-pg/` for PostgreSQL. Both describe the same logical schema, each in its own Drizzle dialect.
+Drizzle definitions in `backend/src/db/schema/` drive the runtime. The definitions in
+`backend/src/db/schema-pg/` mirror the logical schema and are checked by `bun run check:schema-parity`.
 
 ## Entity Relationship Diagram
 
