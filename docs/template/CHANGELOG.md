@@ -3,6 +3,17 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.15] - 2026-11-28
+
+### Fixed
+
+- Settings > System Health no longer saves its thresholds and log retention while you type. Typing
+  14 into Log Retention used to save 1, so the next cleanup kept one day of health logs. The five
+  numbers now save together with a Save Health Configuration button. Each value is checked first,
+  with a message under any field that is out of range or out of order. The fields stay editable
+  while a save is in progress. The alerting and per-check switches still save as soon as you
+  change them.
+
 ## [3.53.14] - 2026-11-28
 
 ### Fixed
