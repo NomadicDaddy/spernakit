@@ -390,7 +390,7 @@ Steps (in order):
 116. `bun run check:destructive-confirmation`
      - Destructive mutation confirmation check.
 117. `bun run test:mutation-denylist`
-     - Database-admin mutation-denylist assertion (api_keys, audit_logs, token_blacklist, users).
+     - Database-admin mutation-denylist assertion (api_keys, audit_logs, scheduled_task_executions, token_blacklist, users).
 118. `bun run check:docs`
      - Documentation consistency check.
 119. `bun run test:seed-credentials-never-logged`
