@@ -9,7 +9,8 @@
  * routes a crawl would find), the per-route visit (which records a content assertion when the
  * fixture's page has content), and the session and test-data helpers that would drive Chrome. The
  * parent reads the child's report and exit code.
- * 1. Empty discovery: a CRAWL_NO_ROUTES error, success false, "Test failed", exit 1.
+ * 1. Empty discovery: a CRAWL_NO_ROUTES error, success false, "Test failed", exit 1. With
+ *    --start-from given as well, the error still names the prefix (startFrom in its details).
  * 2. A --start-from prefix that matches nothing: CRAWL_NO_ROUTES naming the prefix and the
  *    discovered count, no visit, success false, exit 1.
  * 3. A matched route whose content assertion completes: success true, "All tests passed!", exit 0.
@@ -34,6 +35,7 @@ interface Fixture {
 const FIXTURES: Record<string, Fixture> = {
 	'assertion-free': { assertContent: false, discovered: [`${BASE}/dashboard`], startFrom: null },
 	empty: { assertContent: true, discovered: [], startFrom: null },
+	'empty-prefixed': { assertContent: true, discovered: [], startFrom: '/settings' },
 	matched: {
 		assertContent: true,
 		discovered: [`${BASE}/dashboard`, `${BASE}/settings/users`],
@@ -151,6 +153,20 @@ if (caseArg !== -1) {
 	expect(
 		empty.errors.some((e) => e.type === 'CRAWL_NO_ROUTES' && e.details.discovered === 0),
 		`1: empty discovery records CRAWL_NO_ROUTES, got ${JSON.stringify(empty.errors)}`,
+	);
+
+	// Roger #71723: empty discovery with --start-from keeps the requested prefix.
+	const emptyPrefixed = child('empty-prefixed');
+	expect(
+		emptyPrefixed.code === 1 &&
+			emptyPrefixed.errors.some(
+				(e) =>
+					e.type === 'CRAWL_NO_ROUTES' &&
+					e.details.discovered === 0 &&
+					e.details.startFrom === '/settings' &&
+					e.message.includes('"/settings"'),
+			),
+		`1b: empty discovery with --start-from names the prefix, got ${JSON.stringify(emptyPrefixed.errors)}`,
 	);
 
 	const unmatched = child('unmatched');

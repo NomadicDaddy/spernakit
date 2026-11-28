@@ -83,9 +83,10 @@ Run `bun run smoke:qc` when preparing an approved public release or before mergi
 gate pipeline itself. The QC pipeline runs these steps automatically:
 
 During implementation, `bun run smoke:qc:fast` checks template smoke-step parity, then runs the
-cached max-lines, typecheck, format, and lint subset. The full gate remains required before release.
+cached max-lines, typecheck, format, and lint subset, plus `test:crawltest-empty-crawl`, an
+in-memory crawler fixture test of about a second. The full gate remains required before release.
 
-`smoke:qc:fast` runs no tests, so a merge that does not touch the gate pipeline takes one full test
+`smoke:qc:fast` runs almost none of the tests, so a merge that does not touch the gate pipeline takes one full test
 run on the exact merge tree (team rule R22), and `bun run test` is that run. It runs every `test:`
 step in the full gate's `qc.steps`, once each and in order, plus only the setup those tests need
 (the frontend build and browser fingerprint the regression suite uses). It replays nothing from the

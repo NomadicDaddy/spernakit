@@ -182,8 +182,8 @@ export class WebCrawler {
 	/**
 	 * The routes this crawl visits: the single page, or discovery narrowed by --start-from. Full
 	 * discovery that finds nothing, or a --start-from prefix that matches nothing, records a
-	 * CRAWL_NO_ROUTES error naming the prefix and the discovered count and returns no routes, so the
-	 * crawl fails instead of passing without visiting a page.
+	 * CRAWL_NO_ROUTES error (noRoutes) and returns no routes, so the crawl fails instead of passing
+	 * without visiting a page.
 	 */
 	private async routesToTest(page: Page): Promise<string[]> {
 		if (this.singlePage) {
@@ -195,33 +195,37 @@ export class WebCrawler {
 			flushRateLimits(this.readOnly),
 		);
 		this.results.routesDiscovered = routes.length;
-		if (routes.length === 0) {
-			this.results.addError('CRAWL_NO_ROUTES', 'Route discovery found no routes to test.', {
-				discovered: 0,
-			});
-			console.log('\n❌ Route discovery found no routes to test.');
-			return [];
-		}
 		const prefix = this.startFromRoute;
-		if (!prefix) {
-			console.log(`\n📍 Discovered ${routes.length} routes to test\n`);
-			return routes;
-		}
-		const filtered = routes.filter((url) => new URL(url).pathname.startsWith(prefix));
-		if (filtered.length === 0) {
-			this.results.addError(
-				'CRAWL_NO_ROUTES',
-				`No discovered route starts with "${prefix}" (${String(routes.length)} discovered).`,
-				{ discovered: routes.length, startFrom: prefix },
-			);
-			console.log(`\n❌ No routes found starting from "${prefix}". Discovered routes:`);
-			for (const r of routes) console.log(`   ${new URL(r).pathname}`);
-			return [];
-		}
+		const selected = prefix
+			? routes.filter((url) => new URL(url).pathname.startsWith(prefix))
+			: routes;
+		if (selected.length === 0) return this.noRoutes(routes, prefix);
 		console.log(
-			`\n📍 Discovered ${routes.length} routes, filtered to ${filtered.length} starting from "${prefix}"\n`,
+			prefix
+				? `\n📍 Discovered ${routes.length} routes, filtered to ${selected.length} starting from "${prefix}"\n`
+				: `\n📍 Discovered ${routes.length} routes to test\n`,
 		);
-		return filtered;
+		return selected;
+	}
+
+	/**
+	 * Record why nothing will be visited, as a CRAWL_NO_ROUTES error whose details carry the
+	 * discovered count and, whenever --start-from was given, the requested prefix, including when
+	 * discovery itself found nothing.
+	 */
+	private noRoutes(discovered: string[], prefix: null | string): string[] {
+		const count = String(discovered.length);
+		const message =
+			discovered.length === 0
+				? `Route discovery found no routes to test${prefix ? `, so none starts with "${prefix}"` : ''}.`
+				: `No discovered route starts with "${prefix ?? ''}" (${count} discovered).`;
+		this.results.addError('CRAWL_NO_ROUTES', message, {
+			discovered: discovered.length,
+			...(prefix ? { startFrom: prefix } : {}),
+		});
+		console.log(`\n❌ ${message}`);
+		for (const r of discovered) console.log(`   ${new URL(r).pathname}`);
+		return [];
 	}
 
 	private async crawlRoutes(): Promise<void> {
