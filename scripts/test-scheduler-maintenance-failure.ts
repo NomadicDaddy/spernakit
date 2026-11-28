@@ -14,6 +14,9 @@
  * 3. A vacuum that reports failure (VACUUM refused inside an open transaction) returns failed with
  *    an error, and its row is failed.
  * 4. A successful vacuum returns completed, and its row keeps freedMB and success true.
+ *
+ * The config is built in a temporary directory from defaults.json alone, never from the checkout's
+ * config/ or the app's environment variables, so the step reads nothing outside its cache inputs.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +24,7 @@ import { join, resolve } from 'node:path';
 import { exit } from 'node:process';
 
 import { getConfig, initializeConfig } from '../backend/src/config/configLoader.ts';
+import { getAppSlug, loadDefaults } from '../backend/src/config/configUtils.ts';
 import { runAutoMigrations } from '../backend/src/db/autoMigrate.ts';
 // The db module re-exports eq for gate scripts, which resolve dependencies from the root
 // manifest, which does not carry drizzle-orm.
@@ -140,13 +144,32 @@ async function vacuumCases(): Promise<void> {
 	);
 }
 
-try {
-	initializeConfig();
+/**
+ * A throwaway config from defaults.json alone, with the app's environment overrides dropped, so
+ * the checkout's config, secrets and backup options can neither be read nor change the result
+ * behind the step's cache key. Every setting the backup reads is then set here.
+ */
+function isolatedConfig(): void {
+	const envPrefix = `${getAppSlug(loadDefaults()).toUpperCase().replace(/-/g, '_')}_`;
+	for (const name of Object.keys(process.env)) {
+		if (name.toUpperCase().startsWith(envPrefix)) delete process.env[name];
+	}
+	initializeConfig(join(tmp, 'config'));
 	const config = getConfig();
 	config.database.url = `file:${dbPath}`;
-	config.database.backup.location = join(tmp, 'backups');
+	const backup = config.database.backup;
+	backup.compress = false;
+	backup.enabled = true;
+	backup.encrypt = true;
+	backup.location = join(tmp, 'backups');
+	backup.retentionDays = 30;
+	// A fixed test key for the encrypted archive; never a real one.
 	config.security.backupEncryptionKey = 'c3'.repeat(32);
-	runAutoMigrations(dbPath, resolve('backend', 'drizzle'));
+}
+
+try {
+	isolatedConfig();
+	runAutoMigrations(dbPath, resolve(import.meta.dir, '..', 'backend', 'drizzle'));
 	initializeDatabase(dbPath);
 	registerTask({
 		cronExpression: '24h',
