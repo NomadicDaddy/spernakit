@@ -84,6 +84,9 @@ export const UNCACHEABLE_STEPS = new Set([
 	// Asks the active runner's collector about fourteen steps' keys; about four seconds, so it always
 	// runs here. The active runner keys it from its smokestack.json cache block.
 	'test:runtime-cache-inputs',
+	// Migrates a throwaway database and runs real scheduled backups and vacuums through the
+	// scheduler; a second or two, so it always runs.
+	'test:scheduler-maintenance-failure',
 	// Small seed-security fixtures always run; the rerun test also starts a disposable process.
 	'test:seed-announcement',
 	'test:seed-credentials-never-logged',

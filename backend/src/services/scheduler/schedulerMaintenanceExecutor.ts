@@ -14,7 +14,12 @@ import { broadcast } from '../notificationService.ts';
 /**
  * Database vacuum task - runs SQLite VACUUM to reclaim space and optimize performance.
  *
+ * An unsuccessful VACUUM throws, so the scheduler records the run as failed with an error instead
+ * of completed: runVacuum reports failure in its result rather than by throwing, and the executor
+ * marks every returned result completed.
+ *
  * @returns Vacuum operation results
+ * @throws Error when VACUUM did not succeed
  */
 function databaseVacuumTask(): {
 	freedBytes: number;
@@ -24,6 +29,9 @@ function databaseVacuumTask(): {
 	success: boolean;
 } {
 	const result = runVacuum();
+	if (!result.success) {
+		throw new Error('Database vacuum failed; see the server log for the cause');
+	}
 	return {
 		freedBytes: result.freedBytes,
 		freedMB: (result.freedBytes / BYTES_PER_MB).toFixed(2),
@@ -36,7 +44,12 @@ function databaseVacuumTask(): {
 /**
  * Database backup task - creates a backup of SQLite database.
  *
+ * An unsuccessful backup throws, so the scheduler records the run as failed with the backup's own
+ * error instead of completed: createBackup reports failure in its result (the direct Backup API
+ * keeps that contract), and the executor marks every returned result completed.
+ *
  * @returns Backup operation results
+ * @throws Error naming the backup's error when the backup did not succeed
  */
 async function databaseBackupTask(): Promise<{
 	backupPath: string;
@@ -47,6 +60,9 @@ async function databaseBackupTask(): Promise<{
 	timestamp: string;
 }> {
 	const result = await createBackup();
+	if (!result.success) {
+		throw new Error(`Database backup failed: ${result.error ?? 'unknown error'}`);
+	}
 	return {
 		backupPath: result.backupPath ?? '',
 		durationMs: result.durationMs,

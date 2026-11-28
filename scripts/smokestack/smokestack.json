@@ -1179,6 +1179,19 @@
 			},
 			{
 				"cache": {
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"package.json",
+						"scripts/test-scheduler-maintenance-failure.ts"
+					]
+				},
+				"description": "A scheduled backup or vacuum that does not succeed is recorded and returned as failed with an error, and a successful one as completed with its usual result",
+				"name": "test:scheduler-maintenance-failure",
+				"run": ["bun", "run", "test:scheduler-maintenance-failure"]
+			},
+			{
+				"cache": {
 					"excludes": [
 						"**/node_modules/**",
 						"**/dist/**",
