@@ -317,6 +317,10 @@
 					"description": "The Database tab's table-selection rule sets the table, applies the panel and drops the Data page in one URL update that keeps unrelated parameters"
 				},
 				{
+					"command": "bun run test:health-config-draft",
+					"description": "System Health's numeric settings are checked and saved together: only edited fields are sent, within range and with the threshold pairs in order, and an edit made during a save survives it"
+				},
+				{
 					"command": "bun run test:field-encryption-rotation",
 					"description": "Every shared-helper encrypted database field rotates atomically with previous-key fallback"
 				},

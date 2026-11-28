@@ -217,6 +217,7 @@
 		"test:domain-route-aggregator": "bun scripts/test-domain-route-aggregator.ts",
 		"test:erd-table-select": "bun scripts/test-erd-table-select.ts",
 		"test:error-log-wiring": "bun scripts/test-error-log-wiring.ts",
+		"test:health-config-draft": "bun scripts/test-health-config-draft.ts",
 		"test:feature-integration": "bun scripts/test-feature-integration.ts",
 		"test:field-encryption-rotation": "bun scripts/test-field-encryption-rotation.ts",
 		"test:fleet-manifest": "bun scripts/test-fleet-manifest.ts",

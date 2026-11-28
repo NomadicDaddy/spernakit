@@ -1,0 +1,207 @@
+import { useRef, useState } from 'react';
+import { toast } from 'sonner';
+
+import type { HealthCheckConfig } from '@/api/health';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+
+import {
+	checkDraft,
+	draftAfterSave,
+	draftFromConfig,
+	type NumericDraft,
+	type NumericKey,
+	RETENTION_MAX_DAYS,
+	RETENTION_MIN_DAYS,
+} from './healthConfigDraft';
+
+/** The slice of the update mutation the form uses: one patch, with per-call callbacks. */
+export interface HealthConfigMutation {
+	isPending: boolean;
+	mutate: (
+		updates: Partial<HealthCheckConfig>,
+		options?: { onSuccess?: (response: { data: HealthCheckConfig }) => void },
+	) => void;
+}
+
+interface NumericField {
+	description: string;
+	id: string;
+	key: NumericKey;
+	label: string;
+	max: number;
+	min: number;
+}
+
+const fields: readonly NumericField[] = [
+	{
+		description:
+			'Percentage of the memory limit in use above which memory is marked degraded, measured as resident set against the container or host limit',
+		id: 'memoryDegraded',
+		key: 'memoryHeapDegradedThreshold',
+		label: 'Memory Degraded Threshold (%)',
+		max: 100,
+		min: 0,
+	},
+	{
+		description:
+			'Percentage of the memory limit in use above which memory is marked unhealthy, measured as resident set against the container or host limit',
+		id: 'memoryUnhealthy',
+		key: 'memoryHeapUnhealthyThreshold',
+		label: 'Memory Unhealthy Threshold (%)',
+		max: 100,
+		min: 0,
+	},
+	{
+		description: 'Free disk space percentage below which disk is marked degraded',
+		id: 'diskDegraded',
+		key: 'diskSpaceDegradedThreshold',
+		label: 'Disk Free-Space Degraded Threshold (%)',
+		max: 100,
+		min: 0,
+	},
+	{
+		description: 'Free disk space percentage below which disk is marked unhealthy',
+		id: 'diskUnhealthy',
+		key: 'diskSpaceUnhealthyThreshold',
+		label: 'Disk Free-Space Unhealthy Threshold (%)',
+		max: 100,
+		min: 0,
+	},
+	{
+		description: 'Health check logs older than this will be automatically cleaned up',
+		id: 'logRetention',
+		key: 'logRetentionDays',
+		label: 'Log Retention (Days)',
+		max: RETENTION_MAX_DAYS,
+		min: RETENTION_MIN_DAYS,
+	},
+];
+
+/**
+ * The form's draft state and its one Save. Drafts start from the loaded config and a refetch never
+ * overwrites them; an invalid draft focuses its first invalid field and sends nothing; a failed
+ * save keeps the drafts for retry, and a successful one restarts only the fields still holding
+ * what was submitted (draftAfterSave), so an edit made during the save survives it.
+ */
+function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMutation) {
+	const [draft, setDraft] = useState<NumericDraft>(() => draftFromConfig(config));
+	const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({});
+	const inputs = useRef<Partial<Record<NumericKey, HTMLInputElement | null>>>({});
+
+	function save() {
+		const result = checkDraft(draft, config);
+		setErrors(result.errors);
+		if (result.firstInvalid !== null) {
+			inputs.current[result.firstInvalid]?.focus();
+			return;
+		}
+		if (result.patch === null) {
+			toast.info('No changes to save');
+			return;
+		}
+		const submitted = draft;
+		mutate(result.patch, {
+			onSuccess: (response) => {
+				setDraft((current) => draftAfterSave(current, submitted, response.data));
+				toast.success('Health configuration saved');
+			},
+		});
+	}
+
+	const setField = (key: NumericKey, text: string) => {
+		setDraft((prev) => ({ ...prev, [key]: text }));
+	};
+	return { draft, errors, inputs, save, setField };
+}
+
+/** One labelled number field, with its inline error tied to it by aria-describedby. */
+function NumericFieldInput({
+	error,
+	field,
+	inputRef,
+	onChange,
+	value,
+}: {
+	error: string | undefined;
+	field: NumericField;
+	inputRef: (el: HTMLInputElement | null) => void;
+	onChange: (text: string) => void;
+	value: string;
+}) {
+	const errorId = `${field.id}-error`;
+	return (
+		<div className="space-y-2">
+			<Label htmlFor={field.id}>{field.label}</Label>
+			<Input
+				aria-describedby={error ? errorId : undefined}
+				autoComplete="off"
+				id={field.id}
+				max={String(field.max)}
+				min={String(field.min)}
+				onChange={(e) => onChange(e.target.value)}
+				ref={inputRef}
+				step="1"
+				type="number"
+				value={value}
+				{...(error ? { 'aria-invalid': true } : {})}
+			/>
+			{error ? (
+				<p className="text-sm text-destructive" id={errorId}>
+					{error}
+				</p>
+			) : null}
+			<p className="text-xs text-muted-foreground">{field.description}</p>
+		</div>
+	);
+}
+
+/**
+ * The five numeric health settings as one form. Each field edits a local text draft, and nothing
+ * is sent until Save Health Configuration: saving per keystroke once let typing `14` into Log
+ * Retention persist `1`. The inputs stay editable while a save is in flight; only the button is
+ * disabled.
+ *
+ * @param props - The loaded config and the update mutation.
+ * @param props.config - The saved configuration; the form mounts only once it has loaded.
+ * @param props.updateConfigMutation - The existing update mutation, called once per Save.
+ */
+export function HealthNumericForm({
+	config,
+	updateConfigMutation,
+}: {
+	config: HealthCheckConfig;
+	updateConfigMutation: HealthConfigMutation;
+}) {
+	const { draft, errors, inputs, save, setField } = useNumericDraft(config, updateConfigMutation);
+	return (
+		<form
+			className="space-y-4"
+			noValidate
+			onSubmit={(event) => {
+				event.preventDefault();
+				save();
+			}}>
+			{/* One grid for all five numeric fields, so none stretches across the whole card. */}
+			<div className="grid gap-4 md:grid-cols-2">
+				{fields.map((field) => (
+					<NumericFieldInput
+						error={errors[field.key]}
+						field={field}
+						inputRef={(el) => {
+							inputs.current[field.key] = el;
+						}}
+						key={field.id}
+						onChange={(text) => setField(field.key, text)}
+						value={draft[field.key]}
+					/>
+				))}
+			</div>
+			<Button disabled={updateConfigMutation.isPending} type="submit">
+				Save Health Configuration
+			</Button>
+		</form>
+	);
+}

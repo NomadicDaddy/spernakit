@@ -920,6 +920,27 @@
 						".claude/**"
 					],
 					"inputs": [
+						"frontend/src/pages/settings/health/healthConfigDraft.ts",
+						"scripts/test-health-config-draft.ts"
+					]
+				},
+				"description": "System Health's numeric settings are checked and saved together: only edited fields are sent, within range and with the threshold pairs in order, and an edit made during a save survives it",
+				"name": "test:health-config-draft",
+				"run": ["bun", "run", "test:health-config-draft"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/config/**",
 						"backend/src/db/schema/**",

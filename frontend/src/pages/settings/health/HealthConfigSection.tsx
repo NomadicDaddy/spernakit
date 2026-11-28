@@ -1,9 +1,6 @@
-import { toast } from 'sonner';
-
 import type { HealthCheckConfig } from '@/api/health';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
 	Select,
@@ -15,54 +12,14 @@ import {
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 
+import { type HealthConfigMutation, HealthNumericForm } from './HealthNumericForm';
 import { CHECK_ORDER } from './healthStatusUtils';
 
 interface HealthConfigSectionProps {
 	config: HealthCheckConfig | undefined;
 	configLoading: boolean;
-	updateConfigMutation: {
-		isPending: boolean;
-		mutate: (updates: Partial<HealthCheckConfig>) => void;
-	};
+	updateConfigMutation: HealthConfigMutation;
 }
-
-type ThresholdKey =
-	| 'diskSpaceDegradedThreshold'
-	| 'diskSpaceUnhealthyThreshold'
-	| 'memoryHeapDegradedThreshold'
-	| 'memoryHeapUnhealthyThreshold';
-
-const memoryThresholdFields = [
-	{
-		description:
-			'Percentage of the memory limit in use above which memory is marked degraded, measured as resident set against the container or host limit',
-		id: 'memoryDegraded',
-		key: 'memoryHeapDegradedThreshold' as const,
-		label: 'Memory Degraded Threshold (%)',
-	},
-	{
-		description:
-			'Percentage of the memory limit in use above which memory is marked unhealthy, measured as resident set against the container or host limit',
-		id: 'memoryUnhealthy',
-		key: 'memoryHeapUnhealthyThreshold' as const,
-		label: 'Memory Unhealthy Threshold (%)',
-	},
-] as const;
-
-const diskThresholdFields = [
-	{
-		description: 'Free disk space percentage below which disk is marked degraded',
-		id: 'diskDegraded',
-		key: 'diskSpaceDegradedThreshold' as const,
-		label: 'Disk Free-Space Degraded Threshold (%)',
-	},
-	{
-		description: 'Free disk space percentage below which disk is marked unhealthy',
-		id: 'diskUnhealthy',
-		key: 'diskSpaceUnhealthyThreshold' as const,
-		label: 'Disk Free-Space Unhealthy Threshold (%)',
-	},
-] as const;
 
 /**
  * Derived from CHECK_ORDER, not a second hand-written list. This row and the check cards further up
@@ -75,21 +32,10 @@ const enabledChecks = CHECK_ORDER.map((key) => ({
 }));
 
 /**
- * Validate threshold cross-constraints, mirroring the backend rules so the
- * operator gets immediate, clear feedback before an optimistic update is sent.
- * Memory thresholds rise with severity (degraded < unhealthy); disk free-space
- * thresholds are inverted (degraded > unhealthy).
+ * Health check configuration. The alerting switch, the alert threshold and the per-check switches
+ * save as soon as they change; the five numeric settings are one form (HealthNumericForm) saved
+ * with its own button, so a value is never stored half-typed.
  */
-function validateThresholdCrossing(config: HealthCheckConfig): null | string {
-	if (config.memoryHeapDegradedThreshold >= config.memoryHeapUnhealthyThreshold) {
-		return 'Memory degraded threshold must be less than the unhealthy threshold.';
-	}
-	if (config.diskSpaceDegradedThreshold <= config.diskSpaceUnhealthyThreshold) {
-		return 'Disk free-space degraded threshold must be greater than the unhealthy threshold (free-space thresholds are inverted).';
-	}
-	return null;
-}
-
 export function HealthConfigSection({
 	config,
 	configLoading,
@@ -97,27 +43,8 @@ export function HealthConfigSection({
 }: HealthConfigSectionProps) {
 	const { isPending, mutate } = updateConfigMutation;
 
-	function handleThresholdChange(key: ThresholdKey, raw: string) {
-		if (!config) return;
-		const percent = Number.parseInt(raw, 10);
-		if (Number.isNaN(percent) || percent < 0 || percent > 100) return;
-
-		const value = percent / 100;
-		const next: HealthCheckConfig = { ...config, [key]: value };
-		const error = validateThresholdCrossing(next);
-		if (error) {
-			toast.error(error);
-			return;
-		}
-		void mutate({ [key]: value });
-	}
-
 	function handleToggle(key: string, checked: boolean) {
-		void mutate({ enabled: { ...config?.enabled, [key]: checked } });
-	}
-
-	function toPercent(value: number | undefined) {
-		return typeof value === 'number' ? Math.round(value * 100) : '';
+		mutate({ enabled: { ...config?.enabled, [key]: checked } });
 	}
 
 	return (
@@ -130,7 +57,7 @@ export function HealthConfigSection({
 				</CardDescription>
 			</CardHeader>
 			<CardContent className="space-y-4">
-				{configLoading ? (
+				{configLoading || !config ? (
 					<Skeleton className="h-32 w-full" />
 				) : (
 					<>
@@ -139,11 +66,11 @@ export function HealthConfigSection({
 								<Label htmlFor="alertsEnabled">Alerting</Label>
 								<div className="flex items-center gap-2">
 									<Switch
-										checked={config?.alertsEnabled ?? true}
+										checked={config.alertsEnabled}
 										disabled={isPending}
 										id="alertsEnabled"
 										onCheckedChange={(checked) =>
-											void mutate({ alertsEnabled: checked })
+											mutate({ alertsEnabled: checked })
 										}
 									/>
 									<Label className="text-sm font-normal" htmlFor="alertsEnabled">
@@ -159,12 +86,12 @@ export function HealthConfigSection({
 								<Select
 									disabled={isPending}
 									onValueChange={(value) =>
-										void mutate({
+										mutate({
 											alertThreshold:
 												value as HealthCheckConfig['alertThreshold'],
 										})
 									}
-									value={config?.alertThreshold ?? 'degraded'}>
+									value={config.alertThreshold}>
 									<SelectTrigger id="alertThreshold">
 										<SelectValue placeholder="Select threshold" />
 									</SelectTrigger>
@@ -178,64 +105,17 @@ export function HealthConfigSection({
 								</p>
 							</div>
 						</div>
-						<div className="grid gap-4 md:grid-cols-2">
-							{[...memoryThresholdFields, ...diskThresholdFields].map((field) => (
-								<div className="space-y-2" key={field.id}>
-									<Label htmlFor={field.id}>{field.label}</Label>
-									<Input
-										autoComplete="off"
-										disabled={isPending}
-										id={field.id}
-										max="100"
-										min="0"
-										onChange={(e) =>
-											handleThresholdChange(field.key, e.target.value)
-										}
-										step="1"
-										type="number"
-										value={toPercent(config?.[field.key])}
-									/>
-									<p className="text-xs text-muted-foreground">
-										{field.description}
-									</p>
-								</div>
-							))}
-							{/*
-							 * The fifth numeric field belongs in the same grid as the other four. On
-							 * its own in a bare `space-y-2` it stretched a single number input to the
-							 * full 1094px card to hold the two characters `30`, so the card stepped
-							 * 2-col, 2-col, 1-col-full-bleed for five fields of identical shape.
-							 */}
-							<div className="space-y-2">
-								<Label htmlFor="logRetention">Log Retention (Days)</Label>
-								<Input
-									autoComplete="off"
-									disabled={isPending}
-									id="logRetention"
-									min="1"
-									onChange={(e) => {
-										const value = Number.parseInt(e.target.value, 10);
-										if (value >= 1) {
-											void mutate({ logRetentionDays: value });
-										}
-									}}
-									step="1"
-									type="number"
-									value={config?.logRetentionDays ?? 30}
-								/>
-								<p className="text-xs text-muted-foreground">
-									Health check logs older than this will be automatically cleaned
-									up
-								</p>
-							</div>
-						</div>
+						<HealthNumericForm
+							config={config}
+							updateConfigMutation={updateConfigMutation}
+						/>
 						<div className="space-y-3">
 							<Label>Enabled Checks</Label>
 							<div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
 								{enabledChecks.map((check) => (
 									<div className="flex items-center gap-2" key={check.key}>
 										<Switch
-											checked={config?.enabled?.[check.key] ?? true}
+											checked={config.enabled[check.key] ?? true}
 											disabled={isPending}
 											id={`check-${check.key}`}
 											onCheckedChange={(checked) =>

@@ -79,6 +79,14 @@ export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependenci
 			'scripts/test-erd-table-select.ts',
 		],
 	},
+	// The pure draft and patch rule; the form itself is regression-suite TC-007.
+	'test:health-config-draft': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'frontend/src/pages/settings/health/healthConfigDraft.ts',
+			'scripts/test-health-config-draft.ts',
+		],
+	},
 	// Drives the route-neutral token reader in process, then reads the MFA page to prove the
 	// fragment migration, verification calls and expired-token redirect remain wired to it.
 	'test:mfa-token-transport': {
