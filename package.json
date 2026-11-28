@@ -176,6 +176,7 @@
 		"test:admin-reset-email": "bun scripts/test-admin-reset-email.ts",
 		"test:aidd-format": "bun scripts/test-aidd-format.ts",
 		"test:alert-cooldown": "bun scripts/test-alert-cooldown.ts",
+		"test:alert-list-widget": "bun scripts/test-alert-list-widget.ts",
 		"test:ws-revalidation-ceiling": "bun scripts/test-ws-revalidation-ceiling.ts",
 		"test:websocket-token-revocation": "bun scripts/test-websocket-token-revocation.ts",
 		"test:totp-replay": "bun scripts/test-totp-replay.ts",

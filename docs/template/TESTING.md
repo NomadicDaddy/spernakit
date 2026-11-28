@@ -47,8 +47,8 @@ bun run smoke:qc:fast
 ```
 
 It runs the four cached static checks (`check:max-lines`, `typecheck`, `format:check`, `lint`) and
-`test:crawltest-empty-crawl`, an in-memory fixture test that needs no browser or server, and
-is what the pre-commit hook (`scripts/smokestack/hooks/pre-commit`) invokes. Run the full
+two in-memory tests that need no browser or server, `test:crawltest-empty-crawl` and
+`test:alert-list-widget`, and is what the pre-commit hook (`scripts/smokestack/hooks/pre-commit`) invokes. Run the full
 `smoke:qc` once before committing.
 
 ## Supertest (Full Validation Chain)

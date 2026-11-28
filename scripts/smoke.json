@@ -445,6 +445,10 @@
 					"description": "A deleted dashboard renders the page not-found state with a route back, is not retried, and the error boundary still renders readable text for errors that are genuinely unexpected"
 				},
 				{
+					"command": "bun run test:alert-list-widget",
+					"description": "The custom dashboard Alert List shows unresolved health alerts to an ADMIN in a private view, says all clear only after a successful response, shows an error state for a failed request, and shows no alert content in a public view or below ADMIN even with a warm cache"
+				},
+				{
 					"command": "bun run test:dashboard-share-revoke",
 					"description": "A dashboard share link can be revoked, answers like an unknown token afterwards, rotates on the next share, and is cleared when the dashboard is deleted"
 				},

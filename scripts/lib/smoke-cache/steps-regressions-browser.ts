@@ -12,6 +12,18 @@ import { COMMON_EXCLUDES } from './globs.ts';
 import { type StepDependencies } from './types.ts';
 
 export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
+	// Renders the real dashboard widget renderer in process, so its world is most of frontend/src:
+	// the widget, the renderer, the auth store and authorization hook, the health API client and the
+	// query client, plus the app slug the source tree reads at import time.
+	'test:alert-list-widget': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/src/config/defaults.json',
+			'frontend/src/**',
+			'scripts/lib/frontend-render.ts',
+			'scripts/test-alert-list-widget.ts',
+		],
+	},
 	// Reads the retry and throw rules in process and then reads the two files it cannot reach from
 	// an assertion: the query client that wires them in, and the toast module that decides what a
 	// rejected read says.

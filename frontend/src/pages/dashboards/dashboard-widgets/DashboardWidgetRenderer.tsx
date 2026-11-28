@@ -71,7 +71,7 @@ function DashboardWidgetRenderer({
 function WidgetContent({ allowPrivateData, widget }: WidgetContentProps) {
 	switch (widget.widgetType) {
 		case 'alert_list':
-			return <AlertListWidget widget={widget} />;
+			return <AlertListWidget allowPrivateData={allowPrivateData} widget={widget} />;
 		case 'bar_chart':
 			return (
 				<Suspense fallback={<WidgetSkeleton />}>

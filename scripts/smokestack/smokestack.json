@@ -8,7 +8,8 @@
 			"typecheck",
 			"format:check",
 			"lint",
-			"test:crawltest-empty-crawl"
+			"test:crawltest-empty-crawl",
+			"test:alert-list-widget"
 		]
 	},
 	"qc": {
@@ -1674,6 +1675,29 @@
 				"description": "A deleted dashboard renders the page not-found state with a route back, is not retried, and the error boundary still renders readable text for errors that are genuinely unexpected",
 				"name": "test:dashboard-not-found",
 				"run": ["bun", "run", "test:dashboard-not-found"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/src/config/defaults.json",
+						"frontend/src/**",
+						"scripts/lib/frontend-render.ts",
+						"scripts/test-alert-list-widget.ts"
+					]
+				},
+				"description": "The custom dashboard Alert List shows unresolved health alerts to an ADMIN in a private view, says all clear only after a successful response, shows an error state for a failed request, and shows no alert content in a public view or below ADMIN even with a warm cache",
+				"name": "test:alert-list-widget",
+				"run": ["bun", "run", "test:alert-list-widget"]
 			},
 			{
 				"cache": {
