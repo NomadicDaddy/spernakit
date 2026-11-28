@@ -3,6 +3,15 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.11] - 2026-11-27
+
+### Fixed
+
+- Startup no longer applies database migrations without a backup. If the pre-migration backup
+  cannot be written, startup stops before any migration runs and keeps the previous backup,
+  which a failed attempt used to delete. Startup also stops when the migration journal is
+  missing or empty but migration files are present, instead of silently skipping them.
+
 ## [3.53.10] - 2026-11-27
 
 ### Fixed
