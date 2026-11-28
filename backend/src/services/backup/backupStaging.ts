@@ -15,10 +15,19 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import {
+	existsSync,
+	lstatSync,
+	mkdirSync,
+	readdirSync,
+	renameSync,
+	rmSync,
+	statSync,
+} from 'node:fs';
 import { join } from 'node:path';
 
 import { secureSecretPath } from '../../config/secretPermissions.ts';
+import { currentWindowsSid, windowsOwnerSid } from '../../config/windowsOwner.ts';
 import { logger } from '../../utils/logger.ts';
 import { getBackupDirectory } from './backupLifecycleService.ts';
 
@@ -41,23 +50,42 @@ interface StagingArea {
 }
 
 /**
- * Refuse a staging path that is not a plain directory of this user: a symbolic link, a Windows
- * junction or other reparse point (which lstat reports as a link), a file, or on POSIX a directory
- * another user owns. Writing through such an entry would put plaintext wherever it points.
+ * Refuse a path that is not a plain directory owned by the account the app runs as: a symbolic
+ * link, a Windows junction or other reparse point (which lstat reports as a link), a file, or a
+ * directory another account owns (its uid on POSIX; its owner SID on Windows, where stat reports
+ * no owner). The owner can always rewrite a directory's permissions, so an owner-only ACL is a
+ * boundary only under this account's ownership. It only reads, so it runs before any repair.
  *
- * @param path - The staging root or a job folder, just created or found
+ * @param path - The backup directory, the staging root or a job folder
  * @throws Error naming the path when it cannot be trusted
  */
-function assertOwnPlainDirectory(path: string): void {
+function assertTrustedDirectory(path: string): void {
 	const stats = lstatSync(path);
 	if (stats.isSymbolicLink() || !stats.isDirectory()) {
 		throw new Error(
 			`Backup staging refused: ${path} is not a plain directory (a link, junction or file)`,
 		);
 	}
-	const uid = typeof process.getuid === 'function' ? process.getuid() : undefined;
-	if (uid !== undefined && stats.uid !== uid) {
-		throw new Error(`Backup staging refused: ${path} is owned by another user`);
+	const owned =
+		process.platform === 'win32'
+			? windowsOwnerSid(path) === currentWindowsSid()
+			: stats.uid === process.getuid?.();
+	if (!owned) {
+		throw new Error(`Backup staging refused: ${path} is owned by another account`);
+	}
+}
+
+/**
+ * Repair a trusted directory owner-only and confirm it. secureSecretPath accepts unchanged bits
+ * inside the config mount; backups take no such exception, so on POSIX the mode must read 0o700.
+ *
+ * @param path - A directory that already passed assertTrustedDirectory
+ * @throws Error when it cannot be made owner-only
+ */
+function makePrivate(path: string): void {
+	secureSecretPath(path, 'directory');
+	if (process.platform !== 'win32' && (statSync(path).mode & 0o777) !== 0o700) {
+		throw new Error(`Backup staging refused: ${path} could not be made owner-only`);
 	}
 }
 
@@ -103,8 +131,9 @@ function sweepLeftoverJobs(root: string): void {
 /**
  * Open an owner-only working folder for one backup, restore or re-encryption job.
  *
- * The backup directory, the staging root's parent, is repaired owner-only with secureSecretPath
- * first: permissions on `.staging` alone do not stop another user who can write the parent from
+ * The backup directory, the staging root's parent, must first be a plain directory this account
+ * owns (checked before anything is repaired, so a link is never followed), and is then made
+ * owner-only: permissions on `.staging` alone do not stop another user who can write the parent from
  * replacing it between these checks and the job's writes. Then the staging root and the job folder
  * are created owner-only (0o700) and each must be this user's plain directory, never a link or
  * junction. Any step that cannot be made trustworthy throws before a byte is written. Leftovers
@@ -115,15 +144,16 @@ function sweepLeftoverJobs(root: string): void {
  */
 function openStagingArea(): StagingArea {
 	const backupDir = getBackupDirectory();
-	secureSecretPath(backupDir, 'directory');
+	assertTrustedDirectory(backupDir);
+	makePrivate(backupDir);
 	const root = join(backupDir, STAGING_DIRNAME);
 	if (!existsSync(root)) mkdirSync(root, { mode: 0o700 });
-	assertOwnPlainDirectory(root);
-	secureSecretPath(root, 'directory');
+	assertTrustedDirectory(root);
+	makePrivate(root);
 	sweepLeftoverJobs(root);
 	const dir = join(root, `${String(process.pid)}-${randomUUID()}`);
 	mkdirSync(dir, { mode: 0o700 });
-	assertOwnPlainDirectory(dir);
+	assertTrustedDirectory(dir);
 	liveJobs.add(dir);
 	return {
 		dispose: () => {
@@ -148,5 +178,5 @@ function openStagingArea(): StagingArea {
 	};
 }
 
-export { openStagingArea, STAGING_DIRNAME };
+export { assertTrustedDirectory, openStagingArea, STAGING_DIRNAME };
 export type { StagingArea };

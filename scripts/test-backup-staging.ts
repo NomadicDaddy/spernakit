@@ -19,10 +19,9 @@
  *    (an archive that cannot be decrypted) leave no staged files and no new archive.
  * 6. Key rotation re-encrypts in staging: no `.plain` or partial file appears beside the archive.
  * 7. A restore path inside `.staging/` is refused.
- * 4b, 8, 9, 10 (scripts/lib/backup-staging-recovery-cases.ts, Roger #70210, Morticia #70221): the
- *    emergency archive holds the replaced rows; a linked `.staging` is refused; a restore that
- *    cannot keep its recovery copy stops before the swap; leftovers of unfinished jobs are swept
- *    while a running process's folder is kept. Case 1 also checks the parent was repaired.
+ * 4b and 8 to 13 are review fixes (Roger #70210 and #70289, Morticia #70221), described in
+ * scripts/lib/backup-staging-recovery-cases.ts and backup-staging-boundary-cases.ts. Case 1 also
+ * checks that the permissive parent was repaired.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -41,13 +40,9 @@ import {
 	postProcessBackup,
 } from '../backend/src/services/backup/backupOperations.ts';
 import { openStagingArea, type StagingArea } from '../backend/src/services/backup/backupStaging.ts';
+import { reviewCases } from './lib/backup-staging-boundary-cases.ts';
 import { isOwnerOnly, makePermissive, recordNames } from './lib/backup-staging-probe.ts';
-import {
-	checkEmergencyCopy,
-	leftoverSweep,
-	linkRefusal,
-	unkeepableRecovery,
-} from './lib/backup-staging-recovery-cases.ts';
+import { checkEmergencyCopy } from './lib/backup-staging-recovery-cases.ts';
 
 const KEY_A = 'a1'.repeat(32);
 const KEY_B = 'b2'.repeat(32);
@@ -81,7 +76,16 @@ const addUser = (name: string): void => {
 const stagedLeft = (): string[] => (existsSync(stagingRoot) ? readdirSync(stagingRoot) : []);
 const onlyFinished = (names: string[]): string[] =>
 	names.filter((name) => name !== '.staging' && !ENCRYPTED_ARCHIVE.test(name));
-const recoveryContext = { addUser, assert, backupDir, emails, stagedLeft, stagingRoot, tmp };
+const recoveryContext = {
+	addUser,
+	assert,
+	backupDir,
+	dbPath,
+	emails,
+	stagedLeft,
+	stagingRoot,
+	tmp,
+};
 
 function setup(): void {
 	initializeConfig();
@@ -278,9 +282,7 @@ try {
 	await backupAndRestore();
 	await failuresLeaveNothing();
 	await rotation();
-	await linkRefusal(recoveryContext);
-	await unkeepableRecovery(recoveryContext);
-	await leftoverSweep(recoveryContext);
+	await reviewCases(recoveryContext);
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
 } finally {

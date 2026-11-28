@@ -12,10 +12,12 @@ this release.
   into an owner-only `.staging` folder, and move only the finished archive into the backup
   directory. An off-host copy taken while a job runs can no longer pick up plaintext rows, even
   when the backup directory had broad access: the app now keeps that directory owner-only and
-  refuses a staging folder that is a link or junction. A job that was killed or crashed leaves
-  its staging folder behind, and the next job now removes it. Before a restore replaces the database,
-  it now keeps an emergency copy with the same compression and encryption as a scheduled backup,
-  and does not start if it cannot. If a rollback then fails, the error names that copy. With
+  refuses one, or a staging folder, that is a link, a junction or owned by another account. A
+  job that was killed or crashed leaves its staging folder behind, and the next job now removes
+  it. Before a restore replaces the database, it now keeps a consistent emergency copy with the
+  same compression and encryption as a scheduled backup, and does not start if it cannot. It no
+  longer falls back to copying the database file, which could miss recent changes. If a rollback
+  then fails, the error names that copy. With
   encryption on, the backup list shows only encrypted archives. The deployment guide copies
   finished archives only.
 

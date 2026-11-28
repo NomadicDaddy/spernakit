@@ -51,13 +51,16 @@ function validateBackupPath(backupPath: string): { error?: string; valid: boolea
 }
 
 /**
- * Snapshot the live database into this restore's staging folder before it is replaced, falling
- * back to a file copy (into the same folder) when VACUUM INTO is unavailable. The snapshot stays
- * in staging, owner-only, until keepRecoveryCopy publishes it as a finished archive.
+ * Snapshot the live database into this restore's staging folder before it is replaced, with
+ * VACUUM INTO, which reads a consistent view including committed WAL frames. There is no fallback
+ * to copying the main file: under WAL that copy can miss committed data and still look healthy, so
+ * a failed snapshot throws and the restore stops before the swap. The snapshot stays in staging,
+ * owner-only, until keepRecoveryCopy publishes it as a finished archive.
  *
  * @param dbPath - The live database file
  * @param staging - This restore's staging area
  * @returns The staged snapshot path, or null when there is no live database
+ * @throws Error when the consistent snapshot cannot be taken
  */
 function createEmergencyBackup(dbPath: string, staging: StagingArea): null | string {
 	if (!existsSync(dbPath)) {
@@ -65,16 +68,7 @@ function createEmergencyBackup(dbPath: string, staging: StagingArea): null | str
 	}
 
 	const emergencyBackupPath = staging.path(`emergency-${Date.now()}.backup.db`);
-	try {
-		backupDatabaseTo(emergencyBackupPath);
-	} catch (err) {
-		logger.warn(
-			{ err },
-			'backupDatabaseTo failed during emergency-backup creation - falling back to copyFileSync',
-		);
-		// Fall back to file copy if VACUUM INTO fails (e.g., PostgreSQL dialect)
-		copyFileSync(dbPath, emergencyBackupPath);
-	}
+	backupDatabaseTo(emergencyBackupPath);
 	logger.info('Created emergency backup before restore');
 	return emergencyBackupPath;
 }
@@ -146,12 +140,21 @@ function removeDbSidecarFiles(dbPath: string): void {
 	}
 }
 
-function rollbackFromEmergency(dbPath: string, emergencyBackupPath: null | string): void {
-	if (emergencyBackupPath && existsSync(emergencyBackupPath)) {
-		removeDbSidecarFiles(dbPath);
-		copyFileSync(emergencyBackupPath, dbPath);
-		logger.info({ path: emergencyBackupPath }, 'Rolled back from emergency backup');
+/**
+ * Put the pre-restore copy back in place of the live database.
+ *
+ * @param dbPath - The live database file
+ * @param emergencyBackupPath - The raw pre-restore copy
+ * @throws Error when the copy is missing, so a rollback with nothing to roll back to never reads
+ *   as success
+ */
+function rollbackFromEmergency(dbPath: string, emergencyBackupPath: string): void {
+	if (!existsSync(emergencyBackupPath)) {
+		throw new Error(`Rollback source ${emergencyBackupPath} is missing`);
 	}
+	removeDbSidecarFiles(dbPath);
+	copyFileSync(emergencyBackupPath, dbPath);
+	logger.info({ path: emergencyBackupPath }, 'Rolled back from emergency backup');
 }
 
 /**

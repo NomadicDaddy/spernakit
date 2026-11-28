@@ -22,7 +22,7 @@ import { createBackup, restoreFromBackup } from '../../backend/src/services/back
 import { decryptBackupFile } from '../../backend/src/services/backup/backupEncryptionService.ts';
 import { recordNames } from './backup-staging-probe.ts';
 
-interface RecoveryContext {
+export interface RecoveryContext {
 	addUser: (name: string) => void;
 	assert: (condition: boolean, message: string) => void;
 	backupDir: string;
