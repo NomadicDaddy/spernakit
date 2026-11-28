@@ -4,6 +4,7 @@ import { logger } from '../../utils/logger.ts';
 import { removePreMigrationBackup } from './backup.ts';
 import {
 	assertNoMigrationDrift,
+	ensureMigrationLedger,
 	openMigrationDatabase,
 	selectPendingMigrations,
 } from './discovery.ts';
@@ -60,6 +61,8 @@ function runAutoMigrations(dbPath: string, migrationsDir: string): void {
 
 		assertPreMigrationIntegrity(db);
 		const backupPath = requirePreMigrationBackup(db, dbPath);
+		// The first schema change, the ledger, comes only after the backup exists.
+		ensureMigrationLedger(db);
 
 		for (const entry of pending) {
 			applyMigrationEntry(db, entry, migrationsDir);

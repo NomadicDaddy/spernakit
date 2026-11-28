@@ -1,8 +1,8 @@
 import { type Database } from 'bun:sqlite';
-import { copyFileSync, existsSync, renameSync, unlinkSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
+import { copyFileSync, existsSync, renameSync, rmSync, unlinkSync } from 'node:fs';
 
 const PRE_MIGRATE_BACKUP_SUFFIX = '.pre-migrate.bak';
-const PENDING_SUFFIX = '.tmp';
 
 /**
  * Create a WAL-safe pre-migration snapshot on the migration connection.
@@ -10,8 +10,10 @@ const PENDING_SUFFIX = '.tmp';
  * checkpoint first and use VACUUM INTO for a consistent single-file snapshot
  * (same approach as the CLI migration runner).
  *
- * The snapshot is written beside the backup as `<backup>.tmp` and renamed over it only once it is
- * complete, so a failed snapshot leaves the previous backup exactly as it was. Any failure throws
+ * The snapshot is written beside the backup under a name only this run uses
+ * (`<backup>.<pid>-<uuid>.tmp`) and renamed over the backup only once it is complete, so a failed
+ * snapshot leaves the previous backup exactly as it was, and two overlapping startups never
+ * publish each other's work. This run's pending file is removed on failure. Any failure throws
  * with the destination path; the caller must not migrate without a backup.
  *
  * @param db - The migration connection
@@ -21,10 +23,8 @@ const PENDING_SUFFIX = '.tmp';
  */
 function createPreMigrationBackup(db: Database, dbPath: string): string {
 	const backupPath = dbPath + PRE_MIGRATE_BACKUP_SUFFIX;
-	const pendingPath = backupPath + PENDING_SUFFIX;
+	const pendingPath = `${backupPath}.${String(process.pid)}-${randomUUID()}.tmp`;
 	try {
-		// VACUUM INTO refuses to overwrite an existing file, so clear a stale pending snapshot first.
-		if (existsSync(pendingPath)) unlinkSync(pendingPath);
 		db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
 		// Finalized here, not left to the garbage collector: bun:sqlite's close() defers the real
 		// close while a prepared statement is alive, so an unfinalized one kept this connection, and
@@ -37,6 +37,7 @@ function createPreMigrationBackup(db: Database, dbPath: string): string {
 		}
 		renameSync(pendingPath, backupPath);
 	} catch (err) {
+		rmSync(pendingPath, { force: true });
 		throw new Error(
 			`Pre-migration backup to ${backupPath} failed: ${err instanceof Error ? err.message : String(err)}`,
 			{ cause: err },
