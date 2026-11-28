@@ -51,9 +51,13 @@ const hasAssertions = existsSync(join(root, ASSERTIONS));
 
 const EXPECTED: Record<string, string[]> = {
 	build: ['frontend/public/og-image.svg'],
+	// check:feature-integration reads app.ts for the WebSocket mount with readFileSync (Roger #73762).
+	'check:feature-integration': ['backend/src/app.ts'],
 	'check:gate-conventions': hasAssertions ? [ASSERTIONS] : [],
 	'check:licenses': ['Dockerfile', 'licenses/GPL-3.0.txt', '.prettierrc'],
 	'check:version-refs': ['docs/template/STACK.md'],
+	// test:vendored-licenses reads the Bun notice's Source line at run time.
+	'test:vendored-licenses': ['licenses/BUN-LICENSE.md'],
 	...Object.fromEntries(MIGRATING.map((name) => [name, migrations])),
 };
 
