@@ -18,7 +18,7 @@ export const alertingInAppSchema = Type.Object({
 });
 
 export const alertingSchema = Type.Object({
-	cooldownMinutes: Type.Integer({ minimum: 1 }),
+	cooldownMinutes: Type.Integer({ minimum: 0 }),
 	email: withEmptyDefault(alertingEmailSchema),
 	inApp: withEmptyDefault(alertingInAppSchema),
 	webhook: withEmptyDefault(alertingWebhookSchema),

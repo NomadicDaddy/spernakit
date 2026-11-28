@@ -3629,6 +3629,7 @@
 						"backend/src/config/defaults.json",
 						"backend/src/templates/email/**",
 						"scripts/lib/alert-test-disk.ts",
+						"scripts/lib/alert-test-zero-cooldown.ts",
 						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-alert-cooldown.ts",
 						"package.json"
