@@ -322,7 +322,7 @@ publishing the private app roster.
 
 ## Optional aidd Integration
 
-[aidd](https://github.com/NomadicDaddy/aidd) can manage Spernakit feature work, audits, and
+[aidd](https://beazley.org/projects/aidd/) can manage Spernakit feature work, audits, and
 verification runs. It is optional and maintained as a separate project. Apps using it keep their
 product contract and work records under `.aidd/`; Spernakit itself does not require aidd to build,
 run, or deploy.

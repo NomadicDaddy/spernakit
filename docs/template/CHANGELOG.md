@@ -12,6 +12,8 @@ this release.
 - Removed the remaining PostgreSQL runtime claims from the configuration reference, the backend
   README and the configuration table, which now lists `dialect` (`sqlite` only) and marks `ssl`
   unused.
+- The package homepage and the README's aidd link now point to the projects' pages on beazley.org,
+  which link on to their source repositories.
 
 ## [3.53.17] - 2026-11-28
 
