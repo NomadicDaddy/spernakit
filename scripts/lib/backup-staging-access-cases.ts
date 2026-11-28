@@ -1,5 +1,5 @@
 /**
- * Access-by-SID and parent-chain cases for test-backup-staging (Roger #70319).
+ * Access-by-SID and parent-chain cases for test-backup-staging (Roger #70319, Morticia #70345).
  * 14. Windows only: after a backup into a directory that first granted Everyone full control, the
  *     backup directory and the staging root each have a protected DACL whose every entry is this
  *     account's SID. The DACL is read through `icacls /save` (SDDL), not through the FFI code under
@@ -7,12 +7,16 @@
  * 15. The POSIX ancestor rule, on any platform, through fake directory stats: root- and own-owned
  *     0755 levels pass; a sticky world-writable level (/tmp) passes; a world-writable level without
  *     the sticky bit, or a level another account owns, is named as the first unsafe ancestor.
+ * 16. The Windows parent warning (Morticia #70345), from SDDL samples: allow entries that let
+ *     another account add, delete or rewrite are named; read-only, inherit-only and deny entries,
+ *     and this account, SYSTEM and Administrators, are not.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { buildOsChildEnv } from '../../backend/src/config/configSecrets.ts';
+import { findWindowsWriteGrants } from '../../backend/src/services/backup/backupAncestorWarning.ts';
 import { createBackup } from '../../backend/src/services/backup/backupCore.ts';
 import { findUntrustedAncestor } from '../../backend/src/services/backup/backupStaging.ts';
 
@@ -103,8 +107,35 @@ function ancestorRule(ctx: AccessContext): void {
 	}
 }
 
-/** Cases 14 and 15. */
+/** 16. Which parent ACEs the Windows warning names, from SDDL samples. */
+function windowsWriteGrantRule(ctx: AccessContext): void {
+	const self = 'S-1-5-21-1-2-3-1001';
+	const other = 'S-1-5-21-9-9-9-1500';
+	const cases: [string, string, string[]][] = [
+		['inherited Modify for Authenticated Users', 'D:AI(A;OICIID;0x1301bf;;;AU)', ['S-1-5-11']],
+		['an account granted full control', `D:(A;OICI;FA;;;${other})`, [other]],
+		['delete-child alone', `D:(A;;DT;;;${other})`, [other]],
+		['read and execute only', 'D:(A;OICI;0x1200a9;;;BU)', []],
+		['inherit-only for CREATOR OWNER', 'D:(A;OICIIO;GA;;;CO)', []],
+		['a deny entry', `D:(D;;FA;;;${other})`, []],
+		[
+			'this account, SYSTEM and Administrators',
+			`D:(A;;FA;;;${self})(A;;FA;;;SY)(A;;FA;;;BA)`,
+			[],
+		],
+	];
+	for (const [label, sddl, expected] of cases) {
+		const found = findWindowsWriteGrants(sddl, self).join(',');
+		ctx.assert(
+			found === expected.join(','),
+			`16: ${label} expected [${expected.join(',')}], got [${found}]`,
+		);
+	}
+}
+
+/** Cases 14, 15 and 16. */
 export async function accessCases(ctx: AccessContext): Promise<void> {
 	await sidOnlyAccess(ctx);
 	ancestorRule(ctx);
+	windowsWriteGrantRule(ctx);
 }

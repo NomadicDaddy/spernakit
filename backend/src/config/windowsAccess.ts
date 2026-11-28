@@ -146,13 +146,23 @@ function windowsOwnerSid(path: string): string {
 }
 
 /**
+ * A directory's DACL as SDDL text.
+ *
+ * @param path - The directory to inspect
+ * @returns The DACL, such as `D:AI(A;OICIID;FA;;;SY)…`
+ */
+function windowsDaclSddl(path: string): string {
+	return securitySddl(path, DACL_SECURITY_INFORMATION);
+}
+
+/**
  * A directory's DACL: whether it is protected from inheritance, and the SID of every ACE.
  *
  * @param path - The directory to inspect
  * @returns The protection flag and each ACE's SID, in order
  */
 function windowsDacl(path: string): { protected: boolean; sids: string[] } {
-	const sddl = securitySddl(path, DACL_SECURITY_INFORMATION);
+	const sddl = windowsDaclSddl(path);
 	const flags = /^D:([A-Z]*)/.exec(sddl)?.[1] ?? '';
 	const sids = [...sddl.matchAll(/\([^;()]*;[^;()]*;[^;()]*;[^;()]*;[^;()]*;([^;()]+)\)/g)].map(
 		(ace) => toSid(ace[1] ?? ''),
@@ -218,4 +228,4 @@ function makeWindowsDirectoryPrivate(path: string): void {
 	}
 }
 
-export { currentWindowsSid, makeWindowsDirectoryPrivate, windowsOwnerSid };
+export { currentWindowsSid, makeWindowsDirectoryPrivate, toSid, windowsDaclSddl, windowsOwnerSid };

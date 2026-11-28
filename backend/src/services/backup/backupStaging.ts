@@ -34,6 +34,7 @@ import {
 	windowsOwnerSid,
 } from '../../config/windowsAccess.ts';
 import { logger } from '../../utils/logger.ts';
+import { warnWindowsWritableAncestors } from './backupAncestorWarning.ts';
 import { getBackupDirectory } from './backupLifecycleService.ts';
 
 /** The staging root's name inside the backup directory; the off-host copy excludes it. */
@@ -140,14 +141,19 @@ function findUntrustedAncestor(
  * judged by where it leads. Windows checks the backup directory itself (owner SID, no link, a
  * DACL of this SID alone) but not its parents: Windows' default ACLs on non-system drives and in
  * the profile's Temp grant other accounts write, so a parent rule would stop every usual layout.
- * DEPLOYMENT.md states the parent requirement there (Steward #70328, #70336; Roger #70333).
+ * DEPLOYMENT.md states the parent requirement there (Steward #70328, #70336; Roger #70333), and
+ * each such parent is logged once per run instead of refused (Morticia #70345).
  *
  * @param backupDir - The configured backup directory
  * @throws Error naming the first unsafe ancestor
  */
 function assertTrustedAncestors(backupDir: string): void {
+	if (process.platform === 'win32') {
+		warnWindowsWritableAncestors(realpathSync(dirname(backupDir)), currentWindowsSid());
+		return;
+	}
 	const uid = process.getuid?.();
-	if (process.platform === 'win32' || uid === undefined) return;
+	if (uid === undefined) return;
 	const unsafe = findUntrustedAncestor(realpathSync(dirname(backupDir)), uid, statSync);
 	if (unsafe) {
 		throw new Error(
