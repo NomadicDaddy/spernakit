@@ -12,11 +12,11 @@
  * - Color-coded console output
  */
 import { type ChildProcess, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, renameSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createStream, type RotatingFileStream } from 'rotating-file-stream';
 
+import { createRotatingStream, type RotationReport } from './lib/process/dev-log-rotation.ts';
 import { removePidFile, writePidFile } from './lib/process/pid-files.ts';
 import {
 	collectConfiguredSecrets,
@@ -52,57 +52,11 @@ const colors: Record<string, string> = {
 	yellow: '\x1b[33m',
 };
 
-/**
- * Rotate existing log file if it exists and is large
- */
-async function rotateExistingLog(filename: string): Promise<void> {
-	const logPath = join(logsDir, filename);
-
-	if (!existsSync(logPath)) {
-		return; // No existing log file
-	}
-
-	try {
-		const stats = statSync(logPath);
-		const fileSizeMB = stats.size / (1024 * 1024);
-
-		// Rotate if file is larger than 10MB or older than 1 day
-		const fileAgeHours = (Date.now() - stats.mtime.getTime()) / (1000 * 60 * 60);
-		const shouldRotate = fileSizeMB > 10 || fileAgeHours > 24;
-
-		if (shouldRotate) {
-			const timestamp = stats.mtime.toISOString().replace(/[:.]/g, '-').slice(0, 19);
-			const rotatedName = filename.replace(/\.log$/, `-${timestamp}.log`);
-			const rotatedPath = join(logsDir, rotatedName);
-
-			renameSync(logPath, rotatedPath);
-			console.log(
-				`${colors['dim']}Rotated existing log: ${filename} → ${rotatedName} (${fileSizeMB.toFixed(2)}MB)${colors['reset']}`,
-			);
-		}
-	} catch (err: unknown) {
-		const typedErr = err instanceof Error ? err : new Error(String(err));
-		console.error(
-			`${colors['red']}Failed to rotate ${filename}: ${typedErr.message}${colors['reset']}`,
-		);
-	}
-}
-
-/**
- * Create a rotating file stream for logs
- */
-function createRotatingStream(filename: string): RotatingFileStream {
-	// Rotate existing log file if needed
-	rotateExistingLog(filename);
-
-	return createStream(filename, {
-		interval: '1d', // Rotate daily
-		maxFiles: 7, // Keep 7 days of logs
-		maxSize: '10M', // Rotate when file reaches 10MB
-		path: logsDir,
-		// Note: compression disabled - rotated files will not be compressed
-	});
-}
+/** Rotation notices keep the launcher's console colours. */
+const rotationReport: RotationReport = {
+	error: (message) => console.error(`${colors['red']}${message}${colors['reset']}`),
+	info: (message) => console.log(`${colors['dim']}${message}${colors['reset']}`),
+};
 
 /**
  * Strip ANSI escape sequences from text
@@ -171,8 +125,8 @@ function startServer(name: string, command: string, args: string[], color: strin
 	log(name, `Starting ${name} server...`, color);
 
 	// Create rotating log streams
-	const logStream = createRotatingStream(`${name}.log`);
-	const errorStream = createRotatingStream(`${name}.error.log`);
+	const logStream = createRotatingStream(logsDir, `${name}.log`, rotationReport);
+	const errorStream = createRotatingStream(logsDir, `${name}.error.log`, rotationReport);
 	const stdoutScrubber = new SecretScrubber(configuredSecrets);
 	const stderrScrubber = new SecretScrubber(configuredSecrets);
 

@@ -33,6 +33,7 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'scripts/dev-with-logs.ts',
+			'scripts/lib/process/dev-log-rotation.ts',
 			'scripts/lib/process/scrubbed-child.ts',
 			'scripts/lib/process/secret-scrubber.ts',
 			'scripts/lib/process/spawn-background.ts',
