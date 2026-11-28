@@ -314,7 +314,7 @@
 				},
 				{
 					"command": "bun run test:erd-table-select",
-					"description": "Choosing a table in the Database ERD opens Schema with that table, in one URL update that keeps unrelated parameters"
+					"description": "The Database tab's table-selection rule sets the table, applies the panel and drops the Data page in one URL update that keeps unrelated parameters"
 				},
 				{
 					"command": "bun run test:field-encryption-rotation",

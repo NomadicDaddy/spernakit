@@ -242,7 +242,7 @@ Steps (in order):
 42. `bun run test:date-format-preferences`
     - Every date, time, seconds, and timezone preference reaches shared and dashboard timestamps.
 43. `bun run test:erd-table-select`
-    - Choosing a table in the Database ERD opens Schema with that table, in one URL update that keeps unrelated parameters.
+    - The Database tab's table-selection rule sets the table, applies the panel and drops the Data page in one URL update that keeps unrelated parameters.
 44. `bun run test:field-encryption-rotation`
     - Every shared-helper encrypted database field rotates atomically with previous-key fallback.
 45. `bun run test:lockout-refresh`

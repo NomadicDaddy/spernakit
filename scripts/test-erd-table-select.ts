@@ -22,14 +22,11 @@
  * 6. Control: the old two-update handler, replayed the way react-router evaluates it (both updates
  *    from the same rendered query, the later one winning), loses the chosen table in cases 1 and 2.
  *    This shows the cases above catch the defect.
- * 7. DatabaseTab.tsx (or the file passed as the first argument) makes the ERD choice as one
- *    update: handleSelectTable passes the Schema switch to setSelectedTable, which calls
- *    setSearchParams once with withSelectedTable, and nothing else in the file calls
- *    setSearchParams. Main's DatabaseTab.tsx fails this.
+ *
+ * The page itself, by pointer and keyboard from both starting states, is TC-006 in
+ * tests/regression-suite.md, which runs in-page events against the built app.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-import { argv, exit } from 'node:process';
+import { exit } from 'node:process';
 
 import {
 	withPanel,
@@ -86,40 +83,6 @@ const oldStale = oldErdSelection(fromErdWithTable, 'users');
 if (oldEmpty.get('table') !== null || oldStale.get('table') !== 'workspaces') {
 	failures.push(
 		`6: the replayed old handler should lose the choice, got "${oldEmpty.toString()}" and "${oldStale.toString()}"`,
-	);
-}
-
-const tabPath =
-	argv[2] ??
-	resolve(
-		import.meta.dir,
-		'..',
-		'frontend',
-		'src',
-		'pages',
-		'settings',
-		'database',
-		'DatabaseTab.tsx',
-	);
-const tab = readFileSync(tabPath, 'utf8');
-const handler = /function handleSelectTable\([^)]*\)\s*\{([\s\S]*?)\n\t\}/.exec(tab)?.[1] ?? '';
-const setterCalls = tab.match(/setSearchParams\(/g)?.length ?? 0;
-checks += 1;
-if (
-	!/setSelectedTable\(tableName,[^;]*'schema'/.test(handler) ||
-	/setActivePanel\(/.test(handler)
-) {
-	failures.push(
-		`7: handleSelectTable must pass the Schema switch to setSelectedTable in one call`,
-	);
-}
-checks += 1;
-if (
-	setterCalls !== 1 ||
-	!/setSearchParams\(\(prev\) => withSelectedTable\(prev, table, panel\)/.test(tab)
-) {
-	failures.push(
-		`7: expected one setSearchParams call, through withSelectedTable; found ${String(setterCalls)}`,
 	);
 }
 

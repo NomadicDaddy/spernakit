@@ -71,11 +71,10 @@ export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependenci
 			'scripts/test-dialog-form-survival.ts',
 		],
 	},
-	// Pure query-string rule plus a read of the one component that must use it.
+	// The pure query-string rule; the page itself is regression-suite TC-006.
 	'test:erd-table-select': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
-			'frontend/src/pages/settings/database/DatabaseTab.tsx',
 			'frontend/src/pages/settings/database/databaseTabParams.ts',
 			'scripts/test-erd-table-select.ts',
 		],
