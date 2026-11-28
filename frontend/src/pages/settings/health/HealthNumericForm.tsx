@@ -86,9 +86,10 @@ const fields: readonly NumericField[] = [
  * other field shows the latest saved config, refetches included, and is never sent. An invalid
  * draft focuses its first invalid field and sends nothing; a failed save keeps the edits for
  * retry, and a successful one drops only the edits still holding what was submitted
- * (editsAfterSave), so an edit made during the save survives it.
+ * (editsAfterSave), so an edit made during the save survives it. While the save is pending the
+ * config is optimistic, so editField clears nothing against it.
  */
-function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMutation) {
+function useNumericDraft(config: HealthCheckConfig, { isPending, mutate }: HealthConfigMutation) {
 	const [edits, setEdits] = useState<DraftEdits>({});
 	const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({});
 	const inputs = useRef<Partial<Record<NumericKey, HTMLInputElement | null>>>({});
@@ -114,7 +115,7 @@ function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMuta
 	}
 
 	const setField = (key: NumericKey, text: string) => {
-		setEdits((prev) => editField(prev, key, text, config));
+		setEdits((prev) => editField(prev, key, text, config, isPending));
 	};
 	return { draft: viewOf(edits, config), errors, inputs, save, setField };
 }

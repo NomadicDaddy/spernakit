@@ -111,15 +111,20 @@ export function viewOf(edits: DraftEdits, config: NumericHealthConfig): NumericD
 }
 
 /**
- * Record one keystroke's text for a field. Text equal to what the latest saved config shows is not
- * an edit, so it clears the field's override: typing 14 and then 30 back over a saved 30 leaves
- * the field untouched, and a later refetch of 90 shows 90 and is never reverted by a Save of
- * another field. Any other text, an edit made while a save is in flight included, is kept.
+ * Record one keystroke's text for a field. With no save in flight, text equal to what the saved
+ * config shows is not an edit, so it clears the field's override: typing 14 and then 30 back over
+ * a saved 30 leaves the field untouched, and a later refetch of 90 shows 90 and is never reverted
+ * by a Save of another field.
+ *
+ * While a save is in flight the config is the optimistic one, which a failed save rolls back, so
+ * nothing is cleared against it: saving 14, then typing 15 and 14 again while pending, keeps the
+ * 14, so a failure leaves it for retry and a success drops it as submitted (editsAfterSave).
  *
  * @param edits - The operator's edits so far.
  * @param key - The field typed in.
  * @param text - The field's text now.
- * @param config - The latest saved configuration.
+ * @param config - The latest saved configuration (optimistic while a save is in flight).
+ * @param saving - Whether a save is in flight.
  * @returns The next edits.
  */
 export function editField(
@@ -127,9 +132,10 @@ export function editField(
 	key: NumericKey,
 	text: string,
 	config: NumericHealthConfig,
+	saving: boolean,
 ): DraftEdits {
 	const next = { ...edits };
-	if (text.trim() === draftFromConfig(config)[key]) delete next[key];
+	if (!saving && text.trim() === draftFromConfig(config)[key]) delete next[key];
 	else next[key] = text;
 	return next;
 }
