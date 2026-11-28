@@ -14,11 +14,17 @@
  * 17. No journal and no .sql files is a genuine no-op.
  * 18. A migrations folder that exists but cannot be listed refuses startup instead of reading as
  *     "no migrations".
+ * 19. While another process holds the startup-migration lock, startup refuses naming the holder's
+ *     pid and changes nothing; once it releases, the next startup migrates and leaves no lock
+ *     (Roger #70047).
+ * 20. A lock left by a run that stopped hard refuses by name and is not removed; once a person
+ *     deletes it, startup proceeds.
  */
 import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 
+import { buildOsChildEnv } from '../../backend/src/config/configSecrets.ts';
 import { runAutoMigrations } from '../../backend/src/db/migrate/runner.ts';
 import {
 	ADD_SQL,
@@ -178,7 +184,100 @@ function journalCases(assert: Assert): void {
 	assert(appliedRows(unreadable.db) === 1, '18: the database is untouched');
 }
 
+const LOCK_MODULE = resolve(import.meta.dir, '../../backend/src/db/migrate/lock.ts').replaceAll(
+	'\\',
+	'/',
+);
+
+/** Wait up to `ms` for `ready()`, polling every 25 ms; false if it never became true. */
+function waitFor(ready: () => boolean, ms: number): boolean {
+	const until = Date.now() + ms;
+	while (!ready()) {
+		if (Date.now() > until) return false;
+		Bun.sleepSync(25);
+	}
+	return true;
+}
+
+function lockCases(assert: Assert): void {
+	// 19. A second, real process holds the lock.
+	const held = baseDatabase('startup-lock-held');
+	const next = writeMigrations(held.root, { '0000_base': BASE_SQL, '0001_add': ADD_SQL });
+	const script = join(held.root, 'hold-lock.ts');
+	const heldMarker = join(held.root, 'held');
+	const releaseMarker = join(held.root, 'release');
+	writeFileSync(
+		script,
+		[
+			"import { existsSync, writeFileSync } from 'node:fs';",
+			`import { acquireMigrationLock } from ${JSON.stringify(LOCK_MODULE)};`,
+			'const [db, heldPath, releasePath] = process.argv.slice(2);',
+			'const lock = acquireMigrationLock(db);',
+			'writeFileSync(heldPath, String(process.pid));',
+			'const until = Date.now() + 20_000;',
+			'while (!existsSync(releasePath) && Date.now() < until) Bun.sleepSync(25);',
+			'lock.release();',
+		].join('\n'),
+	);
+	Bun.spawn(['bun', script, held.db, heldMarker, releaseMarker], {
+		// The holder needs only the OS variables, never the parent's whole environment.
+		env: buildOsChildEnv(),
+		stderr: 'ignore',
+		stdout: 'ignore',
+	});
+	const started = waitFor(() => existsSync(heldMarker), 15_000);
+	assert(started, '19: the holding process took the lock');
+	const childPid = started ? readFileSync(heldMarker, 'utf8') : '?';
+	const heldError = errorMessage(() => runAutoMigrations(next.database, next.migrationsDir));
+	assert(
+		heldError?.includes('Another startup is migrating') === true &&
+			heldError.includes(`pid ${childPid}`),
+		`19: a held lock should refuse naming the holder, got ${String(heldError)}`,
+	);
+	assert(
+		!hasNameColumn(held.db) && appliedRows(held.db) === 1,
+		'19: nothing changed while the lock was held',
+	);
+	writeFileSync(releaseMarker, '');
+	assert(
+		waitFor(() => !existsSync(`${held.db}.migrate.lock`), 15_000),
+		'19: the holder released its lock',
+	);
+	const afterError = errorMessage(() => runAutoMigrations(next.database, next.migrationsDir));
+	assert(
+		afterError === null && hasNameColumn(held.db),
+		`19: after release the migration applies, got ${String(afterError)}`,
+	);
+	assert(!existsSync(`${held.db}.migrate.lock`), '19: a finished startup leaves no lock');
+
+	// 20. A lock left by a run that stopped hard.
+	const left = baseDatabase('startup-lock-left');
+	const leftNext = writeMigrations(left.root, { '0000_base': BASE_SQL, '0001_add': ADD_SQL });
+	const leftLock = `${left.db}.migrate.lock`;
+	writeFileSync(leftLock, 'pid 4242 since 2026-11-27T00:00:00.000Z');
+	const leftError = errorMessage(() =>
+		runAutoMigrations(leftNext.database, leftNext.migrationsDir),
+	);
+	assert(
+		leftError?.includes('pid 4242') === true,
+		`20: a left lock should refuse naming it, got ${String(leftError)}`,
+	);
+	assert(
+		existsSync(leftLock) && !hasNameColumn(left.db),
+		'20: the left lock stays and nothing changed',
+	);
+	rmSync(leftLock);
+	const clearedError = errorMessage(() =>
+		runAutoMigrations(leftNext.database, leftNext.migrationsDir),
+	);
+	assert(
+		clearedError === null && hasNameColumn(left.db),
+		'20: once the lock is removed, startup proceeds',
+	);
+}
+
 export function startupRunnerCases(assert: Assert): void {
 	backupCases(assert);
 	journalCases(assert);
+	lockCases(assert);
 }

@@ -22,7 +22,7 @@
  *  8. A failed restore says the restore failed, never that the database was restored.
  *  9. A successful restore says so, and the restored file is the clean backup.
  * 10. A clean database passes.
- * 13-18. The real runAutoMigrations refuses to migrate without a pre-migration backup and changes
+ * 13-20. The real runAutoMigrations refuses to migrate without a pre-migration backup and changes
  *     no schema first (an older ledger included), keeps the previous backup until a new one is
  *     complete under a run-owned pending name, and refuses a missing or empty journal while .sql
  *     files exist and a migrations folder it cannot list (lib/migration-startup-cases.ts).
@@ -222,4 +222,4 @@ if (failures.length > 0) {
 	for (const failure of failures) console.error(`  - ${failure}`);
 	process.exit(1);
 }
-console.log('migration runner safety: all 19 checks passed');
+console.log('migration runner safety: all 21 checks passed');
