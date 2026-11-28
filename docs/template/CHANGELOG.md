@@ -11,9 +11,12 @@ this release.
   key rotation now write the raw snapshot, the gzip and decrypted copies and the emergency copy
   into an owner-only `.staging` folder, and move only the finished archive into the backup
   directory. An off-host copy taken while a job runs can no longer pick up plaintext rows, even
-  when the backup directory has broad access. The emergency copy is now kept with the same
-  compression and encryption as a scheduled backup. With encryption on, the backup list shows
-  only encrypted archives. The deployment guide copies finished archives only.
+  when the backup directory had broad access: the app now keeps that directory owner-only and
+  refuses a staging folder that is a link or junction. Before a restore replaces the database,
+  it now keeps an emergency copy with the same compression and encryption as a scheduled backup,
+  and does not start if it cannot. If a rollback then fails, the error names that copy. With
+  encryption on, the backup list shows only encrypted archives. The deployment guide copies
+  finished archives only.
 
 ## [3.53.11] - 2026-11-27
 

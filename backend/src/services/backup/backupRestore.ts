@@ -23,9 +23,8 @@ import { invalidateHealthCache } from '../health/healthChecks.ts';
 import { verifyDatabaseIntegrity } from './backupIntegrityService.ts';
 import {
 	buildRestoreFailure,
-	createEmergencyBackup,
+	keepRecoveryCopy,
 	prepareForRestore,
-	publishEmergencyBackup,
 	removeDbSidecarFiles,
 	rollbackFromEmergency,
 	validateBackupPath,
@@ -77,12 +76,13 @@ function reopenDatabase(dbPath: string): void {
  * Restores the pre-restore database file and reopens the configured connection.
  *
  * @param dbPath - Active database file path to replace from the emergency backup.
- * @param emergencyBackupPath - Emergency backup path created before the restore attempt.
+ * @param emergencyBackupPath - Raw pre-restore copy to roll back from.
+ * @returns Whether the rollback completed; false means manual recovery is needed.
  */
 async function attemptRollbackToEmergency(
 	dbPath: string,
 	emergencyBackupPath: string,
-): Promise<void> {
+): Promise<boolean> {
 	try {
 		// Close any connection opened since the restore attempt before touching the file
 		await closeDatabase();
@@ -90,11 +90,13 @@ async function attemptRollbackToEmergency(
 		rollbackFromEmergency(dbPath, emergencyBackupPath);
 		reopenDatabase(dbPath);
 		logger.info('Rolled back to pre-restore state after failure');
+		return true;
 	} catch (err) {
 		logger.error(
 			{ error: err },
 			'Failed to roll back after restore failure - manual recovery may be needed',
 		);
+		return false;
 	}
 }
 
@@ -136,9 +138,10 @@ async function swapInRestoredDatabase(
 }
 
 /**
- * The restore itself, with every plaintext intermediate and the emergency snapshot in `staging`.
- * The emergency snapshot is published as a finished archive once the restore succeeds or has been
- * rolled back from it.
+ * The restore itself, with every plaintext intermediate in `staging`. A completed recovery copy of
+ * the live database is published into the backup directory before the swap; if it cannot be, the
+ * restore stops with the live database untouched. A failed swap rolls back from that copy, and the
+ * result says whether the rollback worked and names the archive to restore by hand if it did not.
  *
  * @param backupPath - The archive to restore
  * @param startTime - When the restore started, for its duration
@@ -164,23 +167,27 @@ async function restoreThroughStaging(
 		return buildRestoreFailure(startTime, backupPath, 'Backup integrity check failed');
 	}
 
-	let emergencyBackupPath: null | string = null;
+	const recovery = await keepRecoveryCopy(dbPath, staging);
+	if (recovery.error) {
+		return buildRestoreFailure(
+			startTime,
+			backupPath,
+			`Could not keep a recovery copy of the current database (${recovery.error}). No restore was started.`,
+		);
+	}
+	const copy = recovery.copy;
+
 	try {
-		emergencyBackupPath = createEmergencyBackup(dbPath, staging);
-		await swapInRestoredDatabase(preparation.rawPath, dbPath, emergencyBackupPath !== null);
+		await swapInRestoredDatabase(preparation.rawPath, dbPath, copy !== null);
 
 		invalidateHealthCache();
 		const warnings = invalidateAllUserSessions();
-		const kept = emergencyBackupPath
-			? await publishEmergencyBackup(emergencyBackupPath, staging)
-			: { name: null };
-		if (kept.warning) warnings.push(kept.warning);
 
 		const durationMs = Math.round(performance.now() - startTime);
 		logger.info({ durationMs, sourcePath: backupPath }, 'Database restored successfully');
 		return {
 			durationMs,
-			emergencyBackupPath: kept.name,
+			emergencyBackupPath: copy?.name ?? null,
 			error: null,
 			sourcePath: basename(backupPath),
 			success: true,
@@ -190,10 +197,12 @@ async function restoreThroughStaging(
 		const errorMessage = err instanceof Error ? err.message : 'Unknown error during restore';
 		logger.error({ error: errorMessage }, 'Database restore failed');
 
-		if (!emergencyBackupPath) return buildRestoreFailure(startTime, backupPath, errorMessage);
-		await attemptRollbackToEmergency(dbPath, emergencyBackupPath);
-		const kept = await publishEmergencyBackup(emergencyBackupPath, staging);
-		return buildRestoreFailure(startTime, backupPath, errorMessage, kept.name);
+		if (!copy) return buildRestoreFailure(startTime, backupPath, errorMessage);
+		const rolledBack = await attemptRollbackToEmergency(dbPath, copy.rawPath);
+		const outcome = rolledBack
+			? errorMessage
+			: `${errorMessage}; the rollback also failed, so restore the recovery copy ${copy.name} from the backup list`;
+		return buildRestoreFailure(startTime, backupPath, outcome, copy.name);
 	}
 }
 

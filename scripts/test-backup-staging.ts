@@ -19,6 +19,9 @@
  *    (an archive that cannot be decrypted) leave no staged files and no new archive.
  * 6. Key rotation re-encrypts in staging: no `.plain` or partial file appears beside the archive.
  * 7. A restore path inside `.staging/` is refused.
+ * 4b, 8, 9 (scripts/lib/backup-staging-recovery-cases.ts, Roger #70210): the emergency archive holds
+ *    the replaced rows; a linked `.staging` is refused; a restore that cannot keep its recovery
+ *    copy stops before the swap. Case 1 also checks the permissive parent was repaired owner-only.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,6 +41,11 @@ import {
 } from '../backend/src/services/backup/backupOperations.ts';
 import { openStagingArea, type StagingArea } from '../backend/src/services/backup/backupStaging.ts';
 import { isOwnerOnly, makePermissive, recordNames } from './lib/backup-staging-probe.ts';
+import {
+	checkEmergencyCopy,
+	linkRefusal,
+	unkeepableRecovery,
+} from './lib/backup-staging-recovery-cases.ts';
 
 const KEY_A = 'a1'.repeat(32);
 const KEY_B = 'b2'.repeat(32);
@@ -71,6 +79,7 @@ const addUser = (name: string): void => {
 const stagedLeft = (): string[] => (existsSync(stagingRoot) ? readdirSync(stagingRoot) : []);
 const onlyFinished = (names: string[]): string[] =>
 	names.filter((name) => name !== '.staging' && !ENCRYPTED_ARCHIVE.test(name));
+const recoveryContext = { addUser, assert, backupDir, emails, stagedLeft, stagingRoot, tmp };
 
 function setup(): void {
 	initializeConfig();
@@ -100,9 +109,10 @@ async function pausedBeforePublication(): Promise<void> {
 				`1: raw, gzip and encrypted staged, got ${jobFiles.join(',')}`,
 			);
 			assert(isOwnerOnly(join(stagedPath, '..')), '1: the job folder is owner-only');
+			assert(isOwnerOnly(stagingRoot), '1: the staging root is owner-only');
 			assert(
-				isOwnerOnly(stagingRoot),
-				'1: the staging root is owner-only despite a permissive parent',
+				isOwnerOnly(backupDir),
+				'1: the permissive backup directory, the staging parent, was repaired owner-only',
 			);
 			assert(listBackups().length === 0, '1: nothing is listed before publication');
 			assert(
@@ -179,6 +189,11 @@ async function backupAndRestore(): Promise<void> {
 		`4: only finished names appeared, got ${seenInRestore.join(',')}`,
 	);
 	assert(stagedLeft().length === 0, '4: staging is empty after the restore');
+	await checkEmergencyCopy(
+		recoveryContext,
+		restored.emergencyBackupPath ?? '',
+		'after@example.com',
+	);
 }
 
 async function failuresLeaveNothing(): Promise<void> {
@@ -261,6 +276,8 @@ try {
 	await backupAndRestore();
 	await failuresLeaveNothing();
 	await rotation();
+	await linkRefusal(recoveryContext);
+	await unkeepableRecovery(recoveryContext);
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
 } finally {

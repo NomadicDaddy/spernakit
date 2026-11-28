@@ -53,7 +53,7 @@ function validateBackupPath(backupPath: string): { error?: string; valid: boolea
 /**
  * Snapshot the live database into this restore's staging folder before it is replaced, falling
  * back to a file copy (into the same folder) when VACUUM INTO is unavailable. The snapshot stays
- * in staging, owner-only, until publishEmergencyBackup turns it into a finished archive.
+ * in staging, owner-only, until keepRecoveryCopy publishes it as a finished archive.
  *
  * @param dbPath - The live database file
  * @param staging - This restore's staging area
@@ -79,19 +79,38 @@ function createEmergencyBackup(dbPath: string, staging: StagingArea): null | str
 	return emergencyBackupPath;
 }
 
+/** The pre-restore copy, published before the live database is touched. */
+interface RecoveryCopy {
+	/** The published archive's name in the backup directory, reported in the restore result. */
+	name: string;
+	/** A raw SQLite copy to roll back from: the staged snapshot, or the published file itself. */
+	rawPath: string;
+}
+
 /**
- * Publish the staged emergency snapshot into the backup directory as a finished archive, compressed
- * and encrypted as configured, so the pre-restore copy stays listed and restorable without a
- * plaintext file appearing there when encryption is on.
+ * Keep a recoverable copy of the live database before a restore replaces it. The snapshot is taken
+ * in staging and published at once as a finished archive, compressed and encrypted as configured,
+ * so a completed recovery copy sits in the backup directory (listed, restorable, outside staging)
+ * before the swap. A later rollback failure, or the staging cleanup, cannot lose it. The raw copy to
+ * roll back from stays in staging, unless nothing transformed it and publication moved it.
  *
- * @param stagedPath - The staged emergency snapshot
+ * @param dbPath - The live database file
  * @param staging - This restore's staging area
- * @returns The published archive's name, or null with a warning when it could not be published
+ * @returns The recovery copy, null when there is no live database, or an error that must stop the
+ *   restore before the swap
  */
-async function publishEmergencyBackup(
-	stagedPath: string,
+async function keepRecoveryCopy(
+	dbPath: string,
 	staging: StagingArea,
-): Promise<{ name: null | string; warning?: string }> {
+): Promise<{ copy: null | RecoveryCopy; error?: string }> {
+	let stagedPath: null | string;
+	try {
+		stagedPath = createEmergencyBackup(dbPath, staging);
+	} catch (err) {
+		return { copy: null, error: err instanceof Error ? err.message : 'Unknown snapshot error' };
+	}
+	if (!stagedPath) return { copy: null };
+
 	const { compress, encrypt } = getConfig().database.backup;
 	const result = await postProcessBackup(
 		stagedPath,
@@ -101,9 +120,14 @@ async function publishEmergencyBackup(
 	);
 	if (result.error) {
 		logger.error({ error: result.error }, 'Could not publish the emergency backup');
-		return { name: null, warning: `Emergency backup was not kept: ${result.error}` };
+		return { copy: null, error: result.error };
 	}
-	return { name: basename(result.finalPath) };
+	return {
+		copy: {
+			name: basename(result.finalPath),
+			rawPath: existsSync(stagedPath) ? stagedPath : result.finalPath,
+		},
+	};
 }
 
 /**
@@ -183,9 +207,8 @@ function buildRestoreFailure(
 
 export {
 	buildRestoreFailure,
-	createEmergencyBackup,
+	keepRecoveryCopy,
 	prepareForRestore,
-	publishEmergencyBackup,
 	removeDbSidecarFiles,
 	rollbackFromEmergency,
 	validateBackupPath,
