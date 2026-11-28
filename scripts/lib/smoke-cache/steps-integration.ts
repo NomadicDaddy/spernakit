@@ -13,6 +13,7 @@ export const INTEGRATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	'check:feature-integration': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
+			'backend/src/app.ts',
 			'backend/src/create-api-app*.ts',
 			'backend/src/routes/**/*.ts',
 			'frontend/src/components/**/*.ts',

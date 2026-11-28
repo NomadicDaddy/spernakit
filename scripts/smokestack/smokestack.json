@@ -2970,6 +2970,7 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/src/app.ts",
 						"backend/src/create-api-app*.ts",
 						"backend/src/routes/**/*.ts",
 						"frontend/src/components/**/*.ts",
