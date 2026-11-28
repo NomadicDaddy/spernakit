@@ -32,12 +32,15 @@ The license gate fails when a generated primitive has not been added to that rec
 | Toaster (Sonner) | `sonner.tsx`        | sonner                |
 | Tooltip          | `tooltip.tsx`       | Radix Tooltip         |
 
-## Barrel Export
+## Imports
 
-All components are re-exported from `index.ts`:
+Import each primitive from its own file; there is no barrel:
 
 ```tsx
-import { Button, Card, CardContent, Input, Label } from '@/components/ui';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 ```
 
 ## Adding New Components
@@ -52,4 +55,4 @@ The project uses the **New York** style variant. Components are installed into t
 
 ## Theming
 
-Theme tokens are defined as CSS custom properties in `frontend/src/index.css` using `@theme` directives. Components reference these tokens via Tailwind utility classes (e.g., `bg-primary`, `text-muted-foreground`).
+Theme tokens are CSS custom properties in [`frontend/src/tailwind.css`](../../tailwind.css), in its `@theme inline` block. Components use them through Tailwind utility classes such as `bg-primary` and `text-muted-foreground`.
