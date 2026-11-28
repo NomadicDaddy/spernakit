@@ -19,6 +19,7 @@ import { listBackups } from '../../backend/src/services/backup/backupLifecycleSe
 import { rollbackFromEmergency } from '../../backend/src/services/backup/backupRestoreHelpers.ts';
 import { assertTrustedDirectory } from '../../backend/src/services/backup/backupStaging.ts';
 import { getRawClient } from '../../backend/src/services/database-admin/rawClient.ts';
+import { accessCases } from './backup-staging-access-cases.ts';
 import { isOwnerOnly, makePermissive } from './backup-staging-probe.ts';
 import {
 	leftoverSweep,
@@ -103,7 +104,8 @@ function missingRollbackSource(ctx: BoundaryContext): void {
 	);
 	ctx.assert(readFileSync(ctx.dbPath).equals(before), '13: the live file is unchanged');
 }
-/** Every review-fix case after the main cases, in order: 8, 9, 10, 11, 12, 13. */
+
+/** Every review-fix case after the main cases, in order: 8 to 15. */
 export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await linkRefusal(ctx);
 	await unkeepableRecovery(ctx);
@@ -111,4 +113,5 @@ export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await configuredParentCases(ctx);
 	await walSnapshotRefusal(ctx, join(ctx.backupDir, listBackups()[0]?.filename ?? ''));
 	missingRollbackSource(ctx);
+	await accessCases(ctx);
 }

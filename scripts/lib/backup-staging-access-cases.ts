@@ -1,0 +1,110 @@
+/**
+ * Access-by-SID and parent-chain cases for test-backup-staging (Roger #70319).
+ * 14. Windows only: after a backup into a directory that first granted Everyone full control, the
+ *     backup directory and the staging root each have a protected DACL whose every entry is this
+ *     account's SID. The DACL is read through `icacls /save` (SDDL), not through the FFI code under
+ *     test, and the SID through System32's whoami.exe.
+ * 15. The POSIX ancestor rule, on any platform, through fake directory stats: root- and own-owned
+ *     0755 levels pass; a sticky world-writable level (/tmp) passes; a world-writable level without
+ *     the sticky bit, or a level another account owns, is named as the first unsafe ancestor.
+ */
+import { spawnSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { buildOsChildEnv } from '../../backend/src/config/configSecrets.ts';
+import { createBackup } from '../../backend/src/services/backup/backupCore.ts';
+import { findUntrustedAncestor } from '../../backend/src/services/backup/backupStaging.ts';
+
+interface AccessContext {
+	assert: (condition: boolean, message: string) => void;
+	backupDir: string;
+	stagingRoot: string;
+	tmp: string;
+}
+
+const ALIASES: Readonly<Record<string, string>> = {
+	AU: 'S-1-5-11',
+	BA: 'S-1-5-32-544',
+	BU: 'S-1-5-32-545',
+	CO: 'S-1-3-0',
+	SY: 'S-1-5-18',
+	WD: 'S-1-1-0',
+};
+
+function run(command: string, args: string[]): string {
+	const result = spawnSync(command, args, {
+		encoding: 'utf8',
+		env: buildOsChildEnv(),
+		windowsHide: true,
+	});
+	if (result.status !== 0) throw new Error(`${command} exited ${String(result.status)}`);
+	return result.stdout;
+}
+
+/** The protection flag and ACE SIDs of `path`, from `icacls /save`'s SDDL. */
+function savedDacl(ctx: AccessContext, path: string): { protected: boolean; sids: string[] } {
+	const out = join(ctx.tmp, 'acl-save.txt');
+	run('icacls', [path, '/save', out]);
+	const sddl = new TextDecoder('utf-16le').decode(readFileSync(out)).split(/\r?\n/)[1] ?? '';
+	const sids = [...sddl.matchAll(/\([^;()]*;[^;()]*;[^;()]*;[^;()]*;[^;()]*;([^;()]+)\)/g)].map(
+		(ace) => ALIASES[ace[1] ?? ''] ?? ace[1] ?? '',
+	);
+	return { protected: /^D:[A-Z]*P/.test(sddl), sids };
+}
+
+/** 14. Backup access is this account's SID alone. */
+async function sidOnlyAccess(ctx: AccessContext): Promise<void> {
+	if (process.platform !== 'win32') return;
+	const whoami = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'whoami.exe');
+	const mine = /"(S-1-[\d-]+)"\s*$/.exec(run(whoami, ['/user', '/fo', 'csv', '/nh']).trim())?.[1];
+	const backup = await createBackup();
+	ctx.assert(backup.success, `14: the backup runs, got ${String(backup.error)}`);
+	for (const [label, path] of [
+		['backup directory', ctx.backupDir],
+		['staging root', ctx.stagingRoot],
+	] as const) {
+		const dacl = savedDacl(ctx, path);
+		ctx.assert(
+			dacl.protected && dacl.sids.length > 0 && dacl.sids.every((sid) => sid === mine),
+			`14: the ${label} DACL is this account's SID alone, got ${dacl.sids.join(',')}`,
+		);
+	}
+}
+
+/** 15. The ancestor rule, through fake stats. */
+function ancestorRule(ctx: AccessContext): void {
+	const uid = 1000;
+	const tree: Record<string, { mode: number; uid: number }> = {
+		'/': { mode: 0o40755, uid: 0 },
+		'/srv': { mode: 0o40755, uid: 0 },
+		'/srv/app': { mode: 0o40755, uid },
+		'/srv/open': { mode: 0o40777, uid: 0 },
+		'/srv/theirs': { mode: 0o40755, uid: 2000 },
+		'/tmp': { mode: 0o41777, uid: 0 },
+	};
+	const statOf = (path: string): { mode: number; uid: number } => {
+		const entry = tree[path];
+		if (!entry) throw new Error(`no fake stat for ${path}`);
+		return entry;
+	};
+	const cases: [string, null | string][] = [
+		['/srv/app', null],
+		['/tmp', null],
+		['/srv/open', '/srv/open'],
+		['/srv/theirs', '/srv/theirs'],
+	];
+	for (const [start, expected] of cases) {
+		const found = findUntrustedAncestor(start, uid, statOf);
+		ctx.assert(
+			found === expected,
+			`15: from ${start} expected ${String(expected)}, got ${String(found)}`,
+		);
+	}
+}
+
+/** Cases 14 and 15. */
+export async function accessCases(ctx: AccessContext): Promise<void> {
+	await sidOnlyAccess(ctx);
+	ancestorRule(ctx);
+}

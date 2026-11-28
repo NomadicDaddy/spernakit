@@ -20,14 +20,19 @@ import {
 	lstatSync,
 	mkdirSync,
 	readdirSync,
+	realpathSync,
 	renameSync,
 	rmSync,
 	statSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { secureSecretPath } from '../../config/secretPermissions.ts';
-import { currentWindowsSid, windowsOwnerSid } from '../../config/windowsOwner.ts';
+import {
+	currentWindowsSid,
+	makeWindowsDirectoryPrivate,
+	windowsOwnerSid,
+} from '../../config/windowsAccess.ts';
 import { logger } from '../../utils/logger.ts';
 import { getBackupDirectory } from './backupLifecycleService.ts';
 
@@ -76,16 +81,78 @@ function assertTrustedDirectory(path: string): void {
 }
 
 /**
- * Repair a trusted directory owner-only and confirm it. secureSecretPath accepts unchanged bits
- * inside the config mount; backups take no such exception, so on POSIX the mode must read 0o700.
+ * Repair a trusted directory so this account alone can reach it, and confirm it. On Windows that is
+ * done and checked by SID (makeWindowsDirectoryPrivate), never by account name. On POSIX,
+ * secureSecretPath sets 0o700 and the mode must then read exactly that: secureSecretPath accepts
+ * unchanged bits inside the config mount, and backups take no such exception.
  *
  * @param path - A directory that already passed assertTrustedDirectory
- * @throws Error when it cannot be made owner-only
+ * @throws Error when it cannot be made private
  */
 function makePrivate(path: string): void {
+	if (process.platform === 'win32') {
+		makeWindowsDirectoryPrivate(path);
+		return;
+	}
 	secureSecretPath(path, 'directory');
-	if (process.platform !== 'win32' && (statSync(path).mode & 0o777) !== 0o700) {
+	if ((statSync(path).mode & 0o777) !== 0o700) {
 		throw new Error(`Backup staging refused: ${path} could not be made owner-only`);
+	}
+}
+
+/** The two facts the POSIX ancestor walk reads from each directory. */
+interface AncestorStat {
+	mode: number;
+	uid: number;
+}
+
+/**
+ * The first directory, from `start` up to the root, that another account could use to replace
+ * what lies under it: one owned by an account other than root or `uid`, or writable by group or
+ * others without the sticky bit (a sticky directory such as /tmp lets no one rename another
+ * account's entries). Null when every level is safe. This is the same rule as OpenSSH's StrictModes.
+ *
+ * @param start - The real path of the backup directory's parent
+ * @param uid - This process's uid
+ * @param statOf - Reads a directory's mode and owner (statSync in production)
+ * @returns The first unsafe directory, or null
+ */
+function findUntrustedAncestor(
+	start: string,
+	uid: number,
+	statOf: (path: string) => AncestorStat,
+): null | string {
+	let current = start;
+	for (;;) {
+		const { mode, uid: owner } = statOf(current);
+		const replaceable = (mode & 0o022) !== 0 && (mode & 0o1000) === 0;
+		if ((owner !== 0 && owner !== uid) || replaceable) return current;
+		const parent = dirname(current);
+		if (parent === current) return null;
+		current = parent;
+	}
+}
+
+/**
+ * On POSIX, refuse a backup directory whose parent chain another account could rewrite: its own
+ * permissions cannot stop a writable parent from swapping it out between these checks and the
+ * job's writes. The parent is resolved to its real path first, so a link above the directory is
+ * judged by where it leads. Windows checks the backup directory itself (owner SID, no link, a
+ * DACL of this SID alone) but not its parents: Windows' default ACLs on non-system drives and in
+ * the profile's Temp grant other accounts write, so a parent rule would stop every usual layout.
+ * DEPLOYMENT.md states the parent requirement there (Steward #70328, #70336; Roger #70333).
+ *
+ * @param backupDir - The configured backup directory
+ * @throws Error naming the first unsafe ancestor
+ */
+function assertTrustedAncestors(backupDir: string): void {
+	const uid = process.getuid?.();
+	if (process.platform === 'win32' || uid === undefined) return;
+	const unsafe = findUntrustedAncestor(realpathSync(dirname(backupDir)), uid, statSync);
+	if (unsafe) {
+		throw new Error(
+			`Backup staging refused: ${unsafe}, above the backup directory, can be changed by another account`,
+		);
 	}
 }
 
@@ -131,7 +198,8 @@ function sweepLeftoverJobs(root: string): void {
 /**
  * Open an owner-only working folder for one backup, restore or re-encryption job.
  *
- * The backup directory, the staging root's parent, must first be a plain directory this account
+ * On POSIX the backup directory's parent chain must first be one no other account can rewrite.
+ * The backup directory, the staging root's parent, must be a plain directory this account
  * owns (checked before anything is repaired, so a link is never followed), and is then made
  * owner-only: permissions on `.staging` alone do not stop another user who can write the parent from
  * replacing it between these checks and the job's writes. Then the staging root and the job folder
@@ -144,6 +212,7 @@ function sweepLeftoverJobs(root: string): void {
  */
 function openStagingArea(): StagingArea {
 	const backupDir = getBackupDirectory();
+	assertTrustedAncestors(backupDir);
 	assertTrustedDirectory(backupDir);
 	makePrivate(backupDir);
 	const root = join(backupDir, STAGING_DIRNAME);
@@ -178,5 +247,5 @@ function openStagingArea(): StagingArea {
 	};
 }
 
-export { assertTrustedDirectory, openStagingArea, STAGING_DIRNAME };
+export { assertTrustedDirectory, findUntrustedAncestor, openStagingArea, STAGING_DIRNAME };
 export type { StagingArea };
