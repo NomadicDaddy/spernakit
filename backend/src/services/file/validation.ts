@@ -53,7 +53,7 @@ const MAX_TEXT_VALIDATION_SIZE = 10 * BYTES_PER_MB;
  * @param minBufferLength
  * @returns Detected MIME type or null if unrecognized
  */
-export function detectMimeType(data: Buffer, minBufferLength: number): null | string {
+function detectMimeType(data: Buffer, minBufferLength: number): null | string {
 	if (data.length < minBufferLength) return null;
 
 	for (const sig of MAGIC_BYTES) {
@@ -187,7 +187,7 @@ export const TEXT_CONTENT_MIME_TYPES: readonly string[] = Object.keys(TEXT_CONTE
  * @param claimedMime - Client-claimed MIME type (already normalized)
  * @returns Error message if content is invalid, null if acceptable
  */
-export function validateTextContent(data: Buffer, claimedMime: string): null | string {
+function validateTextContent(data: Buffer, claimedMime: string): null | string {
 	const validateFormat = TEXT_CONTENT_VALIDATORS[claimedMime];
 	if (!validateFormat) return null;
 

@@ -85,5 +85,5 @@ function validatePasswordComplexity(
 	return null;
 }
 
-export { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, PASSWORD_RULES, validatePasswordComplexity };
-export type { PasswordRule, PasswordRuleId, PasswordValidationOptions };
+export { PASSWORD_MIN_LENGTH, PASSWORD_RULES, validatePasswordComplexity };
+export type { PasswordValidationOptions };

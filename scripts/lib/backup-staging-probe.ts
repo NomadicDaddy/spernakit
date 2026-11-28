@@ -48,7 +48,7 @@ export function makePermissive(dir: string): void {
 }
 
 /** Every name the watcher saw appear in the directory, plus the directory's entries at the end. */
-export interface DirectoryRecord {
+interface DirectoryRecord {
 	stop: () => Promise<string[]>;
 }
 

@@ -182,8 +182,8 @@ app.ws('/ws', {
 });
 
 // Broadcasting: backend/src/services/websocket/wsBroadcast.ts
-// Functional exports (not a class)
-broadcastToChannel(channel: string, message: WsMessage): void
+// Functional exports (not a class); broadcastToUser is public
+// internal (not exported): broadcastToChannel(channel: string, message: WsMessage): void
 broadcastToUser(userId: number, message: WsMessage): void
 
 // Validation: backend/src/services/websocket/wsHelpers.ts

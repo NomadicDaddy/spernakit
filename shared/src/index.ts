@@ -25,7 +25,6 @@ export type { MetricType, WidgetType } from './dashboardWidgets.ts';
 
 export {
 	AUTH_ERROR_CODES,
-	ERROR_CODES,
 	RATE_ERROR_CODES,
 	RESOURCE_ERROR_CODES,
 	SERVER_ERROR_CODES,
@@ -48,12 +47,11 @@ export { OAUTH_PROVIDER_LABELS, OAUTH_PROVIDERS } from './oauthProviders.ts';
 export type { OAuthProvider } from './oauthProviders.ts';
 
 export {
-	PASSWORD_MAX_LENGTH,
 	PASSWORD_MIN_LENGTH,
 	PASSWORD_RULES,
 	validatePasswordComplexity,
 } from './passwordPolicy.ts';
-export type { PasswordRule, PasswordRuleId, PasswordValidationOptions } from './passwordPolicy.ts';
+export type { PasswordValidationOptions } from './passwordPolicy.ts';
 
 export {
 	hasMinimumRole,
@@ -72,7 +70,6 @@ export type { SystemMetricType } from './systemMetricTypes.ts';
 
 export {
 	USERNAME_CHARACTER_CLASS,
-	USERNAME_CHARACTERS_MESSAGE,
 	USERNAME_MAX_LENGTH,
 	USERNAME_MIN_LENGTH,
 	USERNAME_PATTERN,

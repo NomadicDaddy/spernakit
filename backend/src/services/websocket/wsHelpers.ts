@@ -17,7 +17,7 @@ export const WS_MESSAGE_TYPES = {
 
 type WsMessageType = (typeof WS_MESSAGE_TYPES)[keyof typeof WS_MESSAGE_TYPES];
 
-export interface WsIncomingMessage {
+interface WsIncomingMessage {
 	channel?: string | undefined;
 	type: WsMessageType;
 }
@@ -36,7 +36,7 @@ const WS_MAX_CHANNEL_LENGTH = 100;
  * Reads from config.websocket.rateLimitWindow.
  * @returns Rate limit window in milliseconds
  */
-export function getRateLimitWindowMs(): number {
+function getRateLimitWindowMs(): number {
 	return getConfig().websocket.rateLimitWindow;
 }
 
@@ -45,7 +45,7 @@ export function getRateLimitWindowMs(): number {
  * Reads from config.websocket.maxPayload.
  * @returns Maximum payload size in bytes
  */
-export function getMaxPayloadSize(): number {
+function getMaxPayloadSize(): number {
 	return getConfig().websocket.maxPayload;
 }
 
@@ -54,7 +54,7 @@ export function getMaxPayloadSize(): number {
  * @param data
  * @returns Validated message or null if invalid
  */
-export function validateWsMessage(data: unknown): null | WsIncomingMessage {
+function validateWsMessage(data: unknown): null | WsIncomingMessage {
 	if (typeof data !== 'object' || data === null) return null;
 
 	const msg = data as Record<string, unknown>;
@@ -86,7 +86,7 @@ export function validateWsMessage(data: unknown): null | WsIncomingMessage {
  * @param connId
  * @returns True if rate limited
  */
-export function isRateLimited(connId: string): boolean {
+function isRateLimited(connId: string): boolean {
 	const now = Date.now();
 	const rateLimitWindowMs = getRateLimitWindowMs();
 	const windowStart = now - rateLimitWindowMs;
@@ -118,7 +118,7 @@ export function isRateLimited(connId: string): boolean {
  * @param channel
  * @returns True if channel name is valid
  */
-export function isValidChannel(channel: string): boolean {
+function isValidChannel(channel: string): boolean {
 	return CHANNEL_PATTERN.test(channel);
 }
 
@@ -129,7 +129,7 @@ export function isValidChannel(channel: string): boolean {
  * @param channel
  * @returns True if the user is authorized for the channel
  */
-export function isAuthorizedForChannel(user: AuthPayload, channel: string): boolean {
+function isAuthorizedForChannel(user: AuthPayload, channel: string): boolean {
 	const match = CHANNEL_PATTERN.exec(channel);
 	if (!match) return false;
 

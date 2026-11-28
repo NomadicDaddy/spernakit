@@ -7,31 +7,18 @@
  * comparison logic without duplication.
  *
  * This module is a facade: the implementation lives in scripts/lib/template/.
- * The export surface is intentionally unchanged so existing importers
- * (check-template-drift.ts, template-sync-plan.ts, external sync scripts)
- * keep working without modification.
+ * It exports only what check-template-drift.ts and template-sync-plan.ts import.
  */
-export { normalizeBranding } from './lib/template/branding.ts';
 export {
 	classifyFile,
 	enumerateTemplateFiles,
 	loadAppBrandingValues,
 	loadClassificationOverrides,
 } from './lib/template/classify.ts';
-export {
-	type DeletionScan,
-	detectRetainedDeletions,
-	findRemovedPaths,
-	type RetainedDeletion,
-	type RetainedDeletionInput,
-	scanTemplateDeletions,
-} from './lib/template/deletions.ts';
+export { type DeletionScan, scanTemplateDeletions } from './lib/template/deletions.ts';
 export { checkFile } from './lib/template/drift.ts';
-export { isFileExcluded } from './lib/template/exclusions.ts';
 export { applyTemplateOverrides, loadTemplateOverrides } from './lib/template/overrides.ts';
 export {
-	fileExistsInApp,
-	getTemplateFileAtVersion,
 	gitTagExists,
 	isSpernakitItself,
 	readLocalFile,
@@ -39,13 +26,5 @@ export {
 	resolveSpernakitPath,
 } from './lib/template/repo.ts';
 export { printReport, printRetainedDeletions } from './lib/template/report.ts';
-export { escapeRegex, normalizeLineEndings } from './lib/template/text.ts';
-export {
-	type BrandingValues,
-	type ClassificationOverrides,
-	type DriftCategory,
-	type FileResult,
-	TEMPLATE_BRANDING,
-	type TemplateOverrideAction,
-	type TemplateOverrides,
-} from './lib/template/types.ts';
+export { normalizeLineEndings } from './lib/template/text.ts';
+export { type DriftCategory, type FileResult } from './lib/template/types.ts';

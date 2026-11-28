@@ -59,7 +59,6 @@ function validateUsername(username: string): null | string {
 
 export {
 	USERNAME_CHARACTER_CLASS,
-	USERNAME_CHARACTERS_MESSAGE,
 	USERNAME_MAX_LENGTH,
 	USERNAME_MIN_LENGTH,
 	USERNAME_PATTERN,

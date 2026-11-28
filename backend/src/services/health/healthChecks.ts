@@ -154,7 +154,7 @@ export function runAndStoreChecks(): HealthCheckResult {
  * @param checkType - Type of check to run (database, disk, memory, filesystem)
  * @returns Result of specific check or null if check type not found
  */
-export function runSingleCheck(checkType: string): CheckResult | null {
+function runSingleCheck(checkType: string): CheckResult | null {
 	switch (checkType) {
 		case 'database':
 			return checkDatabase();
@@ -174,7 +174,7 @@ export function runSingleCheck(checkType: string): CheckResult | null {
  *
  * @param check - Check result to store
  */
-export function storeCheckResult(check: CheckResult): void {
+function storeCheckResult(check: CheckResult): void {
 	const db = getDb();
 	db.insert(healthCheckLogs)
 		.values({

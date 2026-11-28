@@ -86,7 +86,7 @@ export function sendToConnection(connId: string, message: WsOutgoingMessage): vo
  * ADMIN role level is 4 in ROLE_HIERARCHY.
  * @param message
  */
-export function broadcastToAdmins(message: WsOutgoingMessage): void {
+function broadcastToAdmins(message: WsOutgoingMessage): void {
 	const payload = JSON.stringify(message);
 	const adminLevel = ROLE_HIERARCHY.ADMIN;
 
@@ -120,7 +120,7 @@ export function broadcastToUser(userId: number, message: WsOutgoingMessage): voi
  * @param channel
  * @param message
  */
-export function broadcastToChannel(channel: string, message: WsOutgoingMessage): void {
+function broadcastToChannel(channel: string, message: WsOutgoingMessage): void {
 	const server = getBunServer();
 	if (!server) {
 		logger.warn('Cannot broadcast: Bun server reference not set');
@@ -240,7 +240,7 @@ export function broadcastCrudToAdmins(event: WsCrudEvent, data?: Record<string, 
 }
 
 /** Dashboard update data structure for WebSocket broadcast. */
-export interface DashboardUpdateData {
+interface DashboardUpdateData {
 	auditEvents: number;
 	metrics: {
 		activeConnections: number;

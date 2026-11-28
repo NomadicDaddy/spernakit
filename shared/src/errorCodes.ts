@@ -173,20 +173,19 @@ const SERVER_ERROR_CODES = {
 	SERVER_INTERNAL_ERROR: 'SERVER_INTERNAL_ERROR',
 } as const;
 
-const ERROR_CODES = {
-	...AUTH_ERROR_CODES,
-	...RATE_ERROR_CODES,
-	...RESOURCE_ERROR_CODES,
-	...SERVER_ERROR_CODES,
-	...VALIDATION_ERROR_CODES,
-} as const;
+/** The values of one error-code group. */
+type CodesOf<T> = T[keyof T];
 
-/** Type representing a valid error code string */
-type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
+/** Type representing a valid error code string: a code from any of the groups above. */
+type ErrorCode =
+	| CodesOf<typeof AUTH_ERROR_CODES>
+	| CodesOf<typeof RATE_ERROR_CODES>
+	| CodesOf<typeof RESOURCE_ERROR_CODES>
+	| CodesOf<typeof SERVER_ERROR_CODES>
+	| CodesOf<typeof VALIDATION_ERROR_CODES>;
 
 export {
 	AUTH_ERROR_CODES,
-	ERROR_CODES,
 	RATE_ERROR_CODES,
 	RESOURCE_ERROR_CODES,
 	SERVER_ERROR_CODES,

@@ -1,5 +1,5 @@
 /** The toggles the notification settings tab renders, with their setting keys and defaults. */
-export interface ToggleConfig {
+interface ToggleConfig {
 	description?: string;
 	fallback: boolean;
 	id: string;
