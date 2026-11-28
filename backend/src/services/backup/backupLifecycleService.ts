@@ -7,8 +7,25 @@ import { projectRoot } from '../../config/configUtils.ts';
 import { MS_PER_DAY } from '../../constants/scheduler.ts';
 import { logger } from '../../utils/logger.ts';
 
-/** Pattern matching all backup file variants: .backup.db, .backup.db.gz, .backup.db.enc, .backup.db.gz.enc */
+/** Every finished archive form: .backup.db, .backup.db.gz, .backup.db.enc, .backup.db.gz.enc */
 const BACKUP_FILE_PATTERN = /\.backup\.db(\.gz)?(\.enc)?$/;
+
+/** With encryption on, only an encrypted archive counts as a finished, listable archive. */
+const ENCRYPTED_BACKUP_FILE_PATTERN = /\.backup\.db(\.gz)?\.enc$/;
+
+/**
+ * The names the archive listing accepts: encrypted archives only when encryption is on, so a
+ * plaintext file in the backup directory is never offered as a backup or restored from the list.
+ * Retention (cleanupOldBackups) keeps matching every finished form, so plaintext archives taken
+ * before encryption was turned on still age out instead of lingering unlisted.
+ *
+ * @returns The listing pattern for the current configuration
+ */
+function listableArchivePattern(): RegExp {
+	return getConfig().database.backup.encrypt
+		? ENCRYPTED_BACKUP_FILE_PATTERN
+		: BACKUP_FILE_PATTERN;
+}
 
 /** Extract timestamp from backup filename */
 const BACKUP_TIMESTAMP_PATTERN =
@@ -32,10 +49,11 @@ function getBackupFiles(): BackupFileEntry[] {
 	const backupDir = getBackupDirectory();
 	const entries: BackupFileEntry[] = [];
 
+	const pattern = listableArchivePattern();
 	try {
 		const files = readdirSync(backupDir);
 		for (const file of files) {
-			if (!BACKUP_FILE_PATTERN.test(file)) continue;
+			if (!pattern.test(file)) continue;
 			const filePath = join(backupDir, file);
 			entries.push({ filename: file, path: filePath, stats: statSync(filePath) });
 		}

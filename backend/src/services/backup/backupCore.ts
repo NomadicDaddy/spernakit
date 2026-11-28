@@ -18,6 +18,7 @@ import {
 	postProcessBackup,
 } from './backupOperations.ts';
 import { restoreFromBackup as restoreFromBackupImpl } from './backupRestore.ts';
+import { openStagingArea, type StagingArea } from './backupStaging.ts';
 
 interface BackupStatus {
 	backupCount: number;
@@ -71,6 +72,67 @@ function finalizeBackupResult(
 	return result;
 }
 
+/**
+ * Snapshot, compress and encrypt as configured inside the job's staging folder, then publish the
+ * finished archive into the backup directory.
+ *
+ * @param staging - This job's owner-only staging area
+ * @returns The published archive path, or an error
+ */
+async function stageAndPublishBackup(
+	staging: StagingArea,
+): Promise<{ error?: string; finalPath: string }> {
+	const { compress, encrypt } = getConfig().database.backup;
+	const copy = performBackupCopy(getDatabasePath(), staging);
+	if (copy.error) return { error: copy.error, finalPath: '' };
+	return postProcessBackup(copy.stagedPath, copy.filename, { compress, encrypt }, staging);
+}
+
+async function runBackupJob(timestamp: string, startTime: number): Promise<BackupResult> {
+	let staging: StagingArea | undefined;
+	let outcome: { error?: string; finalPath: string };
+	try {
+		staging = openStagingArea();
+		outcome = await stageAndPublishBackup(staging);
+	} catch (err) {
+		outcome = {
+			error: err instanceof Error ? err.message : 'Unknown error during backup',
+			finalPath: '',
+		};
+	} finally {
+		staging?.dispose();
+	}
+
+	if (outcome.error) {
+		logger.error({ error: outcome.error }, 'Database backup failed');
+		notifyBackupFailure(outcome.error);
+		return finalizeBackupResult(timestamp, startTime, { error: outcome.error, success: false });
+	}
+
+	const { compress, encrypt } = getConfig().database.backup;
+	const stats = statSync(outcome.finalPath);
+	logger.info(
+		{
+			compressed: compress,
+			durationMs: Math.round(performance.now() - startTime),
+			encrypted: encrypt,
+			path: outcome.finalPath,
+			sizeMB: (stats.size / BYTES_PER_MB).toFixed(2),
+		},
+		'Database backup created successfully',
+	);
+
+	await cleanupOldBackups();
+
+	return finalizeBackupResult(timestamp, startTime, {
+		backupPath: outcome.finalPath,
+		compressed: compress,
+		encrypted: encrypt,
+		sizeBytes: stats.size,
+		success: true,
+	});
+}
+
 export async function createBackup(): Promise<BackupResult> {
 	const timestamp = new Date().toISOString();
 	const startTime = performance.now();
@@ -91,51 +153,7 @@ export async function createBackup(): Promise<BackupResult> {
 				success: false,
 			});
 		}
-		const config = getConfig();
-		const { compress, encrypt } = config.database.backup;
-		const dbPath = getDatabasePath();
-		const copyResult = performBackupCopy(dbPath);
-
-		if (copyResult.error) {
-			logger.error({ error: copyResult.error }, 'Database backup failed');
-			notifyBackupFailure(copyResult.error);
-			return finalizeBackupResult(timestamp, startTime, {
-				error: copyResult.error,
-				success: false,
-			});
-		}
-
-		const postResult = await postProcessBackup(copyResult.backupPath, compress, encrypt);
-		if (postResult.error) {
-			logger.error({ error: postResult.error }, 'Database backup post-processing failed');
-			notifyBackupFailure(postResult.error);
-			return finalizeBackupResult(timestamp, startTime, {
-				error: postResult.error,
-				success: false,
-			});
-		}
-
-		const stats = statSync(postResult.finalPath);
-		logger.info(
-			{
-				compressed: compress,
-				durationMs: Math.round(performance.now() - startTime),
-				encrypted: encrypt,
-				path: postResult.finalPath,
-				sizeMB: (stats.size / BYTES_PER_MB).toFixed(2),
-			},
-			'Database backup created successfully',
-		);
-
-		await cleanupOldBackups();
-
-		return finalizeBackupResult(timestamp, startTime, {
-			backupPath: postResult.finalPath,
-			compressed: compress,
-			encrypted: encrypt,
-			sizeBytes: stats.size,
-			success: true,
-		});
+		return await runBackupJob(timestamp, startTime);
 	} finally {
 		backupMutex.value = false;
 	}

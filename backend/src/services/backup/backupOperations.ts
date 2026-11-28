@@ -1,5 +1,6 @@
-import { existsSync, unlinkSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
+
+import type { StagingArea } from './backupStaging.ts';
 
 import { backupDatabaseTo } from '../../db/index.ts';
 import { logger } from '../../utils/logger.ts';
@@ -8,7 +9,7 @@ import { getByKeyRaw, update as updateSetting } from '../settingsService.ts';
 import { compressBackupFile } from './backupCompressionService.ts';
 import { encryptBackupFile } from './backupEncryptionService.ts';
 import { verifyDatabaseIntegrity } from './backupIntegrityService.ts';
-import { generateBackupFilename, getBackupDirectory } from './backupLifecycleService.ts';
+import { generateBackupFilename } from './backupLifecycleService.ts';
 
 interface BackupResult {
 	backupPath: null | string;
@@ -93,74 +94,83 @@ function notifyBackupFailure(error: string): void {
 	});
 }
 
-function performBackupCopy(dbPath: string): { backupPath: string; error?: string } {
+/**
+ * Take the raw snapshot of the live database into this job's owner-only staging folder and check
+ * its integrity there. Nothing is written into the backup directory.
+ *
+ * @param dbPath - The live database file
+ * @param staging - This job's staging area; disposing it removes the snapshot on any outcome
+ * @returns The staged snapshot and the archive's base name, or an error
+ */
+function performBackupCopy(
+	dbPath: string,
+	staging: StagingArea,
+): { error?: string; filename: string; stagedPath: string } {
 	try {
-		const backupDir = getBackupDirectory();
-		const backupFilename = generateBackupFilename(dbPath);
-		const backupPath = join(backupDir, backupFilename);
-
 		if (!existsSync(dbPath)) {
 			logger.error({ dbPath }, 'Source database not found');
-			return { backupPath: '', error: 'Source database not found' };
+			return { error: 'Source database not found', filename: '', stagedPath: '' };
 		}
 
-		backupDatabaseTo(backupPath);
+		const filename = generateBackupFilename(dbPath);
+		const stagedPath = staging.path(filename);
+		backupDatabaseTo(stagedPath);
 
-		const integrity = verifyDatabaseIntegrity(backupPath, 'full');
+		const integrity = verifyDatabaseIntegrity(stagedPath, 'full');
 		if (!integrity.healthy) {
-			unlinkSync(backupPath);
 			logger.error({ integrityMessage: integrity.message }, 'Backup integrity check failed');
-			return { backupPath: '', error: 'Backup integrity check failed' };
+			return { error: 'Backup integrity check failed', filename: '', stagedPath: '' };
 		}
 
-		return { backupPath };
+		return { filename, stagedPath };
 	} catch (err) {
 		const errorMessage =
 			err instanceof Error ? err.message : 'Unknown error during backup copy';
-		return { backupPath: '', error: errorMessage };
+		return { error: errorMessage, filename: '', stagedPath: '' };
 	}
 }
 
 /**
- * Apply optional compression and encryption to a raw backup file.
+ * Compress and encrypt a staged snapshot as configured, inside the staging folder, then publish
+ * only the finished archive into the backup directory by rename. The raw snapshot and the gzip
+ * output never appear there; on failure the caller's dispose removes whatever was staged.
  *
- * @param rawBackupPath - Path to the unprocessed backup file
- * @param compress - Whether to apply gzip compression
- * @param encrypt - Whether to apply AES encryption
- * @returns Object with the final file path and optional error
+ * @param stagedRawPath - The raw snapshot inside the staging folder
+ * @param filename - The archive's base name (`<db>.<timestamp>.backup.db`)
+ * @param options - Whether to gzip and whether to encrypt
+ * @param options.compress - Whether to apply gzip compression
+ * @param options.encrypt - Whether to apply AES encryption
+ * @param staging - This job's staging area
+ * @returns The published archive path, or an error
  */
 async function postProcessBackup(
-	rawBackupPath: string,
-	compress: boolean,
-	encrypt: boolean,
+	stagedRawPath: string,
+	filename: string,
+	options: { compress: boolean; encrypt: boolean },
+	staging: StagingArea,
 ): Promise<{ error?: string; finalPath: string }> {
-	let currentPath = rawBackupPath;
+	let currentPath = stagedRawPath;
+	let name = filename;
 
 	try {
-		if (compress) {
-			const compressedPath = `${currentPath}.gz`;
+		if (options.compress) {
+			name = `${name}.gz`;
+			const compressedPath = staging.path(name);
 			compressBackupFile(currentPath, compressedPath);
-			unlinkSync(currentPath);
 			currentPath = compressedPath;
-			logger.info({ path: compressedPath }, 'Backup compressed');
 		}
 
-		if (encrypt) {
-			const encryptedPath = `${currentPath}.enc`;
+		if (options.encrypt) {
+			name = `${name}.enc`;
+			const encryptedPath = staging.path(name);
 			await encryptBackupFile(currentPath, encryptedPath);
-			unlinkSync(currentPath);
 			currentPath = encryptedPath;
-			logger.info({ path: encryptedPath }, 'Backup encrypted');
 		}
 
-		return { finalPath: currentPath };
+		const finalPath = staging.publish(currentPath, name);
+		logger.info({ path: finalPath, ...options }, 'Backup archive published');
+		return { finalPath };
 	} catch (err) {
-		if (currentPath !== rawBackupPath && existsSync(currentPath)) {
-			unlinkSync(currentPath);
-		}
-		if (existsSync(rawBackupPath)) {
-			unlinkSync(rawBackupPath);
-		}
 		const errorMessage =
 			err instanceof Error ? err.message : 'Unknown error during backup post-processing';
 		return { error: errorMessage, finalPath: '' };

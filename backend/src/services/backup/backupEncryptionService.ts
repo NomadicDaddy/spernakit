@@ -6,11 +6,12 @@ import {
 	unlinkSync,
 	writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { logger } from '../../utils/logger.ts';
 import { getBackupDirectory } from './backupLifecycleService.ts';
+import { openStagingArea, type StagingArea } from './backupStaging.ts';
 
 const ENCRYPTION_ALGORITHM = 'AES-GCM';
 const IV_LENGTH = 12;
@@ -138,13 +139,25 @@ async function decryptWithKeys(
 		: new Error('Backup decryption failed with all candidate keys');
 }
 
+/**
+ * Re-encrypt one archive under the current key. The decrypted copy and the new ciphertext are
+ * written into the job's owner-only staging folder, never beside the archive, and the new
+ * ciphertext replaces the archive by rename.
+ *
+ * @param sourcePath - The archive to re-encrypt
+ * @param keys - The current and previous keys
+ * @param keys.previous - The previous key, if set
+ * @param keys.primary - The current key
+ * @param staging - The re-encryption job's staging area
+ */
 async function reEncryptOneBackup(
 	sourcePath: string,
-	primary: string,
-	previous: string | undefined,
+	keys: { previous: string | undefined; primary: string },
+	staging: StagingArea,
 ): Promise<void> {
-	const tempDecryptedPath = `${sourcePath}.tmp.plain`;
-	const tempEncryptedPath = `${sourcePath}.tmp.enc`;
+	const { previous, primary } = keys;
+	const tempDecryptedPath = staging.path(`${basename(sourcePath)}.plain`);
+	const tempEncryptedPath = staging.path(`${basename(sourcePath)}.reencrypted`);
 
 	try {
 		const raw = readFileSync(sourcePath);
@@ -195,19 +208,24 @@ export async function reEncryptAllBackups(): Promise<{ failed: number; processed
 	let failed = 0;
 	const files = readdirSync(backupDir).filter((f) => f.endsWith('.enc'));
 
-	for (const filename of files) {
-		const sourcePath = join(backupDir, filename);
-		try {
-			await reEncryptOneBackup(sourcePath, primary, previous);
-			processed += 1;
-			logger.info({ filename }, 'Re-encrypted backup under current key');
-		} catch (err) {
-			failed += 1;
-			logger.error(
-				{ error: err instanceof Error ? err.message : 'Unknown error', filename },
-				'Failed to re-encrypt backup',
-			);
+	const staging = openStagingArea();
+	try {
+		for (const filename of files) {
+			const sourcePath = join(backupDir, filename);
+			try {
+				await reEncryptOneBackup(sourcePath, { previous, primary }, staging);
+				processed += 1;
+				logger.info({ filename }, 'Re-encrypted backup under current key');
+			} catch (err) {
+				failed += 1;
+				logger.error(
+					{ error: err instanceof Error ? err.message : 'Unknown error', filename },
+					'Failed to re-encrypt backup',
+				);
+			}
 		}
+	} finally {
+		staging.dispose();
 	}
 
 	return { failed, processed };

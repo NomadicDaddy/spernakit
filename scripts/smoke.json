@@ -716,6 +716,10 @@
 					"description": "Backup decompression guard rejects high-ratio archives and cleans up"
 				},
 				{
+					"command": "bun run test:backup-staging",
+					"description": "Every backup, restore and key rotation stages plaintext in an owner-only folder and publishes only finished archives; with encryption on only encrypted archives are listed"
+				},
+				{
 					"command": "bun run test:bundle-budget",
 					"description": "Bundle budget stays app-owned and is only enforced with matching provenance"
 				},

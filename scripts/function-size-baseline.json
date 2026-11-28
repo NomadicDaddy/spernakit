@@ -1,10 +1,10 @@
 {
 	"complexity": {
-		"over": 186,
+		"over": 184,
 		"threshold": 7
 	},
 	"lines": {
-		"over": 253,
+		"over": 252,
 		"threshold": 40
 	}
 }

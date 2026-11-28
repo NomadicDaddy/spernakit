@@ -55,6 +55,9 @@ export const UNCACHEABLE_STEPS = new Set([
 	'test:aidd-format',
 	// Seeds a throwaway database and runs the real alert path; a second or two, so it always runs.
 	'test:alert-cooldown',
+	// Migrates a throwaway database and runs real backups, restores and a key rotation; a few
+	// seconds, so it always runs.
+	'test:backup-staging',
 	// Runs the real deployer into temp roots without Docker; under a second, so it always runs.
 	'test:deploy-local-prod-config',
 	// It initializes an app from the live HEAD tree and typechecks it with the documented route

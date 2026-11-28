@@ -2972,6 +2972,20 @@
 			},
 			{
 				"cache": {
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/backup-staging-probe.ts",
+						"scripts/test-backup-staging.ts",
+						"package.json"
+					]
+				},
+				"description": "Every backup, restore and key rotation stages plaintext in an owner-only folder and publishes only finished archives; with encryption on only encrypted archives are listed",
+				"name": "test:backup-staging",
+				"run": ["bun", "run", "test:backup-staging"]
+			},
+			{
+				"cache": {
 					"excludes": [
 						"**/node_modules/**",
 						"**/dist/**",

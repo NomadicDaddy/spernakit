@@ -758,12 +758,17 @@ The built-in schedule is configured under `database.backup` in the app config:
 | `compress`      | `false`     | Gzip before encrypting (`.gz`)                        |
 | `location`      | `./backups` | Directory inside the container, mounted from the host |
 
-In the production compose file that directory is `${BACKUPS_ROOT}/${APP_SLUG}` on the host. Backups kept only there are lost with the host, so copy the directory to another machine on a schedule:
+In the production compose file that directory is `${BACKUPS_ROOT}/${APP_SLUG}` on the host. Backups kept only there are lost with the host, so copy the finished archives to another machine on a schedule:
 
 ```bash
 # Add with: crontab -e
-30 2 * * * rsync -a --delete /opt/backups/my-app/ backup-host:/srv/backups/my-app/
+# Encryption on (the default): copy encrypted archives only.
+30 2 * * * rsync -a --delete --include='*.backup.db.enc' --include='*.backup.db.gz.enc' --exclude='*' /opt/backups/my-app/ backup-host:/srv/backups/my-app/
+# Encryption off: copy every finished archive, never the staging folder.
+30 2 * * * rsync -a --delete --include='*.backup.db' --include='*.backup.db.gz' --exclude='*' /opt/backups/my-app/ backup-host:/srv/backups/my-app/
 ```
+
+Use the line that matches `encrypt`. A backup, restore or key rotation works in `.staging/` inside the backup directory. That folder is owner-only and holds the unencrypted snapshot and any gzip or decrypted copy while a job runs. Only the finished archive is moved out of it, by rename, so the directory itself only ever holds finished archives. Never copy `.staging/`. The emergency copy a restore takes is published the same way, as `emergency-<time>.backup.db` with the same compression and encryption as a scheduled backup. With encryption on, the backup list only shows encrypted archives. Plaintext archives from before encryption was turned on are no longer listed, but retention still deletes them as they age out.
 
 Keep `security.backupEncryptionKey` somewhere other than the backup destination. An encrypted backup is useless without it.
 

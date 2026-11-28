@@ -439,41 +439,43 @@ Steps (in order):
      - SQLite/PG schema parity check.
 141. `bun run test:backup-compression`
      - Backup decompression guard rejects high-ratio archives and cleans up.
-142. `bun run test:bundle-budget`
+142. `bun run test:backup-staging`
+     - Every backup, restore and key rotation stages plaintext in an owner-only folder and publishes only finished archives; with encryption on only encrypted archives are listed.
+143. `bun run test:bundle-budget`
      - Bundle budget stays app-owned and is only enforced with matching provenance.
-143. `bun run test:crawl-credentials`
+144. `bun run test:crawl-credentials`
      - Crawl login resolves from the seed account and never from a tracked config file.
-144. `bun run test:critical-path-budget`
+145. `bun run test:critical-path-budget`
      - Critical-path budget stays app-owned and regenerates both recorded limits.
-145. `bun run test:lost-lines`
+146. `bun run test:lost-lines`
      - Upgrade audit reports app-authored lines the template copy deleted.
-146. `bun run test:override-deltas`
+147. `bun run test:override-deltas`
      - Override report names the template content each .templateoverrides entry withholds.
-147. `bun run test:override-ahead-expiry`
+148. `bun run test:override-ahead-expiry`
      - An AHEAD .templateoverrides entry fails the upgrade check once the selected target reaches its expiry version or blob.
-148. `bun run test:regression-suite-parser`
+149. `bun run test:regression-suite-parser`
      - The regression-suite parser refuses commented-out, unfailable, gapped, off-origin and CSS-selector cases.
-149. `bun run test:smoke-steps`
+150. `bun run test:smoke-steps`
      - Smoke step comparison names a template step a derived app's runbook lost.
-150. `bun run test:reset-packages`
+151. `bun run test:reset-packages`
      - Package reset preserves dependencies when the frozen-install preflight fails.
-151. `bun run test:clear-logs`
+152. `bun run test:clear-logs`
      - Clearing logs removes this repository's own runtime and runbook output and nothing else.
-152. `bun run test:scaffolded-hooks`
+153. `bun run test:scaffolded-hooks`
      - Scaffolded pre-push hook replays refs through both release guards.
-153. `bun run test:gate-scripts`
+154. `bun run test:gate-scripts`
      - Sanctioned gate-command mapping holds: exact forms only, drift-equal.
-154. `bun run test:template-drift`
+155. `bun run test:template-drift`
      - Drift reports build-critical structural lines and files removed by the template.
-155. `bun run format:check`
+156. `bun run format:check`
      - Format check.
-156. `bun run test:aidd-format`
+157. `bun run test:aidd-format`
      - aidd metadata format gate self-test (synthetic fixtures).
-157. `bun run check:aidd-format`
+158. `bun run check:aidd-format`
      - Tracked .aidd metadata matches the repository Prettier shape.
-158. `bun run check-deps`
+159. `bun run check-deps`
      - Check dependency versions.
-159. `bun run check:dead-code`
+160. `bun run check:dead-code`
      - Dead code detection (knip).
 
 ### 5. Docker Prod

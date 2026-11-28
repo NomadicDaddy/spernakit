@@ -2,7 +2,8 @@
  * Database restore operations.
  *
  * Handles decryption, decompression, integrity verification,
- * emergency backup creation, and database file replacement.
+ * emergency backup creation, and database file replacement, with every
+ * plaintext intermediate kept in an owner-only staging folder.
  *
  * @module backupRestore
  */
@@ -22,13 +23,14 @@ import { invalidateHealthCache } from '../health/healthChecks.ts';
 import { verifyDatabaseIntegrity } from './backupIntegrityService.ts';
 import {
 	buildRestoreFailure,
-	cleanupTempFiles,
 	createEmergencyBackup,
 	prepareForRestore,
+	publishEmergencyBackup,
 	removeDbSidecarFiles,
 	rollbackFromEmergency,
 	validateBackupPath,
 } from './backupRestoreHelpers.ts';
+import { openStagingArea, type StagingArea } from './backupStaging.ts';
 
 /**
  * Invalidates restored-database sessions after a successful file swap.
@@ -96,6 +98,105 @@ async function attemptRollbackToEmergency(
 	}
 }
 
+/**
+ * Close every connection, put the prepared raw file in place of the live database, reopen it and
+ * check its integrity.
+ *
+ * @param rawPath - The prepared raw SQLite file in the staging folder
+ * @param dbPath - The live database file
+ * @param hasEmergency - Whether a pre-restore copy exists to roll back to
+ * @throws Error when the restored database fails its integrity check
+ */
+async function swapInRestoredDatabase(
+	rawPath: string,
+	dbPath: string,
+	hasEmergency: boolean,
+): Promise<void> {
+	// Close ALL database connections before overwriting the file to avoid corruption
+	await closeDatabase();
+	closeReadOnlyClient();
+	// Remove stale WAL/SHM sidecars so the restored file is not paired with them
+	removeDbSidecarFiles(dbPath);
+	copyFileSync(rawPath, dbPath);
+	reopenDatabase(dbPath);
+
+	const restoredIntegrity = verifyDatabaseIntegrity(dbPath, 'full');
+	if (!restoredIntegrity.healthy) {
+		logger.error(
+			{ integrityMessage: restoredIntegrity.message, rolledBack: hasEmergency },
+			'Restored database integrity check failed',
+		);
+		// Rollback (with proper connection close/reopen) happens in the caller's catch
+		throw new Error(
+			hasEmergency
+				? 'Restored database integrity check failed, rolled back'
+				: 'Restored database integrity check failed',
+		);
+	}
+}
+
+/**
+ * The restore itself, with every plaintext intermediate and the emergency snapshot in `staging`.
+ * The emergency snapshot is published as a finished archive once the restore succeeds or has been
+ * rolled back from it.
+ *
+ * @param backupPath - The archive to restore
+ * @param startTime - When the restore started, for its duration
+ * @param dbPath - The live database file
+ * @param staging - This restore's owner-only staging area
+ * @returns The restore result
+ */
+async function restoreThroughStaging(
+	backupPath: string,
+	startTime: number,
+	dbPath: string,
+	staging: StagingArea,
+): Promise<RestoreResult> {
+	const preparation = await prepareForRestore(backupPath, staging);
+	if (preparation.error) {
+		logger.error({ error: preparation.error }, 'Database restore preparation failed');
+		return buildRestoreFailure(startTime, backupPath, preparation.error);
+	}
+
+	const integrity = verifyDatabaseIntegrity(preparation.rawPath, 'full');
+	if (!integrity.healthy) {
+		logger.error({ integrityMessage: integrity.message }, 'Backup integrity check failed');
+		return buildRestoreFailure(startTime, backupPath, 'Backup integrity check failed');
+	}
+
+	let emergencyBackupPath: null | string = null;
+	try {
+		emergencyBackupPath = createEmergencyBackup(dbPath, staging);
+		await swapInRestoredDatabase(preparation.rawPath, dbPath, emergencyBackupPath !== null);
+
+		invalidateHealthCache();
+		const warnings = invalidateAllUserSessions();
+		const kept = emergencyBackupPath
+			? await publishEmergencyBackup(emergencyBackupPath, staging)
+			: { name: null };
+		if (kept.warning) warnings.push(kept.warning);
+
+		const durationMs = Math.round(performance.now() - startTime);
+		logger.info({ durationMs, sourcePath: backupPath }, 'Database restored successfully');
+		return {
+			durationMs,
+			emergencyBackupPath: kept.name,
+			error: null,
+			sourcePath: basename(backupPath),
+			success: true,
+			warnings,
+		};
+	} catch (err) {
+		const errorMessage = err instanceof Error ? err.message : 'Unknown error during restore';
+		logger.error({ error: errorMessage }, 'Database restore failed');
+
+		if (!emergencyBackupPath) return buildRestoreFailure(startTime, backupPath, errorMessage);
+		await attemptRollbackToEmergency(dbPath, emergencyBackupPath);
+		const kept = await publishEmergencyBackup(emergencyBackupPath, staging);
+		return buildRestoreFailure(startTime, backupPath, errorMessage, kept.name);
+	}
+}
+
 async function performRestore(
 	backupPath: string,
 	startTime: number,
@@ -107,74 +208,18 @@ async function performRestore(
 		return buildRestoreFailure(startTime, backupPath, pathValidation.error ?? 'Invalid path');
 	}
 
-	const preparation = await prepareForRestore(backupPath);
-	if (preparation.error) {
-		logger.error({ error: preparation.error }, 'Database restore preparation failed');
-		return buildRestoreFailure(startTime, backupPath, preparation.error);
-	}
-
-	const integrity = verifyDatabaseIntegrity(preparation.rawPath, 'full');
-	if (!integrity.healthy) {
-		logger.error({ integrityMessage: integrity.message }, 'Backup integrity check failed');
-		cleanupTempFiles(preparation.tempFiles);
-		return buildRestoreFailure(startTime, backupPath, 'Backup integrity check failed');
-	}
-
-	let emergencyBackupPath: null | string = null;
-
+	let staging: StagingArea;
 	try {
-		emergencyBackupPath = createEmergencyBackup(dbPath);
-
-		// Close ALL database connections before overwriting the file to avoid corruption
-		await closeDatabase();
-		closeReadOnlyClient();
-		// Remove stale WAL/SHM sidecars so the restored file is not paired with them
-		removeDbSidecarFiles(dbPath);
-		copyFileSync(preparation.rawPath, dbPath);
-
-		// Reopen database connection with the restored file
-		reopenDatabase(dbPath);
-
-		const restoredIntegrity = verifyDatabaseIntegrity(dbPath, 'full');
-		if (!restoredIntegrity.healthy) {
-			logger.error(
-				{ integrityMessage: restoredIntegrity.message, rolledBack: !!emergencyBackupPath },
-				'Restored database integrity check failed',
-			);
-			// Rollback (with proper connection close/reopen) happens in the catch below
-			throw new Error(
-				emergencyBackupPath
-					? 'Restored database integrity check failed, rolled back'
-					: 'Restored database integrity check failed',
-			);
-		}
-
-		invalidateHealthCache();
-		const warnings = invalidateAllUserSessions();
-
-		const durationMs = Math.round(performance.now() - startTime);
-		logger.info({ durationMs, sourcePath: backupPath }, 'Database restored successfully');
-		cleanupTempFiles(preparation.tempFiles);
-
-		return {
-			durationMs,
-			emergencyBackupPath: emergencyBackupPath ? basename(emergencyBackupPath) : null,
-			error: null,
-			sourcePath: basename(backupPath),
-			success: true,
-			warnings,
-		};
+		staging = openStagingArea();
 	} catch (err) {
-		const errorMessage = err instanceof Error ? err.message : 'Unknown error during restore';
-		logger.error({ error: errorMessage }, 'Database restore failed');
-
-		// Attempt rollback from emergency backup if available
-		if (emergencyBackupPath) {
-			await attemptRollbackToEmergency(dbPath, emergencyBackupPath);
-		}
-
-		cleanupTempFiles(preparation.tempFiles);
-		return buildRestoreFailure(startTime, backupPath, errorMessage, emergencyBackupPath);
+		const errorMessage = err instanceof Error ? err.message : 'Unknown staging error';
+		logger.error({ error: errorMessage }, 'Database restore staging failed');
+		return buildRestoreFailure(startTime, backupPath, errorMessage);
+	}
+	try {
+		return await restoreThroughStaging(backupPath, startTime, dbPath, staging);
+	} finally {
+		staging.dispose();
 	}
 }
 
