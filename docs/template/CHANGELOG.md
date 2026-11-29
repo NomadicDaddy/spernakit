@@ -3,6 +3,27 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.20] - 2026-11-28
+
+### Added
+
+- The licence record now attributes the smokestack gate scripts delivered into
+  `scripts/smokestack/`: they are under Spernakit's MIT licence, and their revision, version and
+  file list come from `scripts/smokestack/smokestack.lock`, so each repository names exactly what
+  it was delivered. `check:licenses` fails when that lock has no licence record.
+
+### Removed
+
+- The image's base builder no longer installs python3, make and g++. Nothing in the image
+  compiles a native module.
+
+### Documentation
+
+- `template:sync-plan` documents that both versions must be template tags.
+- Corrected template docs a derived-app review found wrong: crawl settings, the cache list, the
+  smoke runner's failure handling and banner, reset-packages, the workspace member route, the
+  frontend stack and client example, theme and sidebar hooks, and several component READMEs.
+
 ## [3.53.19] - 2026-11-28
 
 ### Changed
