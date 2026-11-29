@@ -338,7 +338,8 @@ If you run scripts in a derived application repo, ensure:
     - `bun run template:sync-plan -- --app ../acme-monitor`
     - `bun run template:sync-plan -- --app ../acme-monitor --from 3.29.0 --to 3.30.0`
     - `bun run template:sync-plan -- --app ../acme-monitor --out upgrade-review/acme-monitor-3.29.0`
-    - `--from` must be a template version at or above 3.29.0; older sources are rejected.
+    - `--from` and `--to` must each resolve to a template tag (`v<version>`) in the Spernakit checkout; an untagged version is rejected with "Template tag v<version> was not found".
+    - `--from` must also be at or above 3.29.0; older sources are rejected.
 
 ### `sync-fleet-manifest.ts`
 
