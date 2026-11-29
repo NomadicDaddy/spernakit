@@ -43,10 +43,18 @@ function appRoutesSource(): string {
  * Apply the documented extension to a copy of domain.ts: import the app aggregator and mount it
  * with one more .use() at the end of the domainRoutes chain.
  *
+ * A derived app that has already applied this extension (its own routes/app.ts, mounted last) is
+ * returned unchanged; the probe then replaces that app.ts with the fixture's twelve groups.
+ *
  * @param domainSource - The probe app's backend/src/routes/domain.ts
  * @returns The extended source, or null when the chain's end cannot be found
  */
 function extendDomainSource(domainSource: string): null | string {
+	const appImport = "import { appRoutes } from './app.ts';\n";
+	const extendedEnd = '\t.use(workspaceRoutes)\n\t.use(appRoutes);';
+	if (domainSource.includes(appImport) && domainSource.split(extendedEnd).length === 2) {
+		return domainSource;
+	}
 	const chainEnd = '\t.use(workspaceRoutes);';
 	if (domainSource.split(chainEnd).length !== 2) return null;
 	return domainSource
