@@ -74,16 +74,19 @@ const writeRecord = (rows: unknown[]): void =>
 		join(lockRoot, 'licenses', 'vendored-materials.json'),
 		JSON.stringify({ materials: rows }),
 	);
-async function fails(message: string): Promise<void> {
+/** The collector must refuse, and with the expected reason, so one check cannot satisfy another. */
+async function fails(expected: string, message: string): Promise<void> {
 	try {
 		await collectVendoredMaterials(lockRoot);
-	} catch {
-		return;
+	} catch (err) {
+		const reason = err instanceof Error ? err.message : String(err);
+		if (reason.includes(expected)) return;
+		throw new Error(`${message}: refused for another reason: ${reason}`, { cause: err });
 	}
 	throw new Error(message);
 }
 writeRecord([record.materials[0]]);
-await fails('A smokestack lock with no record row did not fail');
+await fails('no material names it', 'A smokestack lock with no record row did not fail');
 writeRecord([record.materials[0], smokestackRow]);
 const attributed = (await collectVendoredMaterials(lockRoot)).find((m) => m.name === 'smokestack');
 if (
@@ -99,9 +102,20 @@ writeFileSync(
 	join(lockRoot, 'scripts/smokestack/smokestack.lock'),
 	JSON.stringify(lock('someone-else')),
 );
-await fails('A lock owned by something other than its row did not fail');
+await fails(
+	'is owned by someone-else',
+	'A lock owned by something other than its row did not fail',
+);
+// Restore the valid owner, so the next case can fail only for the reason it tests.
+writeFileSync(
+	join(lockRoot, 'scripts/smokestack/smokestack.lock'),
+	JSON.stringify(lock('smokestack')),
+);
 writeRecord([record.materials[0], { ...smokestackRow, upstreamRevision: lockCommit }]);
-await fails('A lock-backed row that also states its own revision did not fail');
+await fails(
+	'so upstreamRevision comes from the lock',
+	'A lock-backed row that also states its own revision did not fail',
+);
 try {
 	rmSync(lockRoot, { force: true, recursive: true });
 } catch {
