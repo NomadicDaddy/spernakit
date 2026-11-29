@@ -55,11 +55,13 @@ const EXPECTED: Record<string, string[]> = {
 	// It also walks every frontend source file; main.tsx is one that no component or page imports.
 	'check:feature-integration': ['backend/src/app.ts', 'frontend/src/main.tsx'],
 	'check:gate-conventions': hasAssertions ? [ASSERTIONS] : [],
-	// check:licenses also reads the smokestack delivery lock for its revision, version and paths.
+	// check:licenses also reads the root LICENSE (the smokestack row's licence) and the smokestack
+	// delivery lock (its revision, version and paths).
 	'check:licenses': [
 		'Dockerfile',
 		'licenses/GPL-3.0.txt',
 		'.prettierrc',
+		'LICENSE',
 		'scripts/smokestack/smokestack.lock',
 	],
 	'check:version-refs': ['docs/template/STACK.md'],

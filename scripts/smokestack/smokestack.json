@@ -2199,6 +2199,7 @@
 						".prettierrc",
 						"Dockerfile",
 						"licenses/**",
+						"LICENSE",
 						"scripts/smokestack/smokestack.lock"
 					]
 				},

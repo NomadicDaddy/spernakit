@@ -197,6 +197,7 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	'check:licenses': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
+			'LICENSE',
 			'THIRD_PARTY_LICENSES.md',
 			'THIRD_PARTY_NOTICES.md',
 			'licenses/shadcn-ui-MIT.txt',
