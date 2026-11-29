@@ -111,7 +111,7 @@ Heading for a page section that is not itself a card — a group of cards, a cha
 its own controls. The rung between `PageHeader` (the page's `h1`) and `CardTitle` (a heading inside a
 card).
 
-Renders the title at `text-h3`, an optional description, and a trailing action slot (`children`) for
+Renders the title at `text-h2`, an optional description, and a trailing action slot (`children`) for
 a refresh button or a time-range selector. `level` picks `h2` or `h3` for the document outline; both
 render at the same size, because a section header's size says "this is a section", not "this is the
 third one down".
@@ -123,11 +123,13 @@ this — give that panel a `CardHeader` with a `CardTitle`.
 
 ### RoleSelector
 
-Dropdown selector for user roles with role hierarchy awareness.
+Dropdown that lists the roles passed in its `roles` prop, labelled by `labelFn` (default: the role
+name in sentence case). It applies no role hierarchy of its own.
 
 ### PasswordStrengthIndicator
 
-Visual indicator for password strength with requirements checklist.
+Strength bar and a "Password strength: Weak / Fair / Good / Strong" label for the password typed
+so far. It shows no requirements checklist and renders nothing for an empty password.
 
 ### StatCard
 

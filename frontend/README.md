@@ -28,7 +28,7 @@ This frontend provides:
 | Icons        | Lucide React               |
 | Toasts       | sonner (via shadcn/ui)     |
 | Forms        | Native (controlled inputs) |
-| Tables       | TanStack Table v8          |
+| Tables       | TanStack Table v9          |
 | Metrics      | web-vitals                 |
 
 ## Directory Structure
@@ -234,12 +234,13 @@ const { data, isLoading } = useQuery({
 **Client State (Zustand)**:
 
 - Used for UI state, preferences, session data
-- Stores have persist middleware for localStorage
+- Most stores persist to localStorage through the `persist` middleware; `commandStore` and
+  `wsStore` keep their state in memory only
 - Uses debounced storage to avoid blocking
 
 ```typescript
 // Example: Using Zustand store
-const { isOpen, toggle } = useSidebarStore();
+const { collapsed, toggle } = useSidebarStore();
 ```
 
 ### Adding a New Page
@@ -281,7 +282,7 @@ const MyPage = lazy(() => import('./pages/my-feature/MyPage').then((m) => ({ def
 
 ### Adding API Endpoints
 
-1. Add types in `api/types.ts`:
+1. Add types in a module under `api/types/` and re-export them from `api/types/index.ts`:
 
 ```typescript
 export interface MyEntity {
@@ -294,14 +295,15 @@ export interface MyEntity {
 
 ```typescript
 // api/myEntity.ts
-import { apiClient, type ApiResponse } from './client';
-import type { MyEntity } from './types';
+import type { DataResponse, MyEntity } from './types';
+
+import { apiClient } from './client';
 
 export const myEntityApi = {
-	list: () => apiClient.get<ApiResponse<MyEntity[]>>('/my-entities'),
-	get: (id: number) => apiClient.get<ApiResponse<MyEntity>>(`/my-entities/${id}`),
+	list: () => apiClient.get<DataResponse<MyEntity[]>>('/my-entities'),
+	get: (id: number) => apiClient.get<DataResponse<MyEntity>>(`/my-entities/${id}`),
 	create: (data: Omit<MyEntity, 'id'>) =>
-		apiClient.post<ApiResponse<MyEntity>>('/my-entities', data),
+		apiClient.post<DataResponse<MyEntity>>('/my-entities', { body: data }),
 };
 ```
 
@@ -339,7 +341,7 @@ The UI is built with shadcn/ui components (Radix UI primitives + Tailwind CSS).
 
 ### Available Components
 
-- **Layout**: Card, Separator, ScrollArea
+- **Layout**: Card, Separator
 - **Forms**: Button, Input, Label, Checkbox, Switch, Select
 - **Feedback**: Alert, AlertDialog, Dialog, Toast
 - **Navigation**: Tabs, DropdownMenu, Command
@@ -375,8 +377,8 @@ Tailwind CSS 4 theme is defined in `tailwind.css` using `@theme` blocks.
 import { useTheme } from '@/hooks/useTheme';
 
 function MyComponent() {
-	const { theme, setTheme } = useTheme();
-	// theme is 'light' | 'dark' | 'system'
+	const { appTheme, mode, setAppTheme, setMode } = useTheme();
+	// mode is 'light' | 'dark' | 'system'; appTheme is a color theme from lib/themes.ts
 }
 ```
 

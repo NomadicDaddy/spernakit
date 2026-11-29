@@ -155,17 +155,17 @@ All routes below are relative to the `/api/v1` prefix.
 
 ### Workspaces
 
-| Method | Path                              | Description      | Auth      |
-| ------ | --------------------------------- | ---------------- | --------- |
-| GET    | `/workspaces`                     | List workspaces  | Auth      |
-| GET    | `/workspaces/:id`                 | Get workspace    | Auth      |
-| POST   | `/workspaces`                     | Create workspace | ADMIN+    |
-| PUT    | `/workspaces/:id`                 | Update workspace | WS ADMIN+ |
-| DELETE | `/workspaces/:id`                 | Delete workspace | ADMIN+    |
-| GET    | `/workspaces/:id/members`         | List members     | Auth      |
-| POST   | `/workspaces/:id/members`         | Add member       | WS ADMIN+ |
-| PUT    | `/workspaces/:id/members/:userId` | Update member    | WS ADMIN+ |
-| DELETE | `/workspaces/:id/members/:userId` | Remove member    | WS ADMIN+ |
+| Method | Path                                   | Description        | Auth      |
+| ------ | -------------------------------------- | ------------------ | --------- |
+| GET    | `/workspaces`                          | List workspaces    | Auth      |
+| GET    | `/workspaces/:id`                      | Get workspace      | Auth      |
+| POST   | `/workspaces`                          | Create workspace   | ADMIN+    |
+| PUT    | `/workspaces/:id`                      | Update workspace   | WS ADMIN+ |
+| DELETE | `/workspaces/:id`                      | Delete workspace   | ADMIN+    |
+| GET    | `/workspaces/:id/members`              | List members       | Auth      |
+| POST   | `/workspaces/:id/members`              | Add member         | WS ADMIN+ |
+| PUT    | `/workspaces/:id/members/:userId/role` | Update member role | WS ADMIN+ |
+| DELETE | `/workspaces/:id/members/:userId`      | Remove member      | WS ADMIN+ |
 
 ### Notifications
 

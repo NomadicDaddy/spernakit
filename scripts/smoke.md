@@ -11,12 +11,12 @@ and Docker-based flows with consistent exit codes and logging.
 - **Runtime**: Bun (executes TypeScript natively)
 - **Default mode**: `dev`
 - **Behavior**:
-    - Prints a high-level banner: `Don't Panic. Running smoke tests for mode: <mode>`
+    - Prints `Don't Panic.`, then, once the config loads, `Running smoke tests for mode: <mode>` on its own line
     - Ensures that `logs/` directory exists
     - Runs each step via `runCommand()`, which:
         - Executes the command as a subprocess
         - Checks the exit code
-        - Aggregates independent QC failures; lifecycle modes stop on the first non-zero code
+        - The full QC run aggregates independent step failures; fast QC and the lifecycle modes stop on the first non-zero code
         - Prints clear `[OK]` / `[FAIL]` / `[CACHED]` messages
 
 ## CLI Flags
@@ -586,7 +586,7 @@ Steps (in order):
 ## Exit Codes and Logs
 
 - The wrapper exits with code **0** only if **all** steps in the selected mode succeed.
-- On the first failing step, the wrapper prints a `[FAIL]` line with the step description and exit code, then exits with that code.
+- In the full QC run a failing step prints its `[FAIL]` line and the run continues; at the end it lists every failure and exits 1. Fast QC and the lifecycle modes stop at the first failing step and exit with that step's code.
 - Key logs to inspect:
     - `logs/crawltest.log` - crawl tests (dev)
     - `logs/crawltest-preview.log` - crawl tests (preview)
@@ -611,9 +611,9 @@ The following bun scripts are available in `package.json`:
 
 ## Related Scripts
 
-| Script                        | Description                                         |
-| ----------------------------- | --------------------------------------------------- |
-| `bun run reset-packages`      | Remove node_modules, dist, lock files and reinstall |
-| `bun run db:migrate`          | Run pending Drizzle migrations                      |
-| `bun run db:migrate:status`   | Show migration status                               |
-| `bun run db:migrate:baseline` | Mark migrations as applied (for existing databases) |
+| Script                        | Description                                                                                                |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `bun run reset-packages`      | Remove node_modules, dist, package.lock and bun.lockb, keep bun.lock, and reinstall with --frozen-lockfile |
+| `bun run db:migrate`          | Run pending Drizzle migrations                                                                             |
+| `bun run db:migrate:status`   | Show migration status                                                                                      |
+| `bun run db:migrate:baseline` | Mark migrations as applied (for existing databases)                                                        |

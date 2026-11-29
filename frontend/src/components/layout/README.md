@@ -10,13 +10,13 @@ Root layout wrapper for all authenticated routes. Initializes global hooks (WebS
 
 Registered keyboard shortcuts:
 
-| Shortcut | Action                    |
-| -------- | ------------------------- |
-| `Ctrl+K` | Open command palette      |
-| `?`      | Open shortcuts help       |
-| `g d`    | Navigate to dashboard     |
-| `g s`    | Navigate to settings      |
-| `g n`    | Navigate to notifications |
+| Shortcut | Action                |
+| -------- | --------------------- |
+| `Ctrl+K` | Open command palette  |
+| `?`      | Open shortcuts help   |
+| `g d`    | Navigate to dashboard |
+| `g s`    | Navigate to settings  |
+| `g a`    | Navigate to account   |
 
 ### Header
 
@@ -40,7 +40,7 @@ Dialog listing all registered keyboard shortcuts. Triggered by the `?` key.
 
 ### BugReportButton
 
-Floating button for submitting bug reports.
+Ghost icon button in the header actions (`HeaderBarActions`) that opens a dialog for submitting a bug report or a feature request.
 
 ### NotificationBell
 

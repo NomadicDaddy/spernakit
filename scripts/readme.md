@@ -196,9 +196,9 @@ If you run scripts in a derived application repo, ensure:
     - `--start-from <route>` - Discover all routes but only test those whose path starts with the given prefix (e.g. `--start-from /settings`)
     - `--404` - After all other routes, test a deliberate bad URL to verify the 404 page renders without errors. Captures a screenshot if `--screenshot-pages` is enabled
     - Note: `--page` and `--start-from` cannot be used together
-- **Environment overrides**
-    - `CRAWL_MAX_DEPTH` (default: 3)
-    - `CRAWL_TIMEOUT` (default: 30000)
+- **Config overrides** (read from the app's JSON config file, not from environment variables)
+    - `testing.crawlMaxDepth` - discovery passes (3 when unset; `backend/src/config/defaults.json` sets 6)
+    - `testing.crawlTimeout` - timeout per action in ms (default: 30000)
 
 ### `smoke.ts` / `smoke.json` / `smoke.md`
 
@@ -222,7 +222,7 @@ If you run scripts in a derived application repo, ensure:
     - Smoke test caching system for spernakit.
     - Provides fast change detection to skip unchanged QC steps by tracking file hashes and execution results.
     - Stores cache in `scripts/smoke-cache.json`.
-    - Supports caching for: `build`, `check-application`, `check-deps`, `format`, `lint`, `typecheck`.
+    - Caches every step that has an entry in `STEP_DEPENDENCIES` (`scripts/lib/smoke-cache/dependencies.ts`), including `build`, `check-application`, `check-deps`, `format:check`, `lint` and `typecheck`. Steps in `UNCACHEABLE_STEPS` always run.
 - **Used by**
     - `smoke.ts`, to skip unchanged steps during quality checks.
 
