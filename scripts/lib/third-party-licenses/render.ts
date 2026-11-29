@@ -101,8 +101,12 @@ export function render(options: RenderOptions): string {
 			'',
 			`- License: ${material.spdx}`,
 			`- Copyright: ${material.copyright}`,
-			`- Upstream revision: [\`${material.upstreamRevision}\`](${material.sourceUrl})`,
-			`- Included paths: ${material.includedPaths.map((path) => `\`${path}\``).join(', ')}`,
+			material.lockFile
+				? `- Delivered revision: \`${material.upstreamRevision}\` (${material.name} ${material.deliveredVersion ?? ''}, pinned by \`${material.lockFile}\`)`
+				: `- Upstream revision: [\`${material.upstreamRevision}\`](${material.sourceUrl})`,
+			material.lockFile
+				? `- Included paths: the ${String(material.includedPaths.length)} files listed in \`${material.lockFile}\``
+				: `- Included paths: ${material.includedPaths.map((path) => `\`${path}\``).join(', ')}`,
 			`- Local modifications: ${material.localModificationPolicy}`,
 			'',
 		);

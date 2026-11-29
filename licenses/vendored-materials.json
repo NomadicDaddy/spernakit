@@ -34,6 +34,14 @@
 			"sourceUrl": "https://github.com/shadcn-ui/ui/tree/3ba91b1cc83e1bbe4ab35a422ff2a694849c5048/apps/v4/registry/new-york-v4/ui",
 			"spdx": "MIT",
 			"upstreamRevision": "3ba91b1cc83e1bbe4ab35a422ff2a694849c5048"
+		},
+		{
+			"copyright": "Copyright (c) 2026 Phillip Beazley",
+			"licenseFile": "LICENSE",
+			"localModificationPolicy": "Delivered into scripts/smokestack/ by its owner and pinned by checksum in the lock; never edited in place, because the lock check fails. Smokestack and Spernakit share their owner, and the delivered files are under Spernakit's MIT licence.",
+			"lockFile": "scripts/smokestack/smokestack.lock",
+			"name": "smokestack",
+			"spdx": "MIT"
 		}
 	]
 }

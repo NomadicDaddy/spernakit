@@ -79,6 +79,14 @@ by license family, and it does not inventory the Alpine base system.
 - Included paths: `frontend/src/components/ui/alert-dialog.tsx`, `frontend/src/components/ui/alert.tsx`, `frontend/src/components/ui/avatar.tsx`, `frontend/src/components/ui/badge.tsx`, `frontend/src/components/ui/button.tsx`, `frontend/src/components/ui/card.tsx`, `frontend/src/components/ui/checkbox.tsx`, `frontend/src/components/ui/command.tsx`, `frontend/src/components/ui/dialog.tsx`, `frontend/src/components/ui/dropdown-menu.tsx`, `frontend/src/components/ui/input.tsx`, `frontend/src/components/ui/label.tsx`, `frontend/src/components/ui/popover.tsx`, `frontend/src/components/ui/progress.tsx`, `frontend/src/components/ui/select.tsx`, `frontend/src/components/ui/separator.tsx`, `frontend/src/components/ui/sheet.tsx`, `frontend/src/components/ui/skeleton.tsx`, `frontend/src/components/ui/sonner.tsx`, `frontend/src/components/ui/switch.tsx`, `frontend/src/components/ui/table.tsx`, `frontend/src/components/ui/tabs.tsx`, `frontend/src/components/ui/textarea.tsx`, `frontend/src/components/ui/tooltip.tsx`
 - Local modifications: These copied primitives are intentionally customized. Keep the attribution record, review upstream changes manually, and add every generated primitive path before the license gate can pass.
 
+### smokestack
+
+- License: MIT
+- Copyright: Copyright (c) 2026 Phillip Beazley
+- Delivered revision: `ba38baa76a5166fab246d7270b0757b2c6253adf` (smokestack 1.0.8, pinned by `scripts/smokestack/smokestack.lock`)
+- Included paths: the 119 files listed in `scripts/smokestack/smokestack.lock`
+- Local modifications: Delivered into scripts/smokestack/ by its owner and pinned by checksum in the lock; never edited in place, because the lock check fails. Smokestack and Spernakit share their owner, and the delivered files are under Spernakit's MIT licence.
+
 ## Required notices by license family
 
 ### Apache License 2.0

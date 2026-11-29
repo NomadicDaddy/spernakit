@@ -1,16 +1,21 @@
 import { join } from 'node:path';
 
 import { byCodepoint } from '../../smokestack/lib/license-core/order.ts';
+import { assertSmokestackAttributed, type LockRow, readLockDelivery } from './vendored-lock.ts';
 
 const RECORD_PATH = 'licenses/vendored-materials.json';
 const SHADCN_ROOT = 'frontend/src/components/ui';
 
 export interface VendoredMaterial {
 	copyright: string;
+	/** Set for a lock-backed material: the delivered version its lock records. */
+	deliveredVersion?: string;
 	includedPaths: string[];
 	licenseFile: string;
 	licenseText: string;
 	localModificationPolicy: string;
+	/** Set for a lock-backed material: the lock its revision and paths come from. */
+	lockFile?: string;
 	name: string;
 	sourceUrl: string;
 	spdx: string;
@@ -26,11 +31,36 @@ function requireString(value: unknown, field: string): string {
 	return value;
 }
 
-function parseMaterial(value: unknown, index: number): StoredMaterial {
+/** A row that names a delivery lock, which supplies its revision, version and paths. */
+function parseLockRow(row: Record<string, unknown>, index: number): LockRow {
+	for (const field of ['includedPaths', 'sourceUrl', 'upstreamRevision']) {
+		if (field in row) {
+			throw new Error(
+				`${RECORD_PATH}: materials[${String(index)}] names a lockFile, so ${field} comes from the lock.`,
+			);
+		}
+	}
+	return {
+		copyright: requireString(row.copyright, `materials[${String(index)}].copyright`),
+		licenseFile: requireString(row.licenseFile, `materials[${String(index)}].licenseFile`),
+		localModificationPolicy: requireString(
+			row.localModificationPolicy,
+			`materials[${String(index)}].localModificationPolicy`,
+		),
+		lockFile: requireString(row.lockFile, `materials[${String(index)}].lockFile`),
+		name: requireString(row.name, `materials[${String(index)}].name`),
+		spdx: requireString(row.spdx, `materials[${String(index)}].spdx`),
+	};
+}
+
+function asRow(value: unknown, index: number): Record<string, unknown> {
 	if (value === null || typeof value !== 'object') {
 		throw new Error(`${RECORD_PATH}: materials[${String(index)}] must be an object.`);
 	}
-	const row = value as Record<string, unknown>;
+	return value as Record<string, unknown>;
+}
+
+function parseMaterial(row: Record<string, unknown>, index: number): StoredMaterial {
 	if (!Array.isArray(row.includedPaths) || row.includedPaths.length === 0) {
 		throw new Error(`${RECORD_PATH}: materials[${String(index)}].includedPaths is required.`);
 	}
@@ -92,8 +122,21 @@ export async function collectVendoredMaterials(root: string): Promise<VendoredMa
 	if (!Array.isArray(raw.materials)) {
 		throw new Error(`${RECORD_PATH}: materials must be an array.`);
 	}
-	const materials = raw.materials.map(parseMaterial);
+	const materials: StoredMaterial[] = await Promise.all(
+		raw.materials.map(async (value, index) => {
+			const row = asRow(value, index);
+			if (!('lockFile' in row)) return parseMaterial(row, index);
+			const lockRow = parseLockRow(row, index);
+			const delivery = await readLockDelivery(root, lockRow, RECORD_PATH);
+			return { ...lockRow, ...delivery, sourceUrl: '' };
+		}),
+	);
 	assertShadcnCoverage(materials, await shadcnFiles(root));
+	await assertSmokestackAttributed(
+		root,
+		materials.flatMap((material) => (material.lockFile ? [material.lockFile] : [])),
+		RECORD_PATH,
+	);
 	return await Promise.all(
 		materials.map(async (material) => ({
 			...material,

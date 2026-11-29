@@ -39,6 +39,75 @@ try {
 }
 if (!rejected) throw new Error('Unrecorded generated UI file did not fail closed');
 
+// Smokestack's delivery is attributed through its lock: a lock with no record row fails, a row
+// takes its revision, version and paths from the lock, and a mismatched owner fails.
+const lockRoot = mkdtempSync(join(tmpdir(), 'spernakit-vendored-lock-'));
+mkdirSync(join(lockRoot, 'frontend', 'src', 'components', 'ui'), { recursive: true });
+mkdirSync(join(lockRoot, 'licenses'), { recursive: true });
+mkdirSync(join(lockRoot, 'scripts', 'smokestack'), { recursive: true });
+writeFileSync(join(lockRoot, 'frontend', 'src', 'components', 'ui', 'button.tsx'), 'export {};');
+writeFileSync(join(lockRoot, 'licenses', 'MIT.txt'), 'MIT fixture');
+writeFileSync(join(lockRoot, 'LICENSE'), 'MIT License fixture');
+const lockCommit = 'b'.repeat(40);
+const lock = (owner: string) => ({
+	commit: lockCommit,
+	groups: {
+		runner: { files: { 'scripts/smokestack/smokestack.ts': { sha256: 'c'.repeat(64) } } },
+	},
+	owner,
+	version: '9.9.9',
+});
+writeFileSync(
+	join(lockRoot, 'scripts/smokestack/smokestack.lock'),
+	JSON.stringify(lock('smokestack')),
+);
+const smokestackRow = {
+	copyright: 'fixture',
+	licenseFile: 'LICENSE',
+	localModificationPolicy: 'fixture policy',
+	lockFile: 'scripts/smokestack/smokestack.lock',
+	name: 'smokestack',
+	spdx: 'MIT',
+};
+const writeRecord = (rows: unknown[]): void =>
+	writeFileSync(
+		join(lockRoot, 'licenses', 'vendored-materials.json'),
+		JSON.stringify({ materials: rows }),
+	);
+async function fails(message: string): Promise<void> {
+	try {
+		await collectVendoredMaterials(lockRoot);
+	} catch {
+		return;
+	}
+	throw new Error(message);
+}
+writeRecord([record.materials[0]]);
+await fails('A smokestack lock with no record row did not fail');
+writeRecord([record.materials[0], smokestackRow]);
+const attributed = (await collectVendoredMaterials(lockRoot)).find((m) => m.name === 'smokestack');
+if (
+	attributed?.upstreamRevision !== lockCommit ||
+	attributed.deliveredVersion !== '9.9.9' ||
+	attributed.includedPaths.join() !== 'scripts/smokestack/smokestack.ts'
+) {
+	throw new Error(
+		'The smokestack row did not take its revision, version and paths from the lock',
+	);
+}
+writeFileSync(
+	join(lockRoot, 'scripts/smokestack/smokestack.lock'),
+	JSON.stringify(lock('someone-else')),
+);
+await fails('A lock owned by something other than its row did not fail');
+writeRecord([record.materials[0], { ...smokestackRow, upstreamRevision: lockCommit }]);
+await fails('A lock-backed row that also states its own revision did not fail');
+try {
+	rmSync(lockRoot, { force: true, recursive: true });
+} catch {
+	// Best-effort cleanup of a content-free synthetic tree.
+}
+
 // The Bun notice records its upstream tag; only the packageManager pin moving must fail it.
 if ((await bunLicenseTagError(resolve('.'), '1.4.5')) !== null) {
 	throw new Error('The shipped BUN-LICENSE.md does not record tag bun-v1.4.5');
