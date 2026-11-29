@@ -157,6 +157,38 @@ function typecheckExtended(target: string, domainSource: string): void {
 	);
 }
 
+// 3: the extension step is idempotent for a derived app that already followed the documented
+// pattern (its own routes/app.ts mounted last), and still refuses a chain it cannot place.
+// groundtruth hit the old refusal in its v3.53.20 gate (Carl #74903, #74934).
+{
+	// The shape of the scaffold's domain.ts the fixture edits: the Elysia import it inserts after,
+	// and a domainRoutes chain ending at workspaceRoutes.
+	const plain = [
+		"import { Elysia } from 'elysia';",
+		"import { workspaceRoutes } from './workspaces.ts';",
+		'export const domainRoutes = new Elysia()',
+		'\t.use(workspaceRoutes);',
+		'',
+	].join('\n');
+	const once = extendDomainSource(plain);
+	assert(
+		once !== null &&
+			once.includes("import { appRoutes } from './app.ts';\n") &&
+			once.includes('\t.use(workspaceRoutes)\n\t.use(appRoutes);'),
+		'3: a plain chain should gain the appRoutes import and .use(appRoutes)',
+	);
+	if (once !== null) {
+		assert(
+			extendDomainSource(once) === once,
+			'3: an already-extended chain should be returned unchanged',
+		);
+	}
+	assert(
+		extendDomainSource('export const domainRoutes = base;\n') === null,
+		'3: an unknown chain end should refuse',
+	);
+}
+
 const workDir = mkdtempSync(join(tmpdir(), 'spernakit-domain-routes-'));
 try {
 	const target = initProbeApp(workDir);
