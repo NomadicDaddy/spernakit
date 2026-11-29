@@ -211,6 +211,7 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/smokestack/lib/license-core/**/*.ts',
 			'scripts/smokestack/lib/third-party-licenses/resolve.ts',
 			'scripts/lib/third-party-licenses/**/*.ts',
+			'scripts/smokestack/smokestack.lock',
 			'shared/package.json',
 		],
 	},

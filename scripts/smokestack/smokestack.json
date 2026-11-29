@@ -2198,7 +2198,8 @@
 						"shared/package.json",
 						".prettierrc",
 						"Dockerfile",
-						"licenses/**"
+						"licenses/**",
+						"scripts/smokestack/smokestack.lock"
 					]
 				},
 				"description": "Third-party license inventory matches the installed graph",
