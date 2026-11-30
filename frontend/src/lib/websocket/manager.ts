@@ -108,6 +108,11 @@ class WebSocketManager {
 		this.setConnectionState?.('connecting');
 
 		const backendReachable = await checkBackendReachable();
+		// An authorization close may have landed during the await: open nothing and schedule nothing.
+		if (this.authorizationClosed) {
+			this.setConnectionState?.('disconnected');
+			return;
+		}
 		if (!backendReachable || this.intentionalClose || this.subscribers <= 0) {
 			this.setConnectionState?.('disconnected');
 			this.handleUnavailableBackend();
@@ -185,11 +190,18 @@ class WebSocketManager {
 		this.reconnectScheduler.scheduleAttempt();
 	}
 
+	/** True once the socket was closed for good: by disconnect() or by an authorization close. */
+	private isTerminallyClosed(): boolean {
+		return this.intentionalClose || this.authorizationClosed;
+	}
+
 	private async probeBackendAndReconnect(): Promise<void> {
-		if (this.intentionalClose || this.authorizationClosed) return;
+		if (this.isTerminallyClosed()) return;
 		if (this.subscribers <= 0 || this.hasActiveSocket()) return;
 
 		const backendReachable = await checkBackendReachable();
+		// Re-check after the await, so a stale completion respects a close that landed meanwhile.
+		if (this.isTerminallyClosed()) return;
 		if (!backendReachable) {
 			this.reconnectScheduler.scheduleLivenessProbe();
 			return;
