@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { chmodSync, type FSWatcher, readdirSync, statSync, watch } from 'node:fs';
 import { userInfo } from 'node:os';
+import { basename } from 'node:path';
 
 import { buildOsChildEnv, system32Program } from '../../backend/src/config/configSecrets.ts';
 
@@ -60,8 +61,11 @@ interface DirectoryRecord {
  */
 export function recordNames(dir: string): DirectoryRecord {
 	const seen = new Set<string>();
+	// On Linux, a change to the watched directory itself (the owner-only chmod each job makes
+	// before it stages) is reported with the directory's own name. That is not an entry in it.
+	const self = basename(dir);
 	const watcher: FSWatcher = watch(dir, (_event, name) => {
-		if (name) seen.add(name.toString());
+		if (name && name.toString() !== self) seen.add(name.toString());
 	});
 	return {
 		stop: async () => {
