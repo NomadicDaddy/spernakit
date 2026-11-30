@@ -1,3 +1,5 @@
+import { WS_CLOSE_AUTHORIZATION_CHANGED } from 'spernakit-shared';
+
 import type { WsMessage } from './types';
 
 import { dispatchToHandlers } from './dispatcher';
@@ -29,6 +31,12 @@ class WebSocketManager {
 		},
 	);
 	private intentionalClose = false;
+	/**
+	 * Set when the server closed the socket because the user's identity is no longer authorized
+	 * (WS_CLOSE_AUTHORIZATION_CHANGED). No reconnect, liveness probe or retry signal reopens it;
+	 * only an explicit connect(), as after signing in again, does.
+	 */
+	private authorizationClosed = false;
 	private setConnectionState: ((state: ConnectionState) => void) | null = null;
 	private subscribers = 0;
 
@@ -77,6 +85,7 @@ class WebSocketManager {
 	}
 
 	public connect(): void {
+		this.authorizationClosed = false;
 		this.reconnectScheduler.resetAttempts();
 		void this.doConnect();
 	}
@@ -93,7 +102,7 @@ class WebSocketManager {
 
 	private async doConnect(): Promise<void> {
 		if (this.hasActiveSocket()) return;
-		if (this.subscribers <= 0) return;
+		if (this.subscribers <= 0 || this.authorizationClosed) return;
 
 		this.intentionalClose = false;
 		this.setConnectionState?.('connecting');
@@ -109,7 +118,7 @@ class WebSocketManager {
 		this.ws = new WebSocket(getWsUrl());
 		this.ws.onopen = () => this.handleOpen();
 		this.ws.onmessage = (event) => this.handleMessage(event);
-		this.ws.onclose = () => this.handleClose();
+		this.ws.onclose = (event) => this.handleClose(event.code);
 		this.ws.onerror = () => {
 			// Error will trigger onclose, which handles reconnection
 		};
@@ -146,10 +155,17 @@ class WebSocketManager {
 		dispatchToHandlers(msg);
 	}
 
-	private handleClose(): void {
+	private handleClose(code: number): void {
 		this.ws = null;
 		this.clearTimers();
 		this.setConnectionState?.('disconnected');
+
+		if (code === WS_CLOSE_AUTHORIZATION_CHANGED) {
+			// Reconnecting would only be refused again: wait for an explicit connect().
+			this.authorizationClosed = true;
+			this.reconnectScheduler.resetAttempts();
+			return;
+		}
 
 		if (this.intentionalClose || this.subscribers <= 0) {
 			return;
@@ -170,7 +186,8 @@ class WebSocketManager {
 	}
 
 	private async probeBackendAndReconnect(): Promise<void> {
-		if (this.intentionalClose || this.subscribers <= 0 || this.hasActiveSocket()) return;
+		if (this.intentionalClose || this.authorizationClosed) return;
+		if (this.subscribers <= 0 || this.hasActiveSocket()) return;
 
 		const backendReachable = await checkBackendReachable();
 		if (!backendReachable) {

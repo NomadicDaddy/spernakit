@@ -3,6 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../../db/index.ts';
 import { users } from '../../db/schema/users.ts';
 import { workspaceMembers } from '../../db/schema/workspaces.ts';
+import { unsubscribeUserFromChannel } from '../websocket/wsConnections.ts';
 import { getDefaultWorkspaceId } from './workspaceHelpers.ts';
 
 type WorkspaceRole = 'ADMIN' | 'MANAGER' | 'OPERATOR' | 'VIEWER';
@@ -127,6 +128,11 @@ function bulkRemoveMembers(workspaceId: number, userIds: number[]): BatchMemberR
 
 	if (idsToDelete.length > 0) {
 		db.delete(workspaceMembers).where(inArray(workspaceMembers.id, idsToDelete)).run();
+		// As removeMember does: each removed user's open sockets leave this workspace's channel now.
+		const channel = `workspace:${workspaceId}`;
+		for (const { success, userId } of results) {
+			if (success) unsubscribeUserFromChannel(userId, channel);
+		}
 	}
 
 	const succeeded = results.filter((r) => r.success).length;

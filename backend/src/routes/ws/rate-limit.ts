@@ -1,12 +1,12 @@
 import type { getConfig } from '../../config/configLoader.ts';
 
 import { HTTP_STATUS } from '../../constants/httpStatus.ts';
-// Imported from wsBroadcast directly: getConnectionCountsByIp is rate-limit
+// Imported from wsConnections directly: getConnectionCountsByIp is rate-limit
 // internal and not part of the websocketService facade's public API.
 import {
 	getConnectionCountsByIp,
 	getConnectionCountsByUser,
-} from '../../services/websocket/wsBroadcast.ts';
+} from '../../services/websocket/wsConnections.ts';
 import { logger } from '../../utils/logger.ts';
 import { LOOPBACK_IPS } from '../../utils/loopback.ts';
 

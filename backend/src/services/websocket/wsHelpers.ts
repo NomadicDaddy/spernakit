@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 
-import type { AuthPayload } from '../../plugins/auth.ts';
+import type { TrackedConnection } from './wsConnections.ts';
 
 import { getConfig } from '../../config/configLoader.ts';
-import { hasMinimumRole } from '../../types/roles.ts';
 import { logger } from '../../utils/logger.ts';
-import { isWorkspaceMember } from '../workspaceService.ts';
-import { connectionMessageTimestamps, sendToConnection } from './wsBroadcast.ts';
+import { sendToConnection } from './wsBroadcast.ts';
+import { connectionMessageTimestamps } from './wsConnections.ts';
+import { CHANNEL_PATTERN, isAuthorizedForChannel, refreshConnection } from './wsEntitlements.ts';
 
 /** WebSocket incoming message type values. */
 export const WS_MESSAGE_TYPES = {
@@ -21,9 +21,6 @@ interface WsIncomingMessage {
 	channel?: string | undefined;
 	type: WsMessageType;
 }
-
-/** Valid channel patterns: user:{numeric_id} or workspace:{numeric_id}. */
-const CHANNEL_PATTERN = /^(user|workspace):(\d+)$/;
 
 /** Maximum messages per connection within a rate limit window. */
 const WS_RATE_LIMIT_MAX = 60;
@@ -123,32 +120,6 @@ function isValidChannel(channel: string): boolean {
 }
 
 /**
- * Check if a user is authorized to subscribe to a given channel.
- * Users can subscribe to their own user channel and any workspace they belong to.
- * @param user
- * @param channel
- * @returns True if the user is authorized for the channel
- */
-function isAuthorizedForChannel(user: AuthPayload, channel: string): boolean {
-	const match = CHANNEL_PATTERN.exec(channel);
-	if (!match) return false;
-
-	const [, type, idStr] = match;
-	const id = Number(idStr);
-
-	if (type === 'user') {
-		return id === user.id;
-	}
-
-	if (type === 'workspace') {
-		if (hasMinimumRole(user.role, 'SYSOP')) return true;
-		return isWorkspaceMember(id, user.id);
-	}
-
-	return false;
-}
-
-/**
  * Generate a unique connection ID using crypto-safe random UUID.
  * @returns Unique connection ID string
  */
@@ -196,7 +167,8 @@ export function preprocessMessage(connId: string, rawMessage: unknown): null | W
 }
 
 /**
- * Handle a subscribe request: validate channel, check authorization, subscribe.
+ * Handle a subscribe request: validate channel, refresh the connection's identity from the
+ * database, check authorization with the current role and membership, subscribe.
  * @param ws
  * @param ws.subscribe
  * @param conn
@@ -205,7 +177,7 @@ export function preprocessMessage(connId: string, rawMessage: unknown): null | W
  */
 export function handleSubscribe(
 	ws: { subscribe(channel: string): void },
-	conn: { channels: Set<string>; user: AuthPayload } | undefined,
+	conn: TrackedConnection | undefined,
 	connId: string,
 	channel: string | undefined,
 ): void {
@@ -224,9 +196,12 @@ export function handleSubscribe(
 		logger.warn({ connId }, 'Subscribe attempt without tracked connection');
 		return;
 	}
-	if (!isAuthorizedForChannel(conn.user, channel)) {
+	// A deleted or locked account is closed here; otherwise conn.user now carries the current role.
+	const current = refreshConnection(connId, conn);
+	if (!current) return;
+	if (!isAuthorizedForChannel(current, channel)) {
 		sendToConnection(connId, { data: 'Not authorized for channel', type: 'error' });
-		logger.warn({ connId, userId: conn.user.id }, 'Unauthorized channel subscription attempt');
+		logger.warn({ connId, userId: current.id }, 'Unauthorized channel subscription attempt');
 		return;
 	}
 	ws.subscribe(channel);

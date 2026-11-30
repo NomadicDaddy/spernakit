@@ -3,6 +3,8 @@ import jwt from 'jsonwebtoken';
 import { getConfig } from '../../config/configLoader.ts';
 import { parseCookies } from '../../plugins/auth.ts';
 import { getUserAccountStatus } from '../../services/userService.ts';
+import { getConnection } from '../../services/websocket/wsConnections.ts';
+import { refreshConnection } from '../../services/websocket/wsEntitlements.ts';
 import {
 	hashToken,
 	isTokenHashRevoked,
@@ -129,6 +131,14 @@ function revalidateConnection(
 		);
 		ws.close(1008, 'Token revoked');
 		return false;
+	}
+
+	// Re-authorize every tracked channel against the current role and memberships, dropping the
+	// ones no longer allowed and keeping the user channel and the rest. The deletion, lock, expiry
+	// and revocation closes above are unchanged.
+	if (ctx.connId) {
+		const conn = getConnection(ctx.connId);
+		if (conn && !refreshConnection(ctx.connId, conn)) return false;
 	}
 
 	return true;

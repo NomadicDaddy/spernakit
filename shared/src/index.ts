@@ -79,5 +79,7 @@ export {
 export { WORKSPACE_ROLE_HIERARCHY, WORKSPACE_ROLES } from './workspaceRoles.ts';
 export type { WorkspaceMemberRole } from './workspaceRoles.ts';
 
+export { WS_CLOSE_AUTHORIZATION_CHANGED } from './wsCloseCodes.ts';
+
 export { WS_CRUD_EVENTS } from './wsCrudEvents.ts';
 export type { WsCrudEvent } from './wsCrudEvents.ts';

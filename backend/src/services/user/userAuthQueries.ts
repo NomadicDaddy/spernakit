@@ -131,12 +131,16 @@ function getTotalUserCount(): number {
 	return result?.count ?? 0;
 }
 
-/** Lightweight account status for login gates (OAuth callback, WS re-validation). */
+/**
+ * Lightweight account status for login gates (OAuth callback, WS re-validation). `role` is the
+ * user's current role, which a long-lived WebSocket re-reads so a role change applies at once.
+ */
 interface UserAccountStatus {
 	isDeleted: boolean;
 	lockedUntil: Date | null;
 	passwordChangedAt: Date | null;
 	requiresPasswordChange: boolean;
+	role: UserRole;
 }
 
 /**
@@ -155,6 +159,7 @@ function getUserAccountStatus(id: number): null | UserAccountStatus {
 				lockedUntil: users.lockedUntil,
 				passwordChangedAt: users.passwordChangedAt,
 				requiresPasswordChange: users.requiresPasswordChange,
+				role: users.role,
 			})
 			.from(users)
 			.where(eq(users.id, id))

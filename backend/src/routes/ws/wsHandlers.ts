@@ -78,7 +78,11 @@ function handleMessage(
 /** Handle WebSocket connection open: register, auto-subscribe to user channel. */
 function handleOpen(ws: {
 	data: unknown;
-	raw: { close: (code?: number, reason?: string) => void; send: (data: string) => void };
+	raw: {
+		close: (code?: number, reason?: string) => void;
+		send: (data: string) => void;
+		unsubscribe: (topic: string) => void;
+	};
 	send: (data: string) => void;
 	subscribe: (topic: string) => void;
 }): void {
@@ -97,10 +101,11 @@ function handleOpen(ws: {
 	const tracked: TrackedConnection = {
 		channels: new Set<string>(),
 		clientIp: wsContext.clientIp ?? '',
-		close: () => rawWs.close(),
+		close: (code, reason) => rawWs.close(code, reason),
 		send: (str: string) => {
 			rawWs.send(str);
 		},
+		unsubscribe: (channel: string) => rawWs.unsubscribe(channel),
 		user,
 	};
 

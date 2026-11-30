@@ -10,14 +10,16 @@ export {
 	broadcastCrudToWorkspace,
 	broadcastDashboardUpdate,
 	broadcastToUser,
+	setBunServer,
+} from './websocket/wsBroadcast.ts';
+export {
 	cleanupConnection,
 	closeAllConnections,
 	getConnection,
 	getConnectionCount,
 	registerConnection,
-	setBunServer,
-} from './websocket/wsBroadcast.ts';
-export type { TrackedConnection } from './websocket/wsBroadcast.ts';
+} from './websocket/wsConnections.ts';
+export type { TrackedConnection } from './websocket/wsConnections.ts';
 export {
 	handleSubscribe,
 	handleUnsubscribe,
