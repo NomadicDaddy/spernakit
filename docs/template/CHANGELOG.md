@@ -18,10 +18,14 @@ this release.
   image stops at startup. 3.53.19's bug_reports migration is one such case.
     - Upgrading now starts with a backup taken and kept off the host, and the checklist lists it.
     - §1 applies only when the upgrade ran no migration, and says how to tell.
-    - A new "Rolling back past a migration" restores that backup with the previous version. The
-      new version would apply the migration again on its next start.
-    - §2 says a restore reopens the database without restarting or migrating, and §3's decision
-      steps follow.
+    - A new "Rolling back past a migration" puts an unencrypted, uncompressed backup in place
+      for the previous version with the stack stopped. Restoring through the new version would
+      leave it on a schema it doesn't expect and migrate again on its next start.
+    - It states the limit: the stock container gives no SYSOP sign-in on a new database, so an
+      encrypted or compressed backup (the default encrypts) needs a deployment's own tested
+      recovery procedure before upgrading. Upgrading and §2 say so too.
+    - §2 says a restore reopens the database without restarting or migrating, and only warns
+      if signing users out fails. §3's decision steps follow.
 
 ## [3.53.21] - 2026-11-30
 

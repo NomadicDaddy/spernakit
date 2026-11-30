@@ -187,6 +187,15 @@ which version made it. If the new version applies a migration, this backup, rest
 version that made it, is the only way back (see [Rollback and Recovery](#rollback-and-recovery)).
 The new version's own pre-migration copy is deleted once its migrations succeed.
 
+Know which way back you have before you upgrade. The stock container supports rolling back past a
+migration only from an **unencrypted, uncompressed** backup (a file ending in `.backup.db`, made
+with `database.backup.encrypt` and `compress` off). An encrypted or compressed archive, which
+includes the default encrypted one, can only be restored by a running app with a SYSOP signed
+in. The stock container gives no usable SYSOP sign-in on a new database: see
+[Rolling back past a migration](#rolling-back-past-a-migration). If your backups are encrypted
+or compressed, have a recovery procedure of your own and test it, for example in the
+[Restore Drill](#restore-drill), before you upgrade to a version that migrates.
+
 Build the new local verification image, then update both `APP_IMAGE` and `APP_VERSION` in
 `compose.vars` before restarting:
 
@@ -532,22 +541,29 @@ operates any remote registry, including its retention and license-compliance pol
 
 #### Rolling back past a migration
 
-The way back is the backup taken before the upgrade (see [Upgrading](#upgrading)), restored by
-the **previous** version. Don't restore it with the new version. A restore puts the old file in
-place and reopens it without migrating, so the new version would run on a schema it doesn't
-expect, and its next start would apply the same migration again. Anything
+The way back is the backup taken before the upgrade (see [Upgrading](#upgrading)), put in place
+for the **previous** version. Don't restore it through the new version. A restore puts the old
+file in place and reopens it without migrating, so the new process would keep running on a
+schema it doesn't expect, and its next start would apply the same migration again. Anything
 written after the upgrade is lost, so export what you need from the migrated database first.
+
+**Supported: an unencrypted, uncompressed backup** (`.backup.db`), with the stack stopped:
 
 1. Stop the stack, then move the migrated database file and its `-wal` and `-shm` sidecars out
    of `${APPDATA_ROOT}/${APP_SLUG}/data/`. Keep them until the rollback is confirmed.
-2. Set `APP_IMAGE` and `APP_VERSION` to the previous version and start it. With no database file
-   there, it creates and seeds a new one on first start. Create a SYSOP account the way a new
-   install does.
-3. Restore the pre-upgrade backup with that version, as in
-   [§2](#2-database-restore-from-backup-bad-data): the admin UI or REST call, or the CLI copy for
-   an unencrypted, uncompressed backup. Put the backup in the backup directory first if it isn't
-   still there.
-4. Confirm health with the check in §1's step 2, and spot-check recent data.
+2. Copy the pre-upgrade backup into place, as in step 2 of §2's
+   [CLI fallback](#2-database-restore-from-backup-bad-data), including removing the `-wal` and
+   `-shm` files.
+3. Set `APP_IMAGE` and `APP_VERSION` to the previous version and start it.
+4. Check its startup log. It must show no "migration(s) applied" line and no refusal from §1.
+   Then confirm health with the check in §1's step 2, sign in, and spot-check recent data.
+
+**Not supported by the stock container: an encrypted or compressed backup.** Restoring one needs
+a running app and a SYSOP sign-in. On a new database the previous version seeds a SYSOP account
+with a generated password, but the container never shows it: the backend runs under supervisord,
+so it has no interactive console. A password reset needs SMTP settings, which live in the
+database. Deployments whose backups are encrypted or compressed need their own tested recovery
+procedure before upgrading (see [Upgrading](#upgrading)).
 
 ### **2. Database restore from backup (bad data)**
 
@@ -558,7 +574,7 @@ Use when the database is corrupted, accidentally wiped, or a migration cannot be
 1. Log in as a SYSOP user.
 2. Navigate to **Settings → Backups**.
 3. Select the target backup, click **Restore**, confirm.
-4. The service checks the backup's integrity, keeps an emergency copy of the current database, puts the restored SQLite file in place, reopens it and checks it again, then signs every user out. It doesn't restart the backend or run migrations, so restore a backup with a version that can open it (see [Rolling back past a migration](#rolling-back-past-a-migration)).
+4. The service checks the backup's integrity, keeps an emergency copy of the current database, puts the restored SQLite file in place, reopens it and checks it again, then tries to sign every user out; if that fails, the restore still succeeds and reports a warning to restart the server so everyone re-authenticates. It doesn't restart the backend or run migrations, so restore a backup with a version that can open it (see [Rolling back past a migration](#rolling-back-past-a-migration)).
 
 **REST API (for scripted runbooks):**
 
@@ -578,7 +594,7 @@ Backup files are named `<db-name>.<timestamp>.backup.db`, with `.gz` appended wh
 
 **CLI fallback (container down, no auth path, disaster recovery):**
 
-An encrypted or compressed backup cannot be copied over the database: the file is ciphertext or gzip, not SQLite. Restore those through the admin UI or the REST call above, which needs a running container. If the current database is too damaged to start, move it aside, start the container on a new database, create a SYSOP account the way a new install does, and restore from there.
+An encrypted or compressed backup cannot be copied over the database: the file is ciphertext or gzip, not SQLite. Restore those through the admin UI or the REST call above, which needs a running container. If the current database is too damaged to start, move it aside, start the container on a new database, and restore from there. That needs a SYSOP sign-in on the new database, which the stock container doesn't provide (see [Rolling back past a migration](#rolling-back-past-a-migration)), so plan for it as part of a tested recovery procedure.
 
 The raw copy below is valid only for a file that ends in `.backup.db`, with neither `.gz` nor `.enc` after it.
 
@@ -619,7 +635,7 @@ When a production alert fires or a user reports an outage:
     ```
 
 3. **Decide the recovery path.**
-    - Error rate > 5 % **or** `/api/v1/health` failing → execute **image-tag rollback** (§1), if the previous version can still open the database. If the release applied a migration, roll back past it instead (§1, "Rolling back past a migration").
+    - Error rate > 5 % **or** `/api/v1/health` failing → execute **image-tag rollback** (§1), if the previous version can still open the database. If the release applied a migration, roll back past it instead (§1, "Rolling back past a migration"), or use your own tested procedure if your backups are encrypted or compressed.
     - Data corruption / missing rows → execute **database restore** (§2).
     - Both → rollback first, restore second (rollback is faster and may be sufficient). After a migration, the rollback already includes the restore.
 4. **Verify.** Re-run the health check and spot-check the most recently affected user-facing flow.
