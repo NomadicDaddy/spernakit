@@ -92,6 +92,19 @@ function bulkAddMembers(
 	};
 }
 
+/**
+ * As removeMember does: each successfully removed user's open sockets leave this workspace's
+ * channel at once.
+ * @param workspaceId
+ * @param results - The per-user removal results
+ */
+function unsubscribeRemovedMembers(workspaceId: number, results: BatchMemberItemResult[]): void {
+	const channel = `workspace:${workspaceId}`;
+	for (const { success, userId } of results) {
+		if (success) unsubscribeUserFromChannel(userId, channel);
+	}
+}
+
 function bulkRemoveMembers(workspaceId: number, userIds: number[]): BatchMemberResult {
 	const db = getDb();
 	const results: BatchMemberItemResult[] = [];
@@ -128,11 +141,7 @@ function bulkRemoveMembers(workspaceId: number, userIds: number[]): BatchMemberR
 
 	if (idsToDelete.length > 0) {
 		db.delete(workspaceMembers).where(inArray(workspaceMembers.id, idsToDelete)).run();
-		// As removeMember does: each removed user's open sockets leave this workspace's channel now.
-		const channel = `workspace:${workspaceId}`;
-		for (const { success, userId } of results) {
-			if (success) unsubscribeUserFromChannel(userId, channel);
-		}
+		unsubscribeRemovedMembers(workspaceId, results);
 	}
 
 	const succeeded = results.filter((r) => r.success).length;
