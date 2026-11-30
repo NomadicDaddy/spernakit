@@ -5,10 +5,10 @@
  *
  * Runs in-process against a throwaway SQLite database on already-connected clients. Broadcasts
  * deliver through each tracked connection's send, so a fake socket records exactly what it
- * received. Sections 1 to 6 below: a stale SYSOP token, a demoted ADMIN, a demoted SYSOP (at the
+ * received. Sections 1 to 7 below: a stale SYSOP token, a demoted ADMIN, a demoted SYSOP (at the
  * periodic check and at a broadcast), member removal (a removed SYSOP keeps the feed), the
- * unchanged periodic closes plus the 4403 broadcast close, fail-closed delivery, and a failed
- * entitlement read that withholds delivery without failing a committed removal.
+ * unchanged periodic closes plus the 4403 broadcast close, fail-closed delivery, and failed
+ * entitlement reads that withhold delivery but neither fail a change nor drop an allowed channel.
  */
 import { Database } from 'bun:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -212,10 +212,7 @@ try {
 	assert(received(b, 'file-created') === 1, 'the remaining member still receives the event');
 	assert(received(sysopMember, 'file-created') === 1, 'the removed SYSOP keeps the feed');
 	broadcastCrudToUser(MEMBER_A, 'dashboard-updated');
-	assert(
-		received(a, 'dashboard-updated') === 1,
-		"the removed member's own user channel still delivers",
-	);
+	assert(received(a, 'dashboard-updated') === 1, "the removed member's user channel works");
 	bulkRemoveMembers(ws, [MEMBER_B]);
 	assert(!holds('b', channel), 'bulkRemoveMembers drops the removed member at once');
 
@@ -229,17 +226,11 @@ try {
 	assert(!revalidateConnection(raw, ctxFor('a', MEMBER_A), true), 'deletion fails the check');
 	assert(lastClose.reason === 'Account deleted', 'deletion still closes with "Account deleted"');
 	updateUser(MEMBER_B, LOCKED);
-	assert(
-		!revalidateConnection(raw, ctxFor('b', MEMBER_B), true),
-		'a lock fails the periodic check',
-	);
+	assert(!revalidateConnection(raw, ctxFor('b', MEMBER_B), true), 'a lock fails the check');
 	assert(lastClose.reason === 'Account locked', 'a lock still closes with "Account locked"');
 	// The argument is when the revocation itself expires, so it must lie in the future.
 	revokeAllUserTokens(SYSOP, new Date(Date.now() + 3_600_000));
-	assert(
-		!revalidateConnection(raw, ctxFor('sysop', SYSOP), true),
-		'revocation fails the periodic check',
-	);
+	assert(!revalidateConnection(raw, ctxFor('sysop', SYSOP), true), 'revocation fails it');
 	assert(lastClose.reason === 'Token revoked', 'revocation still closes with "Token revoked"');
 	broadcastCrudToUser(MEMBER_A, 'dashboard-updated');
 	assert(
@@ -257,31 +248,39 @@ try {
 	assert(received(c, 'file-deleted') === 0, 'a socket whose close threw receives nothing');
 	assert(!getConnection('c'), 'a socket whose close threw is no longer tracked');
 
-	// 7. A failed entitlement read never escapes after a committed change. With the users table
-	// out of reach, removeMember still succeeds and drops the channel (fail closed), and a broadcast
-	// withholds delivery without throwing while the holder keeps the channel.
+	// 7. A failed entitlement read never escapes a committed change and withholds delivery, but
+	// only a confirmed denial drops a channel. Tables are hidden through a second SQLite handle.
 	const d = open('d', { id: MEMBER_D, role: 'VIEWER' });
 	const e = open('e', { id: MEMBER_E, role: 'VIEWER' });
 	subscribe('d', channel);
 	subscribe('e', channel);
 	const sqlite = new Database(dbPath);
-	sqlite.run('ALTER TABLE users RENAME TO users_hidden');
-	let threw = false;
+	const rename = (from: string, to: string): void => {
+		sqlite.run(`ALTER TABLE ${from} RENAME TO ${to}`);
+	};
+	rename('users', 'hidden');
 	let removed = false;
 	try {
 		removed = removeMember(ws, MEMBER_D);
 		broadcastCrudToWorkspace(ws, 'file-created');
 	} catch {
-		threw = true;
+		removed = false;
 	}
-	sqlite.run('ALTER TABLE users_hidden RENAME TO users');
-	sqlite.close();
-	assert(!threw && removed, 'removal and broadcast do not throw when the read fails');
-	assert(!holds('d', channel), 'removal drops the channel when its check cannot be read');
+	rename('hidden', 'users');
+	assert(removed, 'removal and broadcast do not throw when the account read fails');
 	assert(received(d, 'file-created') + received(e, 'file-created') === 0, 'nothing is sent');
-	assert(holds('e', channel), 'a failed broadcast read keeps the holder subscribed');
+	assert(holds('d', channel) && holds('e', channel), 'an unreadable check drops nothing');
 	broadcastCrudToWorkspace(ws, 'file-created');
+	assert(!holds('d', channel) && received(d, 'file-created') === 0, 'a confirmed denial drops');
 	assert(received(e, 'file-created') === 1, 'delivery resumes once the read succeeds');
+	// The periodic check reads the account itself; here only its membership read fails.
+	rename('workspace_members', 'hidden');
+	const periodicOk = revalidateConnection(noClose, ctxFor('e', MEMBER_E), true);
+	rename('hidden', 'workspace_members');
+	sqlite.close();
+	assert(periodicOk && holds('e', channel), 'a failed periodic read keeps an allowed channel');
+	broadcastCrudToWorkspace(ws, 'file-created');
+	assert(received(e, 'file-created') === 2, 'and that channel still delivers after recovery');
 } finally {
 	for (const [connId] of connectionEntries()) cleanupConnection(connId);
 	await closeDatabase();
