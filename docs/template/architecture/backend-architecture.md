@@ -138,19 +138,24 @@ sequenceDiagram
     A-->>C: Set-Cookie: spernakit_auth, spernakit_refresh
 ```
 
-> **Note:** Cookie names `spernakit_auth` and `spernakit_refresh` are defaults from `config.security.cookieNames`. Applications override these in their `spernakit.json` configuration.
+> **Note:** Cookie names `spernakit_auth` and `spernakit_refresh` are the defaults of `security.authCookieName` and `security.refreshCookieName`. Applications override these in their `config/<slug>.json`.
 
 ## WebSocket Protocol
+
+Each open socket is a tracked connection with its own set of channels. There are no shared
+topics: a broadcast walks the tracked connections and sends only to those that hold the channel
+and are still entitled to it.
 
 ```mermaid
 sequenceDiagram
     participant C as Client
     participant W as WS Handler
-    participant P as Pub/Sub
+    participant T as Tracked connection
+    participant E as Entitlements
 
-    C->>W: Upgrade (Cookie: authToken)
+    C->>W: Upgrade (Cookie: spernakit_auth)
     W->>W: Authenticate from cookie
-    W->>P: Subscribe user:{userId}
+    W->>T: Track connection, channels {user:{userId}}
     W-->>C: {type: connected, data: {userId, channels}}
 
     loop Heartbeat
@@ -159,13 +164,22 @@ sequenceDiagram
     end
 
     C->>W: {type: subscribe, channel: workspace:5}
-    W->>W: Check workspace membership
-    W->>P: Subscribe workspace:5
+    W->>E: Current role and membership allow workspace:5?
+    E-->>W: Allowed
+    W->>T: Add workspace:5
     W-->>C: {type: subscribed, channel: workspace:5}
 
-    Note over P: Server event triggers broadcast
-    P-->>C: {type: notification, data: {...}}
+    Note over T: Server event triggers broadcast
+    T->>E: Still entitled to the channel?
+    E-->>T: Allowed
+    T-->>C: {type: notification, data: {...}}
 
     C->>W: Connection close
-    W->>W: Cleanup connection + rate limits
+    W->>T: Untrack connection, clear rate limits
 ```
+
+A denied subscribe gets `{type: error, data: "Not authorized for channel"}`. If the entitlement
+read fails, the subscribe is refused and a broadcast is withheld for that connection, but the
+channel is only dropped when a later check confirms a denial. A connection whose account is
+deleted or locked is closed with `4403` (`WS_CLOSE_AUTHORIZATION_CHANGED`), and the frontend
+stops reconnecting until the user signs in again.

@@ -11,7 +11,8 @@ import { handleClose, handleMessage, handleOpen, handleUpgrade } from './wsHandl
  *
  * On upgrade, JWT is validated from cookie header.
  * Authenticated users are auto-subscribed to their user:{userId} channel.
- * Channel subscriptions use Bun's native topic-based pub/sub.
+ * Each socket is a tracked connection with its own channel set (no Bun topics); a broadcast is
+ * sent only to connections that hold the channel and still pass the entitlement check.
  */
 const wsRoutes = new Elysia({ name: 'ws' }).ws('/ws', {
 	close(ws) {
