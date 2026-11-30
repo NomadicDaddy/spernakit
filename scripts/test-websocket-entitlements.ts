@@ -7,8 +7,10 @@
  * deliver through each tracked connection's send, so a fake socket records exactly what it
  * received. Sections 1 to 6 below: a stale SYSOP token, a demoted ADMIN, a demoted SYSOP (at the
  * periodic check and at a broadcast), member removal (a removed SYSOP keeps the feed), the
- * unchanged periodic closes plus the 4403 broadcast close, and fail-closed delivery.
+ * unchanged periodic closes plus the 4403 broadcast close, fail-closed delivery, and a failed
+ * entitlement read that withholds delivery without failing a committed removal.
  */
+import { Database } from 'bun:sqlite';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -91,17 +93,14 @@ function received(socket: FakeSocket, type: string): number {
 	return socket.messages.filter((m) => (JSON.parse(m) as { type: string }).type === type).length;
 }
 
-function setRole(userId: number, role: UserRole): void {
-	getDb().update(users).set({ role }).where(eq(users.id, userId)).run();
+function updateUser(
+	userId: number,
+	change: { isDeleted?: true; lockedUntil?: Date; role?: UserRole },
+): void {
+	getDb().update(users).set(change).where(eq(users.id, userId)).run();
 }
 
-function lockUser(userId: number): void {
-	getDb()
-		.update(users)
-		.set({ lockedUntil: new Date(Date.now() + 60_000) })
-		.where(eq(users.id, userId))
-		.run();
-}
+const LOCKED = { lockedUntil: new Date(Date.now() + 3_600_000) };
 
 /** A periodic-check context for a tracked connection. */
 function ctxFor(connId: string, userId: number): WsContext {
@@ -133,61 +132,41 @@ try {
 	const dbPath = join(tmpDir, 'test.db');
 	runAutoMigrations(dbPath, join(repoRoot, 'backend', 'drizzle'));
 	initializeDatabase(dbPath);
-	const seed = (id: number, role: UserRole): void => {
+	const [OWNER, ADMIN, SYSOP, MEMBER_A, MEMBER_B, MEMBER_C, SYSOP_MEMBER, MEMBER_D, MEMBER_E] = [
+		1, 2, 3, 4, 5, 6, 7, 8, 9,
+	];
+	const roles: UserRole[] = ['ADMIN', 'ADMIN', 'SYSOP', 'VIEWER', 'VIEWER', 'VIEWER', 'SYSOP'];
+	roles.push('VIEWER', 'VIEWER');
+	for (const [index, role] of roles.entries()) {
+		const name = `u${index + 1}`;
+		const user = { email: `${name}@example.com`, id: index + 1, passwordHash: 'x', role };
 		getDb()
 			.insert(users)
-			.values({
-				email: `u${id}@example.com`,
-				id,
-				passwordHash: 'x',
-				role,
-				username: `u${id}`,
-			})
+			.values({ ...user, username: name })
 			.run();
-	};
-	const OWNER = 1;
-	const ADMIN = 2;
-	const SYSOP = 3;
-	const MEMBER_A = 4;
-	const MEMBER_B = 5;
-	const MEMBER_C = 6;
-	const SYSOP_MEMBER = 7;
-	seed(OWNER, 'ADMIN');
-	seed(ADMIN, 'ADMIN');
-	seed(SYSOP, 'SYSOP');
-	seed(MEMBER_A, 'VIEWER');
-	seed(MEMBER_B, 'VIEWER');
-	seed(MEMBER_C, 'VIEWER');
-	seed(SYSOP_MEMBER, 'SYSOP');
+	}
 	const ws = createWorkspace({ name: 'Entitlements', ownerId: OWNER, slug: 'entitlements' }).id;
 	const channel = `workspace:${ws}`;
-	addMember(ws, MEMBER_A, 'VIEWER');
-	addMember(ws, MEMBER_B, 'VIEWER');
-	addMember(ws, MEMBER_C, 'VIEWER');
-	addMember(ws, SYSOP_MEMBER, 'VIEWER');
+	for (const member of [MEMBER_A, MEMBER_B, MEMBER_C, SYSOP_MEMBER, MEMBER_D, MEMBER_E]) {
+		addMember(ws, member, 'VIEWER');
+	}
 
 	// 1. The token still says SYSOP, but the database says VIEWER and the user is no member.
-	setRole(SYSOP, 'VIEWER');
+	updateUser(SYSOP, { role: 'VIEWER' });
 	open('stale-sysop', { id: SYSOP, role: 'SYSOP' });
 	subscribe('stale-sysop', channel);
 	assert(!holds('stale-sysop', channel), "a token's stale SYSOP role does not open a channel");
-	assert(
-		getConnection('stale-sysop')?.user.role === 'VIEWER',
-		'subscribe stores the current role',
-	);
+	assert(getConnection('stale-sysop')?.user.role === 'VIEWER', 'subscribe stores the role');
 	cleanupConnection('stale-sysop');
-	setRole(SYSOP, 'SYSOP');
+	updateUser(SYSOP, { role: 'SYSOP' });
 
 	// 2. An ADMIN demoted to VIEWER stops receiving admin broadcasts.
 	const admin = open('admin', { id: ADMIN, role: 'ADMIN' });
 	broadcastCrudToAdmins('setting-updated');
 	assert(received(admin, 'setting-updated') === 1, 'an ADMIN receives admin broadcasts');
-	setRole(ADMIN, 'VIEWER');
+	updateUser(ADMIN, { role: 'VIEWER' });
 	broadcastCrudToAdmins('setting-updated');
-	assert(
-		received(admin, 'setting-updated') === 1,
-		'an ADMIN demoted to VIEWER receives no further admin broadcast',
-	);
+	assert(received(admin, 'setting-updated') === 1, 'a demoted ADMIN gets no more of them');
 
 	// 3. A SYSOP holds a non-member workspace channel until demoted. The periodic check drops it
 	// on one socket and a broadcast drops it on the other; both keep the user channel.
@@ -196,11 +175,11 @@ try {
 	subscribe('sysop', channel);
 	subscribe('sysop-2', channel);
 	assert(holds('sysop', channel), 'a current SYSOP may subscribe to a non-member workspace');
-	setRole(SYSOP, 'VIEWER');
+	updateUser(SYSOP, { role: 'VIEWER' });
 	const noClose = { close: (): void => undefined };
 	assert(
 		revalidateConnection(noClose, ctxFor('sysop', SYSOP), true),
-		'a demotion alone does not fail the periodic check',
+		'a demotion closes nothing',
 	);
 	assert(!holds('sysop', channel), 'the periodic check drops the non-member workspace channel');
 	assert(holds('sysop-2', channel), 'the periodic check touches only its own connection');
@@ -246,13 +225,10 @@ try {
 	const raw = {
 		close: (_c?: number, reason?: string) => void Object.assign(lastClose, { reason }),
 	};
-	getDb().update(users).set({ isDeleted: true }).where(eq(users.id, MEMBER_A)).run();
-	assert(
-		!revalidateConnection(raw, ctxFor('a', MEMBER_A), true),
-		'deletion fails the periodic check',
-	);
+	updateUser(MEMBER_A, { isDeleted: true });
+	assert(!revalidateConnection(raw, ctxFor('a', MEMBER_A), true), 'deletion fails the check');
 	assert(lastClose.reason === 'Account deleted', 'deletion still closes with "Account deleted"');
-	lockUser(MEMBER_B);
+	updateUser(MEMBER_B, LOCKED);
 	assert(
 		!revalidateConnection(raw, ctxFor('b', MEMBER_B), true),
 		'a lock fails the periodic check',
@@ -275,11 +251,37 @@ try {
 	// 6. Delivery fails closed: a locked account whose socket close throws receives nothing.
 	const c = open('c', { id: MEMBER_C, role: 'VIEWER' }, true);
 	subscribe('c', channel);
-	lockUser(MEMBER_C);
+	updateUser(MEMBER_C, LOCKED);
 	broadcastCrudToWorkspace(ws, 'file-deleted');
 	assert(c.closes.length === 1, 'a locked account found at broadcast is closed');
 	assert(received(c, 'file-deleted') === 0, 'a socket whose close threw receives nothing');
 	assert(!getConnection('c'), 'a socket whose close threw is no longer tracked');
+
+	// 7. A failed entitlement read never escapes after a committed change. With the users table
+	// out of reach, removeMember still succeeds and drops the channel (fail closed), and a broadcast
+	// withholds delivery without throwing while the holder keeps the channel.
+	const d = open('d', { id: MEMBER_D, role: 'VIEWER' });
+	const e = open('e', { id: MEMBER_E, role: 'VIEWER' });
+	subscribe('d', channel);
+	subscribe('e', channel);
+	const sqlite = new Database(dbPath);
+	sqlite.run('ALTER TABLE users RENAME TO users_hidden');
+	let threw = false;
+	let removed = false;
+	try {
+		removed = removeMember(ws, MEMBER_D);
+		broadcastCrudToWorkspace(ws, 'file-created');
+	} catch {
+		threw = true;
+	}
+	sqlite.run('ALTER TABLE users_hidden RENAME TO users');
+	sqlite.close();
+	assert(!threw && removed, 'removal and broadcast do not throw when the read fails');
+	assert(!holds('d', channel), 'removal drops the channel when its check cannot be read');
+	assert(received(d, 'file-created') + received(e, 'file-created') === 0, 'nothing is sent');
+	assert(holds('e', channel), 'a failed broadcast read keeps the holder subscribed');
+	broadcastCrudToWorkspace(ws, 'file-created');
+	assert(received(e, 'file-created') === 1, 'delivery resumes once the read succeeds');
 } finally {
 	for (const [connId] of connectionEntries()) cleanupConnection(connId);
 	await closeDatabase();

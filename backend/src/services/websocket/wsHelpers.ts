@@ -6,7 +6,7 @@ import { getConfig } from '../../config/configLoader.ts';
 import { logger } from '../../utils/logger.ts';
 import { sendToConnection } from './wsBroadcast.ts';
 import { connectionMessageTimestamps } from './wsConnections.ts';
-import { CHANNEL_PATTERN, currentIdentity, isAuthorizedForChannel } from './wsEntitlements.ts';
+import { CHANNEL_PATTERN, mayReceive } from './wsEntitlements.ts';
 
 /** WebSocket incoming message type values. */
 export const WS_MESSAGE_TYPES = {
@@ -194,12 +194,11 @@ export function handleSubscribe(
 		logger.warn({ connId }, 'Subscribe attempt without tracked connection');
 		return;
 	}
-	// A deleted or locked account is closed here; otherwise conn.user now carries the current role.
-	const current = currentIdentity(connId, conn);
-	if (!current) return;
-	if (!isAuthorizedForChannel(current, channel)) {
+	// Reads the account (closing a deleted or locked one, after which the reply below goes nowhere)
+	// and checks this channel with the current role. A failed read is a refusal, not an error.
+	if (!mayReceive(connId, conn, channel)) {
 		sendToConnection(connId, { data: 'Not authorized for channel', type: 'error' });
-		logger.warn({ connId, userId: current.id }, 'Unauthorized channel subscription attempt');
+		logger.warn({ connId, userId: conn.user.id }, 'Unauthorized channel subscription attempt');
 		return;
 	}
 	conn.channels.add(channel);

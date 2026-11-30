@@ -91,14 +91,39 @@ function dropChannel(connId: string, conn: TrackedConnection, channel: string): 
 }
 
 /**
+ * Check one channel, treating a failed entitlement read as unknown rather than throwing. These
+ * checks run inside broadcasts and member removal, after the caller's change has committed, so an
+ * error here must withhold delivery without failing that caller.
+ * @param connId
+ * @param user
+ * @param channel
+ * @returns Whether the user may hold the channel, or null when the read failed
+ */
+function checkChannel(connId: string, user: AuthPayload, channel: string): boolean | null {
+	try {
+		return isAuthorizedForChannel(user, channel);
+	} catch (err) {
+		logger.warn({ channel, connId, err }, 'WebSocket: entitlement read failed, withholding');
+		return null;
+	}
+}
+
+/**
  * Read the connection's account once and store its current role. A deleted or locked account is
- * closed with WS_CLOSE_AUTHORIZATION_CHANGED.
+ * closed with WS_CLOSE_AUTHORIZATION_CHANGED. A failed read is logged and sends nothing this time,
+ * without closing the connection or throwing to the caller.
  * @param connId
  * @param conn
- * @returns The current identity, or null when the connection was closed
+ * @returns The current identity, or null when the connection was closed or the read failed
  */
 export function currentIdentity(connId: string, conn: TrackedConnection): AuthPayload | null {
-	const status = getUserAccountStatus(conn.user.id);
+	let status: ReturnType<typeof getUserAccountStatus>;
+	try {
+		status = getUserAccountStatus(conn.user.id);
+	} catch (err) {
+		logger.warn({ connId, err }, 'WebSocket: account read failed, withholding');
+		return null;
+	}
 	if (!status || status.isDeleted) {
 		closeUnauthorized(connId, conn, 'Account deleted');
 		return null;
@@ -114,7 +139,8 @@ export function currentIdentity(connId: string, conn: TrackedConnection): AuthPa
 /**
  * Whether a connection may receive one channel now. It reads the account and checks that channel
  * only, dropping it when it is no longer authorized; the connection's other channels are left to
- * their own broadcasts, subscribe and the periodic check.
+ * their own broadcasts, subscribe and the periodic check. A failed read withholds this delivery
+ * and keeps the channel, and never throws.
  * @param connId
  * @param conn
  * @param channel
@@ -123,15 +149,17 @@ export function currentIdentity(connId: string, conn: TrackedConnection): AuthPa
 export function mayReceive(connId: string, conn: TrackedConnection, channel: string): boolean {
 	const identity = currentIdentity(connId, conn);
 	if (!identity) return false;
-	if (isAuthorizedForChannel(identity, channel)) return true;
-	dropChannel(connId, conn, channel);
+	const allowed = checkChannel(connId, identity, channel);
+	if (allowed === true) return true;
+	if (allowed === false) dropChannel(connId, conn, channel);
 	return false;
 }
 
 /**
  * Store a role the caller has just read from the database and drop every tracked channel the
  * user may no longer hold, keeping their own user channel and every still-authorized one. Used by
- * the periodic check, which has already read the account and closed a deleted or locked one.
+ * the periodic check, which has already read the account and closed a deleted or locked one. A
+ * channel whose check fails to read is dropped too (fail closed); the client can subscribe again.
  * @param connId
  * @param conn
  * @param role - The user's current database role
@@ -139,20 +167,21 @@ export function mayReceive(connId: string, conn: TrackedConnection, channel: str
 export function reauthorizeChannels(connId: string, conn: TrackedConnection, role: UserRole): void {
 	conn.user = { ...conn.user, role };
 	for (const channel of [...conn.channels]) {
-		if (!isAuthorizedForChannel(conn.user, channel)) dropChannel(connId, conn, channel);
+		if (checkChannel(connId, conn.user, channel) !== true) dropChannel(connId, conn, channel);
 	}
 }
 
 /**
  * Re-check one channel on every live connection of a user, as when that user leaves a workspace.
  * A connection no longer authorized loses the channel at once; one still entitled another way,
- * such as a current SYSOP removed as a member, keeps it.
+ * such as a current SYSOP removed as a member, keeps it. When the check can't be read, the
+ * channel is dropped (fail closed). It never throws, so the caller's committed removal stands.
  * @param userId
  * @param channel
  */
 export function reauthorizeUserChannel(userId: number, channel: string): void {
 	for (const [connId, conn] of connectionEntries()) {
-		if (conn.user.id === userId && conn.channels.has(channel))
-			mayReceive(connId, conn, channel);
+		if (conn.user.id !== userId || !conn.channels.has(channel)) continue;
+		if (!mayReceive(connId, conn, channel)) conn.channels.delete(channel);
 	}
 }
