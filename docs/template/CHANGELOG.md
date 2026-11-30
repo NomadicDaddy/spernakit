@@ -17,7 +17,9 @@ this release.
   channel keeps working.
 - Broadcasts are delivered only to tracked connections that are authorized for the channel when
   the message goes out, so delivery fails closed: a connection that is no longer tracked, or
-  that lost the channel, receives nothing whatever state its socket is in.
+  that lost the channel, receives nothing whatever state its socket is in. If an entitlement
+  check can't read the database, that delivery is withheld, and a member removal drops the
+  channel, without failing the change that triggered it.
 - When a broadcast or subscribe finds the account deleted or locked, the server closes the socket
   with the new close code 4403 (`WS_CLOSE_AUTHORIZATION_CHANGED` in `spernakit-shared`), and the
   frontend stops reconnecting until the user signs in again, including when a reconnect check was
