@@ -180,6 +180,13 @@ The helper never rewrites an existing config. If one written by an older helper 
 
 #### Upgrading
 
+First take a backup and keep it: in **Settings → Backups**, click **Create Backup** (or
+`POST /api/v1/system/backup/trigger` as a SYSOP). The app checks the snapshot's integrity before
+it publishes the archive. Confirm the new archive is listed, then copy it off the host. Note
+which version made it. If the new version applies a migration, this backup, restored by the
+version that made it, is the only way back (see [Rollback and Recovery](#rollback-and-recovery)).
+The new version's own pre-migration copy is deleted once its migrations succeed.
+
 Build the new local verification image, then update both `APP_IMAGE` and `APP_VERSION` in
 `compose.vars` before restarting:
 
@@ -228,6 +235,7 @@ Work through these before deploying to production:
 ### **Database**
 
 - [ ] Production database configured
+- [ ] A backup taken and kept off the host before applying a version's migrations
 - [ ] Migrations applied
 - [ ] Backup strategy implemented
 - [ ] Connection pooling configured
@@ -492,7 +500,16 @@ Every production deployment must have a documented rollback path. This section i
 
 ### **1. Image-tag rollback (bad code, good data)**
 
-Use when a deployment introduces a regression but the database is healthy.
+Use when a deployment introduces a regression, the database is healthy, and the previous version
+can still open that database. That holds only if the upgrade applied no migration. The startup
+log says so: a version that applies migrations logs "All N migration(s) applied successfully".
+The versions' `backend/drizzle/meta/_journal.json` files show it too: the newer one lists entries
+the older one doesn't.
+
+A previous version refuses a database that a newer version has migrated. It stops at startup
+with "`__drizzle_migrations` contains N record(s) whose hash matches no journal tag ... Refusing
+to proceed". If the upgrade applied a migration, or you see that message, use
+[Rolling back past a migration](#rolling-back-past-a-migration) below instead.
 
 ```bash
 # 1. Select a previous known-good local image and re-deploy. The compose file refuses to
@@ -513,6 +530,25 @@ This relies on retaining every image referenced by a deployment. Spernakit keeps
 images local and does not promise registry availability. A derived project's owner chooses and
 operates any remote registry, including its retention and license-compliance policy.
 
+#### Rolling back past a migration
+
+The way back is the backup taken before the upgrade (see [Upgrading](#upgrading)), restored by
+the **previous** version. Don't restore it with the new version. A restore puts the old file in
+place and reopens it without migrating, so the new version would run on a schema it doesn't
+expect, and its next start would apply the same migration again. Anything
+written after the upgrade is lost, so export what you need from the migrated database first.
+
+1. Stop the stack, then move the migrated database file and its `-wal` and `-shm` sidecars out
+   of `${APPDATA_ROOT}/${APP_SLUG}/data/`. Keep them until the rollback is confirmed.
+2. Set `APP_IMAGE` and `APP_VERSION` to the previous version and start it. With no database file
+   there, it creates and seeds a new one on first start. Create a SYSOP account the way a new
+   install does.
+3. Restore the pre-upgrade backup with that version, as in
+   [§2](#2-database-restore-from-backup-bad-data): the admin UI or REST call, or the CLI copy for
+   an unencrypted, uncompressed backup. Put the backup in the backup directory first if it isn't
+   still there.
+4. Confirm health with the check in §1's step 2, and spot-check recent data.
+
 ### **2. Database restore from backup (bad data)**
 
 Use when the database is corrupted, accidentally wiped, or a migration cannot be forward-rolled.
@@ -522,7 +558,7 @@ Use when the database is corrupted, accidentally wiped, or a migration cannot be
 1. Log in as a SYSOP user.
 2. Navigate to **Settings → Backups**.
 3. Select the target backup, click **Restore**, confirm.
-4. The service verifies the backup integrity, restores the SQLite file, and restarts the backend.
+4. The service checks the backup's integrity, keeps an emergency copy of the current database, puts the restored SQLite file in place, reopens it and checks it again, then signs every user out. It doesn't restart the backend or run migrations, so restore a backup with a version that can open it (see [Rolling back past a migration](#rolling-back-past-a-migration)).
 
 **REST API (for scripted runbooks):**
 
@@ -583,9 +619,9 @@ When a production alert fires or a user reports an outage:
     ```
 
 3. **Decide the recovery path.**
-    - Error rate > 5 % **or** `/api/v1/health` failing → execute **image-tag rollback** (§1).
+    - Error rate > 5 % **or** `/api/v1/health` failing → execute **image-tag rollback** (§1), if the previous version can still open the database. If the release applied a migration, roll back past it instead (§1, "Rolling back past a migration").
     - Data corruption / missing rows → execute **database restore** (§2).
-    - Both → rollback first, restore second (rollback is faster and may be sufficient).
+    - Both → rollback first, restore second (rollback is faster and may be sufficient). After a migration, the rollback already includes the restore.
 4. **Verify.** Re-run the health check and spot-check the most recently affected user-facing flow.
 5. **File an incident note** in `.aidd/CHANGELOG.md` under today's date: include the failing tag, the symptom, the chosen remediation, the recovered tag/backup, and any follow-up work.
 

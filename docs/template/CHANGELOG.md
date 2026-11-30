@@ -13,6 +13,15 @@ this release.
   uses. Its cookie note names the real settings, `security.authCookieName` and
   `security.refreshCookieName`. ADR-004 and the `/ws` route's header comment say the same, and
   ADR-004's upgrade steps verify the token before checking its revocation, as the code does.
+- DEPLOYMENT.md's rollback runbook no longer offers an image-only rollback after a migration.
+  An older version refuses a database a newer one has migrated, so redeploying the previous
+  image stops at startup. 3.53.19's bug_reports migration is one such case.
+    - Upgrading now starts with a backup taken and kept off the host, and the checklist lists it.
+    - §1 applies only when the upgrade ran no migration, and says how to tell.
+    - A new "Rolling back past a migration" restores that backup with the previous version. The
+      new version would apply the migration again on its next start.
+    - §2 says a restore reopens the database without restarting or migrating, and §3's decision
+      steps follow.
 
 ## [3.53.21] - 2026-11-30
 
