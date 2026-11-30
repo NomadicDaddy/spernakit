@@ -160,7 +160,9 @@ Chosen alternative: Native WebSocket with custom channel-based pub/sub
 ### Server-Side Architecture
 
 ```typescript
-// Functional module-based pattern using Bun's native pub/sub
+// Functional module-based pattern. Channels are tracked per connection and broadcasts deliver
+// through each tracked connection that is authorized for the channel when the message goes out
+// (backend/src/services/websocket/wsEntitlements.ts), not through Bun's native topics.
 
 // Route handler: backend/src/routes/ws/ws.ts
 // Uses Elysia's .ws() with upgrade, open, message, close handlers
@@ -170,14 +172,13 @@ app.ws('/ws', {
 		// Extract and validate JWT from cookie during upgrade
 	},
 	open: (ws) => {
-		// Register connection in Map<connId, TrackedConnection>
-		// Subscribe to user:{userId} and workspace:{workspaceId} channels
+		// Register connection in Map<connId, TrackedConnection> holding its user:{userId} channel
 	},
 	message: (ws, message) => {
-		// Handle incoming messages (subscribe/unsubscribe, ping)
+		// Handle incoming messages (subscribe/unsubscribe to workspace:{id}, ping)
 	},
 	close: (ws) => {
-		// Unsubscribe from all channels, remove from connection map
+		// Remove from connection map, which ends delivery to it
 	},
 });
 

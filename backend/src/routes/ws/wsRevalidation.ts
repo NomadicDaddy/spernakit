@@ -1,10 +1,12 @@
 import jwt from 'jsonwebtoken';
 
+import type { UserRole } from '../../types/roles.ts';
+
 import { getConfig } from '../../config/configLoader.ts';
 import { parseCookies } from '../../plugins/auth.ts';
 import { getUserAccountStatus } from '../../services/userService.ts';
 import { getConnection } from '../../services/websocket/wsConnections.ts';
-import { refreshConnection } from '../../services/websocket/wsEntitlements.ts';
+import { reauthorizeChannels } from '../../services/websocket/wsEntitlements.ts';
 import {
 	hashToken,
 	isTokenHashRevoked,
@@ -89,6 +91,7 @@ function revalidateConnection(
 
 	ctx.lastValidatedAt = now;
 
+	let currentRole: undefined | UserRole;
 	if (ctx.userId) {
 		const userRecord = getUserAccountStatus(ctx.userId);
 		if (!userRecord || userRecord.isDeleted) {
@@ -107,6 +110,7 @@ function revalidateConnection(
 			ws.close(1008, 'Account locked');
 			return false;
 		}
+		currentRole = userRecord.role;
 	}
 
 	if (
@@ -133,12 +137,12 @@ function revalidateConnection(
 		return false;
 	}
 
-	// Re-authorize every tracked channel against the current role and memberships, dropping the
-	// ones no longer allowed and keeping the user channel and the rest. The deletion, lock, expiry
-	// and revocation closes above are unchanged.
-	if (ctx.connId) {
+	// Re-authorize every tracked channel against the role read above and current memberships,
+	// dropping the ones no longer allowed and keeping the user channel and the rest. The deletion,
+	// lock, expiry and revocation closes above are unchanged.
+	if (ctx.connId && currentRole) {
 		const conn = getConnection(ctx.connId);
-		if (conn && !refreshConnection(ctx.connId, conn)) return false;
+		if (conn) reauthorizeChannels(ctx.connId, conn, currentRole);
 	}
 
 	return true;

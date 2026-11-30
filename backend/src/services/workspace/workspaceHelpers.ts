@@ -1,7 +1,27 @@
 import { and, asc, eq } from 'drizzle-orm';
 
 import { getDb } from '../../db/index.ts';
-import { workspaces } from '../../db/schema/workspaces.ts';
+import { workspaceMembers, workspaces } from '../../db/schema/workspaces.ts';
+
+/**
+ * Whether a user is a current member of a workspace. It lives here, in a module that imports no
+ * other service, so the WebSocket entitlement check can read it while the member services call
+ * into that check without forming an import cycle.
+ *
+ * @param workspaceId - Workspace ID
+ * @param userId - User ID
+ * @returns True when a membership row exists
+ */
+function isWorkspaceMember(workspaceId: number, userId: number): boolean {
+	const row = getDb()
+		.select({ id: workspaceMembers.id })
+		.from(workspaceMembers)
+		.where(
+			and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)),
+		)
+		.get();
+	return row !== undefined;
+}
 
 /**
  * Flag a workspace as the default and return its ID.
@@ -60,4 +80,4 @@ function getDefaultWorkspaceId(): null | number {
 	return null;
 }
 
-export { getDefaultWorkspaceId };
+export { getDefaultWorkspaceId, isWorkspaceMember };

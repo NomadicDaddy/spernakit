@@ -6,7 +6,7 @@ import { getConfig } from '../../config/configLoader.ts';
 import { logger } from '../../utils/logger.ts';
 import { sendToConnection } from './wsBroadcast.ts';
 import { connectionMessageTimestamps } from './wsConnections.ts';
-import { CHANNEL_PATTERN, isAuthorizedForChannel, refreshConnection } from './wsEntitlements.ts';
+import { CHANNEL_PATTERN, currentIdentity, isAuthorizedForChannel } from './wsEntitlements.ts';
 
 /** WebSocket incoming message type values. */
 export const WS_MESSAGE_TYPES = {
@@ -167,16 +167,14 @@ export function preprocessMessage(connId: string, rawMessage: unknown): null | W
 }
 
 /**
- * Handle a subscribe request: validate channel, refresh the connection's identity from the
- * database, check authorization with the current role and membership, subscribe.
- * @param ws
- * @param ws.subscribe
+ * Handle a subscribe request: validate channel, read the connection's account from the database,
+ * check authorization with the current role and membership, then track the channel. Tracking is
+ * the subscription: broadcasts deliver only to tracked connections holding the channel.
  * @param conn
  * @param connId
  * @param channel
  */
 export function handleSubscribe(
-	ws: { subscribe(channel: string): void },
 	conn: TrackedConnection | undefined,
 	connId: string,
 	channel: string | undefined,
@@ -197,35 +195,30 @@ export function handleSubscribe(
 		return;
 	}
 	// A deleted or locked account is closed here; otherwise conn.user now carries the current role.
-	const current = refreshConnection(connId, conn);
+	const current = currentIdentity(connId, conn);
 	if (!current) return;
 	if (!isAuthorizedForChannel(current, channel)) {
 		sendToConnection(connId, { data: 'Not authorized for channel', type: 'error' });
 		logger.warn({ connId, userId: current.id }, 'Unauthorized channel subscription attempt');
 		return;
 	}
-	ws.subscribe(channel);
 	conn.channels.add(channel);
 	sendToConnection(connId, { channel, type: 'subscribed' });
 	logger.debug({ channel, connId }, 'Subscribed to channel');
 }
 
 /**
- * Handle an unsubscribe request.
- * @param ws
- * @param ws.unsubscribe
+ * Handle an unsubscribe request: stop tracking the channel on the connection.
  * @param conn
  * @param connId
  * @param channel
  */
 export function handleUnsubscribe(
-	ws: { unsubscribe(channel: string): void },
 	conn: { channels: Set<string> } | undefined,
 	connId: string,
 	channel: string | undefined,
 ): void {
 	if (channel && isValidChannel(channel)) {
-		ws.unsubscribe(channel);
 		conn?.channels.delete(channel);
 		sendToConnection(connId, { channel, type: 'unsubscribed' });
 		logger.debug({ channel, connId }, 'Unsubscribed from channel');

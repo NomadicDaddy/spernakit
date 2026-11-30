@@ -1,10 +1,12 @@
 import type { WsCrudEvent } from 'spernakit-shared';
 
+import type { TrackedConnection } from './wsConnections.ts';
+
 import { ROLE_HIERARCHY } from '../../types/roles.ts';
 import { logger } from '../../utils/logger.ts';
-import { getBunServer, setBunServer } from '../../utils/serverRef.ts';
+import { setBunServer } from '../../utils/serverRef.ts';
 import { cleanupConnection, connectionEntries, getConnection } from './wsConnections.ts';
-import { refreshConnection } from './wsEntitlements.ts';
+import { currentIdentity, mayReceive } from './wsEntitlements.ts';
 
 /**
  * Message types server can send to clients.
@@ -15,6 +17,7 @@ interface WsOutgoingMessage {
 	type: string;
 }
 
+// Re-exported for app startup, which sets the server reference the client-IP plugin reads.
 export { setBunServer };
 
 /**
@@ -35,9 +38,24 @@ export function sendToConnection(connId: string, message: WsOutgoingMessage): vo
 }
 
 /**
+ * Send a serialized broadcast to one connection, and stop tracking it when the send fails.
+ * @param connId
+ * @param conn
+ * @param payload
+ */
+function deliver(connId: string, conn: TrackedConnection, payload: string): void {
+	try {
+		conn.send(payload);
+	} catch {
+		logger.warn({ connId }, 'Failed to broadcast to a WebSocket connection, cleaning up');
+		cleanupConnection(connId);
+	}
+}
+
+/**
  * Broadcast a message only to connections whose user is ADMIN+ now.
- * Each connection's role is refreshed from the database first, so a user demoted since they
- * connected receives nothing, and a deleted or locked account is closed instead.
+ * Each connection's account is read first, so a user demoted since they connected receives
+ * nothing, and a deleted or locked account is closed instead. Only the role is checked here.
  * @param message
  */
 function broadcastToAdmins(message: WsOutgoingMessage): void {
@@ -45,17 +63,11 @@ function broadcastToAdmins(message: WsOutgoingMessage): void {
 	const adminLevel = ROLE_HIERARCHY.ADMIN;
 
 	for (const [connId, conn] of connectionEntries()) {
-		const current = refreshConnection(connId, conn);
+		const current = currentIdentity(connId, conn);
 		if (!current) continue;
 		const userLevel = ROLE_HIERARCHY[current.role] ?? 0;
 		if (userLevel < adminLevel) continue;
-
-		try {
-			conn.send(payload);
-		} catch {
-			logger.warn({ connId }, 'Failed to broadcast to admin, cleaning up connection');
-			cleanupConnection(connId);
-		}
+		deliver(connId, conn, payload);
 	}
 }
 
@@ -70,26 +82,20 @@ export function broadcastToUser(userId: number, message: WsOutgoingMessage): voi
 }
 
 /**
- * Send a message to all connections subscribed to a specific channel.
- * Uses Bun's native topic-based pub/sub via server.publish(). Before publishing, every connection
- * holding the channel is refreshed, which unsubscribes those no longer authorized for it, so a
- * removed member or demoted SYSOP is off the topic when the message goes out.
+ * Send a message to every tracked connection holding a channel that may receive it now.
+ * Delivery goes through the tracked set and the entitlement check, not a native topic, so it
+ * fails closed: a connection no longer tracked, or no longer authorized for this channel (a
+ * removed member, a demoted SYSOP), receives nothing and loses the channel.
  * @param channel
  * @param message
  */
 function broadcastToChannel(channel: string, message: WsOutgoingMessage): void {
-	const server = getBunServer();
-	if (!server) {
-		logger.warn('Cannot broadcast: Bun server reference not set');
-		return;
-	}
-
-	for (const [connId, conn] of connectionEntries()) {
-		if (conn.channels.has(channel)) refreshConnection(connId, conn);
-	}
-
 	const payload = JSON.stringify({ ...message, channel });
-	server.publish(channel, payload);
+	for (const [connId, conn] of connectionEntries()) {
+		if (conn.channels.has(channel) && mayReceive(connId, conn, channel)) {
+			deliver(connId, conn, payload);
+		}
+	}
 }
 
 /**

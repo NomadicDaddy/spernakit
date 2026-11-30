@@ -46,8 +46,6 @@ function handleMessage(
 		close: (code?: number, reason?: string) => void;
 		data: unknown;
 		send: (data: string) => void;
-		subscribe: (channel: string) => void;
-		unsubscribe: (channel: string) => void;
 	},
 	rawMessage: string,
 ): void {
@@ -67,24 +65,19 @@ function handleMessage(
 			ws.send(JSON.stringify({ type: 'pong' }));
 			break;
 		case WS_MESSAGE_TYPES.subscribe:
-			handleSubscribe(ws, conn, connId, msg.channel);
+			handleSubscribe(conn, connId, msg.channel);
 			break;
 		case WS_MESSAGE_TYPES.unsubscribe:
-			handleUnsubscribe(ws, conn, connId, msg.channel);
+			handleUnsubscribe(conn, connId, msg.channel);
 			break;
 	}
 }
 
-/** Handle WebSocket connection open: register, auto-subscribe to user channel. */
+/** Handle WebSocket connection open: register, track the user's own channel. */
 function handleOpen(ws: {
 	data: unknown;
-	raw: {
-		close: (code?: number, reason?: string) => void;
-		send: (data: string) => void;
-		unsubscribe: (topic: string) => void;
-	};
+	raw: { close: (code?: number, reason?: string) => void; send: (data: string) => void };
 	send: (data: string) => void;
-	subscribe: (topic: string) => void;
 }): void {
 	const wsContext = getWsContext(ws);
 	const { wsUser: user } = wsContext;
@@ -105,7 +98,6 @@ function handleOpen(ws: {
 		send: (str: string) => {
 			rawWs.send(str);
 		},
-		unsubscribe: (channel: string) => rawWs.unsubscribe(channel),
 		user,
 	};
 
@@ -135,9 +127,8 @@ function handleOpen(ws: {
 	);
 	wsContext.revalTimer = revalTimer;
 
-	// Auto-subscribe to user channel via Bun's native pub/sub
+	// Track the user's own channel; broadcasts deliver only to tracked connections holding it.
 	const userChannel = `user:${user.id}`;
-	ws.subscribe(userChannel);
 	tracked.channels.add(userChannel);
 
 	logger.debug({ connId, userId: user.id }, 'WebSocket connection established');

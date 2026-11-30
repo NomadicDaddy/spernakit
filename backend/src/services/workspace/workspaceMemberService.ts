@@ -3,7 +3,8 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../../db/index.ts';
 import { users } from '../../db/schema/users.ts';
 import { workspaceMembers } from '../../db/schema/workspaces.ts';
-import { unsubscribeUserFromChannel } from '../websocket/wsConnections.ts';
+import { reauthorizeUserChannel } from '../websocket/wsEntitlements.ts';
+import { isWorkspaceMember } from './workspaceHelpers.ts';
 
 /** Safety cap for workspace member queries to prevent runaway results. */
 const MAX_WORKSPACE_MEMBERS = 500;
@@ -100,9 +101,9 @@ function removeMember(workspaceId: number, userId: number): boolean {
 	if (!existing) return false;
 
 	db.delete(workspaceMembers).where(eq(workspaceMembers.id, existing.id)).run();
-	// The removed user's open sockets stop receiving this workspace's events at once, rather than
-	// at their next broadcast or periodic check.
-	unsubscribeUserFromChannel(userId, `workspace:${workspaceId}`);
+	// Re-check the removed user's open sockets now: they lose this workspace's channel unless they
+	// are still entitled to it another way (a current SYSOP keeps the feed).
+	reauthorizeUserChannel(userId, `workspace:${workspaceId}`);
 	return true;
 }
 
@@ -123,10 +124,6 @@ function updateMemberRole(
 		.run();
 
 	return true;
-}
-
-function isWorkspaceMember(workspaceId: number, userId: number): boolean {
-	return findMembership(workspaceId, userId) !== undefined;
 }
 
 /**

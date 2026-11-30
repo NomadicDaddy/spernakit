@@ -2,8 +2,8 @@
  * Tracked WebSocket connections: the registry every other websocket module reads.
  *
  * Kept apart from broadcasting and entitlement checks so that both can use it without importing
- * each other, and so a workspace service can drop a removed member's live subscriptions without
- * pulling in the broadcast or message code.
+ * each other. A connection's `channels` set is its subscriptions: broadcasts deliver to tracked
+ * connections holding the channel, so tracking is the only delivery path.
  */
 import type { AuthPayload } from '../../plugins/auth.ts';
 
@@ -18,7 +18,6 @@ export interface TrackedConnection {
 	clientIp: string;
 	close: (code?: number, reason?: string) => void;
 	send: (data: string) => void;
-	unsubscribe: (channel: string) => void;
 	user: AuthPayload;
 }
 
@@ -64,39 +63,6 @@ export function cleanupConnection(connId: string): void {
 
 	connections.delete(connId);
 	connectionMessageTimestamps.delete(connId);
-}
-
-/**
- * Unsubscribe one connection from a channel and stop tracking that channel on it. A failed
- * unsubscribe is logged and the channel is still dropped from the tracked set.
- * @param connId
- * @param conn
- * @param channel
- */
-export function dropChannel(connId: string, conn: TrackedConnection, channel: string): void {
-	try {
-		conn.unsubscribe(channel);
-	} catch {
-		logger.warn({ channel, connId }, 'Failed to unsubscribe a WebSocket connection');
-	}
-	conn.channels.delete(channel);
-}
-
-/**
- * Drop one channel from every live connection of a user, as when that user leaves a workspace.
- * The user's own `user:{id}` channel and other channels are untouched.
- * @param userId
- * @param channel
- * @returns How many connections were unsubscribed
- */
-export function unsubscribeUserFromChannel(userId: number, channel: string): number {
-	let removed = 0;
-	for (const [connId, conn] of connectionEntries()) {
-		if (conn.user.id !== userId || !conn.channels.has(channel)) continue;
-		dropChannel(connId, conn, channel);
-		removed++;
-	}
-	return removed;
 }
 
 /**

@@ -3,7 +3,7 @@ import { and, eq, inArray } from 'drizzle-orm';
 import { getDb } from '../../db/index.ts';
 import { users } from '../../db/schema/users.ts';
 import { workspaceMembers } from '../../db/schema/workspaces.ts';
-import { unsubscribeUserFromChannel } from '../websocket/wsConnections.ts';
+import { reauthorizeUserChannel } from '../websocket/wsEntitlements.ts';
 import { getDefaultWorkspaceId } from './workspaceHelpers.ts';
 
 type WorkspaceRole = 'ADMIN' | 'MANAGER' | 'OPERATOR' | 'VIEWER';
@@ -93,15 +93,15 @@ function bulkAddMembers(
 }
 
 /**
- * As removeMember does: each successfully removed user's open sockets leave this workspace's
- * channel at once.
+ * As removeMember does: each successfully removed user's open sockets are re-checked now and lose
+ * this workspace's channel unless still entitled to it another way (a current SYSOP).
  * @param workspaceId
  * @param results - The per-user removal results
  */
-function unsubscribeRemovedMembers(workspaceId: number, results: BatchMemberItemResult[]): void {
+function reauthorizeRemovedMembers(workspaceId: number, results: BatchMemberItemResult[]): void {
 	const channel = `workspace:${workspaceId}`;
 	for (const { success, userId } of results) {
-		if (success) unsubscribeUserFromChannel(userId, channel);
+		if (success) reauthorizeUserChannel(userId, channel);
 	}
 }
 
@@ -141,7 +141,7 @@ function bulkRemoveMembers(workspaceId: number, userIds: number[]): BatchMemberR
 
 	if (idsToDelete.length > 0) {
 		db.delete(workspaceMembers).where(inArray(workspaceMembers.id, idsToDelete)).run();
-		unsubscribeRemovedMembers(workspaceId, results);
+		reauthorizeRemovedMembers(workspaceId, results);
 	}
 
 	const succeeded = results.filter((r) => r.success).length;

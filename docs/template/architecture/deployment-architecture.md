@@ -37,7 +37,7 @@ graph TB
             subgraph "Bun Process"
                 elysia["Elysia HTTP Server :3331"]
                 scheduler["Scheduler Service<br/>(interval-based tasks)"]
-                ws_server["WebSocket Server<br/>(Bun native pub/sub)"]
+                ws_server["WebSocket Server<br/>(channel pub/sub)"]
             end
 
             sv --> |"priority 10"| ng_static
