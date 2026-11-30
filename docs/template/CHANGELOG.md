@@ -3,6 +3,28 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.21] - 2026-11-30
+
+### Security
+
+- An open WebSocket now receives only what its user may receive at that moment, not what the
+  role in its sign-in token allowed. Subscribing, admin broadcasts and workspace broadcasts read
+  the user's current role and memberships, and the periodic check drops any channel the user no
+  longer qualifies for. A user demoted from ADMIN, or one who loses SYSOP or a workspace, stops
+  receiving those events straight away instead of when they next reconnect.
+- Removing a member from a workspace, singly or in bulk, takes that user's open sockets off the
+  workspace's channel at once. Their own user channel keeps working.
+- When a broadcast or subscribe finds the account deleted or locked, the server closes the socket
+  with the new close code 4403 (`WS_CLOSE_AUTHORIZATION_CHANGED` in `spernakit-shared`), and the
+  frontend stops reconnecting until the user signs in again.
+
+### Changed
+
+- Channel access is decided by one function, `isAuthorizedForChannel` in
+  `backend/src/services/websocket/wsEntitlements.ts`. A derived app with its own entitlements
+  extends that function. Connection tracking moved from `wsBroadcast.ts` to `wsConnections.ts`;
+  the `websocketService` facade exports the same names.
+
 ## [3.53.20] - 2026-11-28
 
 ### Added
