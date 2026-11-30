@@ -13,10 +13,16 @@ this release.
   longer qualifies for. A user demoted from ADMIN, or one who loses SYSOP or a workspace, stops
   receiving those events straight away instead of when they next reconnect.
 - Removing a member from a workspace, singly or in bulk, takes that user's open sockets off the
-  workspace's channel at once. Their own user channel keeps working.
+  workspace's channel at once, unless they are still entitled to it as a SYSOP. Their own user
+  channel keeps working.
+- Broadcasts are delivered only to tracked connections that are authorized for the channel when
+  the message goes out, so delivery fails closed: a connection that is no longer tracked, or
+  that lost the channel, receives nothing whatever state its socket is in.
 - When a broadcast or subscribe finds the account deleted or locked, the server closes the socket
   with the new close code 4403 (`WS_CLOSE_AUTHORIZATION_CHANGED` in `spernakit-shared`), and the
-  frontend stops reconnecting until the user signs in again.
+  frontend stops reconnecting until the user signs in again, including when a reconnect check was
+  already in flight. The periodic check still closes such an account with 1008, after which the
+  client reconnects with backoff until a subscribe or broadcast closes it with 4403.
 
 ### Changed
 
@@ -24,6 +30,13 @@ this release.
   `backend/src/services/websocket/wsEntitlements.ts`. A derived app with its own entitlements
   extends that function. Connection tracking moved from `wsBroadcast.ts` to `wsConnections.ts`;
   the `websocketService` facade exports the same names.
+- WebSocket channels no longer use Bun's native topics. A connection's tracked channels are its
+  subscriptions, and `handleSubscribe` and `handleUnsubscribe` no longer take the socket as their
+  first argument. A derived app that publishes with `server.publish` or subscribes sockets to
+  topics directly should send through `broadcastCrudToUser`, `broadcastCrudToWorkspace` or
+  `broadcastCrudToAdmins` instead.
+- `isWorkspaceMember` moved to `backend/src/services/workspace/workspaceHelpers.ts`; the
+  workspace services still export it.
 
 ## [3.53.20] - 2026-11-28
 
