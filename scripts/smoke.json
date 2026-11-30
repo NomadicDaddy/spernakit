@@ -645,6 +645,10 @@
 					"description": "An open WebSocket closes once the access token it was opened with is revoked on its own, as a logout does, while another browser keeps its socket"
 				},
 				{
+					"command": "bun run test:websocket-entitlements",
+					"description": "An open WebSocket receives only what its user may receive now: a demoted ADMIN or SYSOP and a removed member stop receiving admin and workspace events at once, while deletion, lock and revocation still close the socket"
+				},
+				{
 					"command": "bun run test:totp-replay",
 					"description": "An accepted TOTP code consumes its time step, so the same code can't be used again while it is still valid, at login or for the MFA lifecycle checks"
 				},

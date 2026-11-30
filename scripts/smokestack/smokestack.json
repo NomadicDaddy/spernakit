@@ -3694,6 +3694,29 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/test-websocket-entitlements.ts",
+						"shared/src/**"
+					]
+				},
+				"description": "An open WebSocket receives only what its user may receive now: a demoted ADMIN or SYSOP and a removed member stop receiving admin and workspace events at once, while deletion, lock and revocation still close the socket",
+				"name": "test:websocket-entitlements",
+				"run": ["bun", "run", "test:websocket-entitlements"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/lib/totp-replay-races.ts",
 						"scripts/test-totp-replay.ts"
 					]

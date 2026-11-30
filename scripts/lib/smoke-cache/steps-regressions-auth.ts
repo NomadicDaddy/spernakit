@@ -229,6 +229,18 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'shared/src/usernamePolicy.ts',
 		],
 	},
+	// Drives the real subscribe, broadcast, member-removal and revalidation code on tracked
+	// connections against a migrated temp database, so its world is the migrations, the backend
+	// sources, the shared close code and the gate itself.
+	'test:websocket-entitlements': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'scripts/test-websocket-entitlements.ts',
+			'shared/src/**',
+		],
+	},
 	// Drives the real upgrade handler, logout route and revalidation against a migrated temp
 	// database with ephemeral keys, so its world is the migrations, the backend sources, the key
 	// fixture and the gate itself.
