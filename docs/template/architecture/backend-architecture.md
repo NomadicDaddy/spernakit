@@ -138,13 +138,14 @@ sequenceDiagram
     A-->>C: Set-Cookie: spernakit_auth, spernakit_refresh
 ```
 
-> **Note:** Cookie names `spernakit_auth` and `spernakit_refresh` are the defaults of `security.authCookieName` and `security.refreshCookieName`. Applications override these in their `config/<slug>.json`.
+> **Note:** Cookie names `spernakit_auth` and `spernakit_refresh` are the example config's values for `security.authCookieName` and `security.refreshCookieName`. Applications set these in their `config/<slug>.json`.
 
 ## WebSocket Protocol
 
 Each open socket is a tracked connection with its own set of channels. There are no shared
-topics: a broadcast walks the tracked connections and sends only to those that hold the channel
-and are still entitled to it.
+topics: a channel broadcast (a user's or a workspace's) walks the tracked connections and sends
+only to those that hold the channel and are still entitled to it. An admin broadcast holds no
+channel: it goes to every tracked connection whose user is ADMIN or above at that moment.
 
 ```mermaid
 sequenceDiagram
@@ -169,10 +170,10 @@ sequenceDiagram
     W->>T: Add workspace:5
     W-->>C: {type: subscribed, channel: workspace:5}
 
-    Note over T: Server event triggers broadcast
-    T->>E: Still entitled to the channel?
+    Note over T: Server event triggers a workspace:5 broadcast
+    T->>E: Still entitled to workspace:5?
     E-->>T: Allowed
-    T-->>C: {type: notification, data: {...}}
+    T-->>C: {type: workspace-updated, channel: workspace:5, data: {...}}
 
     C->>W: Connection close
     W->>T: Untrack connection, clear rate limits

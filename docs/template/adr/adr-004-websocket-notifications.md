@@ -215,9 +215,9 @@ function AppShell() {
 
 1. Client connects to `ws://{host}:{port}/ws` (URL dynamically constructed from `window.location`)
 2. Origin header validation occurs before authentication
-3. Browser sends the HTTP-only access-token cookie (`security.authCookieName`, `spernakit_auth` by default) with the WebSocket upgrade request
-4. Token revocation is checked during upgrade
-5. Server validates JWT signature and extracts user info
+3. Browser sends the HTTP-only access-token cookie (`security.authCookieName`, `spernakit_auth` in the example config) with the WebSocket upgrade request
+4. Server validates JWT signature and extracts user info
+5. Token revocation, single and blanket, is checked for the verified token
 6. If valid, connection accepted and user ID stored
 7. If invalid, connection rejected with 401 error
 

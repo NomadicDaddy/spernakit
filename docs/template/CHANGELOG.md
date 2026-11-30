@@ -8,10 +8,11 @@ this release.
 ### Documentation
 
 - The backend architecture guide's WebSocket sequence now shows 3.53.21's delivery: each socket's
-  own tracked channel set, the entitlement check at subscribe and again before each send, and the
-  4403 close, in place of the shared topics it no longer uses. Its cookie note names the real
-  settings, `security.authCookieName` and `security.refreshCookieName`. ADR-004 and the `/ws`
-  route's header comment say the same.
+  own tracked channel set, the entitlement check at subscribe and again before each channel send,
+  admin broadcasts by current role, and the 4403 close, in place of the shared topics it no longer
+  uses. Its cookie note names the real settings, `security.authCookieName` and
+  `security.refreshCookieName`. ADR-004 and the `/ws` route's header comment say the same, and
+  ADR-004's upgrade steps verify the token before checking its revocation, as the code does.
 
 ## [3.53.21] - 2026-11-30
 
