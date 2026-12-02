@@ -25,8 +25,9 @@
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
+import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { argv, cwd, exit } from 'node:process';
+import { argv, cwd, env, exit } from 'node:process';
 
 import { checkGroup } from './lib/shared-core/check.ts';
 import { noRecord } from './lib/shared-core/deliveries.ts';
@@ -68,6 +69,8 @@ function selectGroups(groups: SharedCoreGroup[], names: string[]): SharedCoreGro
  */
 export interface SyncPlace {
 	manifestDir: string;
+	/** Told why a check compared nothing; only this file's entry passes it (gate-conventions.md). */
+	onSkip?: (reason: string) => void;
 	releases?: (() => void)[];
 	root: string;
 }
@@ -166,6 +169,7 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 			deliveries === null,
 			fleetRoot,
 			held.scope,
+			place.onSkip,
 		);
 		for (const line of held.lines) console.info(line);
 		// Read against a delivery the write made and the target has not yet been shown to keep
@@ -259,4 +263,12 @@ export function runSharedCoreCli(args: string[], place: SyncPlace = HERE): numbe
 	}
 }
 
-if (import.meta.main) exit(runSharedCoreCli(argv.slice(2)));
+if (import.meta.main) {
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const skipReport = env['SMOKESTACK_SKIP_REPORT'];
+	delete env['SMOKESTACK_SKIP_REPORT'];
+	const onSkip = (reason: string): void => {
+		if (skipReport !== undefined) writeFileSync(skipReport, `${reason}\n`);
+	};
+	exit(runSharedCoreCli(argv.slice(2), { ...HERE, onSkip }));
+}

@@ -25,9 +25,9 @@
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, resolve } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 
 /**
  * The repository this file is delivered into: the parent of the nearest `scripts` directory above
@@ -139,9 +139,11 @@ function collectViolations(
 	return violations;
 }
 
+/** `onSkip` is told why when there is nothing to inspect; only the entry below passes it. */
 export function runAuditArtifactHygiene(
 	projectRoot = DEFAULT_PROJECT_ROOT,
 	now = new Date(),
+	onSkip?: (reason: string) => void,
 ): number {
 	const today = todayLocalIso(now);
 	const utcToday = now.toISOString().slice(0, 10);
@@ -149,10 +151,11 @@ export function runAuditArtifactHygiene(
 	const reports = listReports(reportsDir);
 
 	if (reports.length === 0) {
-		console.log(
-			`[SKIP] Audit artifact hygiene: no reports under ${REPORTS_SUBDIR}/. ` +
-				`That directory is untracked local state, so a fresh clone has nothing to inspect.`,
-		);
+		const reason =
+			`Audit artifact hygiene: no reports under ${REPORTS_SUBDIR}/. ` +
+			`That directory is untracked local state, so a fresh clone has nothing to inspect.`;
+		console.log(`[SKIP] ${reason}`);
+		onSkip?.(reason);
 		return 0;
 	}
 
@@ -178,5 +181,12 @@ export function runAuditArtifactHygiene(
 }
 
 if (import.meta.main) {
-	exit(runAuditArtifactHygiene());
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const skipReport = env['SMOKESTACK_SKIP_REPORT'];
+	delete env['SMOKESTACK_SKIP_REPORT'];
+	exit(
+		runAuditArtifactHygiene(undefined, undefined, (reason) => {
+			if (skipReport !== undefined) writeFileSync(skipReport, `${reason}\n`);
+		}),
+	);
 }

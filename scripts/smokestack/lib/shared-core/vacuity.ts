@@ -23,8 +23,17 @@
 
 import { type GroupReport } from './check.ts';
 
-/** `known` counts the rows a known-drift entry held back (known-drift.ts), which a pass names. */
-export function reportClean(reports: GroupReport[], only?: Set<string>, known = 0): number {
+/**
+ * `known` counts the rows a known-drift entry held back (known-drift.ts), which a pass names.
+ * `onSkip` is told the reason when nothing was compared. Only the gate's entry passes it, to write
+ * its runner's skip report (gate-conventions.md); this never writes one itself.
+ */
+export function reportClean(
+	reports: GroupReport[],
+	only?: Set<string>,
+	known = 0,
+	onSkip?: (reason: string) => void,
+): number {
 	const targets = reports.reduce((total, report) => total + report.targets, 0);
 	const files = reports.reduce((total, report) => total + report.matched, 0);
 
@@ -38,10 +47,11 @@ export function reportClean(reports: GroupReport[], only?: Set<string>, known = 
 	}
 
 	if (targets === 0) {
-		console.info(
-			'[SKIP] Shared core: no peer repository is checked out beside this one, so there is ' +
-				'nothing to compare against.',
-		);
+		const reason =
+			'Shared core: no peer repository is checked out beside this one, so there is ' +
+			'nothing to compare against.';
+		console.info(`[SKIP] ${reason}`);
+		onSkip?.(reason);
 		return 0;
 	}
 

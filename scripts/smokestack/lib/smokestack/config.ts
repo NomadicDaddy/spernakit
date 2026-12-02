@@ -22,6 +22,10 @@
  * A step may carry `heavy: true`: it waits for a free heavy slot shared by every gate on the machine
  * before it runs (heavy.ts), and the top-level `heavy` object sets the limit and the longest wait.
  *
+ * A step may carry `onSkip: "fail"`: its gate reporting a skip fails the step, and the step never
+ * replays from the cache (gate.ts). The default, "skip", reports the skip. An `onlyIn` skip is not
+ * the gate's, and stays a skip either way: the step belongs to another repository.
+ *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
@@ -29,7 +33,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import { assertCacheCoverage, parseStepCache, type StepCache } from './cache-config.ts';
-import { asObject, asText, CONFIG_FILE, fail } from './config-read.ts';
+import { asFlag, asObject, asOnSkip, asRun, asText, CONFIG_FILE, fail } from './config-read.ts';
 import { type EnvPolicy, parseEnv } from './env.ts';
 import { assertFastGates, manifestBeside } from './fast-gates.ts';
 import { type HeavyConfig, parseHeavy } from './heavy-config.ts';
@@ -73,6 +77,12 @@ export interface Step {
 	name: string;
 	/** The package name of the one repository this step runs in. Null: it runs everywhere. */
 	onlyIn: null | string;
+	/**
+	 * 'fail': a skip its gate reports fails the step, and it never replays. Default 'skip'. The
+	 * parser always sets it; it is optional so that a step built in code, as a derived app's own
+	 * scripts do, still compiles, and an absent value is read as 'skip' wherever it is read.
+	 */
+	onSkip?: 'fail' | 'skip';
 	run: string[];
 }
 
@@ -94,17 +104,6 @@ export function skipReason(step: Step, packageName: null | string): null | strin
 	const here =
 		packageName === null ? 'this repository has no package name' : `this is ${packageName}`;
 	return `only in ${step.onlyIn}; ${here}`;
-}
-
-function asFlag(raw: unknown, where: string): boolean {
-	if (raw === undefined) return false;
-	if (typeof raw !== 'boolean') fail(`${where} must be true or false.`);
-	return raw;
-}
-
-function asRun(raw: unknown, where: string): string[] {
-	if (!Array.isArray(raw) || raw.length === 0) fail(`${where} must be a non-empty list.`);
-	return raw.map((item, index) => asText(item, `${where}[${index}]`));
 }
 
 /** Whether running the package script `name` reaches the runner, through any number of scripts. */
@@ -157,6 +156,7 @@ function asSteps(
 			'heavy',
 			'name',
 			'onlyIn',
+			'onSkip',
 			'run',
 		]);
 		const step: Step = {
@@ -166,6 +166,7 @@ function asSteps(
 			name: asText(object['name'], `${where}.name`),
 			onlyIn:
 				object['onlyIn'] === undefined ? null : asText(object['onlyIn'], `${where}.onlyIn`),
+			onSkip: asOnSkip(object['onSkip'], `${where}.onSkip`),
 			run: asRun(object['run'], `${where}.run`),
 		};
 		if (seen.has(step.name)) fail(`two steps are named '${step.name}'.`);

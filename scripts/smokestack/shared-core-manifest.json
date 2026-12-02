@@ -182,6 +182,11 @@
 				},
 				{
 					"disposition": "synced",
+					"source": "scripts/lib/gate/skip-reach.ts",
+					"target": "scripts/smokestack/lib/gate/skip-reach.ts"
+				},
+				{
+					"disposition": "synced",
 					"source": "scripts/lib/gate/toplevel.ts",
 					"target": "scripts/smokestack/lib/gate/toplevel.ts"
 				},
@@ -341,6 +346,7 @@
 				{ "disposition": "synced", "source": "lib/smokestack/omits.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/preflight.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/process-start.ts" },
+				{ "disposition": "synced", "source": "lib/smokestack/skip-report.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/spawn.ts" }
 			],
 			"name": "runner",

@@ -37,6 +37,8 @@ export interface Finding {
 export interface Gate {
 	/** Repo-relative, forward slashes. */
 	path: string;
+	/** The file, this or one it imports, that prints a whole-run `[SKIP]` (skip-reach.ts). */
+	skipPrinter?: null | string;
 	source: string;
 	/** The `check*` task names in package.json that run this file, sorted. */
 	tasks: string[];

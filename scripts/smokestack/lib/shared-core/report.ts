@@ -77,6 +77,7 @@ export function reportCheck(
 	recordMissing: boolean,
 	fleetRoot: string,
 	scope: Finding[],
+	onSkip?: (reason: string) => void,
 ): number {
 	for (const report of reports) printReport(report);
 	// What belongs to no group's comparison (lock-scope.ts), in a section of its own: a finding
@@ -152,7 +153,8 @@ export function reportCheck(
 		console.error(noRecord(fleetRoot));
 		return 1;
 	}
-	return reportClean(reports, only, findings.filter((f) => f.kind === 'known-drift').length);
+	const known = findings.filter((f) => f.kind === 'known-drift').length;
+	return reportClean(reports, only, known, onSkip);
 }
 
 /**

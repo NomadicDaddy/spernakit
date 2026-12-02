@@ -65,9 +65,13 @@ export function fixtureProject(): FixtureProject {
 		},
 		root,
 		runCheck: (...extra) => {
+			// Without the runner's skip report: a gate a test starts never marks the step.
+			const env = Object.fromEntries(
+				Object.entries(process.env).filter(([key]) => key !== 'SMOKESTACK_SKIP_REPORT'),
+			);
 			const result = Bun.spawnSync(
 				['bun', 'run', 'check:gate-conventions', '--', '--root', root, ...extra],
-				{ cwd: repoRoot, stderr: 'pipe', stdout: 'pipe' },
+				{ cwd: repoRoot, env, stderr: 'pipe', stdout: 'pipe' },
 			);
 			const stdout = result.stdout.toString();
 			return {

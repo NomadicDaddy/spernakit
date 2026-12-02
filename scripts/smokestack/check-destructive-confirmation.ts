@@ -32,9 +32,9 @@
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { codeOnly } from './lib/destructive/comments.ts';
@@ -148,15 +148,21 @@ function checkFile(projectRoot: string, filePath: string): FileResult {
 	return result;
 }
 
-export function runDestructiveConfirmation(projectRoot = DEFAULT_PROJECT_ROOT): number {
+/** `onSkip` is told why when there is nothing to check; only the entry below passes it. */
+export function runDestructiveConfirmation(
+	projectRoot = DEFAULT_PROJECT_ROOT,
+	onSkip?: (reason: string) => void,
+): number {
+	const skip = (reason: string): number => {
+		console.log(`[SKIP] ${reason}`);
+		onSkip?.(reason);
+		return 0;
+	};
 	const frontendSrc = join(projectRoot, 'frontend', 'src');
 	try {
 		statSync(frontendSrc);
 	} catch {
-		console.log(
-			`[SKIP] No frontend source directory at ${relative(projectRoot, frontendSrc)}.`,
-		);
-		return 0;
+		return skip(`No frontend source directory at ${relative(projectRoot, frontendSrc)}.`);
 	}
 
 	let sites = 0;
@@ -182,10 +188,7 @@ export function runDestructiveConfirmation(projectRoot = DEFAULT_PROJECT_ROOT): 
 		// layer at all: none means there is nothing destructive to dispatch and the skip is true,
 		// while mutations present and no destructive site among them means these patterns have
 		// stopped describing this codebase. That second state is the one this gate spent releases in.
-		if (mutationFiles === 0) {
-			console.log('[SKIP] No mutation call sites under frontend/src.');
-			return 0;
-		}
+		if (mutationFiles === 0) return skip('No mutation call sites under frontend/src.');
 		console.error(
 			'[FAIL] No destructive call sites found, but frontend/src dispatches mutations.\n',
 		);
@@ -216,4 +219,13 @@ export function runDestructiveConfirmation(projectRoot = DEFAULT_PROJECT_ROOT): 
 	return 0;
 }
 
-if (import.meta.main) exit(runDestructiveConfirmation());
+if (import.meta.main) {
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const skipReport = env['SMOKESTACK_SKIP_REPORT'];
+	delete env['SMOKESTACK_SKIP_REPORT'];
+	exit(
+		runDestructiveConfirmation(undefined, (reason) => {
+			if (skipReport !== undefined) writeFileSync(skipReport, `${reason}\n`);
+		}),
+	);
+}

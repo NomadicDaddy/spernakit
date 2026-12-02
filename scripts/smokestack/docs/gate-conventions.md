@@ -125,8 +125,26 @@ found nothing looks exactly like a gate that looked at nothing. The count in the
 what makes the regression visible:
 `32 gates examined` dropping to `4 gates examined` is a defect a reader can see, where `[OK]` is not.
 
+#### Zero examined items
+
 Zero examined items is always a defect in the gate, never a clean repository. If a gate can
-legitimately have nothing to look at, it prints `[SKIP]` with the reason and exits `0`.
+legitimately have nothing to look at, it prints `[SKIP]` with the reason and exits `0`. `[SKIP]`
+means exactly that: the whole run looked at nothing. A gate that looked and found something to
+leave alone says so in its own words, without the tag.
+
+A skip must also reach the runner, which cannot see the gate's output and would otherwise count the
+`0` as a pass. The runner hands each step a fresh file path in `SMOKESTACK_SKIP_REPORT`. The gate's
+entry point, and only its entry point, reads that variable once at startup and deletes it from its
+own environment before it runs or starts anything else, so nothing beneath it can mark the step.
+When the gate skips, the entry point writes the reason to that path as one line. Library code that
+decides a skip hands the reason back to the entry point and never writes the file itself. Run by
+hand, without the runner, the variable is absent and the gate behaves exactly as before.
+
+The runner then reports the step `[SKIPPED]` with that reason. It counts the step as skipped, never
+caches it, and forgets any earlier recorded pass for it. A step whose skip is not acceptable carries
+`onSkip: "fail"` in `smokestack.json`: its gate's skip then fails the step, and the step is never
+replayed from the cache. A step that runs several gates in one package script (`a && b`) is
+`[SKIPPED]` when any of them skips, so give a gate that can skip a step of its own.
 
 The count half of this rule is checked statically; the zero-items half is not. Whether a given run
 reached nothing is a property of a code path, but whether the success line states a number is a
@@ -232,7 +250,7 @@ fixed there, never patched in a delivered copy.
 | `GC2` | Exit codes     | Partly: literal `exit(...)`, `process.exit(...)` and `process.exitCode` assignments use `0`, `1`, or `2` |
 | `GC3` | Output         | Partly: a status tag is present, and no pictographs anywhere                                             |
 | `GC4` | Arguments      | Partly: hand-read `argv` where the file has no `parseArgs` call, and `parseArgs` carries `strict: true`  |
-| `GC5` | Anti-vacuity   | Partly: a discovering gate's `[OK]` line states a count                                                  |
+| `GC5` | Anti-vacuity   | Partly: a discovering gate's `[OK]` line states a count; an unreported `[SKIP]` is warned, for now       |
 | `GC6` | Rule linkage   | Partly: an `Enforces:` line; if IDs are cited and the catalog has IDs, at least one resolves             |
 | `GC7` | Waiver forms   | No: reviewed when the gate is migrated                                                                   |
 | `GC8` | `--json` shape | Yes: if `--json` appears, all four envelope keys appear                                                  |
@@ -242,6 +260,32 @@ does not prove they are free of side effects; indented module-scope statements a
 GC2 checks literal codes, not the meaning of each exit path. GC4 reports hand-read `argv` only
 when the source has no `parseArgs` call; it does not validate every use beside that call. GC8
 checks for key text, not the runtime envelope or its value types.
+
+GC5's skip half follows the gate's relative `.ts` imports within the repository, transitively, and
+looks for a `console` call whose first argument is a string literal opening `[SKIP] `. When it
+finds one, the gate's own file must read `SMOKESTACK_SKIP_REPORT` from the environment in its code.
+It checks that the gate reads the variable, not that every skip path writes the report. While the
+skip half is a warning, the scan recognizes exactly these reads, on `process.env` or `Bun.env`:
+
+- `env['SMOKESTACK_SKIP_REPORT']` or `env.SMOKESTACK_SKIP_REPORT`;
+- `env[KEY]`, where `KEY` is bound by `const`, `let` or `var` to `'SMOKESTACK_SKIP_REPORT'` with no
+  type annotation;
+- a destructuring from `env` with `SMOKESTACK_SKIP_REPORT` as a key, plain or computed.
+
+An access that is only deleted or only assigned isn't a read. Neither are comments, text inside
+other strings (help text quoting a print or naming the variable), code that only prints the name,
+or a destructuring default that happens to be it. These reads aren't recognized yet, so a gate
+using one is warned although it reports its skip: a typed binding (`const KEY: string = …`),
+optional chaining (`env?.SMOKESTACK_SKIP_REPORT`) and the `SKIP_REPORT` constant imported from the
+runner's skip-report.ts. Use one of the listed forms. A marker held in a variable before it's
+printed isn't seen either. The v1.2 record that makes the skip half a finding covers these cases
+before it can fail a gate.
+
+For now the skip half is a `[WARN]` line naming how many gates miss the report, not a finding. When
+it was written, a grep found 217 candidate `[SKIP]` literals across 15 repositories, most of them in
+gates the Spernakit template owns. That's a candidate literal inventory, not a count of gates: it
+includes files no gate runs. The gate-level count is this check's own `[WARN]`, taken across the
+fleet once the skip half is released, and the skip half becomes a finding once that count is zero.
 
 GC6 accepts an `Enforces:` line with no assertion ID. When IDs are cited, resolution is checked
 only if the catalog supplies at least one ID. Review still verifies that a gate cites an existing

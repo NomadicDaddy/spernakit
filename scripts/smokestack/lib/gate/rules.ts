@@ -10,6 +10,7 @@
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 
+import { namesSkipReport } from './skip-reach.ts';
 import { scanTopLevel } from './toplevel.ts';
 import { type Finding, type Gate } from './types.ts';
 import { inspectVacuity } from './vacuity.ts';
@@ -165,6 +166,15 @@ export function checkAntiVacuity(gate: Gate): Finding[] {
 				'found nothing reads exactly like a run that looked at nothing',
 		),
 	];
+}
+
+/**
+ * GC5's skip half: whether a gate prints a whole-run `[SKIP]`, in its own file or one it imports
+ * (skip-reach.ts), without naming `SMOKESTACK_SKIP_REPORT`, so the runner would count its skip as
+ * a pass. A warning, not a finding, until no gate in the fleet does (Steward #78788).
+ */
+export function skipUnreported(gate: Gate): boolean {
+	return Boolean(gate.skipPrinter) && !namesSkipReport(gate.source);
 }
 
 /** Any assertion ID shape the fleet uses: `ASSERT-001` in spernakit, `SEC-001` and peers in aidd. */

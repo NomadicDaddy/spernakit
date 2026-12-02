@@ -33,7 +33,8 @@ import { parseArgs } from 'node:util';
 
 import { applyAllowlist, loadAllowlist } from './lib/gate/allowlist.ts';
 import { discoverGates, staleDeclarations } from './lib/gate/discover.ts';
-import { ASSERTION_ID, checkGate } from './lib/gate/rules.ts';
+import { ASSERTION_ID, checkGate, skipUnreported } from './lib/gate/rules.ts';
+import { findSkipPrinter } from './lib/gate/skip-reach.ts';
 import { type Finding, type Gate, RULE_TITLES } from './lib/gate/types.ts';
 
 const ALLOWLIST = 'scripts/gate-conventions-allowlist.json';
@@ -54,6 +55,8 @@ export interface GateConventionsReport {
 	findings: Finding[];
 	gate: string;
 	status: 'fail' | 'pass';
+	/** GC5's skip half, warned and not failed for now: gates whose `[SKIP]` the runner can't see. */
+	unreportedSkips: { path: string; printer: string }[];
 	waived: Finding[];
 }
 
@@ -92,6 +95,7 @@ export async function collectGateConventions(root: string): Promise<GateConventi
 		}
 		gates.push({
 			path: entry.path,
+			skipPrinter: findSkipPrinter(root, entry.path),
 			source: readFileSync(absolute, 'utf8'),
 			tasks: entry.tasks,
 		});
@@ -115,6 +119,9 @@ export async function collectGateConventions(root: string): Promise<GateConventi
 		// Rule 5 belongs to the result, not to one way of printing it: examining nothing fails here
 		// too, so --json cannot report a pass the text output would refuse.
 		status: applied.surviving.length === 0 && gates.length > 0 ? 'pass' : 'fail',
+		unreportedSkips: gates
+			.filter(skipUnreported)
+			.map((gate) => ({ path: gate.path, printer: gate.skipPrinter ?? gate.path })),
 		waived: applied.suppressed,
 	};
 }
@@ -189,9 +196,21 @@ export async function runGateConventions(options: GateConventionsOptions = {}): 
 		return 1;
 	}
 
+	// No status marker: `[SKIP]` means a whole run looked at nothing, and this run looked.
 	if (options.listWaived === true && report.waived.length > 0) {
-		console.error(`[SKIP] ${report.waived.length} finding(s) waived by ${ALLOWLIST}:`);
+		console.error(`${report.waived.length} finding(s) waived by ${ALLOWLIST}:`);
 		for (const item of [...report.waived].sort(order)) console.error(describe(item));
+	}
+
+	const unreported = report.unreportedSkips;
+	if (unreported.length > 0) {
+		console.error(
+			`[WARN] GC5: ${unreported.length} gate(s) print a whole-run [SKIP] but never name ` +
+				'SMOKESTACK_SKIP_REPORT, so the runner counts their skip as a pass. A warning until ' +
+				'no gate in the fleet does, then a finding:',
+		);
+		for (const { path, printer } of unreported)
+			console.error(`- ${path} (prints it in ${printer})`);
 	}
 
 	if (report.findings.length > 0) {

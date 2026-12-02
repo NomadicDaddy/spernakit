@@ -43,3 +43,23 @@ export function asTextList(raw: unknown, where: string): string[] {
 	if (!Array.isArray(raw) || raw.length === 0) fail(`${where} must be a non-empty list.`);
 	return raw.map((item, index) => asText(item, `${where}[${index}]`));
 }
+
+/** A boolean. Absent is false. */
+export function asFlag(raw: unknown, where: string): boolean {
+	if (raw === undefined) return false;
+	if (typeof raw !== 'boolean') fail(`${where} must be true or false.`);
+	return raw;
+}
+
+/** A step's command: a non-empty list of non-empty strings. Absent is refused. */
+export function asRun(raw: unknown, where: string): string[] {
+	if (!Array.isArray(raw) || raw.length === 0) fail(`${where} must be a non-empty list.`);
+	return raw.map((item, index) => asText(item, `${where}[${index}]`));
+}
+
+/** What a step does when its gate reports a skip (gate.ts). Absent is 'skip'. */
+export function asOnSkip(raw: unknown, where: string): 'fail' | 'skip' {
+	if (raw === undefined || raw === 'skip') return 'skip';
+	if (raw !== 'fail') fail(`${where} must be "skip" or "fail".`);
+	return 'fail';
+}
