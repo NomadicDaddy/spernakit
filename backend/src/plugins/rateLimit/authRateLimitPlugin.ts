@@ -151,14 +151,20 @@ async function checkAccountRateLimit(
 	// The text captured before parse (capturedBody.ts); a clone here would find the body consumed.
 	const account = accountFromBody(await readCapturedBody(request));
 	if (!account) return null;
-	const result = checkLimit(
-		backend,
-		authStore,
-		`auth:account:${account}`,
-		AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
-		AUTH_ACCOUNT_RATE_LIMIT_WINDOW_MS,
-	);
-	return result.limited ? result : null;
+	try {
+		const result = checkLimit(
+			backend,
+			authStore,
+			`auth:account:${account}`,
+			AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
+			AUTH_ACCOUNT_RATE_LIMIT_WINDOW_MS,
+		);
+		return result.limited ? result : null;
+	} catch {
+		// The account check is its own store write, separate from the per-IP one that already
+		// passed. If it alone fails, the per-IP result stands, as it always has.
+		return null;
+	}
 }
 
 /**
