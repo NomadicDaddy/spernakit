@@ -53,6 +53,9 @@ const config = getConfig();
 applyEphemeralAuthKeys(config.security);
 config.rateLimit.enabled = false;
 config.rateLimit.authEnabled = false;
+// Audit rows are written after the response settles, so the last write would race closeDatabase.
+// This gate asserts nothing about auditing, so it turns it off, as the websocket gate does.
+config.audit.enabled = false;
 
 const tmpDir = mkdtempSync(join(tmpdir(), 'spernakit-api-key-signing-'));
 let app: App | undefined;
