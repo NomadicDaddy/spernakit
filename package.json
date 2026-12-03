@@ -190,6 +190,7 @@
 		"test:db-admin-redaction": "bun scripts/test-db-admin-redaction.ts",
 		"test:release-notes-changelog": "bun scripts/test-release-notes-changelog.ts",
 		"test:auth-before-validation": "bun scripts/test-auth-before-validation.ts",
+		"test:auth-fixture-isolation": "bun scripts/test-auth-fixture-isolation.ts",
 		"test:auth-rate-limit-state": "bun scripts/test-auth-rate-limit-state.ts",
 		"test:auth-session-rate-limit": "bun scripts/test-auth-session-rate-limit.ts",
 		"test:auth-reset-api": "bun scripts/test-auth-reset-api.ts",

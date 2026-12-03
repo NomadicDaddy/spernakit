@@ -1476,6 +1476,34 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/auth-ordering-fixture.ts",
+						"scripts/lib/disposable-env.ts",
+						"scripts/lib/fixture-failure-cleanup.ts",
+						"scripts/lib/fixture-teardown.ts",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-auth-fixture-isolation.ts"
+					]
+				},
+				"description": "The auth fixture's disposable boot runs in its own temp root and config directory, deletes the shell's slug-derived secret environment names, signs with real P-256 keys, and cleans up after a failure at each guarded step and after a normal run, leaving the project's config/ and data/ files unchanged",
+				"name": "test:auth-fixture-isolation",
+				"run": ["bun", "run", "test:auth-fixture-isolation"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"backend/drizzle/*.sql",
 						"backend/src/config/configLoader.ts",
 						"backend/src/create-api-app.ts",

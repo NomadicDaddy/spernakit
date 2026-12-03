@@ -54,6 +54,16 @@ const NESTED_SECRET_KEYS: Record<string, string> = {
 };
 
 /**
+ * Every suffix this file combines with the slug prefix to read a secret from the environment.
+ * The disposable test fixture deletes exactly these names (scripts/lib/disposable-env.ts), so the
+ * list it clears can never drift from the list read here.
+ */
+const SECRET_ENV_SUFFIXES: readonly string[] = [
+	...Object.values(SECRET_CONFIG_KEYS),
+	...Object.values(NESTED_SECRET_KEYS),
+];
+
+/**
  * Resolve a value from an env var, converting literal \n to real newlines (for PEM keys).
  */
 function resolveEnvValue(envValue: string): string {
@@ -168,4 +178,4 @@ function system32Program(program: string): string {
 	return win32.join(base, 'System32', program);
 }
 
-export { buildOsChildEnv, replaceSecretsWithEnvVars, system32Program };
+export { buildOsChildEnv, replaceSecretsWithEnvVars, SECRET_ENV_SUFFIXES, system32Program };

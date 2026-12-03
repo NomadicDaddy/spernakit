@@ -3,6 +3,19 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- The auth test fixture can boot disposably and always cleans up. `startFixture` takes
+  `{ disposable, configDir }`: a disposable boot runs in its own temp folder with a throwaway
+  config directory, and ignores the secret environment variables the shell carries. A boot that
+  fails at any step, and a normal `dispose`, now close the database, restore the working directory
+  and remove the temp folder, retrying briefly while Windows releases SQLite's handle. Gates that
+  pass no options behave as before. The new `test:auth-fixture-isolation` gate checks all of this,
+  and the shared assertions are in `scripts/lib/fixture-failure-cleanup.ts`. Derived apps that
+  kept their own copy of the fixture for this isolation, as g5 does, can take the template's.
+
 ## [3.53.24] - 2026-12-03
 
 ### Fixed

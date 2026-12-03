@@ -4,19 +4,30 @@
  * Standing the app up is a separate concern from the properties under test: a temp-file SQLite
  * database, the seed accounts, and a signed request are all things a gate needs to have before it
  * can ask its question, and none of them are the question. They live here so each gate reads as
- * the sequence of assertions it is. Two gates use this now, the ordering one it was written for
- * and the auth rate limit state one, and both want the same three things from it.
+ * the sequence of assertions it is. Every auth gate that needs a signed-in request uses it.
+ *
+ * With `disposable`, it also isolates the boot from the checkout: a throwaway working directory and
+ * config directory, and none of the shell's slug-derived secret environment variables. One teardown
+ * path covers every outcome (fixture-teardown.ts), and fixture-failure-cleanup.ts holds the
+ * assertions that prove it.
  */
+import { mkdirSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { isAbsolute, join } from 'node:path';
+
 import type { UserRole } from '../../backend/src/types/roles.ts';
 
 import { getConfig, initializeConfig } from '../../backend/src/config/configLoader.ts';
 import { createApiApp } from '../../backend/src/create-api-app.ts';
-import { getDb } from '../../backend/src/db/index.ts';
+import { runAutoMigrations } from '../../backend/src/db/autoMigrate.ts';
+import { getDb, initializeDatabase } from '../../backend/src/db/index.ts';
 import { users } from '../../backend/src/db/schema/users.ts';
 import { seedUsersIfEmpty } from '../../backend/src/db/seed/users.ts';
 import { signAccessToken } from '../../backend/src/plugins/auth.ts';
 import { getSeedUsersWithPasswords } from '../../backend/src/utils/auth/passwordGenerator.ts';
-import { startTempDatabase } from './temp-db-app.ts';
+import { readSlug, sanitizeDisposableEnvironment } from './disposable-env.ts';
+import { teardown } from './fixture-teardown.ts';
+import { seedUserId } from './temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './test-auth-keys.ts';
 
 /** Low bcrypt cost: this gate hashes a handful of passwords and is not measuring the hash. */
@@ -24,6 +35,23 @@ const SEED_ROUNDS = 4;
 
 type App = ReturnType<typeof createApiApp>;
 type Claim = { id: number; role: UserRole };
+
+interface FixtureOptions {
+	/** An absolute config directory for initializeConfig to read, or to fill from defaults. */
+	configDir?: string;
+	/** Boot on a throwaway working directory and config directory inside the temp root. */
+	disposable?: boolean;
+	/** Test-only: throw once the database and app exist, the latest point a boot can fail. */
+	failAfterInit?: boolean;
+}
+
+interface Fixture {
+	app: App;
+	/** Closes the database, restores the working directory and removes the temp root. */
+	dispose: () => Promise<void>;
+	slug: string;
+	tmpDir: string;
+}
 
 /**
  * One request to the representative route.
@@ -137,22 +165,67 @@ function get(app: App, path: string, claim?: Claim): Promise<Response> {
  * requirement is cleared for the same reason: its guard would answer every probe past the
  * transform stage with a 403 for a reason that has nothing to do with ordering.
  *
+ * Every boot gets ephemeral P-256 signing keys (test-auth-keys.ts), so probes sign against real
+ * key material. With no options it uses the project's config and working directory, as it always
+ * has. With `disposable` or `configDir` it moves into the temp root, deletes the slug-derived
+ * secret environment names, boots from that config directory and turns audit off, since audit's
+ * after-response writes would race teardown and nothing on a throwaway config asserts them.
+ *
+ * Directory setup, the slug read, config load, migration, seed and app construction all sit inside
+ * one guard: a failure at any of them runs the single teardown, which closes an initialized
+ * database best-effort, restores the working directory and removes the temp root, then rethrows.
+ *
  * @param repoRoot - The template root, used to find the migrations directory.
- * @returns The running app and a `dispose` that closes the database and removes the temp files.
+ * @param options - See FixtureOptions. A relative configDir is refused before anything is created.
+ * @returns The running app, its `dispose`, and the slug and temp root the isolation checks read.
  */
-async function startFixture(repoRoot: string): Promise<{ app: App; dispose: () => Promise<void> }> {
-	initializeConfig();
-	const config = getConfig();
-	applyEphemeralAuthKeys(config.security);
-	config.rateLimit.enabled = false;
-	config.rateLimit.authEnabled = false;
+async function startFixture(repoRoot: string, options: FixtureOptions = {}): Promise<Fixture> {
+	if (options.configDir !== undefined && !isAbsolute(options.configDir)) {
+		throw new Error(`startFixture: configDir must be absolute, got ${options.configDir}`);
+	}
+	const isolated = options.disposable === true || options.configDir !== undefined;
+	const priorCwd = process.cwd();
+	const tmpDir = mkdtempSync(join(tmpdir(), 'spernakit-auth-ordering-'));
+	const configDir = options.configDir ?? (isolated ? join(tmpDir, 'config') : undefined);
+	let app: App;
+	let slug: string;
+	try {
+		if (isolated) {
+			process.chdir(tmpDir);
+			// A derived app's cwd-bound writes land in data/, so the throwaway cwd needs one too.
+			mkdirSync(join(tmpDir, 'data'), { recursive: true });
+			sanitizeDisposableEnvironment(repoRoot);
+		}
+		slug = readSlug(repoRoot);
+		initializeConfig(configDir);
+		const config = getConfig();
+		applyEphemeralAuthKeys(config.security);
+		config.rateLimit.enabled = false;
+		config.rateLimit.authEnabled = false;
+		if (isolated) config.audit.enabled = false;
 
-	const { dispose } = startTempDatabase(repoRoot, 'spernakit-auth-ordering-');
-	await seedUsersIfEmpty(getDb(), getSeedUsersWithPasswords(false), SEED_ROUNDS);
-	getDb().update(users).set({ requiresPasswordChange: false }).run();
+		const dbPath = join(tmpDir, 'test.db');
+		runAutoMigrations(dbPath, join(repoRoot, 'backend', 'drizzle'));
+		initializeDatabase(dbPath);
+		await seedUsersIfEmpty(getDb(), getSeedUsersWithPasswords(false), SEED_ROUNDS);
+		getDb().update(users).set({ requiresPasswordChange: false }).run();
+		app = createApiApp();
+		if (options.failAfterInit) throw new Error('forced post-init failure');
+	} catch (err) {
+		await teardown(priorCwd, tmpDir);
+		throw err;
+	}
 
-	return { app: createApiApp(), dispose };
+	async function dispose(): Promise<void> {
+		if (await teardown(priorCwd, tmpDir)) return;
+		// Isolation is what an isolated boot is testing, so a surviving root fails it. Elsewhere
+		// cleanup is not the question, so it is reported, as temp-db-app.ts reports its leftovers.
+		if (isolated) throw new Error(`fixture temp root survived disposal: ${tmpDir}`);
+		console.warn(`[WARN] fixture temp root left behind: ${tmpDir}`);
+	}
+
+	return { app, dispose, slug, tmpDir };
 }
 
-export { del, get, post, put, startFixture };
-export type { App, Claim };
+export { del, get, post, put, seedUserId, startFixture };
+export type { App, Claim, Fixture, FixtureOptions };

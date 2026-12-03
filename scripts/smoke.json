@@ -421,6 +421,10 @@
 					"description": "Native ESM/CJS numeric parameters preserve transformation, invalid values are rejected, and encoded and wildcard paths retain their behavior. Mandatory API-key request signing then refuses a bare key, each missing signing header, an empty header, a duplicate nonce, a nonce-substitution replay and a malformed timestamp; a correctly signed request authenticates"
 				},
 				{
+					"command": "bun run test:auth-fixture-isolation",
+					"description": "The auth fixture's disposable boot runs in its own temp root and config directory, deletes the shell's slug-derived secret environment names, signs with real P-256 keys, and cleans up after a failure at each guarded step and after a normal run, leaving the project's config/ and data/ files unchanged"
+				},
+				{
 					"command": "bun run test:auth-rate-limit-state",
 					"description": "Settings reports the pre-boot rateLimit.authEnabled kill-switch alongside the editable auth rate limit switch, so the page cannot say requests are throttled while they go through, and the plugin and the settings API decide that from one shared rule"
 				},
