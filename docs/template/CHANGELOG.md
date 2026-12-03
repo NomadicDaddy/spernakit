@@ -13,13 +13,14 @@ this release.
   `bg-warning` (10%), `bg-muted` (30%), `bg-card` and `hover:bg-accent` (40%), `hover:bg-muted`
   (50%), `text-foreground` (60%), `text-muted-foreground` (70%), `border-border` (60%),
   `border-primary` (40%), `focus-visible:ring-ring` (50%), `fill-primary` (5%) and
-  `fill-muted-foreground` (60%). So body and secondary text, borders and card backgrounds look
-  stronger than before. The minifier merges identical fallback rules into one selector list,
-  such as `.bg-primary,.bg-primary\/5{...}`, and the build's CSS fallback-strip plugin matched
-  the end of that list and moved the plain utility onto the variant's color. It now removes a
-  fallback only when it is the rule directly before its `@supports` block and its whole selector
-  matches, so no other rule is touched, and `test:strip-css-fallbacks` covers the merged case.
-  The alpha variants themselves are unchanged.
+  `fill-muted-foreground` (60%). Derived apps that take this fix will see secondary text,
+  borders and card backgrounds render at full token strength, so they look stronger than before.
+  The minifier merges identical fallback rules into one selector list, such as
+  `.bg-primary,.bg-primary\/5{...}`, and the build's CSS fallback-strip plugin matched the end
+  of that list and moved the plain utility onto the variant's color. It now removes a fallback
+  only when it is the rule directly before its `@supports` block and its whole selector matches,
+  so no other rule is touched, and `test:strip-css-fallbacks` covers the merged case. The alpha
+  variants themselves are unchanged.
 - `check:template-features` no longer fails the full gate in a fresh worktree of a derived app at
   the current template version. Apps gitignore `.aidd/`, so such a worktree has no feature
   records, and the check planned every template record as added. The read-only check (`--check`
