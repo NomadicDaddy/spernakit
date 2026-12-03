@@ -44,13 +44,28 @@ const SECTION_TO_MODE: Record<string, string> = {
 	Screenshots: 'screenshots',
 };
 
+/**
+ * A Markdown code span for `text`: its fence is one backtick longer than the longest backtick run
+ * inside, so a backtick in a command cannot close the span early (CommonMark 6.1).
+ */
+function codeSpan(text: string): string {
+	const longestRun = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+	const fence = '`'.repeat(longestRun + 1);
+	const pad = text.startsWith('`') || text.endsWith('`') ? ' ' : '';
+	return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/**
+ * The numbered list for `steps`. Each description is folded onto one line, so a description that
+ * holds a line starting `## ` cannot become a heading the next rewrite stops at.
+ */
 function renderSteps(steps: SmokeStep[]): string {
 	return steps
 		.map((step, index) => {
 			const ordinal = String(index + 1);
-			const description = step.description.trim().replace(/\.$/, '');
+			const description = step.description.replace(/\s+/g, ' ').trim().replace(/\.$/, '');
 			const nestedIndent = ' '.repeat(Math.max(4, ordinal.length + 2));
-			return `${ordinal}. \`${step.command}\`\n${nestedIndent}- ${description}.`;
+			return `${ordinal}. ${codeSpan(step.command)}\n${nestedIndent}- ${description}.`;
 		})
 		.join('\n');
 }

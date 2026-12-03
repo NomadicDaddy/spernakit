@@ -161,6 +161,46 @@ try {
 	assert.ok(section.includes('3. `bun run a b`'), 'four plain arguments are not bun run <name>');
 	assert.equal(await checkCode(argv), 0, '--check passes after the rewrite');
 
+	// Rendering: / = @ + print bare, and an empty argument prints as "".
+	const rendering = fixture([
+		{ run: ['bun', 'scripts/probe.ts', '--mode=fast', '@scope/pkg', '+1'] },
+		{ run: ['bun', 'run', 'test:empty', ''] },
+	]);
+	await rewrite(rendering);
+	const rendered = appSection(rendering);
+	assert.ok(
+		rendered.includes('1. `bun scripts/probe.ts --mode=fast @scope/pkg +1`'),
+		'arguments made of / = @ + print bare',
+	);
+	assert.ok(rendered.includes('2. `bun run test:empty ""`'), 'an empty argument prints as ""');
+
+	// Markdown safety: a backtick in an argument, and a description with a line starting "## ".
+	const unsafe = fixture([
+		{ run: ['bun', 'run', 'a`b'] },
+		{
+			description: 'First line.\n## Not a heading\nlast line',
+			run: ['bun', 'run', 'test:multi'],
+		},
+	]);
+	await rewrite(unsafe);
+	const written = runbook(unsafe);
+	assert.ok(
+		appSection(unsafe).includes('1. ``bun run "a`b"``'),
+		'a backtick in an argument gets a fence one backtick longer',
+	);
+	assert.ok(
+		appSection(unsafe).includes('    - First line. ## Not a heading last line.'),
+		'a multiline description folds onto one line',
+	);
+	assert.ok(!/^## Not a heading/m.test(written), 'no description line becomes a heading');
+	assert.equal(await checkCode(unsafe), 0, '--check passes after the rewrite');
+	await rewrite(unsafe);
+	assert.equal(runbook(unsafe), written, 'a second rewrite changes nothing');
+	writePlan(unsafe, [{ run: ['bun', 'run', 'typecheck'] }]);
+	await rewrite(unsafe);
+	assert.equal(runbook(unsafe), baseline, 'removing both steps leaves no tail behind');
+	assert.equal(await checkCode(unsafe), 0, '--check passes once the list is gone');
+
 	console.log(`[OK] smoke-docs app-owned steps: ${String(fixtures)} fixtures passed.`);
 } finally {
 	rmSync(fixtureParent, { force: true, recursive: true });
