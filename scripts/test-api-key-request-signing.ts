@@ -204,6 +204,7 @@ try {
 
 	const authorizedVerdict = `${String(AUTHORIZED)} AUTH_PERMISSION_DENIED`;
 	const refusedVerdict = '401 AUTH_TOKEN_MISSING';
+	const validationVerdict = '400 VALIDATION_FAILED';
 	const withBody = await verdict(
 		await sendBody(signedHeaders({}, bodyRequest), bodyRequest.body),
 	);
@@ -239,6 +240,29 @@ try {
 		after.status === AUTHORIZED,
 		`the app must keep answering after the failed bodies (got ${after.status})`,
 	);
+
+	// (12)-(13): POST /api/v1/bugs needs only an authenticated user, so the read key reaches its
+	// handler. The saved report must carry the signed description, and a signed body the schema
+	// rejects must still be answered by validation, which reads the same stream after the capture.
+	async function sendBug(body: string): Promise<Response> {
+		if (!app) throw new Error('app not started');
+		const target = { body, method: 'POST', path: '/api/v1/bugs' };
+		const headers = { 'content-type': 'application/json', ...signedHeaders({}, target) };
+		const url = `http://localhost${target.path}`;
+		return app.handle(new Request(url, { body, headers, method: target.method }));
+	}
+	const description = `signed body reached the handler ${randomBytes(4).toString('hex')}`;
+	const delivered = await sendBug(JSON.stringify({ description }));
+	const saved = (await delivered.json().catch(() => ({}))) as { data?: { description?: string } };
+	assert(
+		delivered.status === 200 && saved.data?.description === description,
+		`a signed body must reach the authorized handler intact (got ${String(delivered.status)}, ${String(saved.data?.description)})`,
+	);
+	const invalid = await verdict(await sendBug(JSON.stringify({ description: '' })));
+	assert(
+		invalid === validationVerdict,
+		`a signed body the schema rejects must be answered by validation (got ${invalid})`,
+	);
 } finally {
 	await closeDatabase();
 	try {
@@ -258,5 +282,6 @@ console.log(
 	'[OK] API key request signing: unsigned, each missing header, empty header, duplicate nonce, ' +
 		'nonce substitution and malformed timestamp all refused (7 probes); a correctly signed ' +
 		'request authenticates, with or without a validated JSON body; an altered body is refused; ' +
-		'and a body that fails mid-read is refused or answered, never a 500 or an unhandled rejection.',
+		'a body that fails mid-read is refused or answered, never a 500 or an unhandled rejection; ' +
+		'and a signed body reaches an authorized handler intact, or is answered 400 by validation.',
 );

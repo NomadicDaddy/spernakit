@@ -13,7 +13,8 @@
  *     answered, and the next is refused 429 with Retry-After. The gate fails if it never trips.
  *  2. A sign-in for another account, from a fresh address, still proceeds.
  *  3. The same holds for POST /api/v1/auth/forgot-password, keyed by its email.
- *  4. A body that is not JSON falls back to the per-IP limit alone: a fresh address is not refused.
+ *  4. A body that is not JSON falls back to the per-IP limit alone: a fresh address is not refused,
+ *     and its per-IP counter shows the attempt spent.
  */
 import type { Server } from 'bun';
 
@@ -102,9 +103,18 @@ try {
 		JSON.stringify({ email: 'account-limit-probe@example.com' }),
 		JSON.stringify({ email: 'account-limit-other@example.com' }),
 	);
+	// The fallback must still be the per-IP limit, not no limit: the fresh address's counter shows
+	// this one attempt spent.
 	const notJson = await attempt('login', 'username=account-limit-probe', 'text/plain');
-	if (notJson.status === 429)
+	const limit = Number(notJson.headers.get('x-ratelimit-limit'));
+	const remaining = Number(notJson.headers.get('x-ratelimit-remaining'));
+	if (notJson.status === 429) {
 		fail('a body that is not JSON must fall back to the per-IP limit, got 429');
+	} else if (!(limit > 0) || remaining !== limit - 1) {
+		fail(
+			`a body that is not JSON must count against the per-IP limit (limit ${String(limit)}, remaining ${String(remaining)})`,
+		);
+	}
 } finally {
 	await server?.stop(true);
 	await fixture.dispose();
@@ -116,5 +126,5 @@ if (failures.length > 0) {
 	exit(1);
 }
 console.log(
-	`[OK] auth-account-rate-limit: sign-in and password reset each refuse an account's attempt ${String(AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS + 1)} from distinct addresses with 429 and Retry-After, another account still proceeds, and a body that is not JSON falls back to the per-IP limit.`,
+	`[OK] auth-account-rate-limit: sign-in and password reset each refuse an account's attempt ${String(AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS + 1)} from distinct addresses with 429 and Retry-After, another account still proceeds, and a body that is not JSON is counted by the per-IP limit alone.`,
 );
