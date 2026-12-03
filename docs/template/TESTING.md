@@ -35,7 +35,8 @@ bun run smoke:qc
 ```
 
 Pipeline: see `scripts/smoke.md`, section _QC_, for the steps in the order they run. That document
-is generated from `scripts/smoke.json` by `bun run smoke:docs`, and `bun run check:smoke-docs` is
+is generated from `scripts/smoke.json`, plus any app-owned qc steps in
+`scripts/smokestack/smokestack.json`, by `bun run smoke:docs`, and `bun run check:smoke-docs` is
 itself a qc step, so the list there cannot fall behind the mode it describes. The list was
 maintained by hand here until 2026-08-06 and had drifted to 8 entries against the 54 steps the mode
 actually ran.

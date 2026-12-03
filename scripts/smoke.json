@@ -696,7 +696,11 @@
 				},
 				{
 					"command": "bun run check:smoke-docs",
-					"description": "Smoke runbook matches scripts/smoke.json"
+					"description": "Smoke runbook matches scripts/smoke.json and lists the app-owned qc steps"
+				},
+				{
+					"command": "bun run test:smoke-docs-app-steps",
+					"description": "The runbook lists qc steps only scripts/smokestack/smokestack.json runs, keeps argument boundaries, and drops the list when none remain"
 				},
 				{
 					"command": "bun run typecheck",

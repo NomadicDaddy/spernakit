@@ -107,7 +107,9 @@ bun run typecheck
 gate-pipeline change):
 
 The full ordered step list lives in `scripts/smoke.md`, which is generated from `scripts/smoke.json`
-by `bun run smoke:docs` and guarded by `check:smoke-docs` inside qc. Read it there rather than here:
+by `bun run smoke:docs` and guarded by `check:smoke-docs` inside qc. A derived app's own qc steps,
+declared only in its `scripts/smokestack/smokestack.json`, are listed after the QC list under their
+own heading. Read it there rather than here:
 this section previously restated 19 steps by hand against the far larger set the mode actually runs,
 and named gates by tasks that have since been renamed.
 

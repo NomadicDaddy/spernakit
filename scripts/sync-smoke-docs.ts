@@ -8,16 +8,21 @@
  * smoke.md is the operator runbook for each mode. Generating the step lists prevents them from
  * diverging from smoke.json; `check-docs` validates links but not command sequences.
  *
- * Enforces: the step lists in `scripts/smoke.md` match `scripts/smoke.json`. No assertion ID --
- * ASSERT-041 governs that `smoke:qc` runs every declared step, not that the runbook describes them.
+ * Enforces: the step lists in `scripts/smoke.md` match `scripts/smoke.json`, and the QC section also
+ * lists the repository's own qc steps from `scripts/smokestack/smokestack.json` that smoke.json does
+ * not (lib/smoke-docs/app-steps.ts). No assertion ID -- ASSERT-041 governs that `smoke:qc` runs
+ * every declared step, not that the runbook describes them.
  *
- * Only the numbered lists under each "Steps (in order):" heading are generated; the prose around
- * them is left alone.
+ * Only the numbered lists under each "Steps (in order):" heading, and the app-owned list after the
+ * QC one, are generated; the prose around them is left alone. With no app-owned step there is no
+ * app-owned heading either.
  */
 
 import { join } from 'node:path';
 import { cwd, exit } from 'node:process';
 import { parseArgs } from 'node:util';
+
+import { APP_STEPS_HEADING, appOwnedSteps } from './lib/smoke-docs/app-steps.ts';
 
 interface SmokeStep {
 	command: string;
@@ -50,7 +55,7 @@ function renderSteps(steps: SmokeStep[]): string {
 		.join('\n');
 }
 
-function syncDocument(markdown: string, config: SmokeConfig): string {
+function syncDocument(markdown: string, config: SmokeConfig, appSteps: SmokeStep[]): string {
 	const lines = markdown.split('\n');
 	const output: string[] = [];
 	let currentMode: string | undefined;
@@ -72,6 +77,9 @@ function syncDocument(markdown: string, config: SmokeConfig): string {
 		while (cursor < lines.length && !/^#{2,3}\s/.test(lines[cursor] ?? '')) cursor += 1;
 
 		output.push('', renderSteps(steps), '');
+		if (currentMode === 'qc' && appSteps.length > 0) {
+			output.push(APP_STEPS_HEADING, '', renderSteps(appSteps), '');
+		}
 		index = cursor - 1;
 	}
 
@@ -85,7 +93,10 @@ export async function runSmokeDocs(
 
 	const config = (await Bun.file(join(root, 'scripts/smoke.json')).json()) as SmokeConfig;
 	const markdown = await Bun.file(join(root, 'scripts/smoke.md')).text();
-	const synced = syncDocument(markdown, config);
+	const smokeCommands = new Set(
+		Object.values(config.modes).flatMap((mode) => mode.steps.map((step) => step.command)),
+	);
+	const synced = syncDocument(markdown, config, appOwnedSteps(root, smokeCommands));
 
 	if (options.check !== true) {
 		await Bun.write(join(root, 'scripts/smoke.md'), synced);
@@ -94,16 +105,18 @@ export async function runSmokeDocs(
 	}
 
 	if (synced !== markdown) {
-		console.error('scripts/smoke.md is out of sync with scripts/smoke.json.');
+		console.error(
+			'scripts/smoke.md is out of sync with scripts/smoke.json or scripts/smokestack/smokestack.json.',
+		);
 		console.error(
 			'The runbook describes steps the runner does not run, or omits ones it does.',
 		);
 		console.error('Run `bun run smoke:docs` and commit the result.');
-		console.error('[FAIL] scripts/smoke.md does not match scripts/smoke.json.');
+		console.error('[FAIL] scripts/smoke.md does not match its step lists.');
 		return 1;
 	}
 
-	console.log('[OK] scripts/smoke.md matches scripts/smoke.json.');
+	console.log('[OK] scripts/smoke.md matches scripts/smoke.json and the app-owned qc steps.');
 	return 0;
 }
 

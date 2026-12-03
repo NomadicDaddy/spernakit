@@ -3,6 +3,21 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Added
+
+- The smoke runbook now lists an app's own qc steps. A derived app adds a step of its own to its
+  `scripts/smokestack/smokestack.json`, and the gate runs it, but `scripts/smoke.md` was generated
+  from `scripts/smoke.json` alone, so the step was missing from the runbook unless the app kept
+  overrides of both files. `bun run smoke:docs` now writes those steps after the QC list, under
+  "App-owned steps (scripts/smokestack/smokestack.json):", and `check:smoke-docs` fails when that
+  list is missing, stale or left over. A step counts as already in `smoke.json` only when it is
+  exactly `bun run <script>` and `smoke.json` has that command; any other step is listed, with an
+  argument that holds a space or an operator such as `&&` shown in quotes, because the runner passes
+  it as one argument rather than to a shell. Spernakit itself has no such step, so its own runbook
+  gains no section. The new `test:smoke-docs-app-steps` covers these cases on fixtures.
+
 ## [3.53.26] - 2026-12-03
 
 ### Fixed

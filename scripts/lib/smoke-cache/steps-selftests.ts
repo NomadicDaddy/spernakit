@@ -211,6 +211,15 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-smoke-cache-status.ts',
 		],
 	},
+	'test:smoke-docs-app-steps': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'scripts/lib/smoke-docs/app-steps.ts',
+			'scripts/smokestack/lib/smokestack/config.ts',
+			'scripts/sync-smoke-docs.ts',
+			'scripts/test-smoke-docs-app-steps.ts',
+		],
+	},
 	'test:smoke-failure-policy': {
 		excludes: COMMON_EXCLUDES,
 		globs: [

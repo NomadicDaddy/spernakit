@@ -2763,14 +2763,41 @@
 						".claude/**"
 					],
 					"inputs": [
+						"package.json",
+						"scripts/lib/smoke-docs/app-steps.ts",
 						"scripts/smoke.json",
 						"scripts/smoke.md",
+						"scripts/smokestack/lib/smokestack/config.ts",
+						"scripts/smokestack/smokestack.json",
 						"scripts/sync-smoke-docs.ts"
 					]
 				},
-				"description": "Smoke runbook matches scripts/smoke.json",
+				"description": "Smoke runbook matches scripts/smoke.json and lists the app-owned qc steps",
 				"name": "check:smoke-docs",
 				"run": ["bun", "run", "check:smoke-docs"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"scripts/lib/smoke-docs/app-steps.ts",
+						"scripts/smokestack/lib/smokestack/config.ts",
+						"scripts/sync-smoke-docs.ts",
+						"scripts/test-smoke-docs-app-steps.ts"
+					]
+				},
+				"description": "The runbook lists qc steps only scripts/smokestack/smokestack.json runs, keeps argument boundaries, and drops the list when none remain",
+				"name": "test:smoke-docs-app-steps",
+				"run": ["bun", "run", "test:smoke-docs-app-steps"]
 			},
 			{
 				"cache": {

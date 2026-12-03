@@ -276,6 +276,7 @@
 		"test:seed-credentials-never-logged": "bun scripts/test-seed-credentials-never-logged.ts",
 		"test:seed-rerun-honesty": "bun scripts/test-seed-rerun-honesty.ts",
 		"test:smoke-cache-status": "bun scripts/test-smoke-cache-status.ts",
+		"test:smoke-docs-app-steps": "bun scripts/test-smoke-docs-app-steps.ts",
 		"test:smoke-failure-policy": "bun scripts/test-smoke-failure-policy.ts",
 		"test:smoke-steps": "bun scripts/test-smoke-steps.ts",
 		"test:static-delivery-probe": "bun scripts/test-static-delivery-probe.ts",

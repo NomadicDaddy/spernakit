@@ -277,7 +277,15 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	},
 	'check:smoke-docs': {
 		excludes: COMMON_EXCLUDES,
-		globs: ['scripts/smoke.json', 'scripts/smoke.md', 'scripts/sync-smoke-docs.ts'],
+		globs: [
+			'package.json',
+			'scripts/lib/smoke-docs/app-steps.ts',
+			'scripts/smoke.json',
+			'scripts/smoke.md',
+			'scripts/smokestack/lib/smokestack/config.ts',
+			'scripts/smokestack/smokestack.json',
+			'scripts/sync-smoke-docs.ts',
+		],
 	},
 	'check:version-refs': {
 		excludes: COMMON_EXCLUDES,
