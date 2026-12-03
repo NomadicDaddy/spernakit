@@ -8,7 +8,11 @@
  * a pass (Roger #61186). Run with a config path to check another smokestack.json, which is how the
  * before-change control is taken.
  *
- * Record: .aidd/features/smoke-cache-step-keys-omit-read-inputs, REVIEW CORRECTION 2026-11-21.
+ * A step whose onlyIn names another package is left out, by the runner's own rule, since the gate
+ * never runs it here. That is how a derived app that deleted docs/template/ still passes.
+ *
+ * Records: .aidd/features/smoke-cache-step-keys-omit-read-inputs, REVIEW CORRECTION 2026-11-21;
+ * remediation-20261202-template-tests-run-without-template-only-files.
  */
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -16,6 +20,7 @@ import { join, resolve } from 'node:path';
 
 import { parseStepCache } from './smokestack/lib/smokestack/cache-config.ts';
 import { collectInputs } from './smokestack/lib/smokestack/cache-inputs.ts';
+import { skipReason } from './smokestack/lib/smokestack/config.ts';
 
 const root = resolve(import.meta.dir, '..');
 const configPath = process.argv[2] ?? join(root, 'scripts/smokestack/smokestack.json');
@@ -49,6 +54,10 @@ const MIGRATING = [
 const ASSERTIONS = '.aidd/assertions.md';
 const hasAssertions = existsSync(join(root, ASSERTIONS));
 
+// Template sync marks this step onlyIn spernakit in a derived app, which may delete docs/template/.
+const VERSION_REFS = 'check:version-refs';
+const STACK = 'docs/template/STACK.md';
+
 const EXPECTED: Record<string, string[]> = {
 	build: ['frontend/public/og-image.svg'],
 	// check:feature-integration reads app.ts for the WebSocket mount with readFileSync (Roger #73762).
@@ -64,7 +73,7 @@ const EXPECTED: Record<string, string[]> = {
 		'LICENSE',
 		'scripts/smokestack/smokestack.lock',
 	],
-	'check:version-refs': ['docs/template/STACK.md'],
+	'check:version-refs': [STACK],
 	// test:vendored-licenses reads the Bun notice's Source line at run time.
 	'test:vendored-licenses': ['licenses/BUN-LICENSE.md'],
 	...Object.fromEntries(MIGRATING.map((name) => [name, migrations])),
@@ -73,38 +82,93 @@ const EXPECTED: Record<string, string[]> = {
 interface Step {
 	cache?: unknown;
 	name: string;
+	onlyIn?: string;
 }
 
-const config = JSON.parse(readFileSync(configPath, 'utf8')) as { qc: { steps: Step[] } };
-const failures: string[] = [];
+/** package.json's name at `dir`, which the runner matches each step's onlyIn against. */
+function packageNameAt(dir: string): null | string {
+	const file = join(dir, 'package.json');
+	if (!existsSync(file)) return null;
+	const name = (JSON.parse(readFileSync(file, 'utf8')) as { name?: unknown }).name;
+	return typeof name === 'string' ? name : null;
+}
 
-for (const [name, files] of Object.entries(EXPECTED)) {
-	const step = config.qc.steps.find((s) => s.name === name);
-	if (!step) {
-		failures.push(`${name}: no such qc step`);
-		continue;
-	}
-	let keyed: string[];
-	try {
-		const spec = parseStepCache(step.cache, name);
-		if (spec.state !== 'cached') {
-			failures.push(
-				`${name}: not a cached step (${spec.state}), so its key cannot be checked`,
+/**
+ * Whether the runner runs `step` in a repository named `packageName`. It asks the runner's own
+ * skipReason (config.ts), so a step template sync marks onlyIn spernakit is left out in a derived
+ * app exactly when the gate leaves it out there.
+ */
+function runsHere(step: Step, packageName: null | string): boolean {
+	// skipReason reads only onlyIn; the other fields just make this a runner Step.
+	const runnerStep = {
+		cache: null,
+		description: '',
+		heavy: false,
+		name: step.name,
+		onlyIn: step.onlyIn ?? null,
+		run: [],
+	};
+	return skipReason(runnerStep, packageName) === null;
+}
+
+interface Outcome {
+	checked: number;
+	failures: string[];
+	skipped: string[];
+}
+
+/** Checks that every expected step that runs at `dir` is cached and keys each of its files. */
+async function checkSteps(
+	dir: string,
+	steps: Step[],
+	expected: Record<string, string[]>,
+): Promise<Outcome> {
+	const outcome: Outcome = { checked: 0, failures: [], skipped: [] };
+	const packageName = packageNameAt(dir);
+	for (const [name, files] of Object.entries(expected)) {
+		const step = steps.find((s) => s.name === name);
+		if (!step) {
+			outcome.failures.push(`${name}: no such qc step`);
+			continue;
+		}
+		if (!runsHere(step, packageName)) {
+			outcome.skipped.push(name);
+			continue;
+		}
+		outcome.checked += files.length;
+		let keyed: string[];
+		try {
+			const spec = parseStepCache(step.cache, name);
+			if (spec.state !== 'cached') {
+				outcome.failures.push(
+					`${name}: not a cached step (${spec.state}), so its key cannot be checked`,
+				);
+				continue;
+			}
+			keyed = await collectInputs(dir, spec, new Map());
+		} catch (err) {
+			outcome.failures.push(
+				`${name}: its inputs cannot be collected: ${(err as Error).message}`,
 			);
 			continue;
 		}
-		keyed = await collectInputs(root, spec, new Map());
-	} catch (err) {
-		failures.push(`${name}: its inputs cannot be collected: ${(err as Error).message}`);
-		continue;
+		const set = new Set(keyed);
+		for (const file of files) {
+			if (!set.has(file)) outcome.failures.push(`${name}: does not key ${file}`);
+		}
+		if (name === 'check:gate-conventions') {
+			const extra = keyed.filter((f) => f.startsWith('.aidd/') && f !== ASSERTIONS);
+			if (extra.length > 0) {
+				outcome.failures.push(`${name}: keys other .aidd files: ${extra.join(', ')}`);
+			}
+		}
 	}
-	const set = new Set(keyed);
-	for (const file of files) if (!set.has(file)) failures.push(`${name}: does not key ${file}`);
-	if (name === 'check:gate-conventions') {
-		const extra = keyed.filter((f) => f.startsWith('.aidd/') && f !== ASSERTIONS);
-		if (extra.length > 0) failures.push(`${name}: keys other .aidd files: ${extra.join(', ')}`);
-	}
+	return outcome;
 }
+
+const config = JSON.parse(readFileSync(configPath, 'utf8')) as { qc: { steps: Step[] } };
+const here = await checkSteps(root, config.qc.steps, EXPECTED);
+const failures = here.failures;
 
 /**
  * The same collector over a fixture root holding .aidd/assertions.md and an unrelated .aidd file:
@@ -137,12 +201,48 @@ async function gateConventionsFixture(): Promise<void> {
 }
 await gateConventionsFixture();
 
+/**
+ * A derived app's config, where template sync marks check:version-refs onlyIn spernakit: on a
+ * fixture root named derived-app with no docs/template/STACK.md, the step is left out and passes,
+ * and the same step without onlyIn fails there, so the skip is the runner's rule and not a blind
+ * spot.
+ */
+async function onlyInFixture(): Promise<void> {
+	const step = config.qc.steps.find((s) => s.name === VERSION_REFS);
+	if (!step) return; // already reported as a missing step above
+	const fixture = mkdtempSync(join(tmpdir(), 'runtime-cache-inputs-onlyin-'));
+	try {
+		writeFileSync(join(fixture, 'package.json'), JSON.stringify({ name: 'derived-app' }));
+		const expected = { [VERSION_REFS]: [STACK] };
+		const bare: Step = { cache: step.cache, name: step.name };
+		const elsewhere = await checkSteps(fixture, [{ ...bare, onlyIn: 'spernakit' }], expected);
+		if (elsewhere.failures.length > 0 || !elsewhere.skipped.includes(VERSION_REFS)) {
+			failures.push(
+				`${VERSION_REFS}: onlyIn spernakit on a derived-app fixture should be left out, got ${elsewhere.failures.join('; ') || 'no skip'}`,
+			);
+		}
+		const everywhere = await checkSteps(fixture, [bare], expected);
+		if (everywhere.failures.length === 0) {
+			failures.push(
+				`${VERSION_REFS}: without onlyIn, a fixture with no ${STACK} should fail but passed`,
+			);
+		}
+	} finally {
+		rmSync(fixture, { force: true, recursive: true });
+	}
+}
+await onlyInFixture();
+
 if (failures.length > 0) {
 	console.error(`[FAIL] runtime-cache-inputs (${configPath}):`);
 	for (const failure of failures) console.error(`  - ${failure}`);
 	process.exit(1);
 }
-const checked = Object.values(EXPECTED).reduce((n, files) => n + files.length, 0);
+const steps = Object.keys(EXPECTED).length - here.skipped.length;
+const skipped =
+	here.skipped.length === 0
+		? 'none left out by onlyIn'
+		: `left out by onlyIn: ${here.skipped.join(', ')}`;
 console.log(
-	`[OK] runtime-cache-inputs: ${String(Object.keys(EXPECTED).length)} steps key all ${String(checked)} run-time files checked in this checkout (${hasAssertions ? `${ASSERTIONS} present` : `${ASSERTIONS} absent here`}), and on a fixture root check:gate-conventions keys ${ASSERTIONS} and no other .aidd file.`,
+	`[OK] runtime-cache-inputs: ${String(steps)} steps key all ${String(here.checked)} run-time files checked in this checkout (${skipped}; ${hasAssertions ? `${ASSERTIONS} present` : `${ASSERTIONS} absent here`}). On fixture roots check:gate-conventions keys ${ASSERTIONS} and no other .aidd file, and ${VERSION_REFS} onlyIn another package is left out while the same step without it fails.`,
 );

@@ -3,6 +3,18 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- Two template tests no longer fail in a derived app that has removed template-only files.
+  `test:runtime-cache-inputs` now leaves out a step whose `onlyIn` names another package, by the
+  gate runner's own rule, so an app that deletes `docs/template/` no longer fails on
+  `check:version-refs`, which only runs in Spernakit. Every other expectation is still checked.
+  `test:domain-route-aggregator` now writes its own fixture manifest instead of copying
+  `spernakit.psd1` or its example, so it runs the same whether or not either file exists and never
+  copies the gitignored manifest.
+
 ## [3.53.23] - 2026-12-03
 
 ### Fixed

@@ -17,14 +17,7 @@
  *     and the app's routes with their exact response types. Two `@ts-expect-error` lines in the
  *     probe are the control: if the types were any or missing, the typecheck would fail.
  */
-import {
-	copyFileSync,
-	existsSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -47,14 +40,17 @@ function assert(condition: boolean, message: string): void {
 	if (!condition) failures.push(message);
 }
 
+/**
+ * The smallest fleet manifest init registers into: an empty ExpectedConfigs block. The test writes
+ * it into its temp folder, so it runs the same whether or not this checkout has spernakit.psd1 or
+ * spernakit.psd1.example, and never reads or copies the gitignored manifest.
+ */
+const FIXTURE_MANIFEST = ['@{', '\tExpectedConfigs = @{', '\t}', '}', ''].join('\n');
+
 function initProbeApp(workDir: string): null | string {
 	const target = join(workDir, 'probe-app');
 	const manifestCopy = join(workDir, 'spernakit.psd1');
-	const localManifest = join(repoRoot, 'spernakit.psd1');
-	copyFileSync(
-		existsSync(localManifest) ? localManifest : `${localManifest}.example`,
-		manifestCopy,
-	);
+	writeFileSync(manifestCopy, FIXTURE_MANIFEST);
 	const init = Bun.spawnSync(
 		[
 			'bun',
