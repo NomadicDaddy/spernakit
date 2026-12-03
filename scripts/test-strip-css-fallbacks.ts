@@ -87,6 +87,17 @@ expectOutput(
 	'.x{color:red}@layer utilities{.a,.x{color:blue}@supports (display:grid){.x{color:green}}}',
 	'.x{color:red}@layer utilities{.a,.x{color:blue}.x{color:green}}',
 );
+// Morticia #81593 A and B: a same-selector rule in another block, or one that is no fallback.
+expectOutput(
+	'same selector inside a preceding @media block, merged rule between',
+	'@media (hover:hover){.x{color:red}}.a,.x{color:blue}@supports (display:grid){.x{color:green}}',
+	'@media (hover:hover){.x{color:red}}.a,.x{color:blue}.x{color:green}',
+);
+expectOutput(
+	'same selector before a merged rule',
+	'.x{display:flex}.a,.x{color:blue}@supports (display:grid){.x{color:green}}',
+	'.x{display:flex}.a,.x{color:blue}.x{color:green}',
+);
 expectOutput(
 	'same selector earlier in the block, another rule between',
 	'.x{color:red}.y{color:blue}@supports (display:grid){.x{color:green}}',
