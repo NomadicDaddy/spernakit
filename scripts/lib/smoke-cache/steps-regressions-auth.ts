@@ -65,10 +65,11 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 	// Asserts the lifecycle stage authorization runs at, so its world is the plugins that carry the
 	// guards and the limiter, the error handler that turns their throw back into a response, the one
 	// representative route it exercises, and every route file it scans for a guard that has gone
-	// back to beforeHandle.
+	// back to beforeHandle, plus the fixture (and the config and helpers it imports) that boots it.
 	'test:auth-before-validation': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
+			'backend/src/config/**',
 			'backend/src/create-api-app.ts',
 			'backend/src/db/seed/**',
 			'backend/src/guards/**',
@@ -76,7 +77,11 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'backend/src/routes/**',
 			'backend/src/utils/errorResponse.ts',
 			'backend/src/utils/preValidationRejection.ts',
+			'scripts/lib/auth-ordering-fixture.ts',
 			'scripts/lib/auth-ordering.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/fixture-teardown.ts',
+			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-auth-before-validation.ts',
 		],
@@ -99,6 +104,8 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'frontend/src/pages/settings/auth/AuthRateLimitSection.tsx',
 			'frontend/src/pages/settings/auth/AuthenticationTab.tsx',
 			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/fixture-teardown.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-auth-rate-limit-state.ts',
@@ -112,6 +119,8 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'backend/drizzle/**',
 			'backend/src/**',
 			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/fixture-teardown.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-auth-session-rate-limit.ts',
@@ -159,12 +168,15 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 	'test:step-up-password-message': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
+			'backend/src/config/**',
 			'backend/src/routes/**',
 			'backend/src/services/auth/**',
 			'backend/src/utils/errorResponse.ts',
 			'backend/src/utils/errorResponseBuilders.ts',
 			'frontend/src/api/errorHandling.ts',
 			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/fixture-teardown.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/step-up-password.ts',
 			'scripts/lib/test-auth-keys.ts',
@@ -193,6 +205,8 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'backend/drizzle/**',
 			'backend/src/**',
 			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/fixture-teardown.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-unique-constraint-conflicts.ts',
@@ -207,6 +221,8 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'backend/drizzle/**',
 			'backend/src/**',
 			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/fixture-teardown.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-user-delete-owner-guard.ts',
@@ -222,6 +238,8 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'backend/src/**',
 			'frontend/src/**',
 			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/fixture-teardown.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/username-parity.ts',
 			'scripts/lib/test-auth-keys.ts',

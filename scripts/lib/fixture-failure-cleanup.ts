@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { type FixtureOptions, startFixture } from './auth-ordering-fixture.ts';
+import { removalState } from './fixture-teardown.ts';
 
 type Fail = (message: string) => void;
 
@@ -158,13 +159,16 @@ async function expectCheckoutConfigRefused(repoRoot: string, fail: Fail): Promis
 }
 
 /**
- * Assert the fixture's own temp root is gone after a successful dispose.
+ * Assert the fixture's own temp root is gone after a successful dispose: lstat must say ENOENT, so
+ * a check that cannot look fails as unconfirmed instead of passing as absent.
  *
  * @param tmpDir - The root the fixture reported.
  * @param fail - The gate's failure collector.
  */
 function expectRootRemoved(tmpDir: string, fail: Fail): void {
-	if (existsSync(tmpDir)) fail(`dispose must remove the fixture temp root: ${tmpDir}`);
+	const state = removalState(tmpDir);
+	if (state !== 'gone')
+		fail(`dispose must remove the fixture temp root, it is ${state}: ${tmpDir}`);
 }
 
 /**

@@ -223,11 +223,12 @@ async function startFixture(repoRoot: string, options: FixtureOptions = {}): Pro
 	}
 
 	async function dispose(): Promise<void> {
-		if (await teardown(priorCwd, tmpDir)) return;
-		// Isolation is what an isolated boot is testing, so a surviving root fails it. Elsewhere
+		const state = await teardown(priorCwd, tmpDir);
+		if (state === 'gone') return;
+		// Isolation is what an isolated boot is testing, so a root not proved gone fails it. Elsewhere
 		// cleanup is not the question, so it is reported, as temp-db-app.ts reports its leftovers.
-		if (isolated) throw new Error(`fixture temp root survived disposal: ${tmpDir}`);
-		console.warn(`[WARN] fixture temp root left behind: ${tmpDir}`);
+		if (isolated) throw new Error(`fixture temp root ${state} after disposal: ${tmpDir}`);
+		console.warn(`[WARN] fixture temp root ${state}: ${tmpDir}`);
 	}
 
 	return { app, dispose, slug, tmpDir };

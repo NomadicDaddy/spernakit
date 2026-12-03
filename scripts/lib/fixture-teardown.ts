@@ -5,7 +5,7 @@
  * from, and removes the temp root with a bounded retry, answering whether the root is really gone.
  * It lives beside the fixture so that file stays under the 300-line limit.
  */
-import { existsSync, rmSync } from 'node:fs';
+import { lstatSync, rmSync } from 'node:fs';
 
 import { closeDatabase } from '../../backend/src/db/index.ts';
 
@@ -20,13 +20,31 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
+ * Whether a path is gone, as temp-db-app.ts decides it: only an lstat ENOENT counts. A failed
+ * check (EACCES, EPERM) is not absence, so it is reported as unconfirmed with its code.
+ *
+ * @param path - The path to look for.
+ * @returns 'gone', 'left behind', or 'unconfirmed (<code>)'.
+ */
+function removalState(path: string): string {
+	try {
+		lstatSync(path);
+	} catch (err) {
+		const code = (err as NodeJS.ErrnoException).code ?? 'UNKNOWN';
+		return code === 'ENOENT' ? 'gone' : `unconfirmed (${code})`;
+	}
+	return 'left behind';
+}
+
+/**
  * Remove the temp root, retrying briefly: Windows can release a just-closed SQLite handle a moment
  * after closeDatabase resolves, and a single rmSync would leave the tree behind.
  *
  * @param tmpDir - The fixture's own temp root.
- * @returns Whether the root is gone.
+ * @returns The root's removalState after the last attempt, 'gone' as soon as it is.
  */
-async function removeTempRoot(tmpDir: string): Promise<boolean> {
+async function removeTempRoot(tmpDir: string): Promise<string> {
+	let state = 'left behind';
 	for (const waitMs of REMOVAL_WAITS_MS) {
 		if (waitMs > 0) await delay(waitMs);
 		try {
@@ -34,9 +52,10 @@ async function removeTempRoot(tmpDir: string): Promise<boolean> {
 		} catch {
 			// Try again after the next wait; a handle may still be closing.
 		}
-		if (!existsSync(tmpDir)) return true;
+		state = removalState(tmpDir);
+		if (state === 'gone') return state;
 	}
-	return false;
+	return state;
 }
 
 /**
@@ -45,9 +64,9 @@ async function removeTempRoot(tmpDir: string): Promise<boolean> {
  *
  * @param priorCwd - The working directory to return to.
  * @param tmpDir - The fixture's own temp root.
- * @returns Whether the temp root is gone, so callers can report exhaustion instead of hiding it.
+ * @returns The temp root's removalState, so callers can report exhaustion instead of hiding it.
  */
-async function teardown(priorCwd: string, tmpDir: string): Promise<boolean> {
+async function teardown(priorCwd: string, tmpDir: string): Promise<string> {
 	try {
 		await closeDatabase();
 	} catch {
@@ -57,4 +76,4 @@ async function teardown(priorCwd: string, tmpDir: string): Promise<boolean> {
 	return removeTempRoot(tmpDir);
 }
 
-export { teardown };
+export { removalState, teardown };
