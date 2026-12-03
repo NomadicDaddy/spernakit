@@ -5,6 +5,15 @@ this release.
 
 ## [Unreleased]
 
+### Fixed
+
+- `check:template-features` no longer fails the full gate in a fresh worktree of a derived app at
+  the current template version. Apps gitignore `.aidd/`, so such a worktree has no feature
+  records, and the check planned every template record as added. The read-only check (`--check`
+  or `--json`) now skips an app with no `.aidd/features/` directory, and
+  `TEMPLATE_FEATURES_REQUIRED=1` still turns that skip into a failure. An empty folder still
+  fails, and `template:sync-features` still creates the corpus in an app that has none.
+
 ### Documentation
 
 - The backend architecture guide's WebSocket sequence now shows 3.53.21's delivery: each socket's

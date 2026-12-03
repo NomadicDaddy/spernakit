@@ -19,6 +19,7 @@ import { exit } from 'node:process';
 
 import type { Roadmap } from './lib/template-features/expectations.ts';
 
+import { expectAbsentCorpus } from './lib/template-features/absent-corpus-expectations.ts';
 import {
 	assert,
 	assertionCount,
@@ -258,6 +259,9 @@ try {
 		Object.hasOwn(seeded.milestones, 'MVP'),
 		"An app with no roadmap inherits the template's milestone block.",
 	);
+
+	// --- An app with no feature directory at all (every fresh gate worktree) ----------------------
+	expectAbsentCorpus(templateRoot, appRoot);
 
 	console.log(`[OK] Template feature sync self-test passed (${assertionCount()} assertions).`);
 } catch (err: unknown) {

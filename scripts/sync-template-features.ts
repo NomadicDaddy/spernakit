@@ -31,7 +31,9 @@
  * template's. `.aidd/` is gitignored in the template, so there is no tagged baseline to compare
  * against; the comparison is against a moving HEAD, and without version parity every app would go
  * red the moment spernakit bumped. `TEMPLATE_FEATURES_REQUIRED=1` turns skips into failures for
- * fleet runs, matching `DRIFT_REQUIRED=1`.
+ * fleet runs, matching `DRIFT_REQUIRED=1`. The read-only gate also skips an app with no
+ * `.aidd/features/` at all, the state of every fresh gate worktree, since apps gitignore `.aidd/`;
+ * an explicit write-mode pull still bootstraps that corpus.
  */
 import { existsSync, readFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -203,6 +205,12 @@ async function runPull(repoRoot: string, options: CliOptions): Promise<number> {
 		templateRoot === null ? null : loadCorpus(templateRoot),
 	);
 	if (printResidentDefects(basename(repoRoot), defects) > 0) return 1;
+
+	// Only the read-only gate: a write-mode pull into an absent corpus is how an app that init could
+	// not seed gets its records (DEVELOPMENT.md, Template Feature Sync). An empty folder still fails.
+	if ((options.check || options.json) && !existsSync(join(repoRoot, '.aidd', 'features'))) {
+		skip('the application has no .aidd/features/ directory to check');
+	}
 
 	if (templateRoot === null) skip('spernakit template repo not available');
 	if (!existsSync(join(templateRoot, '.aidd', 'features'))) {
