@@ -11,8 +11,8 @@ this release.
   contrast. Once 3.53.22 made the plate fully opaque, their labels measured 3.09, 3.43 and 4.33 to
   1 in the browser. Each theme's light `--primary` and `--ring` are now darker, with the same
   chroma and hue (Forest 0.627 to 0.52, Sunset 0.646 to 0.57, Rose 0.586 to 0.56), so the labels
-  measure 4.67, 4.69 and 4.65 to 1. Hovered primary buttons still fall below 4.5 to 1 in every
-  light theme; that is tracked separately. The accent swatches in Profile > Preferences, under
+  measure 4.67, 4.69 and 4.65 to 1. Hovered primary labels can still fall below 4.5 to 1 in light
+  themes; that is tracked separately. The accent swatches in Profile > Preferences, under
   Appearance, match. The dark themes, and the Default, Ocean and Monochrome themes, are unchanged.
   Derived apps using these three themes will see a deeper green, orange and pink wherever
   `--primary` appears.
