@@ -3,6 +3,18 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- Primary button labels in the light Forest, Sunset and Rose themes now meet WCAG 2.2 AA contrast.
+  Once 3.53.22 made the plate fully opaque, their labels measured 3.09, 3.44 and 4.31 to 1. Each
+  theme's light `--primary` and `--ring` are now darker, with the same chroma and hue (Forest 0.627
+  to 0.52, Sunset 0.646 to 0.57, Rose 0.586 to 0.56), so the labels measure 4.65, 4.68 and 4.66
+  to 1. The swatches in Profile > Theme match. The dark themes, and the Default, Ocean and
+  Monochrome themes, are unchanged. Derived apps using these three themes will see a deeper green,
+  orange and pink wherever `--primary` appears.
+
 ## [3.53.22] - 2026-12-03
 
 ### Fixed

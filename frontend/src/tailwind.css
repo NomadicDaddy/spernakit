@@ -150,9 +150,9 @@
 
 /* Forest: Green */
 .theme-forest {
-	--primary: oklch(0.627 0.194 149.214);
+	--primary: oklch(0.52 0.194 149.214);
 	--primary-foreground: oklch(0.985 0.005 155);
-	--ring: oklch(0.627 0.194 149.214);
+	--ring: oklch(0.52 0.194 149.214);
 }
 .theme-forest.dark {
 	--primary: oklch(0.792 0.209 151.711);
@@ -162,9 +162,9 @@
 
 /* Sunset: Orange */
 .theme-sunset {
-	--primary: oklch(0.646 0.222 41.116);
+	--primary: oklch(0.57 0.222 41.116);
 	--primary-foreground: oklch(0.985 0.005 40);
-	--ring: oklch(0.646 0.222 41.116);
+	--ring: oklch(0.57 0.222 41.116);
 }
 .theme-sunset.dark {
 	--primary: oklch(0.75 0.183 55.934);
@@ -174,9 +174,9 @@
 
 /* Rose: Pink */
 .theme-rose {
-	--primary: oklch(0.586 0.253 17.585);
+	--primary: oklch(0.56 0.253 17.585);
 	--primary-foreground: oklch(0.985 0.005 12);
-	--ring: oklch(0.586 0.253 17.585);
+	--ring: oklch(0.56 0.253 17.585);
 }
 .theme-rose.dark {
 	--primary: oklch(0.712 0.194 13.428);
