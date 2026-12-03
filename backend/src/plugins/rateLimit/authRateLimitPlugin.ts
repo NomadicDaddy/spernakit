@@ -113,19 +113,12 @@ function bucketFor(
 }
 
 /**
- * Check account-level rate limit for login/password-reset to prevent distributed brute-force.
- * Extracts the account identifier from the request body and checks the limit.
+ * The account a sign-in or password-reset body names.
  *
- * @param request - The incoming request
- * @param backend - The rate limit backend to use
- * @returns A rate limit check result if the account is limited, null otherwise
+ * @param text - The body text captured before parse, or null when it could not be read
+ * @returns The normalized account, or null when the body is unreadable, not JSON, or names none
  */
-async function checkAccountRateLimit(
-	request: Request,
-	backend: RateLimitBackend,
-): Promise<null | RateLimitCheckResult> {
-	// The text captured before parse (capturedBody.ts); a clone here would find the body consumed.
-	const text = await readCapturedBody(request);
+function accountFromBody(text: null | string): null | string {
 	if (text === null) return null;
 	try {
 		const body = JSON.parse(text) as {
@@ -136,20 +129,36 @@ async function checkAccountRateLimit(
 		const account = (body.username ?? body.usernameOrEmail ?? body.email ?? '')
 			.toLowerCase()
 			.trim();
-		if (!account) return null;
-
-		const result = checkLimit(
-			backend,
-			authStore,
-			`auth:account:${account}`,
-			AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
-			AUTH_ACCOUNT_RATE_LIMIT_WINDOW_MS,
-		);
-		return result.limited ? result : null;
+		return account || null;
 	} catch {
 		// Body parse failure — IP limit still applies
 		return null;
 	}
+}
+
+/**
+ * Check account-level rate limit for login/password-reset to prevent distributed brute-force.
+ * Reads the account from the body captured before parse and checks its limit.
+ *
+ * @param request - The incoming request
+ * @param backend - The rate limit backend to use
+ * @returns A rate limit check result if the account is limited, null otherwise
+ */
+async function checkAccountRateLimit(
+	request: Request,
+	backend: RateLimitBackend,
+): Promise<null | RateLimitCheckResult> {
+	// The text captured before parse (capturedBody.ts); a clone here would find the body consumed.
+	const account = accountFromBody(await readCapturedBody(request));
+	if (!account) return null;
+	const result = checkLimit(
+		backend,
+		authStore,
+		`auth:account:${account}`,
+		AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
+		AUTH_ACCOUNT_RATE_LIMIT_WINDOW_MS,
+	);
+	return result.limited ? result : null;
 }
 
 /**
