@@ -9,11 +9,12 @@ this release.
 
 - The auth test fixture can boot disposably and always cleans up. `startFixture` takes
   `{ disposable, configDir }`: a disposable boot runs in its own temp folder with a throwaway
-  config directory, and ignores the secret environment variables the shell carries. A boot that
+  config directory, and ignores the secret environment variables the shell carries. A `configDir`
+  that is the checkout's own `config/`, by any path including a junction, is refused. A boot that
   fails at any step, and a normal `dispose`, now close the database, restore the working directory
   and remove the temp folder, retrying briefly while Windows releases SQLite's handle. Gates that
-  pass no options behave as before. The new `test:auth-fixture-isolation` gate checks all of this,
-  and the shared assertions are in `scripts/lib/fixture-failure-cleanup.ts`. Derived apps that
+  pass no options behave as before. The new `test:auth-fixture-isolation` gate checks all of this
+  on every run, uncached, and the shared assertions are in `scripts/lib/fixture-failure-cleanup.ts`. Derived apps that
   kept their own copy of the fixture for this isolation, as g5 does, can take the template's.
 
 ## [3.53.24] - 2026-12-03

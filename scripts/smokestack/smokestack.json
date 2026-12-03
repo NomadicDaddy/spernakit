@@ -1465,27 +1465,7 @@
 			},
 			{
 				"cache": {
-					"excludes": [
-						"**/node_modules/**",
-						"**/dist/**",
-						".git/**",
-						"logs/**",
-						"backups/**",
-						"artifacts/**",
-						".aidd/**",
-						".claude/**"
-					],
-					"inputs": [
-						"backend/drizzle/**",
-						"backend/src/**",
-						"scripts/lib/auth-ordering-fixture.ts",
-						"scripts/lib/disposable-env.ts",
-						"scripts/lib/fixture-failure-cleanup.ts",
-						"scripts/lib/fixture-teardown.ts",
-						"scripts/lib/temp-db-app.ts",
-						"scripts/lib/test-auth-keys.ts",
-						"scripts/test-auth-fixture-isolation.ts"
-					]
+					"uncacheable": "it observes the gitignored config/ and data/ directories and the system temp folder, which no tracked input names, so a replayed pass would claim isolation it never looked at"
 				},
 				"description": "The auth fixture's disposable boot runs in its own temp root and config directory, deletes the shell's slug-derived secret environment names, signs with real P-256 keys, and cleans up after a failure at each guarded step and after a normal run, leaving the project's config/ and data/ files unchanged",
 				"name": "test:auth-fixture-isolation",

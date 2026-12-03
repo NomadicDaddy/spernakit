@@ -55,6 +55,9 @@ export const UNCACHEABLE_STEPS = new Set([
 	'test:aidd-format',
 	// Seeds a throwaway database and runs the real alert path; a second or two, so it always runs.
 	'test:alert-cooldown',
+	// What it proves untouched is the gitignored config/ and data/ and the system temp folder, which
+	// no tracked glob names: a cached pass would claim isolation it never observed. It always runs.
+	'test:auth-fixture-isolation',
 	// Migrates a throwaway database and runs real backups, restores and a key rotation; a few
 	// seconds, so it always runs.
 	'test:backup-staging',

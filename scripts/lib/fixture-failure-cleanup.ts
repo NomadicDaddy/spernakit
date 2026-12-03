@@ -1,12 +1,11 @@
 /**
  * The isolation contract checks for the disposable auth fixture (auth-ordering-fixture.ts):
- * cleanup after a failed boot at each guarded step it can be made to fail at, the fixture's own
- * temp root gone after a normal run, split-secret routing proved from an overridden config
- * directory with generated material only, and the project's config/ and data/ paths unchanged,
- * compared from path metadata only, never from file contents.
- *
- * Metadata limitation, stated plainly: a session that cannot list the project config directory
- * captures absence, and absence before and after is UNVERIFIED, not proof that nothing changed.
+ * cleanup after a failed boot at each guarded step it can be made to fail at, each failure the
+ * specific one that step raises; the checkout's config/ refused as an override under any alias;
+ * the fixture's own temp root gone after a normal run; split-secret routing proved from an
+ * overridden config directory with generated material only; and the project's config/ and data/
+ * unchanged. This module is the one entry point for every isolation check, so a gate imports them
+ * all from here; the metadata comparison lives in project-path-metadata.ts only for file size.
  */
 import {
 	copyFileSync,
@@ -16,7 +15,8 @@ import {
 	readdirSync,
 	readFileSync,
 	rmSync,
-	statSync,
+	symlinkSync,
+	unlinkSync,
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,42 +31,55 @@ function fixtureRoots(): string[] {
 	return readdirSync(tmpdir()).filter((entry) => entry.startsWith('spernakit-auth-ordering-'));
 }
 
+/** One line naming an error by its type, code and message, for matching and for reports. */
+function describeError(err: unknown): string {
+	if (!(err instanceof Error)) return String(err);
+	const code = (err as NodeJS.ErrnoException).code;
+	return `${err.name}${code === undefined ? '' : ` ${code}`}: ${err.message}`;
+}
+
 /**
- * Boot a disposable fixture that must fail, and assert the failure left nothing behind.
+ * Boot a fixture that must be refused with `expected`, and assert the refusal left nothing behind.
+ * A boot that succeeds instead is disposed, so it fails the check without leaking a root.
  *
  * @param repoRoot - The repository root handed to the fixture.
  * @param fail - The gate's failure collector.
- * @param options - What makes this boot fail.
+ * @param label - The step this control fails, for the report.
+ * @param options - What makes this boot fail; disposable unless the options say otherwise.
+ * @param expected - The error this step raises, matched against its type, code and message.
  */
-async function expectFailedBootCleansUp(
+async function expectBootRefused(
 	repoRoot: string,
 	fail: Fail,
+	label: string,
 	options: FixtureOptions,
+	expected: RegExp,
 ): Promise<void> {
 	const rootsBefore = fixtureRoots();
 	const expectedCwd = process.cwd();
-	let bootThrew = false;
 	try {
-		await startFixture(repoRoot, { disposable: true, ...options });
-	} catch {
-		bootThrew = true;
+		const booted = await startFixture(repoRoot, { disposable: true, ...options });
+		fail(`${label}: the boot was expected to fail but succeeded`);
+		await booted.dispose();
+	} catch (err) {
+		const seen = describeError(err);
+		if (!expected.test(seen)) fail(`${label}: expected ${String(expected)}, got ${seen}`);
 	}
-	if (!bootThrew) fail('the fixture boot was expected to fail but succeeded');
 	if (process.cwd() !== expectedCwd) {
-		fail('a failed fixture boot must restore the original working directory');
+		fail(`${label}: a failed fixture boot must restore the original working directory`);
 	}
 	const leaked = fixtureRoots().filter((entry) => !rootsBefore.includes(entry));
 	if (leaked.length > 0) {
-		fail(`a failed fixture boot must remove its own temp root, leaked: ${leaked.join(', ')}`);
+		fail(
+			`${label}: a failed fixture boot must remove its own temp root, leaked: ${leaked.join(', ')}`,
+		);
 	}
 }
 
 /**
  * Fail a boot at each guarded step it can be driven to fail at, and check each cleans up:
- * - the slug read, with a repository root whose defaults.json is malformed;
- * - the config load, with a config directory beneath a plain file;
- * - the migration, with a repository root that has valid defaults but no migrations;
- * - after the database and app exist (failAfterInit), the latest point, past seed and app.
+ * the slug read (malformed defaults.json), the config load (a config directory beneath a plain
+ * file), the migration (a malformed journal) and after the database and app exist (failAfterInit).
  *
  * @param repoRoot - The repository root.
  * @param fail - The gate's failure collector.
@@ -77,22 +90,69 @@ async function expectFailureCleanupHolds(repoRoot: string, fail: Fail): Promise<
 		const malformed = join(scratch, 'malformed');
 		mkdirSync(join(malformed, 'backend', 'src', 'config'), { recursive: true });
 		writeFileSync(join(malformed, 'backend', 'src', 'config', 'defaults.json'), '{');
-		await expectFailedBootCleansUp(malformed, fail, {});
+		await expectBootRefused(malformed, fail, 'slug read', {}, /^SyntaxError: JSON Parse/);
 
 		const blocker = join(scratch, 'blocker');
 		writeFileSync(blocker, 'x');
-		await expectFailedBootCleansUp(repoRoot, fail, { configDir: join(blocker, 'config') });
+		const underFile = { configDir: join(blocker, 'config') };
+		await expectBootRefused(repoRoot, fail, 'config load', underFile, /^Error ENOTDIR: /);
 
-		const noMigrations = join(scratch, 'no-migrations');
-		mkdirSync(join(noMigrations, 'backend', 'src', 'config'), { recursive: true });
+		const badJournal = join(scratch, 'bad-journal');
+		mkdirSync(join(badJournal, 'backend', 'src', 'config'), { recursive: true });
+		mkdirSync(join(badJournal, 'backend', 'drizzle', 'meta'), { recursive: true });
 		copyFileSync(
 			join(repoRoot, 'backend', 'src', 'config', 'defaults.json'),
-			join(noMigrations, 'backend', 'src', 'config', 'defaults.json'),
+			join(badJournal, 'backend', 'src', 'config', 'defaults.json'),
 		);
-		await expectFailedBootCleansUp(noMigrations, fail, {});
+		writeFileSync(join(badJournal, 'backend', 'drizzle', 'meta', '_journal.json'), '{');
+		await expectBootRefused(badJournal, fail, 'migration', {}, /migration journal/);
 
-		await expectFailedBootCleansUp(repoRoot, fail, { failAfterInit: true });
+		const lateFailure = { failAfterInit: true };
+		await expectBootRefused(
+			repoRoot,
+			fail,
+			'after init',
+			lateFailure,
+			/forced post-init failure$/,
+		);
 	} finally {
+		rmSync(scratch, { force: true, recursive: true });
+	}
+}
+
+/**
+ * The checkout's config/ is refused as an override, directly, nested, through `..`, through a
+ * junction to the checkout and, on Windows, in another case, while a scratch override still boots
+ * (expectSecretsRoutingHolds).
+ *
+ * @param repoRoot - The repository root.
+ * @param fail - The gate's failure collector.
+ */
+async function expectCheckoutConfigRefused(repoRoot: string, fail: Fail): Promise<void> {
+	const refusal = /must not be the checkout's config\//;
+	const spellings = [
+		join(repoRoot, 'config'),
+		join(repoRoot, 'config', 'nested'),
+		`${join(repoRoot, 'scripts')}/../config`,
+	];
+	if (process.platform === 'win32') spellings.push(join(repoRoot, 'config').toUpperCase());
+	const scratch = mkdtempSync(join(tmpdir(), 'spernakit-fixture-alias-'));
+	const alias = join(scratch, 'checkout');
+	try {
+		symlinkSync(repoRoot, alias, 'junction');
+		spellings.push(join(alias, 'config'));
+		for (const configDir of spellings) {
+			await expectBootRefused(
+				repoRoot,
+				fail,
+				`checkout config ${configDir}`,
+				{ configDir },
+				refusal,
+			);
+		}
+	} finally {
+		// Unlink the junction itself before removing its parent, so nothing can follow it.
+		if (existsSync(alias)) unlinkSync(alias);
 		rmSync(scratch, { force: true, recursive: true });
 	}
 }
@@ -110,7 +170,8 @@ function expectRootRemoved(tmpDir: string, fail: Fail): void {
 /**
  * Prove the split-secrets file is read from the OVERRIDDEN config directory, with generated
  * material only: a config whose oauth.github.clientSecretRef names a generated secret boots while
- * the matching secrets file sits in the override directory, and is refused without it.
+ * the matching secrets file sits in the override directory, and is refused for that missing file
+ * without it. Boot and dispose are judged separately.
  *
  * @param repoRoot - The repository root, for its tracked defaults.
  * @param slug - The app slug the config and secrets file names are built from.
@@ -135,126 +196,37 @@ async function expectSecretsRoutingHolds(
 			join(configDir, `${slug}.secrets.json`),
 			`${JSON.stringify(generated, null, '\t')}\n`,
 		);
+		let boot;
 		try {
-			const boot = await startFixture(repoRoot, { configDir });
-			await boot.dispose();
-		} catch {
-			fail('a config ref must resolve when its secrets file sits in the override directory');
+			boot = await startFixture(repoRoot, { configDir });
+		} catch (err) {
+			fail(
+				`secrets routing: a ref must resolve from the override directory, got ${describeError(err)}`,
+			);
+		}
+		if (boot) {
+			try {
+				await boot.dispose();
+			} catch (err) {
+				fail(
+					`secrets routing: dispose after the resolving boot failed: ${describeError(err)}`,
+				);
+			}
 		}
 
 		rmSync(join(configDir, `${slug}.secrets.json`), { force: true });
-		let refused = false;
-		try {
-			const retry = await startFixture(repoRoot, { configDir });
-			await retry.dispose();
-		} catch {
-			refused = true;
-		}
-		if (!refused) fail('a dangling config ref must be refused without a secrets file');
+		const missingSecrets = /references 1 secret\(s\) missing from .*\(file not present\)/;
+		const dangling = { configDir, disposable: false };
+		await expectBootRefused(repoRoot, fail, 'dangling secret ref', dangling, missingSecrets);
 	} finally {
 		rmSync(root, { force: true, recursive: true });
 	}
 }
 
-/** Path-level metadata for one file: size and modification time, no contents. */
-interface FileFacts {
-	readonly mtimeMs: number;
-	readonly size: number;
-}
-
-/** Metadata for the project paths the fixture must never touch. */
-interface ProjectPathMetadata {
-	readonly config: Record<string, FileFacts> | undefined;
-	readonly data: Record<string, FileFacts> | undefined;
-}
-
-/** SQLite files a running dev server may legitimately write; the data/ check leaves them out. */
-const DATABASE_FILE = /\.db(?:-wal|-shm|-journal)?$/;
-
-/**
- * Names, sizes and mtimes of the files directly in `dir`, or undefined when it cannot be listed.
- *
- * @param dir - The directory to describe.
- * @param skip - Names to leave out.
- */
-function describeFiles(dir: string, skip?: RegExp): Record<string, FileFacts> | undefined {
-	let names: string[];
-	try {
-		names = readdirSync(dir);
-	} catch {
-		return undefined;
-	}
-	const facts: Record<string, FileFacts> = {};
-	for (const name of names) {
-		if (skip?.test(name)) continue;
-		try {
-			const stats = statSync(join(dir, name));
-			if (stats.isFile()) facts[name] = { mtimeMs: stats.mtimeMs, size: stats.size };
-		} catch {
-			// A file removed between the listing and the stat is simply not described.
-		}
-	}
-	return facts;
-}
-
-/**
- * Capture the project config/ directory and the non-database files in data/, metadata only.
- *
- * @param repoRoot - The repository root.
- * @returns What the later comparison checks against.
- */
-function captureProjectPaths(repoRoot: string): ProjectPathMetadata {
-	return {
-		config: describeFiles(join(repoRoot, 'config')),
-		data: describeFiles(join(repoRoot, 'data'), DATABASE_FILE),
-	};
-}
-
-/** Report every added, removed or changed entry between two descriptions of one directory. */
-function compareFiles(
-	label: string,
-	before: Record<string, FileFacts> | undefined,
-	after: Record<string, FileFacts> | undefined,
-	fail: Fail,
-): void {
-	if ((before === undefined) !== (after === undefined)) {
-		fail(`the project ${label} directory's presence changed during the run`);
-		return;
-	}
-	const names = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
-	for (const name of [...names].sort()) {
-		const was = before?.[name];
-		const now = after?.[name];
-		if (was?.mtimeMs !== now?.mtimeMs || was?.size !== now?.size) {
-			fail(`project ${label}/${name} was added, removed or changed during the run`);
-		}
-	}
-}
-
-/**
- * Assert the project paths are metadata-identical to the captured state. Reading file contents is
- * deliberately not part of this check.
- *
- * @param before - The capture taken before the run.
- * @param repoRoot - The repository root.
- * @param fail - The gate's failure collector.
- */
-function expectProjectPathsUntouched(
-	before: ProjectPathMetadata,
-	repoRoot: string,
-	fail: Fail,
-): void {
-	const after = captureProjectPaths(repoRoot);
-	compareFiles('config', before.config, after.config, fail);
-	compareFiles('data', before.data, after.data, fail);
-}
-
+export { captureProjectPaths, expectProjectPathsUntouched } from './project-path-metadata.ts';
 export {
-	captureProjectPaths,
+	expectCheckoutConfigRefused,
 	expectFailureCleanupHolds,
-	expectProjectPathsUntouched,
 	expectRootRemoved,
 	expectSecretsRoutingHolds,
-	type FileFacts,
-	type ProjectPathMetadata,
 };

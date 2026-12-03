@@ -3,7 +3,8 @@
  * Gate: the auth fixture's disposable boot is isolated from the checkout and always cleans up
  * (`.aidd/features/remediation-20261202-auth-fixture-boots-disposable-and-always-cleans-up`).
  *
- *  1. A relative configDir is refused before anything is created.
+ *  1. A relative configDir, and the checkout's config/ under any alias, are refused before
+ *     anything is created.
  *  2. A disposable boot runs in its own temp root and config directory, deletes the shell's
  *     slug-derived secret environment names before the config loads, and signs with real P-256
  *     keys: a signed claim reads /auth/me (200), an anonymous request is refused (401).
@@ -11,7 +12,8 @@
  *  4. After dispose: the working directory is restored and the temp root is gone.
  *  5. A boot failed at the slug read, config load, migration and after init cleans up each time.
  *  6. Split-secret routing works from the overridden directory with generated material only.
- *  7. The project's config/ and non-database data/ files are metadata-identical before and after.
+ *  7. The project's config/ and non-database data/ files are metadata-identical before and after,
+ *     read live on every run (the step is uncached); an unreadable directory fails.
  */
 import { resolve } from 'node:path';
 import { exit } from 'node:process';
@@ -23,6 +25,7 @@ import { get, seedUserId, startFixture } from './lib/auth-ordering-fixture.ts';
 import { readSlug } from './lib/disposable-env.ts';
 import {
 	captureProjectPaths,
+	expectCheckoutConfigRefused,
 	expectFailureCleanupHolds,
 	expectProjectPathsUntouched,
 	expectRootRemoved,
@@ -38,15 +41,16 @@ function fail(message: string): void {
 const projectBefore = captureProjectPaths(repoRoot);
 const cwdBefore = process.cwd();
 
-// 1: a relative configDir is refused, and no temp root appears for it.
+// 1: a relative configDir is refused, and no temp root appears for it; so is the checkout config/.
 let refused = false;
 try {
 	await startFixture(repoRoot, { configDir: 'relative/config' });
-} catch {
-	refused = true;
+} catch (err) {
+	refused = (err as Error).message.includes('configDir must be absolute');
 }
-if (!refused) fail('1: a relative configDir must be refused');
+if (!refused) fail('1: a relative configDir must be refused as relative');
 if (process.cwd() !== cwdBefore) fail('1: a refused configDir must not move the working directory');
+await expectCheckoutConfigRefused(repoRoot, fail);
 
 // 2: a generated stand-in for an inherited shell secret; the boot must delete it unread.
 const slug = readSlug(repoRoot);

@@ -25,7 +25,11 @@ import { users } from '../../backend/src/db/schema/users.ts';
 import { seedUsersIfEmpty } from '../../backend/src/db/seed/users.ts';
 import { signAccessToken } from '../../backend/src/plugins/auth.ts';
 import { getSeedUsersWithPasswords } from '../../backend/src/utils/auth/passwordGenerator.ts';
-import { readSlug, sanitizeDisposableEnvironment } from './disposable-env.ts';
+import {
+	assertScratchConfigDir,
+	readSlug,
+	sanitizeDisposableEnvironment,
+} from './disposable-env.ts';
 import { teardown } from './fixture-teardown.ts';
 import { seedUserId } from './temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './test-auth-keys.ts';
@@ -176,13 +180,15 @@ function get(app: App, path: string, claim?: Claim): Promise<Response> {
  * database best-effort, restores the working directory and removes the temp root, then rethrows.
  *
  * @param repoRoot - The template root, used to find the migrations directory.
- * @param options - See FixtureOptions. A relative configDir is refused before anything is created.
+ * @param options - See FixtureOptions. A relative configDir, or one that is the checkout's config/
+ *   under any alias, is refused before anything is created.
  * @returns The running app, its `dispose`, and the slug and temp root the isolation checks read.
  */
 async function startFixture(repoRoot: string, options: FixtureOptions = {}): Promise<Fixture> {
 	if (options.configDir !== undefined && !isAbsolute(options.configDir)) {
 		throw new Error(`startFixture: configDir must be absolute, got ${options.configDir}`);
 	}
+	if (options.configDir !== undefined) assertScratchConfigDir(repoRoot, options.configDir);
 	const isolated = options.disposable === true || options.configDir !== undefined;
 	const priorCwd = process.cwd();
 	const tmpDir = mkdtempSync(join(tmpdir(), 'spernakit-auth-ordering-'));

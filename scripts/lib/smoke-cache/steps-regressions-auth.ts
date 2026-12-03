@@ -81,23 +81,6 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'scripts/test-auth-before-validation.ts',
 		],
 	},
-	// Boots the auth fixture disposably and fails it at each guarded step, so its world is the fixture
-	// and its three helpers, the config loader and secret names it isolates, the migrations, and the
-	// one route it signs a claim against.
-	'test:auth-fixture-isolation': {
-		excludes: COMMON_EXCLUDES,
-		globs: [
-			'backend/drizzle/**',
-			'backend/src/**',
-			'scripts/lib/auth-ordering-fixture.ts',
-			'scripts/lib/disposable-env.ts',
-			'scripts/lib/fixture-failure-cleanup.ts',
-			'scripts/lib/fixture-teardown.ts',
-			'scripts/lib/temp-db-app.ts',
-			'scripts/lib/test-auth-keys.ts',
-			'scripts/test-auth-fixture-isolation.ts',
-		],
-	},
 	// Sends real sign-ins through the limiter and reads the settings route back, so its world is
 	// the rate limit plugin family, the auth security service that owns the shared rule, the login
 	// and settings routes the two probes use, and the card that states the result to a reader.
