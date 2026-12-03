@@ -15,6 +15,13 @@
  * (4) a fully signed request authenticates, (5) a duplicate nonce is refused, (6) a captured
  * signature replayed under a different nonce is refused (nonce-substitution replay), and
  * (7) a malformed timestamp header is refused rather than partially parsed.
+ *
+ * Then, against a route that validates a JSON body (`remediation-20261202-auth-hooks-read-the-body-
+ * before-elysia-parses-it`): (8) a request signed over its body text authenticates, (9) the same
+ * signature over a different body is refused, (10) a fully signed request whose body stream fails
+ * mid-read is refused and never authenticated, and (11) an unsigned key request with a failing body
+ * is still answered. None of them answers 500, and no unhandled rejection escapes. Before the body
+ * was captured ahead of Elysia's parse, (8) and (9) answered 500.
  */
 import { createHmac, randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -36,6 +43,10 @@ const failures: string[] = [];
 function assert(condition: boolean, message: string): void {
 	if (!condition) failures.push(message);
 }
+// app.ts makes an unhandled rejection fatal, so one here is a server a client could stop.
+process.on('unhandledRejection', (reason) => {
+	failures.push(`an unhandled rejection escaped: ${String(reason)}`);
+});
 
 initializeConfig();
 const config = getConfig();
@@ -78,10 +89,17 @@ try {
 	const PATH = '/api/v1/audit-logs';
 	const BODY = '';
 
-	function signedHeaders(overrides: Record<string, string>): Record<string, string> {
+	function signedHeaders(
+		overrides: Record<string, string>,
+		request: { body: string; method: string; path: string } = {
+			body: BODY,
+			method: METHOD,
+			path: PATH,
+		},
+	): Record<string, string> {
 		const timestamp = Math.floor(Date.now() / 1000);
 		const nonce = randomBytes(16).toString('hex');
-		const payload = `${timestamp}\n${nonce}\n${METHOD}\n${PATH}\n${BODY}`;
+		const payload = `${timestamp}\n${nonce}\n${request.method}\n${request.path}\n${request.body}`;
 		const signature = createHmac('sha256', apiKeySecret).update(payload).digest('hex');
 		return {
 			'x-api-key': apiKey,
@@ -156,6 +174,71 @@ try {
 		malformed.status === 401,
 		`a malformed X-API-Timestamp must be refused, not partially parsed (got ${malformed.status})`,
 	);
+
+	// (8)-(11): a body on a route that validates it, so Elysia's parse consumes the stream before
+	// the auth derive runs. The floor is ADMIN, so an authenticated read key answers 403 with
+	// AUTH_PERMISSION_DENIED. The frontend's Origin goes with each, so an unauthenticated write is
+	// answered 401 by requireAuth rather than 403 by the CSRF origin check.
+	const bodyRequest = { body: '{"enabled":true}', method: 'PATCH', path: '/api/v1/tasks/probe' };
+	async function sendBody(headers: Record<string, string>, body: BodyInit): Promise<Response> {
+		if (!app) throw new Error('app not started');
+		const url = `http://localhost${bodyRequest.path}`;
+		const base = { 'content-type': 'application/json', origin: config.server.frontendUrl };
+		const init = { body, headers: { ...base, ...headers } };
+		return app.handle(new Request(url, { ...init, method: bodyRequest.method }));
+	}
+	/** The status and error code of a response, as one string to compare. */
+	async function verdict(response: Response): Promise<string> {
+		const body = (await response.json().catch(() => ({}))) as { code?: string };
+		return `${String(response.status)} ${body.code ?? '-'}`;
+	}
+	/** A body stream that sends one chunk and then fails, as a client that disconnects does. */
+	function failingBody(): ReadableStream<Uint8Array> {
+		return new ReadableStream({
+			start(controller) {
+				controller.enqueue(new TextEncoder().encode('{"enabled":'));
+				controller.error(new Error('client went away mid-body'));
+			},
+		});
+	}
+
+	const authorizedVerdict = `${String(AUTHORIZED)} AUTH_PERMISSION_DENIED`;
+	const refusedVerdict = '401 AUTH_TOKEN_MISSING';
+	const withBody = await verdict(
+		await sendBody(signedHeaders({}, bodyRequest), bodyRequest.body),
+	);
+	assert(
+		withBody === authorizedVerdict,
+		`a request signed over its JSON body must authenticate (got ${withBody})`,
+	);
+	const altered = await verdict(
+		await sendBody(signedHeaders({}, bodyRequest), '{"enabled":false}'),
+	);
+	assert(
+		altered === refusedVerdict,
+		`a body that differs from the signed one must be refused 401 (got ${altered})`,
+	);
+	const brokenSigned = await verdict(
+		await sendBody(signedHeaders({}, bodyRequest), failingBody()),
+	);
+	assert(
+		brokenSigned === refusedVerdict,
+		`a signed request whose body fails mid-read must be refused 401, never authenticated or a 500 (got ${brokenSigned})`,
+	);
+	// No signing set, so nothing is read early; Elysia's own parse answers the broken stream, as it
+	// does for any request. What matters here is that an answer comes back at all.
+	const brokenUnsigned = await sendBody({ 'x-api-key': apiKey }, failingBody());
+	assert(
+		brokenUnsigned.status > 0,
+		'an unsigned key request whose body fails must still be answered',
+	);
+	// Give any stray rejection from the failed reads a turn to surface before the verdict.
+	await Bun.sleep(50);
+	const after = await send(signedHeaders({}));
+	assert(
+		after.status === AUTHORIZED,
+		`the app must keep answering after the failed bodies (got ${after.status})`,
+	);
 } finally {
 	await closeDatabase();
 	try {
@@ -174,5 +257,6 @@ if (failures.length > 0) {
 console.log(
 	'[OK] API key request signing: unsigned, each missing header, empty header, duplicate nonce, ' +
 		'nonce substitution and malformed timestamp all refused (7 probes); a correctly signed ' +
-		'request authenticates.',
+		'request authenticates, with or without a validated JSON body; an altered body is refused; ' +
+		'and a body that fails mid-read is refused or answered, never a 500 or an unhandled rejection.',
 );

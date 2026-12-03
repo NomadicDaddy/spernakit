@@ -8,6 +8,7 @@ import { ROLE_HIERARCHY } from '../types/roles.ts';
 import { isTokenRevoked, isUserTokensRevokedAfter } from '../utils/auth/tokenBlacklist.ts';
 import { logger } from '../utils/logger.ts';
 import { parseCookies, verifyAccessToken } from './authTokens.ts';
+import { captureBodyText, readCapturedBody } from './capturedBody.ts';
 
 const apiKeyScopeToRole: Record<ApiKeyScope, UserRole> = {
 	admin: 'ADMIN',
@@ -118,6 +119,20 @@ function readSigningHeaders(request: Request): null | SigningHeaders {
 	return { nonce, signature, timestamp, version };
 }
 
+/**
+ * Capture the body of an X-API-Key request that carries the full signing set, since the signature
+ * covers its text; call from onRequest, before parse (capturedBody.ts). Any other API-key request
+ * is refused without its body being read.
+ *
+ * @param request - The incoming request
+ * @returns Whether the body was captured
+ */
+function captureSignedApiKeyBody(request: Request): boolean {
+	if (request.headers.get('x-api-key') === null || !readSigningHeaders(request)) return false;
+	captureBodyText(request);
+	return true;
+}
+
 async function resolveApiKeyUser(
 	request: Request,
 	apiKeyHeader: string,
@@ -126,7 +141,10 @@ async function resolveApiKeyUser(
 	if (!signing) return null;
 
 	const url = new URL(request.url);
-	const body = await request.clone().text();
+	// Fail closed: a body never captured, or one that could not be read, is a refusal, never a
+	// re-read of a stream Elysia's parse has already consumed.
+	const body = await readCapturedBody(request);
+	if (body === null) return null;
 	const validated = await validateApiKey({
 		apiKey: apiKeyHeader,
 		body,
@@ -158,6 +176,7 @@ async function resolveApiKeyUser(
 }
 
 export {
+	captureSignedApiKeyBody,
 	getHandlerResolvedUser,
 	getResolvedApiKeyUser,
 	publishResolvedUser,

@@ -192,6 +192,7 @@
 		"test:auth-before-validation": "bun scripts/test-auth-before-validation.ts",
 		"test:auth-fixture-isolation": "bun scripts/test-auth-fixture-isolation.ts",
 		"test:auth-rate-limit-state": "bun scripts/test-auth-rate-limit-state.ts",
+		"test:auth-account-rate-limit": "bun scripts/test-auth-account-rate-limit.ts",
 		"test:auth-session-rate-limit": "bun scripts/test-auth-session-rate-limit.ts",
 		"test:auth-reset-api": "bun scripts/test-auth-reset-api.ts",
 		"test:auth-reset-ui-dev": "bun scripts/test-auth-reset-ui.ts --mode dev",

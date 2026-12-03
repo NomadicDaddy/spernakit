@@ -3,6 +3,21 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- A signed API-key request with a body now authenticates. The signature check read the body after
+  Elysia had already parsed it, so every signed request to a route that takes a body answered 500,
+  and an API key couldn't be used for any write. The account-level limit on sign-in and password
+  reset had the same fault: it never found the account, so it never applied, and only the per-IP
+  limit and the lockout held. Both now read the body text captured before Elysia parses it, and only
+  for the requests that need it: an API-key request with the full signing set, and a POST to
+  `/auth/login` or `/auth/forgot-password`. A body that can't be read is refused (API key) or falls
+  back to the per-IP limit (sign-in), and never stops the server. `test:api-key-request-signing`
+  now signs JSON bodies, and the new `test:auth-account-rate-limit` drives the account limit from
+  many addresses.
+
 ## [3.53.25] - 2026-12-03
 
 ### Fixed

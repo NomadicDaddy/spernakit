@@ -1558,6 +1558,28 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/test-auth-account-rate-limit.ts"
+					]
+				},
+				"description": "The account-level limit on sign-in and password reset reads the account from the body captured before Elysia's parse: an account's attempts from many addresses are refused 429 with Retry-After once its budget is spent, another account still proceeds, and a body that is not JSON falls back to the per-IP limit",
+				"name": "test:auth-account-rate-limit",
+				"run": ["bun", "run", "test:auth-account-rate-limit"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/lib/auth-ordering-fixture.ts",
 						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-auth-session-rate-limit.ts"

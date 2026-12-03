@@ -14,6 +14,7 @@ import { getClientIp } from '../../utils/clientIp.ts';
 import { RATE_ERROR_CODES, rateLimitError } from '../../utils/errorResponse.ts';
 import { PreValidationRejection } from '../../utils/preValidationRejection.ts';
 import { parseCookies, verifyAccessToken, verifyRefreshToken } from '../authTokens.ts';
+import { captureBodyText, readCapturedBody } from '../capturedBody.ts';
 import { checkLimit, type RateLimitBackend } from './helpers.ts';
 import { createRateLimitStore } from './store.ts';
 
@@ -123,9 +124,11 @@ async function checkAccountRateLimit(
 	request: Request,
 	backend: RateLimitBackend,
 ): Promise<null | RateLimitCheckResult> {
+	// The text captured before parse (capturedBody.ts); a clone here would find the body consumed.
+	const text = await readCapturedBody(request);
+	if (text === null) return null;
 	try {
-		const cloned = request.clone();
-		const body = (await cloned.json()) as {
+		const body = JSON.parse(text) as {
 			email?: string;
 			username?: string;
 			usernameOrEmail?: string;
@@ -174,15 +177,19 @@ function rejectAsLimited(retryAfter: number | undefined): PreValidationRejection
  * in `beforeHandle` a login attempt carrying a body the schema rejected was answered 400 by
  * validation and never counted, so an attacker could send an unlimited number of malformed login
  * attempts without ever consuming the budget the limiter exists to enforce. The account-level check
- * reads the body itself, from a clone, which is what lets it run this early.
+ * reads the body text its onRequest hook captured before Elysia's parse consumed the stream, which
+ * is what lets it run this early; only POSTs to the two account paths are captured.
  *
  * A transform hook cannot short-circuit by returning a value, so a limited request is raised as a
  * PreValidationRejection carrying its own Retry-After header; create-api-app.ts's onError returns
  * it unchanged.
  */
-const authRateLimitPlugin = new Elysia({ name: 'auth-rate-limit' }).onTransform(
-	{ as: 'scoped' },
-	async ({ request, set }) => {
+const authRateLimitPlugin = new Elysia({ name: 'auth-rate-limit' })
+	.onRequest(({ request }) => {
+		const pathname = routedPath(new URL(request.url).pathname);
+		if (request.method === 'POST' && AUTH_ACCOUNT_PATHS.has(pathname)) captureBodyText(request);
+	})
+	.onTransform({ as: 'scoped' }, async ({ request, set }) => {
 		const config = getConfig();
 		const pathname = routedPath(new URL(request.url).pathname);
 
@@ -218,7 +225,6 @@ const authRateLimitPlugin = new Elysia({ name: 'auth-rate-limit' }).onTransform(
 		}
 
 		return undefined;
-	},
-);
+	});
 
 export { authRateLimitPlugin, authStore };

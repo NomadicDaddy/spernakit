@@ -2,8 +2,14 @@ import { Elysia } from 'elysia';
 
 import type { UserRole } from '../types/roles.ts';
 
+import { HTTP_STATUS } from '../constants/httpStatus.ts';
 import { authorizeRequest, type GuardContext } from '../guards/role.ts';
-import { resolveApiKeyUser, resolveUserFromRequest } from './authRequest.ts';
+import { unauthorizedError } from '../utils/errorResponse.ts';
+import {
+	captureSignedApiKeyBody,
+	resolveApiKeyUser,
+	resolveUserFromRequest,
+} from './authRequest.ts';
 import {
 	type AuthPayload,
 	parseCookies,
@@ -12,6 +18,7 @@ import {
 	verifyAccessToken,
 	verifyRefreshToken,
 } from './authTokens.ts';
+import { readCapturedBody } from './capturedBody.ts';
 
 /**
  * Elysia plugin that derives the authenticated user from HTTP-only JWT cookies
@@ -33,6 +40,15 @@ import {
  * something each route has to remember. See the macro's own comment for why.
  */
 const authPlugin = new Elysia({ name: 'auth' })
+	// Before parse: the API-key signature covers the body text, which parse consumes. A signed body
+	// that cannot be read (the client went away mid-body) is refused here, because Elysia's parse
+	// would fail on the same stream next and answer 500.
+	.onRequest(async ({ request, set }) => {
+		if (!captureSignedApiKeyBody(request)) return undefined;
+		if ((await readCapturedBody(request)) !== null) return undefined;
+		set.status = HTTP_STATUS.UNAUTHORIZED;
+		return unauthorizedError();
+	})
 	.derive({ as: 'scoped' }, async ({ request }) => {
 		const apiKeyHeader = request.headers.get('x-api-key');
 		if (apiKeyHeader) {

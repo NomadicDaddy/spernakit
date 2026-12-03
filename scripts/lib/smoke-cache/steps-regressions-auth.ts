@@ -29,8 +29,8 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'backend/src/db/schema/apiKeyNonces.ts',
 			'backend/src/db/schema/apiKeys.ts',
 			'backend/src/db/schema/users.ts',
-			'backend/src/plugins/auth.ts',
-			'backend/src/plugins/authRequest.ts',
+			'backend/src/plugins/**',
+			'backend/src/routes/tasks.ts',
 			'backend/src/services/api-key/apiKeyGeneration.ts',
 			'backend/src/services/api-key/apiKeyManagement.ts',
 			'backend/src/services/apiKeyService.ts',
@@ -60,6 +60,20 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-audit-outcome-filter.ts',
+		],
+	},
+	// Signs in over a real socket from many forwarded addresses; its world is the backend and fixture.
+	'test:auth-account-rate-limit': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/fixture-teardown.ts',
+			'scripts/lib/temp-db-app.ts',
+			'scripts/lib/test-auth-keys.ts',
+			'scripts/test-auth-account-rate-limit.ts',
 		],
 	},
 	// Asserts the lifecycle stage authorization runs at, so its world is the plugins that carry the
