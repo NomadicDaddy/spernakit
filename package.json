@@ -278,6 +278,7 @@
 		"test:smoke-steps": "bun scripts/test-smoke-steps.ts",
 		"test:static-delivery-probe": "bun scripts/test-static-delivery-probe.ts",
 		"test:step-up-password-message": "bun scripts/test-step-up-password-message.ts",
+		"test:strip-css-fallbacks": "bun scripts/test-strip-css-fallbacks.ts",
 		"test:swagger-dev-only": "bun scripts/test-swagger-dev-only.ts",
 		"test:template-deletions": "bun scripts/test-template-deletions.ts",
 		"test:template-drift": "bun scripts/test-template-drift.ts && bun scripts/test-template-deletions.ts && bun scripts/test-template-owner-exclusions.ts",

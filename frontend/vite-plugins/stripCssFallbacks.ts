@@ -71,8 +71,7 @@ function stripSupportsBlocks(css: string): string {
 		const blocks = collectSupportsBlocks(result);
 		if (blocks.length === 0) break;
 
-		for (let i = blocks.length - 1; i >= 0; i--) {
-			const { end, inner, start } = blocks[i];
+		for (const { end, inner, start } of [...blocks].reverse()) {
 			const fallbackRange = findPrecedingFallback(result, start, inner);
 
 			// Replace @supports block with just its inner content
@@ -126,15 +125,12 @@ function findPrecedingFallback(
 	inner: string,
 ): { end: number; start: number } | null {
 	// Extract the selector from the inner content
-	const selectorMatch = inner.match(/^([^{]+)\{/);
-	if (!selectorMatch) return null;
-
-	const selector = selectorMatch[1].trim();
+	const selector = inner.match(/^([^{]+)\{/)?.[1]?.trim();
 	if (!selector) return null;
 
-	// Look backwards from the @supports block for a declaration with the same selector
+	// Look backwards from the @supports block for a rule whose whole selector is this one
 	const searchArea = css.substring(0, supportsStart);
-	const lastIdx = searchArea.lastIndexOf(selector + '{');
+	const lastIdx = findRuleWithSelector(searchArea, selector);
 	if (lastIdx === -1) return null;
 
 	// Only match if it's close (within 300 chars — accounts for the fallback + whitespace)
@@ -148,6 +144,24 @@ function findPrecedingFallback(
 	if (braceEnd === -1 || braceEnd >= supportsStart) return null;
 
 	return { end: braceEnd + 1, start: lastIdx };
+}
+
+/**
+ * Finds the last rule whose complete selector is `selector`, so a match must begin a rule: at the
+ * start of the stylesheet or just after the `{`, `}` or `;` before it. A bare text search also
+ * matches the tail of a merged list such as `.bg-primary,.bg-primary\/5{...}`, and removing from
+ * there leaves `.bg-primary,` attached to the unwrapped rule.
+ */
+function findRuleWithSelector(css: string, selector: string): number {
+	const needle = selector + '{';
+	let idx = css.lastIndexOf(needle);
+	while (idx !== -1) {
+		let prev = idx - 1;
+		while (prev >= 0 && /\s/.test(css.charAt(prev))) prev--;
+		if (prev < 0 || '{};'.includes(css.charAt(prev))) return idx;
+		idx = idx === 0 ? -1 : css.lastIndexOf(needle, idx - 1);
+	}
+	return -1;
 }
 
 /**
@@ -205,15 +219,13 @@ function stripUnusedPropertyDeclarations(css: string): string {
 
 	// Build the CSS without @property blocks for reference checking
 	let cssWithoutProps = css;
-	for (let i = declarations.length - 1; i >= 0; i--) {
-		const { end, start } = declarations[i];
+	for (const { end, start } of [...declarations].reverse()) {
 		cssWithoutProps = cssWithoutProps.substring(0, start) + cssWithoutProps.substring(end);
 	}
 
 	// Find unused declarations and remove them (in reverse order)
 	let result = css;
-	for (let i = declarations.length - 1; i >= 0; i--) {
-		const { end, name, start } = declarations[i];
+	for (const { end, name, start } of [...declarations].reverse()) {
 		if (!cssWithoutProps.includes(name)) {
 			result = result.substring(0, start) + result.substring(end);
 		}

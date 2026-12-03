@@ -91,6 +91,9 @@ export const UNCACHEABLE_STEPS = new Set([
 	'test:seed-announcement',
 	'test:seed-credentials-never-logged',
 	'test:seed-rerun-honesty',
+	// Drives the CSS fallback-strip Vite plugin on fixture strings; well under a second, so it always
+	// runs.
+	'test:strip-css-fallbacks',
 	// Seeds a throwaway database and deletes real workspaces; about a second, so it always runs.
 	'test:workspace-deleted-hook',
 	// Builds a throwaway repository and worktree and runs git hooks in both; a second or two, so it

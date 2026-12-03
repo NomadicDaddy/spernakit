@@ -7,6 +7,13 @@ this release.
 
 ### Fixed
 
+- Primary buttons and every other plain `bg-primary` surface render with a solid `--primary` fill
+  again in production builds, instead of 5% opacity that made them look disabled. The minifier
+  merges identical fallback rules into one selector list, such as
+  `.bg-primary,.bg-primary\/5{...}`, and the build's CSS fallback-strip plugin matched the end
+  of that list and moved plain `.bg-primary` onto the `bg-primary/5` color. It now removes a
+  fallback only when the rule's whole selector matches, and `test:strip-css-fallbacks` covers the
+  merged case.
 - `check:template-features` no longer fails the full gate in a fresh worktree of a derived app at
   the current template version. Apps gitignore `.aidd/`, so such a worktree has no feature
   records, and the check planned every template record as added. The read-only check (`--check`

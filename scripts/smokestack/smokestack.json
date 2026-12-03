@@ -51,6 +51,18 @@
 			},
 			{
 				"cache": {
+					"inputs": [
+						"frontend/vite-plugins/stripCssFallbacks.ts",
+						"scripts/test-strip-css-fallbacks.ts",
+						"package.json"
+					]
+				},
+				"description": "The CSS fallback-strip plugin removes a fallback only when its whole selector matches, so a merged selector list keeps its own declarations",
+				"name": "test:strip-css-fallbacks",
+				"run": ["bun", "run", "test:strip-css-fallbacks"]
+			},
+			{
+				"cache": {
 					"uncacheable": "no smoke-cache classification exists for this step"
 				},
 				"description": "Runbook carries every template smoke step at this app's template version",

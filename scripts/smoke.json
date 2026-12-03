@@ -151,6 +151,10 @@
 					"description": "Lucide icon-name mapping matches the import-rewrite plugin"
 				},
 				{
+					"command": "bun run test:strip-css-fallbacks",
+					"description": "The CSS fallback-strip plugin removes a fallback only when its whole selector matches, so a merged selector list keeps its own declarations"
+				},
+				{
 					"command": "bun run check:smoke-steps",
 					"description": "Runbook carries every template smoke step at this app's template version"
 				},
