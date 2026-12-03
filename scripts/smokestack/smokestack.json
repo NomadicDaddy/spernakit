@@ -1121,6 +1121,7 @@
 						"docs/template/STACK.md",
 						"frontend/public/**",
 						"licenses/**",
+						"package.json",
 						"scripts/smokestack/lib/smokestack/*.ts",
 						"scripts/smokestack/smokestack.json",
 						"scripts/test-runtime-cache-inputs.ts"

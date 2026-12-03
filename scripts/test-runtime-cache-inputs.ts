@@ -85,12 +85,18 @@ interface Step {
 	onlyIn?: string;
 }
 
-/** package.json's name at `dir`, which the runner matches each step's onlyIn against. */
+/**
+ * package.json's name at `dir`, which the runner matches each step's onlyIn against. Like the
+ * runner's readPackageName (config.ts, not exported), a missing or unreadable file gives null.
+ */
 function packageNameAt(dir: string): null | string {
-	const file = join(dir, 'package.json');
-	if (!existsSync(file)) return null;
-	const name = (JSON.parse(readFileSync(file, 'utf8')) as { name?: unknown }).name;
-	return typeof name === 'string' ? name : null;
+	try {
+		const text = readFileSync(join(dir, 'package.json'), 'utf8');
+		const name = (JSON.parse(text) as { name?: unknown }).name;
+		return typeof name === 'string' ? name : null;
+	} catch {
+		return null;
+	}
 }
 
 /**
