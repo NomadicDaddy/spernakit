@@ -79,6 +79,20 @@ expectOutput(
 	`.card .x{color:blue}.x{color:color-mix(in oklab, blue 50%, transparent)}`,
 );
 
+// Only the immediately preceding sibling can be the fallback (Roger #81592). An earlier rule with
+// the same selector stays, whether a merged rule or another rule sits between them, because
+// removing it, such as an unlayered rule ahead of an @layer block, changes the cascade.
+expectOutput(
+	'merged predecessor inside @layer, same selector unlayered before it',
+	'.x{color:red}@layer utilities{.a,.x{color:blue}@supports (display:grid){.x{color:green}}}',
+	'.x{color:red}@layer utilities{.a,.x{color:blue}.x{color:green}}',
+);
+expectOutput(
+	'same selector earlier in the block, another rule between',
+	'.x{color:red}.y{color:blue}@supports (display:grid){.x{color:green}}',
+	'.x{color:red}.y{color:blue}.x{color:green}',
+);
+
 // Nested @supports blocks are unwrapped.
 expectOutput(
 	'nested @supports blocks',

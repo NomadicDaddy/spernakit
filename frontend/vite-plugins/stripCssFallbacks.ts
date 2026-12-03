@@ -113,9 +113,13 @@ function collectSupportsBlocks(css: string): { end: number; inner: string; start
 }
 
 /**
- * Finds the preceding fallback declaration for a @supports block.
- * The fallback is the CSS rule immediately before the @supports block
- * with the same selector but without the modern feature (color-mix, etc.).
+ * Finds the fallback rule for a @supports block: the plain rule immediately before it, in the same
+ * block, whose whole selector equals the inner rule's selector.
+ *
+ * Only that sibling counts. The minifier merges identical fallbacks into one selector list, such as
+ * `.bg-primary,.bg-primary\/5{...}`, and that rule must stay whole, because the other selectors in
+ * it still need its declarations. An earlier rule with the same selector is never the fallback:
+ * removing it, for example an unlayered rule ahead of an `@layer` block, changes the cascade.
  *
  * Returns the range to remove, or null if no fallback found.
  */
@@ -124,44 +128,25 @@ function findPrecedingFallback(
 	supportsStart: number,
 	inner: string,
 ): { end: number; start: number } | null {
-	// Extract the selector from the inner content
 	const selector = inner.match(/^([^{]+)\{/)?.[1]?.trim();
 	if (!selector) return null;
 
-	// Look backwards from the @supports block for a rule whose whole selector is this one
-	const searchArea = css.substring(0, supportsStart);
-	const lastIdx = findRuleWithSelector(searchArea, selector);
-	if (lastIdx === -1) return null;
+	// The preceding sibling ends at the last non-space character before the @supports block.
+	let end = supportsStart - 1;
+	while (end >= 0 && /\s/.test(css.charAt(end))) end--;
+	if (css.charAt(end) !== '}') return null;
 
-	// Only match if it's close (within 300 chars — accounts for the fallback + whitespace)
-	if (supportsStart - lastIdx > 300) return null;
+	// It must be a plain rule: one body with no nested block, such as a closing @layer or @media.
+	const open = css.lastIndexOf('{', end);
+	if (open === -1 || css.substring(open + 1, end).includes('}')) return null;
 
-	// Find the end of this fallback declaration
-	const braceStart = searchArea.indexOf('{', lastIdx);
-	if (braceStart === -1) return null;
+	// Its selector runs back to the `{`, `}` or `;` that ends whatever comes before it.
+	let start = open;
+	while (start > 0 && !'{};'.includes(css.charAt(start - 1))) start--;
+	while (start < open && /\s/.test(css.charAt(start))) start++;
+	if (css.substring(start, open).trim() !== selector) return null;
 
-	const braceEnd = findMatchingBrace(searchArea, braceStart);
-	if (braceEnd === -1 || braceEnd >= supportsStart) return null;
-
-	return { end: braceEnd + 1, start: lastIdx };
-}
-
-/**
- * Finds the last rule whose complete selector is `selector`, so a match must begin a rule: at the
- * start of the stylesheet or just after the `{`, `}` or `;` before it. A bare text search also
- * matches the tail of a merged list such as `.bg-primary,.bg-primary\/5{...}`, and removing from
- * there leaves `.bg-primary,` attached to the unwrapped rule.
- */
-function findRuleWithSelector(css: string, selector: string): number {
-	const needle = selector + '{';
-	let idx = css.lastIndexOf(needle);
-	while (idx !== -1) {
-		let prev = idx - 1;
-		while (prev >= 0 && /\s/.test(css.charAt(prev))) prev--;
-		if (prev < 0 || '{};'.includes(css.charAt(prev))) return idx;
-		idx = idx === 0 ? -1 : css.lastIndexOf(needle, idx - 1);
-	}
-	return -1;
+	return { end: end + 1, start };
 }
 
 /**
