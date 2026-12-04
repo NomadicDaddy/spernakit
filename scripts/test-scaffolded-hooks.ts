@@ -15,7 +15,7 @@
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 
 import { copyTemplateTree } from './lib/init/scaffold.ts';
 import { assertCommitChain } from './lib/scaffolded-hooks/commit-chain.ts';
@@ -30,6 +30,10 @@ import {
 	type RunResult,
 	write,
 } from './lib/scaffolded-hooks/harness.ts';
+
+// This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
+// or a fixture's deliberate skip would mark the whole step skipped.
+delete env['SMOKESTACK_SKIP_REPORT'];
 
 const TEMPLATE_VERSION = '9.0.0';
 const ZERO = '0'.repeat(40);

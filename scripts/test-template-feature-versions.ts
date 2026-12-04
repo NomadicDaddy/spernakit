@@ -5,7 +5,11 @@
 
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
+
+// This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
+// or a fixture's deliberate skip would mark the whole step skipped.
+delete env['SMOKESTACK_SKIP_REPORT'];
 
 interface RunResult {
 	exitCode: number;
@@ -37,7 +41,14 @@ function writeJson(relativePath: string, value: unknown): void {
 function runCheck(): RunResult {
 	const result = Bun.spawnSync(
 		['bun', 'run', 'check:template-feature-versions', '--', '--project-dir', fixtureRoot],
-		{ cwd: repoRoot, stderr: 'pipe', stdout: 'pipe' },
+		{
+			cwd: repoRoot,
+			// Bun gives a child the environment this process started with unless `env` is passed, so
+			// the skip-report deletion above only reaches `bun run` and its gate through this copy.
+			env: { ...env }, // allow-env-spread-policy
+			stderr: 'pipe',
+			stdout: 'pipe',
+		},
 	);
 	return {
 		exitCode: result.exitCode,

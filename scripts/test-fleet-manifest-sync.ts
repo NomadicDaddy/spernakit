@@ -35,6 +35,9 @@ const projectRoot = join(import.meta.dir, '..');
 function run(script: string, appRoot: string): { code: number; output: string } {
 	const result = Bun.spawnSync(['bun', join(projectRoot, 'scripts', script)], {
 		cwd: appRoot,
+		// Bun gives a child the environment this process started with unless `env` is passed, so
+		// the skip-report deletion above only reaches the gate through this copy.
+		env: { ...env }, // allow-env-spread-policy
 		stderr: 'pipe',
 		stdout: 'pipe',
 	});

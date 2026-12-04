@@ -13,9 +13,11 @@ const SELF_TESTS = [
 	'test-fleet-manifest-sync.ts',
 	'test-override-ahead-expiry.ts',
 	'test-override-deltas.ts',
+	'test-scaffolded-hooks.ts',
 	'test-smoke-steps.ts',
 	'test-template-deletions.ts',
 	'test-template-drift.ts',
+	'test-template-feature-versions.ts',
 	'test-template-features.ts',
 ];
 
