@@ -3,6 +3,22 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Changed
+
+- `prepare` (`scripts/set-hooks-path.ts`) and the template's hooks-path check now take their two
+  git rules, which config scope `core.hooksPath` is written to and which value git uses, from the
+  delivered Smokestack file `scripts/smokestack/lib/shared-core/hooks-scope.ts`. The template's
+  temporary copy, `scripts/lib/template/git-hooks-scope.ts`, is removed: the compatibility bridge
+  approved for 3.50.4 (Yes #59446) is gone, and the rules have one owner again.
+
+### Upgrade notes
+
+- An app must carry Smokestack 0.10.12 or later before it takes this release. Below that, the app
+  has no `scripts/smokestack/lib/shared-core/hooks-scope.ts`, so `prepare` cannot set its hooks.
+  Take the Smokestack delivery on main first, then upgrade.
+
 ## [3.53.31] - 2026-12-06
 
 ### Added

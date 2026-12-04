@@ -37,7 +37,7 @@ import { hasSmokestackHooksPath } from './lib/template/hooks-path.ts';
 const repoRoot = resolve(import.meta.dir, '..');
 const PREPARE_FILES = [
 	'scripts/set-hooks-path.ts',
-	'scripts/lib/template/git-hooks-scope.ts',
+	'scripts/smokestack/lib/shared-core/hooks-scope.ts',
 	'scripts/smokestack/run-bash.ts',
 	'scripts/smokestack/hooks/leak-guard-setup.sh',
 ];
