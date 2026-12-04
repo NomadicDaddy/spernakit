@@ -10,20 +10,22 @@
  */
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { cwd, exit } from 'node:process';
+import { cwd, env, exit } from 'node:process';
 
 import {
 	applicationsRootForManifest,
 	loadFleetManifest,
 	validateFleetManifest,
 } from './lib/fleet/manifest.ts';
+import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 
-export function runFleetManifest(root: string = resolve(cwd())): number {
+/** `onSkip` is told why when there is no manifest to verify; only the entry below passes it. */
+export function runFleetManifest(root: string = resolve(cwd()), onSkip?: SkipReportWriter): number {
 	const manifestPath = join(root, 'spernakit.psd1');
 	if (!existsSync(manifestPath)) {
-		console.log(
-			'[SKIP] check:fleet-manifest -- no spernakit.psd1 present, so nothing to verify.',
-		);
+		const reason = 'check:fleet-manifest -- no spernakit.psd1 present, so nothing to verify.';
+		console.log(`[SKIP] ${reason}`);
+		onSkip?.(reason);
 		return 0;
 	}
 
@@ -52,4 +54,9 @@ export function runFleetManifest(root: string = resolve(cwd())): number {
 	return 0;
 }
 
-if (import.meta.main) exit(runFleetManifest());
+if (import.meta.main) {
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(env['SMOKESTACK_SKIP_REPORT']);
+	delete env['SMOKESTACK_SKIP_REPORT'];
+	exit(runFleetManifest(undefined, reportSkip));
+}

@@ -20,12 +20,17 @@ export const METADATA_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'.prettierrc',
 			'scripts/aidd-prettierignore',
 			'scripts/check-aidd-format.ts',
+			'scripts/lib/skip-report.ts',
 		],
 	},
 	'check:feature-id-directory': {
 		dot: true,
 		excludes: AIDD_METADATA_EXCLUDES,
-		globs: ['.aidd/features/*/feature.json', 'scripts/check-feature-id-directory.ts'],
+		globs: [
+			'.aidd/features/*/feature.json',
+			'scripts/check-feature-id-directory.ts',
+			'scripts/lib/skip-report.ts',
+		],
 	},
 	'check:template-feature-versions': {
 		dot: true,
@@ -34,6 +39,7 @@ export const METADATA_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'.aidd/features/*/feature.json',
 			'package.json',
 			'scripts/check-template-feature-versions.ts',
+			'scripts/lib/skip-report.ts',
 		],
 	},
 	'test:template-feature-versions': {
@@ -41,6 +47,7 @@ export const METADATA_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'package.json',
 			'scripts/check-template-feature-versions.ts',
+			'scripts/lib/skip-report.ts',
 			'scripts/test-template-feature-versions.ts',
 		],
 	},
@@ -51,7 +58,9 @@ export const METADATA_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'.prettierrc',
 			'scripts/check-feature-id-directory.ts',
 			'scripts/check-template-feature-versions.ts',
+			'scripts/lib/skip-report.ts',
 			'scripts/lib/template-features/*.ts',
+			'scripts/lib/template/exit-signal.ts',
 			'scripts/sync-template-features.ts',
 			'scripts/test-template-features.ts',
 		],

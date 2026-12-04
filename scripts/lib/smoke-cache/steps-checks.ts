@@ -3,8 +3,9 @@
  * assert something about the repository rather than compiling or formatting it.
  *
  * Split from the toolchain steps in `steps-toolchain.ts`, and later from the `test:*` self-tests in
- * `steps-selftests.ts`, to keep each map inside the 300-line modularity gate; `dependencies.ts`
- * merges them into the single map the cache consumes.
+ * `steps-selftests.ts` and the checks of the gate itself in `steps-gates.ts`, to keep each map
+ * inside the 300-line modularity gate; `dependencies.ts` merges them into the single map the cache
+ * consumes.
  */
 
 import {
@@ -31,6 +32,7 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'frontend/package.json',
 			'package.json',
 			'scripts/check-deps.ts',
+			'scripts/lib/skip-report.ts',
 			'shared/package.json',
 		],
 	},
@@ -146,27 +148,6 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'bun.lock',
 		],
 	},
-	'check:gate-conventions': {
-		// Every gate's source is an input, including delivered gates under scripts/smokestack/.
-		// A list naming only today's gates could miss a new task added to package.json.
-		excludes: COMMON_EXCLUDES,
-		globs: [
-			'package.json',
-			'scripts/**/*.ts',
-			'scripts/gate-conventions-allowlist.json',
-			'scripts/smokestack/docs/gate-conventions.md',
-		],
-	},
-	'check:gates-wired': {
-		excludes: COMMON_EXCLUDES,
-		globs: [
-			'package.json',
-			'scripts/check-gates-wired.ts',
-			'scripts/smoke.json',
-			'scripts/smokestack/lib/smokestack/config.ts',
-			'scripts/smokestack/smokestack.json',
-		],
-	},
 	'check:git-window-hide': {
 		excludes: COMMON_EXCLUDES,
 		globs: [...SOURCE_GLOBS, 'scripts/**/*.ts'],
@@ -254,18 +235,6 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/lib/schema-parity/**/*.ts',
 		],
 	},
-	// Existence is the input here, not content: a glob set that loses a path rehashes, which is what
-	// makes a deleted or renamed script invalidate the step.
-	'check:script-targets': {
-		excludes: COMMON_EXCLUDES,
-		globs: [
-			'*/package.json',
-			'eslint.config.js',
-			'package.json',
-			'scripts/**/*.sh',
-			'scripts/**/*.ts',
-		],
-	},
 	'check:secrets-shape': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
@@ -273,18 +242,7 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'backend/src/config/configUtils.ts',
 			...CONFIG_JSON_GLOBS,
 			'scripts/check-secrets-shape.ts',
-		],
-	},
-	'check:smoke-docs': {
-		excludes: COMMON_EXCLUDES,
-		globs: [
-			'package.json',
-			'scripts/lib/smoke-docs/app-steps.ts',
-			'scripts/smoke.json',
-			'scripts/smoke.md',
-			'scripts/smokestack/lib/smokestack/config.ts',
-			'scripts/smokestack/smokestack.json',
-			'scripts/sync-smoke-docs.ts',
+			'scripts/lib/skip-report.ts',
 		],
 	},
 	'check:version-refs': {

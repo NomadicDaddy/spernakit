@@ -609,6 +609,10 @@
 					"description": "Every gate follows scripts/smokestack/docs/gate-conventions.md"
 				},
 				{
+					"command": "bun run test:gate-skip-reports",
+					"description": "Each template gate that skips a whole run reports the reason to the runner, and prints and exits as it does by hand"
+				},
+				{
 					"command": "bun run check-application",
 					"description": "Application check"
 				},

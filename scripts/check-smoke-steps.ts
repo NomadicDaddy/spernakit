@@ -41,8 +41,10 @@ import path from 'node:path';
 import { exit } from 'node:process';
 import { parseArgs } from 'node:util';
 
+import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 import { compareSmokeSteps, parseSmokeFile } from './lib/smoke-steps/compare.ts';
 import { printSmokeSteps } from './lib/smoke-steps/report.ts';
+import { exitCodeOf, ExitSignal, skip } from './lib/template/exit-signal.ts';
 import {
 	getTemplateFileAtVersion,
 	gitTagExists,
@@ -75,29 +77,6 @@ export function parseSmokeStepArgs(args: string[]): SmokeStepsOptions {
 	return { templatePath };
 }
 
-/**
- * `skip` is called from the middle of the check and has no return value to hand back, so it raises
- * this rather than calling `exit`. Every path then leaves through `runSmokeSteps`, which is what
- * makes the gate importable and fixture-testable at all.
- */
-class ExitSignal extends Error {
-	code: number;
-
-	constructor(code: number) {
-		super(`exit ${code}`);
-		this.code = code;
-	}
-}
-
-function skip(reason: string): never {
-	if (process.env['DRIFT_REQUIRED'] === '1') {
-		console.error(`[FAIL] DRIFT_REQUIRED=1, would have skipped: ${reason}`);
-		throw new ExitSignal(1);
-	}
-	console.log(`[SKIP] ${reason}`);
-	throw new ExitSignal(0);
-}
-
 function readAppScripts(root: string): Record<string, string> {
 	const text = readLocalFile(root, 'package.json');
 	if (text === null) skip('could not read package.json');
@@ -114,8 +93,9 @@ function report(options: SmokeStepsOptions): number {
 	const root = options.root ?? repoRoot;
 
 	if (isSpernakitItself(root)) {
-		console.log('[SKIP] Smoke step comparison is not applicable to spernakit itself.');
-		return 0;
+		const reason = 'Smoke step comparison is not applicable to spernakit itself.';
+		console.log(`[SKIP] ${reason}`);
+		throw new ExitSignal(0, reason);
 	}
 
 	const version = readSpernakitVersion(root);
@@ -158,14 +138,15 @@ function report(options: SmokeStepsOptions): number {
 	});
 }
 
-export function runSmokeSteps(options: SmokeStepsOptions = {}): number {
+/** `onSkip` is told why when the comparison could not run; only the entry below passes it. */
+export function runSmokeSteps(options: SmokeStepsOptions = {}, onSkip?: SkipReportWriter): number {
 	try {
 		return report(options);
 	} catch (err: unknown) {
 		// `skip` lands here carrying the code it chose. Anything else is an unreadable or malformed
 		// input rather than a verdict about the repository, which rule 2 of the gate conventions
 		// makes a 2 -- never a finding.
-		if (err instanceof ExitSignal) return err.code;
+		if (err instanceof ExitSignal) return exitCodeOf(err, onSkip);
 		const typedErr = err instanceof Error ? err : new Error(String(err));
 		console.error(`[FAIL] check-smoke-steps could not run: ${typedErr.message}`);
 		return 2;
@@ -175,6 +156,9 @@ export function runSmokeSteps(options: SmokeStepsOptions = {}): number {
 if (import.meta.main) {
 	// A mistyped flag must not fall through to a default run that reports a clean pass over the
 	// wrong comparison. Bad arguments exit 2, distinct from a missing step's exit 1.
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(process.env['SMOKESTACK_SKIP_REPORT']);
+	delete process.env['SMOKESTACK_SKIP_REPORT'];
 	let options: SmokeStepsOptions = {};
 	try {
 		options = parseSmokeStepArgs(process.argv.slice(2));
@@ -183,5 +167,5 @@ if (import.meta.main) {
 		console.error(USAGE);
 		exit(2);
 	}
-	exit(runSmokeSteps(options));
+	exit(runSmokeSteps(options, reportSkip));
 }

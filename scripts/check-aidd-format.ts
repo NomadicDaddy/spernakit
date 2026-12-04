@@ -29,7 +29,9 @@
 import { existsSync } from 'node:fs';
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
-import { argv, cwd, exit } from 'node:process';
+import { argv, cwd, env, exit } from 'node:process';
+
+import { skipReportWriter } from './lib/skip-report.ts';
 
 const AIDD_DIR = '.aidd';
 
@@ -215,6 +217,11 @@ export async function runAiddFormat(
 }
 
 if (import.meta.main) {
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(env['SMOKESTACK_SKIP_REPORT']);
+	delete env['SMOKESTACK_SKIP_REPORT'];
 	const write = argv.includes('--write');
-	exit((await runAiddFormat(cwd(), { write })).code);
+	const result = await runAiddFormat(cwd(), { write });
+	if (result.skippedReason !== undefined) reportSkip(result.skippedReason);
+	exit(result.code);
 }

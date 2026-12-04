@@ -41,6 +41,13 @@ itself a qc step, so the list there cannot fall behind the mode it describes. Th
 maintained by hand here until 2026-08-06 and had drifted to 8 entries against the 54 steps the mode
 actually ran.
 
+A gate with nothing to examine prints a `[SKIP]` line with its reason and exits 0. Under `smoke:qc`
+its entry point also writes that reason to the path the runner passes in `SMOKESTACK_SKIP_REPORT`
+(`scripts/lib/skip-report.ts`), so the step reads `[SKIPPED]` with the reason rather than `[PASS]`.
+A step marked `onSkip: "fail"` in `scripts/smokestack/smokestack.json` fails instead: `check-deps`
+is one, because a run that pins no dependency checks nothing. `bun run test:gate-skip-reports`
+forces each template gate to skip in a fixture and checks the report it writes.
+
 The fast inner-loop subset is a different, much shorter chain:
 
 ```bash

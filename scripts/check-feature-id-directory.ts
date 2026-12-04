@@ -18,8 +18,10 @@
 
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
-import { cwd, exit } from 'node:process';
+import { cwd, env, exit } from 'node:process';
 import { parseArgs } from 'node:util';
+
+import { skipReportWriter } from './lib/skip-report.ts';
 
 interface FeatureProblem {
 	path: string;
@@ -144,6 +146,9 @@ function projectRootFromArgs(args: string[]): string {
 if (import.meta.main) {
 	// A bad argument exits 2. Exiting 1 would report a mistyped flag as a real id mismatch, which
 	// is the one thing a caller cannot tell apart from a genuine finding.
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(env['SMOKESTACK_SKIP_REPORT']);
+	delete env['SMOKESTACK_SKIP_REPORT'];
 	let projectRoot: string;
 	try {
 		projectRoot = projectRootFromArgs(Bun.argv.slice(2));
@@ -155,7 +160,9 @@ if (import.meta.main) {
 		exit(2);
 	}
 	try {
-		exit(runFeatureIdDirectoryCheck(projectRoot).code);
+		const result = runFeatureIdDirectoryCheck(projectRoot);
+		if (result.skippedReason !== undefined) reportSkip(result.skippedReason);
+		exit(result.code);
 	} catch (err) {
 		console.error(
 			`[FAIL] check:feature-id-directory: ${err instanceof Error ? err.message : String(err)}`,

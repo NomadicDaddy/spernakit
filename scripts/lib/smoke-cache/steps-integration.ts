@@ -38,6 +38,7 @@ export const INTEGRATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/check-template-drift.ts',
 			'scripts/lib/init/scaffold.ts',
 			'scripts/lib/scaffolded-hooks/*.ts',
+			'scripts/lib/skip-report.ts',
 			'scripts/lib/template/*.ts',
 			'scripts/smokestack/hooks/**/*',
 			'scripts/test-scaffolded-hooks.ts',

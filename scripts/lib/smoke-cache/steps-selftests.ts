@@ -72,6 +72,7 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'scripts/check-fleet-manifest.ts',
 			'scripts/lib/fleet/*.ts',
+			'scripts/lib/skip-report.ts',
 			'scripts/read-fleet-manifest.ps1',
 			'scripts/sync-fleet-manifest.ts',
 			'scripts/test-fleet-manifest-sync.ts',
@@ -115,6 +116,11 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-gate-scripts.ts',
 		],
 	},
+	'test:gate-skip-reports': {
+		// The test runs eleven template gates and two copies, whose imports reach across scripts/lib.
+		excludes: COMMON_EXCLUDES,
+		globs: ['backend/src/config/configUtils.ts', 'package.json', 'scripts/**/*.ts'],
+	},
 	'test:gates-wired': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
@@ -139,6 +145,7 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'scripts/check-override-deltas.ts',
+			'scripts/lib/skip-report.ts',
 			'scripts/lib/template/*.ts',
 			'scripts/test-override-ahead-expiry.ts',
 		],
@@ -150,6 +157,7 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'scripts/check-override-deltas.ts',
+			'scripts/lib/skip-report.ts',
 			'scripts/lib/template/*.ts',
 			'scripts/test-override-deltas.ts',
 		],
@@ -237,7 +245,9 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'scripts/check-smoke-steps.ts',
+			'scripts/lib/skip-report.ts',
 			'scripts/lib/smoke-steps/*.ts',
+			'scripts/lib/template/exit-signal.ts',
 			'scripts/lib/template/repo.ts',
 			'scripts/test-smoke-steps.ts',
 		],
@@ -249,6 +259,7 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'scripts/check-template-drift.ts',
 			'scripts/lib/gate-scripts.ts',
+			'scripts/lib/skip-report.ts',
 			'scripts/lib/template/*.ts',
 			'scripts/template-shared.ts',
 			'scripts/test-template-deletions.ts',

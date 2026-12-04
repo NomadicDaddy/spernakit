@@ -21,7 +21,7 @@
  */
 
 import { join } from 'node:path';
-import { cwd, exit } from 'node:process';
+import { cwd, env, exit } from 'node:process';
 import { parseArgs } from 'node:util';
 
 import { collectRuntimeClosure } from './lib/third-party-licenses/closure.ts';
@@ -86,7 +86,7 @@ async function verifyNoticesCoverImage(root: string, image: string): Promise<boo
 	const packages = await collectImagePackages(image);
 	const inImage = [...packages.keys()];
 	if (inImage.length === 0) {
-		console.log('[SKIP] No bun store found in the image; skipping closure comparison.');
+		console.log('[WARN] No bun store found in the image; the closure comparison did not run.');
 		return true;
 	}
 
@@ -249,6 +249,11 @@ export async function runImageLicenses(options: ImageLicenseOptions): Promise<nu
 if (import.meta.main) {
 	// `--update` rewrites a committed file, so a mistyped flag must not fall through to a run that
 	// silently verifies the default tag instead. Bad arguments exit 2, findings exit 1.
+	// The runner's skip report (gate-conventions.md) is kept from anything this starts, and never
+	// written: this gate has no whole-run skip. An image with no bun store only drops the closure
+	// comparison, with a `[WARN]`; the inventory and version record are still examined, and an image
+	// with no apk packages fails.
+	delete env['SMOKESTACK_SKIP_REPORT'];
 	let options: ImageLicenseOptions;
 	try {
 		options = parseImageLicenseArgs(Bun.argv.slice(2));

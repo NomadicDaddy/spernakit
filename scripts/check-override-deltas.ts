@@ -31,9 +31,10 @@
  *   bun scripts/check-override-deltas.ts --target-version 3.31.2 --template ../spernakit
  */
 import path from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 import { parseArgs } from 'node:util';
 
+import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 import {
 	loadAppBrandingValues,
 	loadClassificationOverrides,
@@ -105,11 +106,13 @@ export function parseOverrideDeltaArgs(args: string[]): OverrideDeltaOptions {
 	};
 }
 
-function report(options: OverrideDeltaOptions): number {
+function report(options: OverrideDeltaOptions, onSkip?: SkipReportWriter): number {
 	const { failOnDelta, targetVersion, templatePath } = options;
 
 	if (isSpernakitItself(repoRoot)) {
-		console.log('[SKIP] Override delta report is not applicable to spernakit itself.');
+		const reason = 'Override delta report is not applicable to spernakit itself.';
+		console.log(`[SKIP] ${reason}`);
+		onSkip?.(reason);
 		return 0;
 	}
 
@@ -164,9 +167,13 @@ function report(options: OverrideDeltaOptions): number {
 	return 0;
 }
 
-export function runOverrideDeltas(options: OverrideDeltaOptions): number {
+/** `onSkip` is told why when there is nothing to compare; only the entry below passes it. */
+export function runOverrideDeltas(
+	options: OverrideDeltaOptions,
+	onSkip?: SkipReportWriter,
+): number {
 	try {
-		return report(options);
+		return report(options, onSkip);
 	} catch (err) {
 		if (err instanceof PreconditionError) {
 			console.error(`[FAIL] ${err.message}`);
@@ -179,6 +186,9 @@ export function runOverrideDeltas(options: OverrideDeltaOptions): number {
 if (import.meta.main) {
 	// A bad argument exits 2. This report is read as evidence during an upgrade, so "you typed the
 	// flag wrong" and "an override is withholding template content" must not share an exit code.
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(env['SMOKESTACK_SKIP_REPORT']);
+	delete env['SMOKESTACK_SKIP_REPORT'];
 	let options: OverrideDeltaOptions;
 	try {
 		options = parseOverrideDeltaArgs(Bun.argv.slice(2));
@@ -187,5 +197,5 @@ if (import.meta.main) {
 		console.error(USAGE);
 		exit(2);
 	}
-	exit(runOverrideDeltas(options));
+	exit(runOverrideDeltas(options, reportSkip));
 }

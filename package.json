@@ -231,6 +231,7 @@
 		"test:function-size-gate": "bun scripts/test-function-size-gate.ts",
 		"test:gate-conventions": "bun scripts/smokestack/test-gate-conventions.ts",
 		"test:gate-scripts": "bun scripts/test-gate-scripts.ts",
+		"test:gate-skip-reports": "bun scripts/test-gate-skip-reports.ts",
 		"test:gates-wired": "bun scripts/test-gates-wired.ts",
 		"test:image-store-listing": "bun scripts/test-image-store-listing.ts",
 		"test:impersonation-audit": "bun scripts/test-impersonation-audit.ts",

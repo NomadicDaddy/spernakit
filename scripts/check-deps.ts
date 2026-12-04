@@ -20,9 +20,11 @@
  */
 
 import { readFileSync } from 'fs';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
+
+import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url));
 
@@ -173,7 +175,11 @@ function checkDependencyVersions(target: PackageTarget): TargetResult {
 	return { ok, specs: total };
 }
 
-export function runDeps(): number {
+/**
+ * `onSkip` is told why when no workspace declares a dependency, so the run pinned nothing; only the
+ * entry below passes it. Each workspace's own `[SKIP]` line is printed either way.
+ */
+export function runDeps(onSkip?: SkipReportWriter): number {
 	console.log('Checking dependency version pinning across all workspaces...\n');
 
 	const sharedManifest = join(__dirname, '..', 'shared', 'package.json');
@@ -197,6 +203,8 @@ export function runDeps(): number {
 
 	const results = targets.map((target) => checkDependencyVersions(target));
 	const specs = results.reduce((running, result) => running + result.specs, 0);
+	if (specs === 0)
+		onSkip?.(`none of ${targets.length} workspace(s) declares a dependency; nothing to pin.`);
 
 	console.log();
 
@@ -212,4 +220,9 @@ export function runDeps(): number {
 	return 1;
 }
 
-if (import.meta.main) exit(runDeps());
+if (import.meta.main) {
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(env['SMOKESTACK_SKIP_REPORT']);
+	delete env['SMOKESTACK_SKIP_REPORT'];
+	exit(runDeps(reportSkip));
+}

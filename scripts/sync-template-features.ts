@@ -40,6 +40,7 @@ import { basename, join, resolve } from 'node:path';
 import { cwd, env, exit } from 'node:process';
 
 import { applicationsRootForManifest, loadFleetManifest } from './lib/fleet/manifest.ts';
+import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 import { applyPlan } from './lib/template-features/apply.ts';
 import { type CliOptions, parseTemplateFeatureArgs } from './lib/template-features/cli.ts';
 import {
@@ -51,6 +52,7 @@ import {
 import { auditResidentRecords, printResidentDefects } from './lib/template-features/resident.ts';
 import { loadCorpus, validateTemplateCorpus } from './lib/template-features/source.ts';
 import { buildSyncPlan } from './lib/template-features/sync.ts';
+import { exitCodeOf, ExitSignal } from './lib/template/exit-signal.ts';
 import {
 	isSpernakitItself,
 	readSpernakitVersion,
@@ -61,15 +63,16 @@ const MANIFEST = 'spernakit.psd1';
 
 /**
  * A precondition the environment could not satisfy. Exits 0 so an unattended `smoke:qc` in an app
- * without a sibling template checkout stays green, unless a fleet run demanded an answer.
+ * without a sibling template checkout stays green, unless a fleet run demanded an answer. It raises
+ * the code rather than exiting, so the reason reaches the entry point's skip report.
  */
 function skip(reason: string): never {
 	if (env['TEMPLATE_FEATURES_REQUIRED'] === '1') {
 		console.error(`[FAIL] TEMPLATE_FEATURES_REQUIRED=1, would have skipped: ${reason}`);
-		exit(1);
+		throw new ExitSignal(1);
 	}
 	console.log(`[SKIP] ${reason}`);
-	exit(0);
+	throw new ExitSignal(0, reason);
 }
 
 function readPackageVersion(root: string): string | undefined {
@@ -191,8 +194,9 @@ async function runPush(repoRoot: string, options: CliOptions): Promise<number> {
 
 async function runPull(repoRoot: string, options: CliOptions): Promise<number> {
 	if (isSpernakitItself(repoRoot)) {
-		console.log('[SKIP] Template feature sync is not applicable to spernakit itself.');
-		return 0;
+		const reason = 'Template feature sync is not applicable to spernakit itself.';
+		console.log(`[SKIP] ${reason}`);
+		throw new ExitSignal(0, reason);
 	}
 
 	const templateRoot = resolveSpernakitPath(options.template, repoRoot);
@@ -232,15 +236,27 @@ async function runPull(repoRoot: string, options: CliOptions): Promise<number> {
 	return await syncOne(templateRoot, repoRoot, options);
 }
 
-export async function runTemplateFeatureSync(options: CliOptions): Promise<number> {
+/** `onSkip` is told why when the pull could not run; only the entry below passes it. */
+export async function runTemplateFeatureSync(
+	options: CliOptions,
+	onSkip?: SkipReportWriter,
+): Promise<number> {
 	const repoRoot = resolve(cwd());
 	const push = options.all || options.apps.length > 0;
-	return push ? await runPush(repoRoot, options) : await runPull(repoRoot, options);
+	try {
+		return push ? await runPush(repoRoot, options) : await runPull(repoRoot, options);
+	} catch (err) {
+		if (err instanceof ExitSignal) return exitCodeOf(err, onSkip);
+		throw err;
+	}
 }
 
 if (import.meta.main) {
 	// This writes `.aidd/features/` in other repositories, so a mistyped flag must not fall through
 	// to the default pull and report the app clean. Bad arguments exit 2, drift exits 1.
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(env['SMOKESTACK_SKIP_REPORT']);
+	delete env['SMOKESTACK_SKIP_REPORT'];
 	let options: CliOptions;
 	try {
 		options = parseTemplateFeatureArgs();
@@ -252,7 +268,7 @@ if (import.meta.main) {
 		exit(2);
 	}
 	try {
-		exit(await runTemplateFeatureSync(options));
+		exit(await runTemplateFeatureSync(options, reportSkip));
 	} catch (err) {
 		console.error(
 			`[FAIL] Template feature sync failed: ${err instanceof Error ? err.message : String(err)}`,

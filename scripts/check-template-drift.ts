@@ -41,6 +41,8 @@ import path from 'node:path';
 import { exit } from 'node:process';
 import { parseArgs } from 'node:util';
 
+import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
+import { exitCodeOf, ExitSignal, skip } from './lib/template/exit-signal.ts';
 import { hasSmokestackHooksPath } from './lib/template/hooks-path.ts';
 import {
 	applyTemplateOverrides,
@@ -105,34 +107,6 @@ function parseDriftArgs(args: string[]): TemplateDriftOptions {
 }
 
 /**
- * `skip` and `fail` are called from the middle of the check and have no return value to hand back,
- * so they raise this rather than calling `exit`. Every path then leaves through `runTemplateDrift`,
- * which is what makes the gate importable at all.
- */
-class ExitSignal extends Error {
-	code: number;
-
-	constructor(code: number) {
-		super(`exit ${code}`);
-		this.code = code;
-	}
-}
-
-/**
- * Report a precondition skip with a clearly-labeled reason. Skips exit 0 by
- * default, but DRIFT_REQUIRED=1 (set for dance runs) turns them into failures
- * so an unverifiable drift check cannot silently pass as OK.
- */
-function skip(reason: string): never {
-	if (process.env['DRIFT_REQUIRED'] === '1') {
-		console.error(`[FAIL] DRIFT_REQUIRED=1, would have skipped: ${reason}`);
-		throw new ExitSignal(1);
-	}
-	console.log(`[SKIP] ${reason}`);
-	throw new ExitSignal(0);
-}
-
-/**
  * Report a caller error and exit non-zero, whatever DRIFT_REQUIRED says.
  *
  * A skip means the environment could not answer the question, which is routine for the unattended
@@ -155,8 +129,9 @@ async function report(options: TemplateDriftOptions): Promise<number> {
 	console.log('');
 
 	if (isSpernakitItself(repoRoot)) {
-		console.log('[SKIP] Template drift check is not applicable to spernakit itself.');
-		return 0;
+		const reason = 'Template drift check is not applicable to spernakit itself.';
+		console.log(`[SKIP] ${reason}`);
+		throw new ExitSignal(0, reason);
 	}
 
 	const version = readSpernakitVersion(repoRoot);
@@ -265,13 +240,17 @@ async function report(options: TemplateDriftOptions): Promise<number> {
 	return totalDrift + retained > 0 ? 1 : 0;
 }
 
-export async function runTemplateDrift(options: TemplateDriftOptions = {}): Promise<number> {
+/** `onSkip` is told why when the drift check could not run; only the entry below passes it. */
+export async function runTemplateDrift(
+	options: TemplateDriftOptions = {},
+	onSkip?: SkipReportWriter,
+): Promise<number> {
 	try {
 		return await report(options);
 	} catch (err: unknown) {
 		// `skip` and `fail` land here carrying the code they chose; everything else is an
 		// unanticipated failure, which is a finding rather than a bad-argument exit.
-		if (err instanceof ExitSignal) return err.code;
+		if (err instanceof ExitSignal) return exitCodeOf(err, onSkip);
 		const typedErr = err instanceof Error ? err : new Error(String(err));
 		console.error(`[FAIL] Template drift check failed: ${typedErr.message}`);
 		return 1;
@@ -281,6 +260,9 @@ export async function runTemplateDrift(options: TemplateDriftOptions = {}): Prom
 if (import.meta.main) {
 	// A mistyped flag must not fall through to a default-root run that reports a clean pass over
 	// the wrong comparison. Bad arguments exit 2, distinct from drift's exit 1.
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(process.env['SMOKESTACK_SKIP_REPORT']);
+	delete process.env['SMOKESTACK_SKIP_REPORT'];
 	let options: TemplateDriftOptions = {};
 	try {
 		options = parseDriftArgs(process.argv.slice(2));
@@ -291,5 +273,5 @@ if (import.meta.main) {
 		);
 		exit(2);
 	}
-	exit(await runTemplateDrift(options));
+	exit(await runTemplateDrift(options, reportSkip));
 }

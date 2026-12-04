@@ -35,9 +35,10 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 
 import { projectRoot } from '../backend/src/config/configUtils.ts';
+import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 
 interface SecretsPair {
 	examplePath: string;
@@ -142,14 +143,16 @@ function checkPair(pair: SecretsPair): CheckResult {
 	};
 }
 
-export function runSecretsShape(root: string = projectRoot): number {
+/** `onSkip` is told why when no shape was compared; only the entry below passes it. */
+export function runSecretsShape(root: string = projectRoot, onSkip?: SkipReportWriter): number {
 	const pairs = findSecretsPairs(root);
 
 	if (pairs.length === 0) {
-		console.log(
-			'[SKIP] No config/*.secrets.json files — this repository does not use the ' +
-				'split-secrets pattern, so there is no pair to compare.',
-		);
+		const reason =
+			'No config/*.secrets.json files — this repository does not use the ' +
+			'split-secrets pattern, so there is no pair to compare.';
+		console.log(`[SKIP] ${reason}`);
+		onSkip?.(reason);
 		return 0;
 	}
 
@@ -186,9 +189,9 @@ export function runSecretsShape(root: string = projectRoot): number {
 	// exist alone. It gets its own line for the same reason the case above does — the per-pair
 	// `[SKIP]` lines say which pairs, and this says that none of them were actually compared.
 	if (compared === 0) {
-		console.log(
-			`\n[SKIP] ${pairs.length} secrets file(s) found, none with both halves present — no shape compared.`,
-		);
+		const reason = `${pairs.length} secrets file(s) found, none with both halves present — no shape compared.`;
+		console.log(`\n[SKIP] ${reason}`);
+		onSkip?.(reason);
 		return 0;
 	}
 
@@ -196,4 +199,9 @@ export function runSecretsShape(root: string = projectRoot): number {
 	return 0;
 }
 
-if (import.meta.main) exit(runSecretsShape());
+if (import.meta.main) {
+	// The runner's skip report (gate-conventions.md): taken here, and kept from anything this starts.
+	const reportSkip = skipReportWriter(env['SMOKESTACK_SKIP_REPORT']);
+	delete env['SMOKESTACK_SKIP_REPORT'];
+	exit(runSecretsShape(undefined, reportSkip));
+}

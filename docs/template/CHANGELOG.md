@@ -11,6 +11,21 @@ this release.
   The leak guard now reads the repository's own name from a verified record committed beside it
   (scripts/smokestack/leak-guard-self), not from the folder name, so a linked worktree checks
   against the right name.
+- The template's own gates now tell the smokestack runner when they skip a whole run. Before, a
+  gate with nothing to examine printed `[SKIP]` and exited 0, and the runner counted that as a
+  pass. Each of the eleven (`check-deps`, `check:aidd-format`, `check:drift`,
+  `check:feature-id-directory`, `check:fleet-manifest`, `check:image-licenses`,
+  `check:override-deltas`, `check:secrets-shape`, `check:smoke-steps`,
+  `check:template-feature-versions` and `check:template-features`) now reads
+  `SMOKESTACK_SKIP_REPORT` once at startup, deletes it so nothing it starts can see it, and writes
+  its reason there when the whole run skipped, so the step reads `[SKIPPED]` with that reason. Run
+  by hand they print and exit exactly as before. `check-deps` now fails under `smoke:qc` when no
+  workspace declares a dependency, rather than reporting "All 0 dependency spec(s)" as a pass.
+  `check:image-licenses` never skips a whole run, so it only keeps the variable from what it
+  starts, and its one partial skip, the closure comparison when the image has no bun store, now
+  prints `[WARN]` instead of `[SKIP]`.
+  `check:gate-conventions` no longer warns about any template gate, and the new
+  `test:gate-skip-reports` forces each gate to skip in a fixture and checks its report.
 
 ## [3.53.28] - 2026-12-03
 

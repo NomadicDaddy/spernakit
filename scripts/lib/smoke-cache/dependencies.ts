@@ -4,13 +4,14 @@
  * Maps each QC step to the file globs, exclusions, and outputs that determine
  * whether the step can be skipped on an unchanged tree.
  *
- * The map itself lives in cohesive modules for project-invariant guards, feature-integration
- * checks, application regression gates split by whether the gate drives the server, the page, or
+ * The map itself lives in cohesive modules for project-invariant guards, checks of the gate
+ * itself, feature-integration checks, application regression gates split by whether the gate drives the server, the page, or
  * a workspace, and compile/format/build steps, because a single literal outgrew the 300-line
  * modularity gate. This module is the facade the cache and the smoke runner consume.
  */
 
 import { CHECK_STEP_DEPENDENCIES } from './steps-checks.ts';
+import { GATE_STEP_DEPENDENCIES } from './steps-gates.ts';
 import { INTEGRATION_STEP_DEPENDENCIES } from './steps-integration.ts';
 import { METADATA_STEP_DEPENDENCIES } from './steps-metadata.ts';
 import { AUTH_REGRESSION_STEP_DEPENDENCIES } from './steps-regressions-auth.ts';
@@ -108,6 +109,7 @@ export const STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	...BROWSER_REGRESSION_STEP_DEPENDENCIES,
 	...AUTH_REGRESSION_STEP_DEPENDENCIES,
 	...CHECK_STEP_DEPENDENCIES,
+	...GATE_STEP_DEPENDENCIES,
 	...INTEGRATION_STEP_DEPENDENCIES,
 	...METADATA_STEP_DEPENDENCIES,
 	...REMEDIATION_STEP_DEPENDENCIES,

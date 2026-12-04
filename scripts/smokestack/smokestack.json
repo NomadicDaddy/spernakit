@@ -106,7 +106,8 @@
 					],
 					"inputs": [
 						".aidd/features/*/feature.json",
-						"scripts/check-feature-id-directory.ts"
+						"scripts/check-feature-id-directory.ts",
+						"scripts/lib/skip-report.ts"
 					]
 				},
 				"description": "Feature id matches its directory",
@@ -127,7 +128,8 @@
 					"inputs": [
 						".aidd/features/*/feature.json",
 						"package.json",
-						"scripts/check-template-feature-versions.ts"
+						"scripts/check-template-feature-versions.ts",
+						"scripts/lib/skip-report.ts"
 					]
 				},
 				"description": "Template feature ownership version markers",
@@ -149,6 +151,7 @@
 					"inputs": [
 						"package.json",
 						"scripts/check-template-feature-versions.ts",
+						"scripts/lib/skip-report.ts",
 						"scripts/test-template-feature-versions.ts"
 					]
 				},
@@ -180,7 +183,9 @@
 						".prettierrc",
 						"scripts/check-feature-id-directory.ts",
 						"scripts/check-template-feature-versions.ts",
+						"scripts/lib/skip-report.ts",
 						"scripts/lib/template-features/*.ts",
+						"scripts/lib/template/exit-signal.ts",
 						"scripts/sync-template-features.ts",
 						"scripts/test-template-features.ts"
 					]
@@ -2157,7 +2162,8 @@
 						"backend/src/config/**/*.json",
 						"config/**/*.json",
 						"config/**/*.json.example",
-						"scripts/check-secrets-shape.ts"
+						"scripts/check-secrets-shape.ts",
+						"scripts/lib/skip-report.ts"
 					]
 				},
 				"description": "Secrets file shape parity",
@@ -2281,6 +2287,7 @@
 					"inputs": [
 						"scripts/check-fleet-manifest.ts",
 						"scripts/lib/fleet/*.ts",
+						"scripts/lib/skip-report.ts",
 						"scripts/read-fleet-manifest.ps1",
 						"scripts/sync-fleet-manifest.ts",
 						"scripts/test-fleet-manifest-sync.ts"
@@ -2570,6 +2577,7 @@
 						"package.json",
 						"scripts/*.ts",
 						"scripts/gate-conventions-allowlist.json",
+						"scripts/lib/**/*.ts",
 						"scripts/smokestack/*.ts",
 						"scripts/smokestack/lib/gate/**/*.ts",
 						".aidd/assertions.md"
@@ -2578,6 +2586,28 @@
 				"description": "Every gate follows docs/reference/gate-conventions.md",
 				"name": "check:gate-conventions",
 				"run": ["bun", "run", "check:gate-conventions"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/src/config/configUtils.ts",
+						"package.json",
+						"scripts/**/*.ts"
+					]
+				},
+				"description": "Each template gate that skips a whole run reports the reason to the runner, and prints and exits as it does by hand",
+				"name": "test:gate-skip-reports",
+				"run": ["bun", "run", "test:gate-skip-reports"]
 			},
 			{
 				"cache": {
@@ -3268,6 +3298,7 @@
 					],
 					"inputs": [
 						"scripts/check-override-deltas.ts",
+						"scripts/lib/skip-report.ts",
 						"scripts/lib/template/*.ts",
 						"scripts/test-override-deltas.ts"
 					]
@@ -3290,6 +3321,7 @@
 					],
 					"inputs": [
 						"scripts/check-override-deltas.ts",
+						"scripts/lib/skip-report.ts",
 						"scripts/lib/template/*.ts",
 						"scripts/test-override-ahead-expiry.ts"
 					]
@@ -3333,7 +3365,9 @@
 					],
 					"inputs": [
 						"scripts/check-smoke-steps.ts",
+						"scripts/lib/skip-report.ts",
 						"scripts/lib/smoke-steps/*.ts",
+						"scripts/lib/template/exit-signal.ts",
 						"scripts/lib/template/repo.ts",
 						"scripts/test-smoke-steps.ts"
 					]
@@ -3396,6 +3430,7 @@
 						".claude/**"
 					],
 					"inputs": [
+						"scripts/lib/skip-report.ts",
 						"scripts/smokestack/hooks/force-push-guard.sh",
 						"scripts/smokestack/hooks/pre-push",
 						"scripts/smokestack/hooks/screenshot-guard.sh",
@@ -3426,6 +3461,7 @@
 					"inputs": [
 						"scripts/check-template-drift.ts",
 						"scripts/lib/gate-scripts.ts",
+						"scripts/lib/skip-report.ts",
 						"scripts/lib/template/*.ts",
 						"scripts/template-shared.ts",
 						"scripts/test-template-deletions.ts",
@@ -3557,7 +3593,8 @@
 						".gitignore",
 						".prettierrc",
 						"scripts/aidd-prettierignore",
-						"scripts/check-aidd-format.ts"
+						"scripts/check-aidd-format.ts",
+						"scripts/lib/skip-report.ts"
 					]
 				},
 				"description": "Tracked .aidd metadata matches the repository Prettier shape",
@@ -3581,11 +3618,13 @@
 						"frontend/package.json",
 						"package.json",
 						"scripts/check-deps.ts",
+						"scripts/lib/skip-report.ts",
 						"shared/package.json"
 					]
 				},
 				"description": "Check dependency versions",
 				"name": "check-deps",
+				"onSkip": "fail",
 				"run": ["bun", "run", "check-deps"]
 			},
 			{
