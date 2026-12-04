@@ -75,6 +75,18 @@ this release.
 
 ## [3.53.22] - 2026-12-03
 
+### Changed
+
+- Carries Smokestack 1.1.3 in place of 1.0.8 (136b59b, with its licence attribution in cdce7cd).
+  The runner no longer counts a gate's skip as a pass. It hands each step a fresh path in
+  `SMOKESTACK_SKIP_REPORT`; a gate that writes its reason there is reported `[SKIPPED]`, never
+  cached, and a step marked `"onSkip": "fail"` in `smokestack.json` fails instead. A step built
+  in code without `onSkip` reads it as `"skip"`. `check:gate-conventions` warns about each gate
+  that prints a whole-run `[SKIP]` without reading that variable; the template's own eleven gates
+  still do. The leak guard places its private-reference warnings in one pass, so a large commit
+  no longer takes hours, and it leaves out third-party copies a repository lists with a manifest
+  of their exact blobs.
+
 ### Fixed
 
 - Fifteen plain color utilities render at full strength again in production builds instead of
