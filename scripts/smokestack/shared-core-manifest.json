@@ -46,6 +46,7 @@
 				{ "disposition": "synced", "source": "check-leak-guard-setup.sh" },
 				{ "disposition": "synced", "source": "check-leak-guard-cases.sh" },
 				{ "disposition": "synced", "source": "check-leak-guard-binary-cases.sh" },
+				{ "disposition": "synced", "source": "check-leak-guard-self-cases.sh" },
 				{ "disposition": "seeded", "requiresPackageJson": true, "source": "run-bash.ts" }
 			],
 			"gates": [
@@ -300,6 +301,7 @@
 				{ "disposition": "synced", "source": "lib/shared-core/roots.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/run-cache.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/self-check.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/self-record.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/sync-args.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/tag.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/targets.ts" },

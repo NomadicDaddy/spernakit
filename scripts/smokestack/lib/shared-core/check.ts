@@ -42,6 +42,7 @@ import {
 	readShared,
 	resolveSource,
 } from './owner.ts';
+import { ownerSelfProblems } from './self-record.ts';
 import { readScripts, resolveTargets } from './targets.ts';
 import { wiringFindings } from './wiring.ts';
 
@@ -63,6 +64,7 @@ export type FindingKind =
 	| 'undeclared-carrier'
 	| 'unguarded'
 	| 'unmanaged-dispatch'
+	| 'unnamed'
 	| 'unreadable-membership'
 	| 'unwired';
 
@@ -254,6 +256,14 @@ export function checkGroup(
 		report.findings.push(
 			...lockFindings(group, target, ownerRoot, report.findings.slice(first), entry),
 		);
+		// The leak guard's verified own name, written with that group's delivery: self-record.ts.
+		for (const detail of ownerSelfProblems(group, target))
+			report.findings.push({
+				detail,
+				group: group.name,
+				kind: 'unnamed',
+				target: target.directory,
+			});
 	}
 
 	// A repository the record says was delivered this group, and which was not reached above.
@@ -282,6 +292,7 @@ export function isFatal(finding: Finding): boolean {
 		finding.kind === 'old-path' ||
 		finding.kind === 'stale-lock' ||
 		finding.kind === 'undeclared-carrier' ||
+		finding.kind === 'unnamed' ||
 		finding.kind === 'unreadable-membership'
 	);
 }

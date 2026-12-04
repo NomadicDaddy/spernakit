@@ -25,6 +25,7 @@ import { LOCK_FILE } from './lock.ts';
 import { applyMoves, holdBack, planMoves } from './move.ts';
 import { untrackedSourcesRefusal } from './owner.ts';
 import { applyRetirements } from './retire.ts';
+import { identities, recordSelves } from './self-record.ts';
 import { type Delivery, tagStanding } from './tag.ts';
 import { reportClean } from './vacuity.ts';
 import { type RunRecord, settleRun } from './worktree-record.ts';
@@ -51,6 +52,7 @@ function order(findings: Finding[]): Finding[] {
 		'undeclared-carrier': 2,
 		unguarded: 3,
 		'unmanaged-dispatch': 7,
+		unnamed: 2,
 		'unreadable-membership': 2,
 		unwired: 4,
 	};
@@ -254,7 +256,9 @@ export function reportWrite(
 		for (const f of outcome.blocked) console.info(`  REFUSED     ${f.target}: ${f.detail}`);
 		for (const f of skipped) console.info(`  LEFT ALONE  ${f.target}: ${f.kind} — ${f.detail}`);
 	}
-	const locks = writeLocks(plan, outcomes, groups, delivery, dryRun, record);
+	// Each leak-guard target's own name, verified and recorded before its lock names it.
+	const selves = recordSelves(owned, outcomes, identities(run.worktrees, fleetRoot), dryRun);
+	const locks = writeLocks(plan, outcomes, groups, delivery, dryRun, record, selves.names);
 	if (plan.targets.length > 0) console.info(`\n${LOCK_FILE}`);
 	for (const directory of locks.written) console.info(`  ${verb.toUpperCase()} ${directory}`);
 	for (const reason of locks.withheld) console.info(`  WITHHELD    ${reason}`);
@@ -284,7 +288,9 @@ export function reportWrite(
 				'describes the delivery before this one. Settle what is named above and run again.',
 		);
 	}
-	if (blocked > 0 || locks.withheld.length > 0 || refusedBeforeFiles) return 1;
+	const unnamed = selves.refused;
+	if (unnamed > 0) console.error(`[FAIL] ${unnamed} target(s) got no own-name record (NO SELF).`);
+	if (blocked > 0 || locks.withheld.length > 0 || unnamed > 0 || refusedBeforeFiles) return 1;
 	console.info(
 		dryRun
 			? `[OK] Dry run: ${wrote} file(s) and ${locks.written.length} lock(s) would change.`

@@ -105,12 +105,26 @@ const GIT_LOCAL_ENV = [
 ];
 
 /**
+ * The variables that change how git reads every pathspec. They aren't in git's local list: a Git
+ * client sets them for the hooks it runs, and each makes `git check-ignore` refuse its path with
+ * exit 128 ("pathspec magic not supported by this command"), so the runner refused its cache and
+ * every delivered pre-commit failed before any step (Steward #80385).
+ */
+const GIT_PATHSPEC_ENV = [
+	'GIT_GLOB_PATHSPECS',
+	'GIT_ICASE_PATHSPECS',
+	'GIT_LITERAL_PATHSPECS',
+	'GIT_NOGLOB_PATHSPECS',
+];
+
+/**
  * Which of the variables git sets for the repository a hook runs in (GIT_DIR, GIT_INDEX_FILE and
- * the rest `git rev-parse --local-env-vars` names) this process was started with. A gate run from a
- * hook inherits them, and a step that makes scratch repositories then writes into the real one:
- * from a linked worktree's pre-commit, a shared-core fixture's git init made the real repository
- * bare (2026-11-05). The runner restarts itself without them (smokestack.ts), because deleting them
- * from process.env does not reach what Bun.spawnSync starts.
+ * the rest `git rev-parse --local-env-vars` names), or that change how git reads a pathspec, this
+ * process was started with. A gate run from a hook inherits them. With the first, a step that
+ * makes scratch repositories writes into the real one: from a linked worktree's pre-commit, a
+ * shared-core fixture's git init made the real repository bare (2026-11-05). With the second, git
+ * refuses the runner's own cache check. The runner restarts itself without them (smokestack.ts),
+ * because deleting them from process.env does not reach what Bun.spawnSync starts.
  */
 export function gitHookEnvPresent(): string[] {
 	const asked = Bun.spawnSync(['git', 'rev-parse', '--local-env-vars'], {
@@ -119,7 +133,7 @@ export function gitHookEnvPresent(): string[] {
 		windowsHide: true,
 	});
 	const named = asked.exitCode === 0 ? asked.stdout.toString().split(/\s+/).filter(Boolean) : [];
-	return [...new Set([...GIT_LOCAL_ENV, ...named])].filter(
+	return [...new Set([...GIT_LOCAL_ENV, ...GIT_PATHSPEC_ENV, ...named])].filter(
 		(name) => process.env[name] !== undefined,
 	);
 }

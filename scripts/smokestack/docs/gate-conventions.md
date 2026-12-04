@@ -262,24 +262,30 @@ when the source has no `parseArgs` call; it does not validate every use beside t
 checks for key text, not the runtime envelope or its value types.
 
 GC5's skip half follows the gate's relative `.ts` imports within the repository, transitively, and
-looks for a `console` call whose first argument is a string literal opening `[SKIP] `. When it
-finds one, the gate's own file must read `SMOKESTACK_SKIP_REPORT` from the environment in its code.
-It checks that the gate reads the variable, not that every skip path writes the report. While the
-skip half is a warning, the scan recognizes exactly these reads, on `process.env` or `Bun.env`:
+looks for a `console` call whose first argument opens `[SKIP] `: a string literal, a template that
+opens with one or with an expression that does (`${`[SKIP] …`}`), or a name bound in the same file
+by `const`, `let` or `var` to such a literal, typed or not. The name counts only as the whole
+argument, the first operand of a `+`, or a template's opening expression, in parentheses or not,
+so `marker.length`, `marker === x` and `(marker) === x` are not prints. When it finds one, the gate's own file must read
+`SMOKESTACK_SKIP_REPORT` from the environment in its code. It checks that the gate reads the
+variable, not that every skip path writes the report. The scan recognizes exactly these reads, on
+`process.env` or `Bun.env`:
 
-- `env['SMOKESTACK_SKIP_REPORT']` or `env.SMOKESTACK_SKIP_REPORT`;
-- `env[KEY]`, where `KEY` is bound by `const`, `let` or `var` to `'SMOKESTACK_SKIP_REPORT'` with no
-  type annotation;
+- `env['SMOKESTACK_SKIP_REPORT']` or `env.SMOKESTACK_SKIP_REPORT`, either also through `?.`;
+- `env[KEY]` or `env?.[KEY]`, where `KEY` is bound by `const`, `let` or `var` to
+  `'SMOKESTACK_SKIP_REPORT'`, typed or not, or is the `SKIP_REPORT` constant imported (under its
+  own name or renamed with `as`) from the runner's skip-report.ts;
 - a destructuring from `env` with `SMOKESTACK_SKIP_REPORT` as a key, plain or computed.
 
 An access that is only deleted or only assigned isn't a read. Neither are comments, text inside
 other strings (help text quoting a print or naming the variable), code that only prints the name,
-or a destructuring default that happens to be it. These reads aren't recognized yet, so a gate
-using one is warned although it reports its skip: a typed binding (`const KEY: string = …`),
-optional chaining (`env?.SMOKESTACK_SKIP_REPORT`) and the `SKIP_REPORT` constant imported from the
-runner's skip-report.ts. Use one of the listed forms. A marker held in a variable before it's
-printed isn't seen either. The v1.2 record that makes the skip half a finding covers these cases
-before it can fail a gate.
+a destructuring default that happens to be it, a type-only import, or a constant named
+`SKIP_REPORT` from any module but skip-report.ts. Three prints aren't seen, so a gate must avoid
+them: a marker assembled at runtime (`'[SK' + 'IP] '`, or a name bound to anything but a literal
+opening `[SKIP] `); a marker imported from another module (`import { SKIP } from './marks.ts'`,
+since bindings are read per file); and a print through an alias of `console`
+(`const log = console.log`). The sweep that makes the skip half a finding searches for each
+separately.
 
 For now the skip half is a `[WARN]` line naming how many gates miss the report, not a finding. When
 it was written, a grep found 217 candidate `[SKIP]` literals across 15 repositories, most of them in

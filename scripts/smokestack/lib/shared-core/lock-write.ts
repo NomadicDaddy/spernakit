@@ -29,6 +29,7 @@ import { unrecordedClaims } from './delivery-check.ts';
 import { groupState, hookModeDefects } from './expected.ts';
 import { isUnsettled } from './lock-check.ts';
 import { type Lock, LOCK_FILE, type LockedFiles, serializeLock } from './lock.ts';
+import { SELF_GROUP } from './self-record.ts';
 
 export interface LockOutcome {
 	/**
@@ -55,6 +56,8 @@ export function writeLocks(
 	delivery: Delivery | null,
 	dryRun: boolean,
 	deliveries: Deliveries,
+	// The own names this run verified and recorded (self-record.ts recordSelves), by directory.
+	selves: Map<string, string>,
 ): LockOutcome {
 	const result: LockOutcome = { settled: new Map(), withheld: [], written: [] };
 
@@ -109,7 +112,11 @@ export function writeLocks(
 			result.withheld.push(`${directory}: ${unfit.join('; ')}`);
 			continue;
 		}
-		const settled: Lock = { ...delivery, groups };
+		// Delivering the leak-guard hooks, the own name this run verified, or none where it could
+		// not; otherwise the name the lock already held, carried like the groups it carries.
+		const delivers = delivering.some((group) => group.name === SELF_GROUP);
+		const self = delivers ? selves.get(directory) : lock.self;
+		const settled: Lock = { ...delivery, groups, ...(self === undefined ? {} : { self }) };
 		const content = serializeLock(settled);
 		const file = join(path, LOCK_FILE);
 		// Settled whether or not the lock has to change: a lock already holding exactly this is

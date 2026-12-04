@@ -84,9 +84,19 @@ export interface Lock {
 	commit?: string;
 	/** Group name to its recorded files, or null for a group declared and not yet delivered. */
 	groups: Record<string, LockedFiles | null>;
+	/**
+	 * The registered name the write verified this repository as, and recorded in its local git
+	 * config and its scripts/smokestack/leak-guard-self (self-record.ts). Written only with the
+	 * leak-guard hooks; absent in a lock delivered before the record existed, or to a target that
+	 * did not verify.
+	 */
+	self?: string;
 	/** The owner's version this lock was written from. Absent until the first delivery. */
 	version?: string;
 }
+
+/** The one shape of repository name a lock's `self` holds, as the guard's plain_name accepts. */
+export const SELF_NAME = /^[a-z0-9][a-z0-9._-]*$/u;
 
 function fail(path: string, message: string): never {
 	throw new Error(`${path}: ${message}`);
@@ -148,10 +158,15 @@ function asFiles(raw: unknown, path: string, group: string): LockedFiles {
 
 function asLock(parsed: unknown, path: string): Lock {
 	if (!isRecord(parsed)) fail(path, 'expected an object.');
-	onlyKeys(parsed, ['commit', 'groups', 'owner', 'version'], path, 'the lock');
+	onlyKeys(parsed, ['commit', 'groups', 'owner', 'self', 'version'], path, 'the lock');
 	if (parsed['owner'] !== LOCK_OWNER) fail(path, `owner must be '${LOCK_OWNER}'.`);
 
-	const { commit, version } = parsed;
+	const { commit, self, version } = parsed;
+	if (self !== undefined && (typeof self !== 'string' || !SELF_NAME.test(self))) {
+		fail(path, 'self must be one plain repository name.');
+	}
+	// A name is recorded by a delivery, so a lock that names one names the delivery too.
+	if (self !== undefined && version === undefined) fail(path, 'self is stated with no version.');
 	if ((commit === undefined) !== (version === undefined)) {
 		fail(path, 'version and commit are stated together, or neither is.');
 	}
@@ -182,6 +197,7 @@ function asLock(parsed: unknown, path: string): Lock {
 	return {
 		groups,
 		...(typeof commit === 'string' && typeof version === 'string' ? { commit, version } : {}),
+		...(typeof self === 'string' ? { self } : {}),
 	};
 }
 
@@ -230,6 +246,7 @@ export function serializeLock(lock: Lock): string {
 		...(lock.commit === undefined ? {} : { commit: lock.commit }),
 		groups,
 		owner: LOCK_OWNER,
+		...(lock.self === undefined ? {} : { self: lock.self }),
 		...(lock.version === undefined ? {} : { version: lock.version }),
 	};
 	return `${JSON.stringify(body, null, '\t')}\n`;

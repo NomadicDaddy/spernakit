@@ -9,12 +9,17 @@
  * Both checks read code, never prose. A scanner that knows strings, templates (with `${…}` nested
  * to any depth), regex literals and comments drops every comment and blanks every literal except
  * three kinds: one opening `[SKIP] `, one that is exactly `SMOKESTACK_SKIP_REPORT`, and a relative
- * `.ts` module path. So a print is a `console` call whose first argument opens `[SKIP] `, and taking
- * the variable means code reading it from an environment: `env['…']`, `env.…` (process.env and
- * Bun.env alike) or `env[KEY]` where `KEY` is bound to the name, none of them only deleted or
- * assigned, or a destructuring from one with the name as a key. A help string quoting either, code
- * that only prints the name and a default value that happens to be it count for neither. A marker
- * held in a variable before it's printed isn't seen.
+ * `.ts` module path. So a print is a `console` call whose first argument opens `[SKIP] `: a literal,
+ * a template that opens with one (or opens with an expression that does, so `${`[SKIP] …`}` counts),
+ * or a name bound to one in the same file, as the whole argument, the first operand of a `+` or a
+ * template's opening expression. Taking the variable means code reading it from an environment: `env['…']`
+ * or `env.…`, each also through `?.` (process.env and Bun.env alike), or `env[KEY]` where `KEY` is
+ * bound to the name, typed or not, or is the `SKIP_REPORT` constant imported from the runner's
+ * skip-report.ts; none of them only deleted or assigned. A destructuring from an environment with the
+ * name as a key counts too. A help string quoting either, code that only prints the name and a
+ * default value that happens to be it count for neither. A marker assembled at runtime, imported
+ * from another module, or printed through an alias of `console` isn't seen (gate-conventions.md
+ * lists all three as limits).
  *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
@@ -27,11 +32,45 @@ const VARIABLE = 'SMOKESTACK_SKIP_REPORT';
 /** `import … from './x.ts'` and `export … from '../y.ts'`: relative TypeScript modules only. */
 const RELATIVE_IMPORT = /\b(?:import|export)\b[^'"`;]*?\bfrom\s*'(\.{1,2}\/[^']+\.ts)'/gu;
 
-/** A console call whose first argument is a literal opening with the skip marker. */
-const SKIP_PRINT = /\bconsole\s*\.\s*\w+\s*\(\s*'\[SKIP\] '/u;
+/** The opening of a console call's first argument, past any parentheses around it. */
+const CONSOLE_ARGUMENT = '\\bconsole\\s*\\.\\s*\\w+\\s*\\(\\s*(?:\\(\\s*)*';
 
-/** The variable indexed on an environment: `env['…']` or `env.…`. A read only if `reads` says so. */
-const ACCESS = `\\benv\\s*(?:\\[\\s*'${VARIABLE}'\\s*\\]|\\.\\s*${VARIABLE}\\b)`;
+/** A console call whose first argument is a literal opening with the skip marker. */
+const SKIP_PRINT = new RegExp(`${CONSOLE_ARGUMENT}'\\[SKIP\\] '`, 'u');
+
+/** The variable indexed on an environment, `env['…']` or `env.…`, either through `?.`. */
+const ACCESS = `\\benv\\s*(?:\\?\\.\\s*)?\\[\\s*'${VARIABLE}'\\s*\\]|\\benv\\s*\\??\\.\\s*${VARIABLE}\\b`;
+
+/** An environment indexed by `name`, `env[name]` or `env?.[name]`. */
+function indexedBy(name: string): string {
+	return `\\benv\\s*(?:\\?\\.\\s*)?\\[\\s*${name}\\s*\\]`;
+}
+
+/**
+ * The names bound by `const`, `let` or `var`, typed or not, to a kept literal whose text, after its
+ * opening quote, matches the regex source `opening`.
+ */
+function bindings(code: string, opening: string): string[] {
+	const binding = new RegExp(
+		`\\b(?:const|let|var)\\s+(\\w+)\\s*(?::[^=;]+)?=\\s*'${opening}`,
+		'gu',
+	);
+	return [...code.matchAll(binding)].map(([, name]) => name as string);
+}
+
+/** `import { … } from '…/skip-report.ts'`, a value import, capturing what is inside the braces. */
+const SKIP_REPORT_IMPORT =
+	/\bimport\s*\{([^}]*)\}\s*from\s*'\.{1,2}\/(?:[^']*\/)?skip-report\.ts'/gu;
+
+/** The local names `SKIP_REPORT` is imported under from the runner's skip-report.ts. */
+function importedConstant(code: string): string[] {
+	return [...code.matchAll(SKIP_REPORT_IMPORT)].flatMap(([, names]) =>
+		(names ?? '').split(',').flatMap((part) => {
+			const match = /^\s*SKIP_REPORT(?:\s+as\s+(\w+))?\s*$/u.exec(part);
+			return match ? [match[1] ?? 'SKIP_REPORT'] : [];
+		}),
+	);
+}
 
 /** A destructuring from an environment, `{ … } = …env`, capturing what is inside the braces. */
 const DESTRUCTURED = /\{([^{}]*)\}\s*=\s*(?:[\w$]+\s*\.\s*)*env\b/gu;
@@ -47,14 +86,12 @@ function reads(code: string, access: string): boolean {
 	for (const match of code.matchAll(new RegExp(access, 'gu'))) {
 		const before = code.slice(Math.max(0, match.index - 80), match.index);
 		const after = code.slice(match.index + match[0].length);
-		if (/\bdelete\s+(?:[\w$]+\s*\.\s*)*$/u.test(before) || /^\s*=(?!=)/u.test(after)) continue;
+		if (/\bdelete\s+(?:[\w$]+\s*\??\.\s*)*$/u.test(before) || /^\s*=(?!=)/u.test(after))
+			continue;
 		return true;
 	}
 	return false;
 }
-
-/** A name bound to the variable's name, which then counts only where it indexes an environment. */
-const BINDS_VARIABLE = new RegExp(`\\b(?:const|let|var)\\s+(\\w+)\\s*=\\s*'${VARIABLE}'`, 'gu');
 
 /** What a literal with `content` leaves in the scanned code. */
 function kept(content: string): string {
@@ -147,7 +184,11 @@ function scan(source: string, start: number, nested: boolean): Scanned {
 			i = literal.end;
 		} else if (ch === '`') {
 			const literal = template(source, i);
-			code += `${kept(literal.content)}${literal.code}`;
+			// A template that opens with an expression opens with whatever that expression does.
+			code += literal.content.startsWith('${}')
+				? `(${literal.code})`
+				: `${kept(literal.content)}${literal.code}`;
+			afterKeywordParen = false;
 			i = literal.end;
 		} else {
 			if (ch === '{') depth += 1;
@@ -173,9 +214,36 @@ export function namesSkipReport(source: string): boolean {
 	if ([...code.matchAll(DESTRUCTURED)].some(([, keys]) => KEY_POSITION.test(keys ?? ''))) {
 		return true;
 	}
-	return [...code.matchAll(BINDS_VARIABLE)].some(([, name]) =>
-		reads(code, `\\benv\\s*\\[\\s*${name as string}\\s*\\]`),
-	);
+	const keys = [...bindings(code, `${VARIABLE}'`), ...importedConstant(code)];
+	return keys.some((name) => reads(code, indexedBy(name)));
+}
+
+/**
+ * Whether what follows a bound marker, inside `opened` parentheses around it, leaves the first
+ * argument opening with the marker: the end of a template's leading expression (`;`), a `+` that
+ * concatenates, after at most `opened` of those parentheses close, or all of them closing and then
+ * the argument ending. A property access, an index, a call or a comparison, inside the parentheses
+ * or after them (`marker.length`, `(marker) === x`), makes the argument something else.
+ */
+function markerOpensArgument(rest: string, opened: number): boolean {
+	const concatenates = new RegExp(`^(?:\\s*\\)){0,${String(opened)}}\\s*\\+(?![+=])`, 'u');
+	const ends = new RegExp(`^(?:\\s*\\)){${String(opened)}}\\s*[,);]`, 'u');
+	return /^\s*;/u.test(rest) || concatenates.test(rest) || ends.test(rest);
+}
+
+/** Whether `code` passes a skip marker, as a literal or a name bound to one, first to `console`. */
+function printsSkip(code: string): boolean {
+	if (SKIP_PRINT.test(code)) return true;
+	return bindings(code, '\\[SKIP\\] ').some((name) => {
+		const call = new RegExp(
+			`\\bconsole\\s*\\.\\s*\\w+\\s*\\(\\s*((?:\\(\\s*)*)${name}\\b`,
+			'gu',
+		);
+		return [...code.matchAll(call)].some((match) => {
+			const opened = (match[1] ?? '').split('(').length - 1;
+			return markerOpensArgument(code.slice(match.index + match[0].length), opened);
+		});
+	});
 }
 
 /**
@@ -191,7 +259,7 @@ export function findSkipPrinter(root: string, entry: string): null | string {
 		if (seen.has(file) || !existsSync(file)) continue;
 		seen.add(file);
 		const code = codeOf(readFileSync(file, 'utf8'));
-		if (SKIP_PRINT.test(code)) return relative(base, file).split('\\').join('/');
+		if (printsSkip(code)) return relative(base, file).split('\\').join('/');
 		for (const match of code.matchAll(RELATIVE_IMPORT)) {
 			const next = join(dirname(file), match[1] as string);
 			if (!relative(base, next).startsWith('..')) queue.push(next);
