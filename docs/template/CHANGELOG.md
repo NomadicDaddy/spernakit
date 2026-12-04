@@ -3,7 +3,7 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.53.29] - 2026-12-04
 
 ### Changed
 
@@ -17,15 +17,19 @@ this release.
   `check:feature-id-directory`, `check:fleet-manifest`, `check:image-licenses`,
   `check:override-deltas`, `check:secrets-shape`, `check:smoke-steps`,
   `check:template-feature-versions` and `check:template-features`) now reads
-  `SMOKESTACK_SKIP_REPORT` once at startup, deletes it so nothing it starts can see it, and writes
-  its reason there when the whole run skipped, so the step reads `[SKIPPED]` with that reason. Run
-  by hand they print and exit exactly as before. `check-deps` now fails under `smoke:qc` when no
-  workspace declares a dependency, rather than reporting "All 0 dependency spec(s)" as a pass.
+  `SMOKESTACK_SKIP_REPORT` once at startup, deletes it, passes the trimmed environment explicitly
+  to any child that could read it (Bun otherwise hands a child the environment the process started
+  with), and writes its reason there when the whole run skipped, so the step reads `[SKIPPED]` with
+  that reason. Run by hand they print and exit exactly as before. `check-deps` now fails under
+  `smoke:qc` when no workspace declares a dependency, rather than reporting "All 0 dependency
+  spec(s)" as a pass.
   `check:image-licenses` never skips a whole run, so it only keeps the variable from what it
   starts, and its one partial skip, the closure comparison when the image has no bun store, now
   prints `[WARN]` instead of `[SKIP]`.
-  `check:gate-conventions` no longer warns about any template gate, and the new
-  `test:gate-skip-reports` forces each gate to skip in a fixture and checks its report.
+  The self-tests that start these gates in fixtures do the same, so a fixture's deliberate skip no
+  longer marks a passing self-test `[SKIPPED]`. `check:gate-conventions` no longer warns about any
+  template gate, and the new `test:gate-skip-reports` forces each gate to skip in a fixture, checks
+  its report, and runs the nine gate-starting self-tests under a report path.
 
 ## [3.53.28] - 2026-12-03
 
