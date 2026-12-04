@@ -11,7 +11,7 @@
  */
 
 import { join } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 
 import {
 	AGREED,
@@ -20,6 +20,10 @@ import {
 	TARGET_NGINX,
 } from './lib/template/override-deltas-fixture.ts';
 import { compareVersions, parseAheadMarker } from './lib/template/overrides-ahead.ts';
+
+// This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
+// or a fixture's deliberate skip would mark the whole step skipped.
+delete env['SMOKESTACK_SKIP_REPORT'];
 
 let checks = 0;
 

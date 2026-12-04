@@ -15,7 +15,7 @@
  */
 
 import { join } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 
 import type { Roadmap } from './lib/template-features/expectations.ts';
 
@@ -37,6 +37,10 @@ import {
 	writeJson,
 } from './lib/template-features/fixture.ts';
 import { expectResidentTier } from './lib/template-features/resident-expectations.ts';
+
+// This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
+// or a fixture's deliberate skip would mark the whole step skipped.
+delete env['SMOKESTACK_SKIP_REPORT'];
 
 const fixture = createFeatureFixture();
 const { appRoot, templateRoot } = fixture;

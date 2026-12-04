@@ -23,6 +23,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { env } from 'node:process';
 
+import { expectSelfTestsDropReport } from './lib/skip-report-self-tests.ts';
 import { skipReportWriter } from './lib/skip-report.ts';
 import { classifyExit0 } from './smokestack/lib/smokestack/skip-report.ts';
 
@@ -276,6 +277,9 @@ try {
 		{ args: ['--bogus'], cwd: empty, script: script('check-image-licenses.ts') },
 		2,
 	);
+
+	// The self-tests that start these gates in skipping fixtures keep the report from them.
+	count += expectSelfTestsDropReport(REPO, parent);
 
 	console.log(`[OK] gate skip reports: ${String(count)} fixtures and runs checked.`);
 } finally {

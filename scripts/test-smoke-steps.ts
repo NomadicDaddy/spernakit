@@ -14,7 +14,7 @@
  *   bun scripts/test-smoke-steps.ts
  */
 import { join } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 
 import {
 	ADDED_DOCKER,
@@ -26,6 +26,10 @@ import {
 	TEMPLATE_ONLY_QC,
 } from './lib/smoke-steps/fixture.ts';
 import { proveAgainstRealApp } from './lib/smoke-steps/real-app.ts';
+
+// This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
+// or a fixture's deliberate skip would mark the whole step skipped.
+delete env['SMOKESTACK_SKIP_REPORT'];
 
 let checks = 0;
 

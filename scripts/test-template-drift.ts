@@ -8,7 +8,7 @@
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { exit } from 'node:process';
+import { env, exit } from 'node:process';
 
 import {
 	APP_DOCKERFILE,
@@ -21,6 +21,10 @@ import {
 	TEMPLATE_EXAMPLE,
 	TEMPLATE_README,
 } from './lib/template/drift-fixture.ts';
+
+// This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
+// or a fixture's deliberate skip would mark the whole step skipped.
+delete env['SMOKESTACK_SKIP_REPORT'];
 
 interface RunResult {
 	exitCode: number;
