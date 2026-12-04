@@ -143,7 +143,7 @@ async function listDifferent(projectRoot: string, files: string[]): Promise<stri
 	return changed;
 }
 
-function reportSkip(label: string, reason: string): AiddFormatResult {
+function skipResult(label: string, reason: string): AiddFormatResult {
 	console.log(`[SKIP] ${label} skipped: ${reason}`);
 	return { changed: [], code: 0, examined: [], skippedReason: reason };
 }
@@ -155,10 +155,10 @@ export async function runAiddFormat(
 	const label = options.write ? 'format:aidd' : 'check:aidd-format';
 
 	if (!existsSync(join(projectRoot, AIDD_DIR))) {
-		return reportSkip(label, `no ${AIDD_DIR}/ directory in ${toPosix(projectRoot)}.`);
+		return skipResult(label, `no ${AIDD_DIR}/ directory in ${toPosix(projectRoot)}.`);
 	}
 	if (await isAiddGitIgnored(projectRoot)) {
-		return reportSkip(
+		return skipResult(
 			label,
 			`.gitignore excludes /${AIDD_DIR}/, so its metadata never reaches this repository's history.`,
 		);
