@@ -3,6 +3,15 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Changed
+
+- Carries Smokestack 1.1.11 in place of 1.1.3 (f883df9, with its licence attribution in f5e9c52).
+  The leak guard now reads the repository's own name from a verified record committed beside it
+  (scripts/smokestack/leak-guard-self), not from the folder name, so a linked worktree checks
+  against the right name.
+
 ## [3.53.28] - 2026-12-03
 
 ### Security
