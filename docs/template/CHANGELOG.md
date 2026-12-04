@@ -3,6 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Security
+
+- The production image upgrades busybox, busybox-binsh and ssl_client past the pinned base image
+  to 1.37.0-r32 (CVE-2026-140044), the way it already upgrades the OpenSSL libraries, musl and
+  zlib. CI's Trivy scan failed the 3.53.27 release commit on the base image's 1.37.0-r31.
+
 ## [3.53.27] - 2026-12-03
 
 ### Added
