@@ -17,6 +17,15 @@ this release.
   `scripts/smoke.json`, so a step marked template-only later drops out with no edit to the test.
   In Spernakit itself it still runs every case.
 
+### Known issues
+
+- Eight High audit findings remain open in this release. An audit rerun after 3.53.29 shipped
+  found them, in code this release does not change: database migration rollback, production log
+  retention, two dashboard and workspace-settings save races, the documented nginx edge's IP
+  attribution, the Traefik example's proxy pin, the Home page's health state when its alerts
+  request fails, and unwarned loss of dashboard layout edits. Phillip accepted them for this
+  release at Room #85549 on #85299. Triage follows as the next Spernakit work.
+
 ## [3.53.29] - 2026-12-04
 
 ### Changed
