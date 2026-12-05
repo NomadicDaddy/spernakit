@@ -3,11 +3,14 @@
  * R23 5Q-1 on E19). Each deliberately makes some gate skip in a fixture, so each must delete
  * SMOKESTACK_SKIP_REPORT before it starts anything: a gate it starts would otherwise write the
  * fixture's skip reason into the runner's report, and a passing self-test would read as skipped.
+ * A derived app runs only the self-tests whose package script is not template-only.
  */
 import { strict as assert } from 'node:assert';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { env } from 'node:process';
+
+import { templateOnlyGuard } from './smoke/template-only.ts';
 
 const SELF_TESTS = [
 	'test-fleet-manifest-sync.ts',
@@ -21,9 +24,22 @@ const SELF_TESTS = [
 	'test-template-features.ts',
 ];
 
-/** Runs each self-test with a report path set; it must pass and leave no report. */
+/** `test-fleet-manifest-sync.ts` is the file behind the package script `test:fleet-manifest-sync`. */
+function packageScriptOf(file: string): string {
+	return file.replace(/^test-/, 'test:').replace(/\.ts$/, '');
+}
+
+/**
+ * Runs each self-test the repository runs with a report path set; it must pass and leave no
+ * report. Returns how many ran.
+ */
 export function expectSelfTestsDropReport(repo: string, parent: string): number {
-	for (const name of SELF_TESTS) {
+	const { leftOut, runsHere } = templateOnlyGuard(repo);
+	const selfTests = SELF_TESTS.filter((name) => runsHere(packageScriptOf(name)));
+	if (leftOut.length > 0) {
+		console.log(`Template-only self-tests left out in a derived app: ${leftOut.join(', ')}.`);
+	}
+	for (const name of selfTests) {
 		const report = join(parent, `${name}.skip`);
 		const proc = Bun.spawnSync(['bun', join(repo, 'scripts', name)], {
 			cwd: repo,
@@ -38,5 +54,5 @@ export function expectSelfTestsDropReport(repo: string, parent: string): number 
 		);
 		assert.ok(!existsSync(report), `${name}: no gate it starts writes the runner's report`);
 	}
-	return SELF_TESTS.length;
+	return selfTests.length;
 }

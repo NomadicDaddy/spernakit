@@ -118,8 +118,14 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	},
 	'test:gate-skip-reports': {
 		// The test runs eleven template gates and two copies, whose imports reach across scripts/lib.
+		// smoke.json's templateOnly flags decide which of them a derived app leaves out.
 		excludes: COMMON_EXCLUDES,
-		globs: ['backend/src/config/configUtils.ts', 'package.json', 'scripts/**/*.ts'],
+		globs: [
+			'backend/src/config/configUtils.ts',
+			'package.json',
+			'scripts/**/*.ts',
+			'scripts/smoke.json',
+		],
 	},
 	'test:gates-wired': {
 		excludes: COMMON_EXCLUDES,

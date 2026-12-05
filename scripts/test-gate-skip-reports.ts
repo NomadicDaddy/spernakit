@@ -8,6 +8,8 @@
  * and exit the same; only the second writes the reason, as one line, and the runner's own
  * classifier reads it as a skip, or as a failure under `onSkip: "fail"`. A run that examines items,
  * or a skip turned into a failure by DRIFT_REQUIRED or TEMPLATE_FEATURES_REQUIRED, writes nothing.
+ * In a derived app, the cases for gates whose smoke step is templateOnly are left out and named:
+ * the app withholds those gates, and its drift-only copies of their files are never refreshed.
  */
 import { strict as assert } from 'node:assert';
 import {
@@ -25,6 +27,7 @@ import { env } from 'node:process';
 
 import { expectSelfTestsDropReport } from './lib/skip-report-self-tests.ts';
 import { skipReportWriter } from './lib/skip-report.ts';
+import { templateOnlyGuard } from './lib/smoke/template-only.ts';
 import { classifyExit0 } from './smokestack/lib/smokestack/skip-report.ts';
 
 const VARIABLE = 'SMOKESTACK_SKIP_REPORT';
@@ -119,6 +122,7 @@ function expectNoReport(label: string, gate: Gate, code: number): void {
 const SPERNAKIT = { 'package.json': JSON.stringify({ name: 'spernakit' }) };
 const APP = { 'package.json': JSON.stringify({ name: 'app' }) };
 const script = (name: string): string => join(REPO, 'scripts', name);
+const { leftOut, runsHere } = templateOnlyGuard(REPO);
 
 try {
 	// The writer: one line at the runner's path, and nothing at all when there is no path.
@@ -129,12 +133,14 @@ try {
 	assert.equal(readFileSync(direct, 'utf8'), 'a reason\n', 'without a path it writes nothing');
 
 	const empty = fixture();
-	expectSkip(
-		'check:fleet-manifest',
-		{ cwd: empty, script: script('check-fleet-manifest.ts') },
-		'check:fleet-manifest -- no spernakit.psd1 present, so nothing to verify.',
-		'skip',
-	);
+	if (runsHere('check:fleet-manifest')) {
+		expectSkip(
+			'check:fleet-manifest',
+			{ cwd: empty, script: script('check-fleet-manifest.ts') },
+			'check:fleet-manifest -- no spernakit.psd1 present, so nothing to verify.',
+			'skip',
+		);
+	}
 	expectSkip(
 		'check:aidd-format',
 		{ cwd: empty, script: script('check-aidd-format.ts') },
@@ -151,16 +157,18 @@ try {
 		'.aidd/features/ is absent; there is no feature metadata to grade.',
 		'skip',
 	);
-	expectSkip(
-		'check:template-feature-versions',
-		{
-			args: ['--project-dir', fixture(APP)],
-			cwd: empty,
-			script: script('check-template-feature-versions.ts'),
-		},
-		'package.json name is "app", not "spernakit"; app-owned features may omit spernakit_version.',
-		'skip',
-	);
+	if (runsHere('check:template-feature-versions')) {
+		expectSkip(
+			'check:template-feature-versions',
+			{
+				args: ['--project-dir', fixture(APP)],
+				cwd: empty,
+				script: script('check-template-feature-versions.ts'),
+			},
+			'package.json name is "app", not "spernakit"; app-owned features may omit spernakit_version.',
+			'skip',
+		);
+	}
 
 	// check-deps and check-secrets-shape find their files beside the script, so each runs a copy.
 	const depsCopies = ['scripts/check-deps.ts', 'scripts/lib/skip-report.ts'];
@@ -281,6 +289,9 @@ try {
 	// The self-tests that start these gates in skipping fixtures keep the report from them.
 	count += expectSelfTestsDropReport(REPO, parent);
 
+	if (leftOut.length > 0) {
+		console.log(`Template-only gates left out in a derived app: ${leftOut.join(', ')}.`);
+	}
 	console.log(`[OK] gate skip reports: ${String(count)} fixtures and runs checked.`);
 } finally {
 	rmSync(parent, { force: true, recursive: true });
