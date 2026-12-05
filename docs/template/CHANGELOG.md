@@ -3,6 +3,20 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.30] - 2026-12-05
+
+### Fixed
+
+- `test:gate-skip-reports`, new in 3.53.29, failed in a derived app that was created before
+  3.53.29 and then upgraded. It forced skips in two template-only gates (`check:fleet-manifest`,
+  `check:template-feature-versions`) and ran the self-tests behind four template-only steps
+  (`test:fleet-manifest-sync`, `test:scaffolded-hooks`, `test:template-feature-versions`,
+  `test:template-features`). An app withholds those scripts, and an upgrade never refreshes its
+  drift-only copies of the fleet-manifest files. In a derived app the test now leaves those cases
+  out and names them. It reads which steps are template-only from the app's own
+  `scripts/smoke.json`, so a step marked template-only later drops out with no edit to the test.
+  In Spernakit itself it still runs every case.
+
 ## [3.53.29] - 2026-12-04
 
 ### Changed
