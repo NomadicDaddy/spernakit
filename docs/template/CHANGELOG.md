@@ -3,6 +3,15 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Changed
+
+- Carries Smokestack 1.1.18 in place of 1.1.11 (5a2cae9, with its licence attribution in d7955c4).
+  A gate run now writes its result to `.smokestack-result.json`, which the delivered `.gitignore`
+  lines keep out of Git. The result's step list is optional, so the template's test scripts
+  typecheck unchanged.
+
 ## [3.53.30] - 2026-12-05
 
 ### Fixed
