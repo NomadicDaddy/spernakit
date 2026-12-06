@@ -26,6 +26,14 @@ this release.
   lines keep out of Git. The result's step list is optional, so the template's test scripts
   typecheck unchanged.
 
+### Known issues
+
+- The template's audits were last run on 2026-12-04, so all 36 that apply to it read as out of
+  date for this release: 73 source files and 4,217 lines have changed since then, against aidd's
+  limits of 25 files and 750 lines. Most of that is the Smokestack files this release carries,
+  which are audited in Smokestack itself, then the new advisory step and one-line type-only React
+  imports. Phillip accepted releasing without a rerun at Room #87488 on #87485. The rerun follows.
+
 ## [3.53.30] - 2026-12-05
 
 ### Fixed
