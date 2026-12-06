@@ -14,9 +14,10 @@ this release.
   are accepted by rule. When the audit cannot run, for example offline, or prints something other
   than an advisory report, or when `bun.lock` can't be read against it, the step is reported as
   skipped. It always runs, because the advisory database changes without any change to the
-  lockfile. The audit gets only the environment variables it needs (paths, Bun's folders, the
-  registry address and proxy settings), so no token reaches it. `test:report-advisories` covers it
-  with fixture lockfiles.
+  lockfile. The audit inherits only the environment variables it needs (paths, Bun's folders, the
+  registry address and proxy settings), so standalone token variables are left out. The registry
+  and proxy addresses pass through as configured. `test:report-advisories` covers it with fixture
+  lockfiles.
 
 ### Changed
 
