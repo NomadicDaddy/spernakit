@@ -54,9 +54,43 @@ export interface AdvisoryReport {
 	lockedPackages: number;
 }
 
-/** bun.lock is JSON with trailing commas; no string in it ends in `,` before a bracket. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isAdvisory(value: unknown): value is AuditAdvisory {
+	return (
+		isRecord(value) &&
+		typeof value['severity'] === 'string' &&
+		typeof value['title'] === 'string' &&
+		typeof value['url'] === 'string' &&
+		typeof value['vulnerable_versions'] === 'string'
+	);
+}
+
+/** True when every value is a list of advisories with the four fields the report prints. */
+export function isAuditReport(value: unknown): value is AuditReport {
+	return (
+		isRecord(value) &&
+		Object.values(value).every((list) => Array.isArray(list) && list.every(isAdvisory))
+	);
+}
+
+/**
+ * bun.lock is JSON with trailing commas; no string in it ends in `,` before a bracket. Throws when
+ * the text is not a lockfile with `packages` and `workspaces` maps whose entries name a package.
+ */
 export function parseLockfile(text: string): Lockfile {
-	return JSON.parse(text.replace(/,(\s*[}\]])/g, '$1')) as Lockfile;
+	const parsed = JSON.parse(text.replace(/,(\s*[}\]])/g, '$1')) as unknown;
+	if (!isRecord(parsed) || !isRecord(parsed['packages']) || !isRecord(parsed['workspaces'])) {
+		throw new Error('not a bun.lock with packages and workspaces');
+	}
+	for (const [key, entry] of Object.entries(parsed['packages'])) {
+		if (!Array.isArray(entry) || typeof entry[0] !== 'string') {
+			throw new Error(`package ${key} has no name@version entry`);
+		}
+	}
+	return parsed as unknown as Lockfile;
 }
 
 /** Splits a lock entry's identifier (`name@version`, scoped names included) into its two parts. */
@@ -123,15 +157,25 @@ function shortestPaths(lock: Lockfile): Map<string, string[]> {
 	return paths;
 }
 
-/** The first version outside the alternative of `range` that holds `version`. */
+const UNDETERMINED = 'not determined';
+
+/**
+ * The first fixed version: the upper bound of the alternative of `range` that holds `version`, as
+ * long as the whole range excludes it. `<X` gives X; `<=X` gives "above X", checked against the
+ * next patch. When another alternative still covers the candidate, the fix is not determined.
+ */
 export function fixedVersion(range: string, version: string): string {
 	for (const alternative of range.split('||').map((part) => part.trim())) {
 		if (!Bun.semver.satisfies(version, alternative)) continue;
-		const upper = /<(=?)\s*v?(\d+\.\d+\.\d+\S*)/.exec(alternative);
-		if (upper === null) return 'no fixed version listed';
-		return upper[1] === '=' ? `above ${upper[2]}` : (upper[2] ?? 'no fixed version listed');
+		const upper = /<(=?)\s*v?(\d+)\.(\d+)\.(\d+)/.exec(alternative);
+		if (upper === null) return UNDETERMINED;
+		const [, inclusive, major, minor, patch] = upper;
+		const bound = `${major}.${minor}.${patch}`;
+		const probe = inclusive === '=' ? `${major}.${minor}.${Number(patch) + 1}` : bound;
+		if (Bun.semver.satisfies(probe, range)) return UNDETERMINED;
+		return inclusive === '=' ? `above ${bound}` : bound;
 	}
-	return 'no fixed version listed';
+	return UNDETERMINED;
 }
 
 /**

@@ -21,7 +21,13 @@ import { join, resolve } from 'node:path';
 import { env, exit } from 'node:process';
 import { parseArgs } from 'node:util';
 
-import { type AuditReport, buildReport, formatLine } from './lib/advisories.ts';
+import {
+	type AdvisoryReport,
+	type AuditReport,
+	buildReport,
+	formatLine,
+	isAuditReport,
+} from './lib/advisories.ts';
 import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 
 export type AuditRunner = (root: string) => Promise<string>;
@@ -38,41 +44,55 @@ async function runBunAudit(root: string): Promise<string> {
 	return out;
 }
 
+function message(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
+}
+
+/** The audit's advisory map, or why its output is not one. */
 function parseAudit(out: string): AuditReport | string {
+	let parsed: unknown;
 	try {
-		const parsed = JSON.parse(out) as unknown;
-		if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
-			return 'bun audit printed JSON that is not an advisory map';
-		}
-		return parsed as AuditReport;
+		parsed = JSON.parse(out);
 	} catch {
 		return `bun audit printed no JSON report (${out.trim().slice(0, 120) || 'no output'})`;
 	}
+	return isAuditReport(parsed) ? parsed : 'bun audit printed JSON that is not an advisory map';
 }
 
+/** The report, or why it could not be built from this bun.lock and audit. */
+function buildFromLock(lockPath: string, audit: AuditReport): AdvisoryReport | string {
+	try {
+		return buildReport(readFileSync(lockPath, 'utf8'), audit);
+	} catch (err) {
+		return `bun.lock could not be read against the audit (${message(err)})`;
+	}
+}
+
+/**
+ * Prints the report and always returns 0: option (b) is a report, so nothing it meets fails the
+ * gate. Anything that stops it from reading the advisories is a skip, reported to the runner.
+ */
 export async function reportAdvisories(
 	root = resolve(import.meta.dir, '..'),
 	runAudit: AuditRunner = runBunAudit,
 	onSkip?: SkipReportWriter,
 ): Promise<number> {
-	const lockPath = join(root, 'bun.lock');
-	if (!existsSync(lockPath)) {
-		console.log('[SKIP] report:advisories: no bun.lock to audit.');
-		onSkip?.('no bun.lock to audit.');
+	const skip = (reason: string): number => {
+		console.log(`[SKIP] report:advisories: ${reason}; advisories were not read this run.`);
+		onSkip?.(`${reason}; advisories were not read this run.`);
 		return 0;
-	}
+	};
+	const lockPath = join(root, 'bun.lock');
+	if (!existsSync(lockPath)) return skip('no bun.lock to audit');
 	let audit: AuditReport | string;
 	try {
 		audit = parseAudit(await runAudit(root));
 	} catch (err) {
-		audit = `bun audit did not start (${err instanceof Error ? err.message : String(err)})`;
+		audit = `bun audit did not start (${message(err)})`;
 	}
-	if (typeof audit === 'string') {
-		console.log(`[SKIP] report:advisories: ${audit}; advisories were not read this run.`);
-		onSkip?.(`${audit}; advisories were not read this run.`);
-		return 0;
-	}
-	const report = buildReport(readFileSync(lockPath, 'utf8'), audit);
+	if (typeof audit === 'string') return skip(audit);
+	const report = buildFromLock(lockPath, audit);
+	if (typeof report === 'string') return skip(report);
 	const packages = new Set(report.lines.map((line) => line.name)).size;
 	for (const line of report.lines) console.log(formatLine(line));
 	if (report.lines.length === 0) {

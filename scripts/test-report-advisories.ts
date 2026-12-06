@@ -12,9 +12,11 @@
  *     the nested copy's path runs from the backend workspace's direct dependency, even when an
  *     unreachable copy of the same version comes first in the lockfile.
  *  3. The same lockfile with cross-spawn at a fixed version reports nothing for it.
- *  4. An audit that prints no JSON, or that cannot start, prints `[SKIP]`, tells the runner's skip
- *     writer, and exits 0.
- *  5. fixedVersion reads `<X` as X and `<=X` as "above X".
+ *  4. Whatever stops the advisories being read prints `[SKIP]`, tells the runner's skip writer once,
+ *     and exits 0: an audit that prints no JSON, cannot start, or prints a map whose values are not
+ *     advisory lists, and a bun.lock that is not JSON, lacks its maps, or has an unnamed entry.
+ *  5. fixedVersion reads `<X` as X and `<=X` as "above X", and says "not determined" when another
+ *     alternative of the range still covers that candidate.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -107,6 +109,28 @@ expect(
 	fixedVersion('<1.0.0 || >=2.0.0 <2.3.1', '2.1.0') === '2.3.1',
 	'5: the matching alternative must give the bound',
 );
+expect(
+	fixedVersion('<2.0.0 || >=1.5.0 <3.0.0', '1.6.0') === 'not determined',
+	'5: a bound another alternative still covers must not be named as the fix',
+);
+expect(
+	fixedVersion('<=2.0.0 || >=2.0.1 <2.1.0', '1.0.0') === 'not determined',
+	'5: "above X" must not be named when the next patch is still vulnerable',
+);
+
+/** Runs the step against `lock` and `runner`, and checks it skipped once and exited 0. */
+async function expectSkip(
+	root: string,
+	label: string,
+	lock: string,
+	runner: () => Promise<string>,
+): Promise<void> {
+	writeFileSync(join(root, 'bun.lock'), lock);
+	const skips: string[] = [];
+	const code = await reportAdvisories(root, runner, (reason) => skips.push(reason));
+	expect(code === 0, `4 (${label}): a skipped audit must exit 0, got ${code}`);
+	expect(skips.length === 1, `4 (${label}): the runner must hear one skip, got ${skips.length}`);
+}
 
 const root = mkdtempSync(join(tmpdir(), 'spernakit-report-advisories-'));
 try {
@@ -114,18 +138,22 @@ try {
 	const reported = await reportAdvisories(root, async () => JSON.stringify(AUDIT));
 	expect(reported === 0, `1: the step must exit 0 with advisories present, got ${reported}`);
 
-	for (const [label, runner] of [
-		['no JSON', async () => 'error: could not reach the registry'],
-		['no start', async () => Promise.reject(new Error('spawn failed'))],
-	] as const) {
-		const skips: string[] = [];
-		const code = await reportAdvisories(root, runner, (reason) => skips.push(reason));
-		expect(code === 0, `4 (${label}): a skipped audit must exit 0, got ${code}`);
-		expect(
-			skips.length === 1,
-			`4 (${label}): the runner must hear one skip, got ${skips.length}`,
-		);
-	}
+	const good = lockfile('7.0.6');
+	const audit = async (): Promise<string> => JSON.stringify(AUDIT);
+	await expectSkip(root, 'no JSON', good, async () => 'error: could not reach the registry');
+	await expectSkip(root, 'no start', good, async () => Promise.reject(new Error('spawn failed')));
+	await expectSkip(root, 'map value', good, async () => JSON.stringify({ zod: 'oops' }));
+	await expectSkip(root, 'advisory field', good, async () =>
+		JSON.stringify({ zod: [{ severity: 'high', title: 't', url: 'u' }] }),
+	);
+	await expectSkip(root, 'lockfile text', '{ not json', audit);
+	await expectSkip(root, 'lockfile shape', '{ "lockfileVersion": 1 }', audit);
+	await expectSkip(
+		root,
+		'package entry',
+		'{ "packages": { "a": [1] }, "workspaces": {} }',
+		audit,
+	);
 } finally {
 	rmSync(root, { force: true, maxRetries: 3, recursive: true, retryDelay: 200 });
 }
