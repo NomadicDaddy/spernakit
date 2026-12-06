@@ -32,11 +32,62 @@ import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 
 export type AuditRunner = (root: string) => Promise<string>;
 
+/**
+ * What `bun audit` needs to find itself, its config and the registry: the process basics, Bun's
+ * install and cache folders, the registry address and proxy or certificate settings. Credentials
+ * are left out on purpose. The public registry needs none, and an audit a private registry refuses
+ * prints no report, which the step reports as a skip.
+ */
+const AUDIT_ENV_KEYS = [
+	'APPDATA',
+	'BUN_CONFIG_REGISTRY',
+	'BUN_INSTALL',
+	'BUN_INSTALL_CACHE_DIR',
+	'COMSPEC',
+	'HOME',
+	'HTTP_PROXY',
+	'HTTPS_PROXY',
+	'LOCALAPPDATA',
+	'NO_PROXY',
+	'NODE_EXTRA_CA_CERTS',
+	'NPM_CONFIG_REGISTRY',
+	'PATH',
+	'PATHEXT',
+	'SSL_CERT_DIR',
+	'SSL_CERT_FILE',
+	'SYSTEMDRIVE',
+	'SYSTEMROOT',
+	'TEMP',
+	'TMP',
+	'TMPDIR',
+	'USERPROFILE',
+	'WINDIR',
+	'XDG_CACHE_HOME',
+	'XDG_CONFIG_HOME',
+] as const;
+
+/**
+ * The audit child's environment: only AUDIT_ENV_KEYS, matched without regard to case because
+ * Windows names (`Path`, `SystemRoot`) and lower-case proxy variables differ only in case.
+ */
+export function auditEnv(source: NodeJS.ProcessEnv): Record<string, string> {
+	const wanted = new Set<string>(AUDIT_ENV_KEYS);
+	const picked: Record<string, string> = {};
+	const seen = new Set<string>();
+	for (const [key, value] of Object.entries(source)) {
+		const upper = key.toUpperCase();
+		if (value === undefined || !wanted.has(upper) || seen.has(upper)) continue;
+		seen.add(upper);
+		picked[key] = value;
+	}
+	return picked;
+}
+
 /** Runs `bun audit --json` in `root` and returns its stdout. It exits 1 whenever it finds one. */
 async function runBunAudit(root: string): Promise<string> {
 	const proc = Bun.spawn(['bun', 'audit', '--json'], {
 		cwd: root,
-		env: { ...process.env },
+		env: auditEnv(env),
 		stderr: 'ignore',
 		stdout: 'pipe',
 	});

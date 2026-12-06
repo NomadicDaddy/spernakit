@@ -17,13 +17,15 @@
  *     advisory lists, and a bun.lock that is not JSON, lacks its maps, or has an unnamed entry.
  *  5. fixedVersion reads `<X` as X and `<=X` as "above X", and says "not determined" when another
  *     alternative of the range still covers that candidate.
+ *  6. The audit child gets only its allowlisted variables, matched without regard to case: no
+ *     token, secret or runner variable from the parent reaches it.
  */
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { type AuditReport, buildReport, fixedVersion } from './lib/advisories.ts';
-import { reportAdvisories } from './report-advisories.ts';
+import { auditEnv, reportAdvisories } from './report-advisories.ts';
 
 const failures: string[] = [];
 function expect(condition: boolean, message: string): void {
@@ -116,6 +118,21 @@ expect(
 expect(
 	fixedVersion('<=2.0.0 || >=2.0.1 <2.1.0', '1.0.0') === 'not determined',
 	'5: "above X" must not be named when the next patch is still vulnerable',
+);
+
+const childEnv = auditEnv({
+	GITHUB_TOKEN: 'secret',
+	HTTPS_PROXY: 'http://proxy.test:8080',
+	no_proxy: 'localhost',
+	NPM_TOKEN: 'secret',
+	Path: 'C:\\bin',
+	SMOKESTACK_SKIP_REPORT: 'report.json',
+	SystemRoot: 'C:\\Windows',
+});
+expect(
+	JSON.stringify(Object.keys(childEnv).sort()) ===
+		JSON.stringify(['HTTPS_PROXY', 'Path', 'SystemRoot', 'no_proxy']),
+	`6: the audit child must get only allowlisted keys, got ${Object.keys(childEnv).join(', ')}`,
 );
 
 /** Runs the step against `lock` and `runner`, and checks it skipped once and exited 0. */
