@@ -1,3 +1,5 @@
+import type React from 'react';
+
 import {
 	Activity,
 	AlertTriangle,
@@ -9,7 +11,6 @@ import {
 	Users,
 	Wifi,
 } from 'lucide-react';
-import React from 'react';
 
 import type { MetricType } from '@/api/dashboards';
 import type { DashboardData } from '@/api/types';
