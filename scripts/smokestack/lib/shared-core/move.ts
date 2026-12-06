@@ -30,6 +30,7 @@ import { basename, dirname, join } from 'node:path';
 
 import type { SharedCoreGroup } from './manifest.ts';
 
+import { hooksPath } from './dispatch.ts';
 import {
 	hashShared,
 	installedPath,
@@ -38,7 +39,7 @@ import {
 	type LockedFiles,
 	readLock,
 } from './lock.ts';
-import { applyHome, type HomeMove, planHome } from './move-home.ts';
+import { applyHome, type HomeMove, leavingMove, planHome } from './move-home.ts';
 import { applyScriptEdits, planScriptEdits, type ScriptEdit } from './move-scripts.ts';
 import { readShared, resolveSource } from './owner.ts';
 import { type Reference, referenceLines, referencesTo, unreadFiles } from './references.ts';
@@ -144,6 +145,31 @@ function movesIn(
 		}
 	}
 	return moves;
+}
+
+/**
+ * The folder a write of `groups` points core.hooksPath at in `root`, or null where it points it
+ * nowhere: planHome's own answer, from the same moves planMoves gives it, so a hook group moving out
+ * of the folder git dispatches from repoints every hook there (or the target is refused and says
+ * why). Claims and paths already recorded at their new place are not moves (movesIn). An unreadable
+ * lock answers null: planLocks refuses it.
+ */
+export function hooksHomeOf(
+	root: string,
+	directory: string,
+	groups: SharedCoreGroup[],
+	ownerRoot: string,
+): null | string {
+	let lock: Lock | null;
+	try {
+		lock = readLock(root);
+	} catch {
+		return null;
+	}
+	if (lock === null) return null;
+	const moves = movesIn(root, directory, lock, groups, ownerRoot);
+	const leaving = leavingMove(root, hooksPath(root), moves, groups);
+	return groups.find((group) => group.name === leaving?.group)?.targetRoot ?? null;
 }
 
 /** Every move, script rewrite and refusal for the targets `directories` under `fleetRoot`. */

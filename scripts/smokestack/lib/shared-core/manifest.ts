@@ -17,7 +17,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { asFile, assertLockablePath } from './manifest-file.ts';
+import { asGitignore, type GitignoreNeed } from './ignores.ts';
+import { asFile, assertLockablePath, asTargets, type FileVariant } from './manifest-file.ts';
 import { asRequires, assertRequirements } from './requires.ts';
 
 /**
@@ -35,19 +36,17 @@ export type Disposition = 'seeded' | 'synced';
 
 export interface SharedCoreFile {
 	disposition: Disposition;
-	/** Installed at the same target when requiresScripts is unmet. */
-	fallbackSource?: string;
 	/**
 	 * Installed only where the target has a package.json, while the rest of the group installs
 	 * without one. Seeded files only: see manifest-file.ts.
 	 */
 	requiresPackageJson?: true;
-	/** package.json script names the target must define for `source` to be installable. */
-	requiresScripts?: string[];
 	/** Relative to the group's sourceRoot, inside the owning repository. */
 	source: string;
 	/** Relative to the group's targetRoot. Defaults to `source`. */
 	target?: string;
+	/** The variants installable at the target, by the scripts each requires (manifest-file.ts). */
+	variants?: FileVariant[];
 }
 
 /**
@@ -81,6 +80,8 @@ export interface DiscoveredTargets {
 
 export interface SharedCoreGroup {
 	files: SharedCoreFile[];
+	/** Lines a target's root .gitignore must hold, and paths they must leave ignored: ignores.ts. */
+	gitignore?: GitignoreNeed;
 	/**
 	 * The one file in `files` that git dispatches. Written only where core.hooksPath resolves to
 	 * targetRoot; elsewhere the guards still install and dispatch is reported as unmanaged.
@@ -137,24 +138,7 @@ function fail(message: string): never {
 	throw new Error(`shared-core-manifest.json: ${message}`);
 }
 
-function asTargets(raw: unknown, where: string): DeclaredTargets | DiscoveredTargets {
-	if (raw === null || typeof raw !== 'object') fail(`${where} targets must be an object.`);
-	const targets = raw as Record<string, unknown>;
-	if (targets['model'] === 'declared') {
-		if (Object.keys(targets).length !== 1) fail(`${where} declared targets take no other key.`);
-		return { model: 'declared' };
-	}
-	if (targets['model'] === 'discovered') {
-		const marker = targets['marker'];
-		if (marker !== undefined && (typeof marker !== 'string' || marker.length === 0)) {
-			fail(`${where} discovered marker must be a non-empty path when present.`);
-		}
-		return { model: 'discovered', ...(typeof marker === 'string' ? { marker } : {}) };
-	}
-	return fail(`${where} targets.model must be 'declared' or 'discovered'.`);
-}
-
-function asGroup(raw: unknown, index: number): PastGroup {
+function asGroup(raw: unknown, index: number, past: boolean): PastGroup {
 	if (raw === null || typeof raw !== 'object') fail(`group ${index} must be an object.`);
 	const group = raw as Record<string, unknown>;
 	const name = group['name'];
@@ -175,7 +159,7 @@ function asGroup(raw: unknown, index: number): PastGroup {
 	if (!Array.isArray(rawFiles) || rawFiles.length === 0) {
 		fail(`${where} needs at least one file.`);
 	}
-	const files = rawFiles.map((file, i) => asFile(file, `${where} file ${i}`));
+	const files = rawFiles.map((file, i) => asFile(file, `${where} file ${i}`, past));
 	// One meaning per group: either nothing installs without package.json, or named files don't.
 	if (group['requiresPackageJson'] === true && files.some((f) => f.requiresPackageJson)) {
 		fail(`${where} declares requiresPackageJson on the group and on a file; keep one.`);
@@ -237,6 +221,7 @@ function asGroup(raw: unknown, index: number): PastGroup {
 		...(wiring === undefined ? {} : { wiring: wiring as Record<string, string> }),
 		...(group['requiresPackageJson'] === true ? { requiresPackageJson: true } : {}),
 		...(wiringRequired === true ? { wiringRequired: true } : {}),
+		...asGitignore(group['gitignore'], where),
 		...(group['requires'] === undefined
 			? {}
 			: { requires: asRequires(group['requires'], where) }),
@@ -268,16 +253,16 @@ export function parseManifest(text: string): SharedCoreGroup[] {
  * read at all, so a tag that names a model since retired reads like any other.
  */
 export function parseManifestAt(text: string): PastGroup[] {
-	return parseGroups(text).groups;
+	return parseGroups(text, true).groups;
 }
 
-function parseGroups(text: string): { groups: PastGroup[]; raw: unknown[] } {
+function parseGroups(text: string, past = false): { groups: PastGroup[]; raw: unknown[] } {
 	const parsed = JSON.parse(text) as unknown;
 	const rawGroups = (parsed as null | Record<string, unknown>)?.['groups'];
 	if (!Array.isArray(rawGroups) || rawGroups.length === 0) {
 		fail('expected a non-empty "groups" array.');
 	}
-	const groups = rawGroups.map(asGroup);
+	const groups = rawGroups.map((raw, index) => asGroup(raw, index, past));
 
 	const names = new Set<string>();
 	const writes = new Set<string>();

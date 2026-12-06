@@ -28,10 +28,13 @@ import {
 	deliveredBy,
 	type Deliveries,
 	readDeliveries,
+	readRecordParts,
 	rootKey,
 	sameDelivery,
 	settledEntries,
+	writeRecordParts,
 } from './deliveries.ts';
+import { dispatchOf, type DispatchWrite, mergedSection, retiredHooks } from './dispatch-record.ts';
 import { type Lock, readLock } from './lock.ts';
 import {
 	branchOf,
@@ -154,12 +157,19 @@ export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
  * the confirmed record would take from it (settledEntries). A target left holding exactly what is
  * already confirmed there has nothing pending. Never creates a section for the fleet root. Returns
  * the directories recorded.
+ *
+ * In the same lock it records what git runs in every target a hook group reached, a lockless one
+ * included (dispatch-record.ts): those targets are replaced, and a run narrowed by neither --only
+ * nor --group drops any target no hook group reaches now, so the recorded set is the delivered
+ * set. A narrowed run keeps every target it did not look at. A write that fails passes null and
+ * records none of it.
  */
 export function settleRun(
 	ownerRoot: string,
 	fleetRoot: string,
 	record: RunRecord,
 	settled: Map<string, Lock>,
+	dispatch: DispatchWrite | null,
 ): string[] {
 	const recorded: string[] = [];
 	withRecordLock(ownerRoot, () => {
@@ -196,6 +206,14 @@ export function settleRun(
 				recorded.push(`${directory} (pending in ${canonical.directory})`);
 			}
 		}
+		if (dispatch === null) return;
+		const parts = readRecordParts(ownerRoot);
+		const key = rootKey(fleetRoot);
+		const reached = dispatchOf(dispatch.reached, fleetRoot, ownerRoot);
+		const dropped = retiredHooks(dispatch.retired);
+		const before = parts.dispatch[key];
+		const merged = mergedSection(before, reached, dispatch.narrowed, dropped, dispatch.kept);
+		writeRecordParts(ownerRoot, { ...parts, dispatch: { ...parts.dispatch, [key]: merged } });
 	});
 	return recorded;
 }

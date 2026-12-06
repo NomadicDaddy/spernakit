@@ -8,6 +8,8 @@
  */
 import { parseArgs } from 'node:util';
 
+import type { SharedCoreGroup } from './manifest.ts';
+
 export const USAGE = `sync-shared-core — sync the files this fleet shares between peer repositories.
 
   --check                 In the owner: compare every group's targets against it and report. In
@@ -114,4 +116,14 @@ export function parseSharedCoreArgs(args: string[]): SharedCoreOptions {
 		);
 	}
 	return parsed;
+}
+
+/** The groups `--group` names, or every group when it names none. */
+export function selectGroups(groups: SharedCoreGroup[], names: string[]): SharedCoreGroup[] {
+	if (names.length === 0) return groups;
+	// Every unknown name at once, and an error rather than a silent empty run: a typo in one of
+	// several --group flags would otherwise read as "that group had nothing to do".
+	const unknown = names.filter((name) => !groups.some((g) => g.name === name));
+	if (unknown.length > 0) throw new Error(`No manifest group named '${unknown.join("', '")}'.`);
+	return groups.filter((g) => names.includes(g.name));
 }

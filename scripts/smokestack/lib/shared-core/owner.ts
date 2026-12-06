@@ -80,11 +80,11 @@ export function generationReader(
 }
 
 /**
- * Every source a group could install, including the fallback variants. All of them must exist in
- * the owning repository or the group is a description of something that is not there.
+ * Every source a group could install, every variant included. All of them must exist in the owning
+ * repository or the group is a description of something that is not there.
  */
 export function sourcesOf(file: SharedCoreFile): string[] {
-	return file.fallbackSource === undefined ? [file.source] : [file.source, file.fallbackSource];
+	return file.variants === undefined ? [file.source] : file.variants.map((v) => v.source);
 }
 
 /**
@@ -124,15 +124,20 @@ export function untrackedSourcesRefusal(
 	);
 }
 
-/** Picks the variant a target can actually run, from the scripts its package.json defines. */
+/**
+ * Picks the variant a target can actually run, from the scripts its package.json defines: the
+ * first whose required scripts the target all defines. The table runs from most required scripts
+ * to fewest and holds every combination (manifest-file.ts), so that is the variant matching the
+ * target's scripts exactly, and the last, requiring none, catches a target with no package.json.
+ */
 export function resolveSource(
 	file: SharedCoreFile,
 	scripts: null | Record<string, string>,
 ): string {
-	if (file.requiresScripts === undefined) return file.source;
-	const satisfied =
-		scripts !== null && file.requiresScripts.every((name) => scripts[name] !== undefined);
-	return satisfied ? file.source : (file.fallbackSource as string);
+	const chosen = file.variants?.find((variant) =>
+		variant.requiresScripts.every((name) => scripts?.[name] !== undefined),
+	);
+	return chosen?.source ?? file.source;
 }
 
 export function assertSourcesExist(group: SharedCoreGroup, ownerRoot: string): void {
@@ -151,13 +156,13 @@ export function assertSourcesExist(group: SharedCoreGroup, ownerRoot: string): v
 /**
  * A file's variants must actually be different files.
  *
- * `fallbackSource` exists to install something LESSER where the canonical variant cannot run — a
- * pre-commit that skips the tasks a target's package.json does not define. The two are selected
- * between per target by `requiresScripts`, and every consumer of that choice assumes the choice
- * means something: `resolveSource` picks one, `diverged-hook` classification asks whether a target's
- * hook matches neither, and the writer replaces one with the other. If the owner's two variants have
- * become the same bytes, all three questions still answer, and all three answer "fine" — a fleet
- * where the richer hook no longer exists anywhere reads as fully covered.
+ * A lesser variant exists to install something that runs where the canonical one cannot — a
+ * pre-commit that skips the tasks a target's package.json does not define. Variants are selected
+ * between per target by their `requiresScripts`, and every consumer of that choice assumes the
+ * choice means something: `resolveSource` picks one, `diverged-hook` classification asks whether
+ * a target's hook matches none, and the writer replaces one with another. If two of the owner's
+ * variants have become the same bytes, all three questions still answer, and all three answer
+ * "fine" — a fleet where the richer hook no longer exists anywhere reads as fully covered.
  *
  * That is not hypothetical. On 2026-08-09 `ensureHistoryGuard` began copying
  * `pre-commit-leak-guard-only` over `pre-commit` in every project it touched, this group's owner
@@ -171,22 +176,23 @@ export function assertSourcesExist(group: SharedCoreGroup, ownerRoot: string): v
  * top of it.
  */
 export function assertVariantsDiffer(group: SharedCoreGroup, ownerRoot: string): void {
-	const collapsed = group.files
-		.filter((file) => file.fallbackSource !== undefined)
-		.filter((file) => {
-			const [source, fallback] = sourcesOf(file);
-			return (
-				readShared(join(ownerRoot, group.sourceRoot, source as string)) ===
-				readShared(join(ownerRoot, group.sourceRoot, fallback as string))
-			);
-		})
-		.map((file) => `${file.source} == ${file.fallbackSource as string}`);
+	const collapsed = group.files.flatMap((file) => {
+		const seen = new Map<string, string>();
+		const pairs: string[] = [];
+		for (const source of sourcesOf(file)) {
+			const body = readShared(join(ownerRoot, group.sourceRoot, source));
+			const earlier = seen.get(body);
+			if (earlier === undefined) seen.set(body, source);
+			else pairs.push(`${earlier} == ${source}`);
+		}
+		return pairs;
+	});
 
 	if (collapsed.length > 0) {
 		throw new Error(
 			`group '${group.name}': ${collapsed.length} file(s) whose variants are byte-identical in ` +
 				`${group.owner} under ${group.sourceRoot}: ${collapsed.join(', ')}. One variant has ` +
-				'been overwritten by the other, so the choice `requiresScripts` makes between them no ' +
+				'been overwritten by another, so the choice `requiresScripts` makes between them no ' +
 				'longer chooses anything and every target reads as covered by whichever survived. ' +
 				'Restore the overwritten variant from history before running this again.',
 		);
@@ -239,4 +245,33 @@ export function assertHookChainIsCarried(group: SharedCoreGroup, ownerRoot: stri
 				'group, or stop chaining it.',
 		);
 	}
+}
+
+/**
+ * For each file the group carries, the other carried files its owner body runs or sources, by the
+ * same static reading as `assertHookChainIsCarried`: leak-guard.sh names leak-guard-decode.sh and
+ * leak-guard-private.sh, so a dispatcher that runs the guard reaches both. Every variant of a file
+ * counts, since any may be the one a target holds.
+ */
+export function carriedDependencies(
+	group: SharedCoreGroup,
+	ownerRoot: string,
+): Map<string, Set<string>> {
+	const carried = new Map(
+		group.files.map((f) => [basename(f.target ?? f.source), f.target ?? f.source]),
+	);
+	const dependencies = new Map<string, Set<string>>();
+	for (const file of group.files) {
+		const name = file.target ?? file.source;
+		const runs = new Set<string>();
+		for (const source of sourcesOf(file)) {
+			const body = readFileSync(join(ownerRoot, group.sourceRoot, source), 'utf8');
+			for (const invoked of invokedScripts(body)) {
+				const other = carried.get(invoked);
+				if (other !== undefined && other !== name) runs.add(other);
+			}
+		}
+		dependencies.set(name, runs);
+	}
+	return dependencies;
 }

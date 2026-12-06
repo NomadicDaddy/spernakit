@@ -19,13 +19,14 @@ import type { Finding } from './check.ts';
 import type { SharedCoreFile, SharedCoreGroup } from './manifest.ts';
 
 import {
+	chainedByHook,
 	dispatcherBody,
 	executableShell,
 	hooksPath,
 	invokes,
 	namesTargetRoot,
 } from './dispatch.ts';
-import { readShared, sourcesOf } from './owner.ts';
+import { carriedDependencies, readShared, sourcesOf } from './owner.ts';
 
 /**
  * What git dispatches in one target, read once per target.
@@ -52,7 +53,7 @@ export interface Dispatch {
 	 * No dispatcher at all is not a foreign one declining our guards: nothing runs, so no guard
 	 * does. Reading it as unmanaged dispatch plus not-applicable guards called deeper.project and
 	 * three redesign trees covered (card 001c42b9). Unwritable, since the sync never sets a hooks
-	 * path, and the hook and the guards it chains get no finding of their own.
+	 * path, and no file of the group gets a finding of its own.
 	 */
 	unguarded: boolean;
 }
@@ -105,21 +106,47 @@ export type Standing = 'applies' | 'not-applicable' | 'unguarded' | 'unmanaged-d
  * the coverage such a repository has. So this reads the dispatcher rather than guessing, and a
  * guard it does not name gets a classification with no destination, which is what makes it
  * unwritable.
+ *
+ * The same holds for every other file of the group, not only the guards the hook chains: where the
+ * write leaves a target's hooks alone it delivers none of the group's helpers either
+ * (delivered-guards-are-dispatched, clause 4). aidd-run-watch and reddit-watch were given
+ * leak-guard-setup.sh and the post-* hooks with no pre-commit, a partial delivery that read like a
+ * guarded one. So where nothing dispatches, nothing of the group applies; under a foreign
+ * dispatcher, exactly what it reaches does: the chained guards its body names, and what those run
+ * in turn (`dependencies`, from owner.ts carriedDependencies). A guard it reaches only through
+ * something this cannot read stays not-applicable: unverified, never assumed covered.
  */
 export function standingOf(
 	group: SharedCoreGroup,
 	name: string,
 	dispatch: Dispatch,
 	chained: Set<string>,
+	dependencies: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ): Standing {
 	if (dispatch.dispatches) return 'applies';
-	const conditional = name === group.hook || chained.has(name);
-	if (dispatch.unguarded) return conditional ? 'unguarded' : 'applies';
+	if (dispatch.unguarded) return 'unguarded';
 	if (name === group.hook) return 'unmanaged-dispatch';
-	if (chained.has(name) && !invokes(executableShell(dispatch.foreign ?? ''), name)) {
-		return 'not-applicable';
+	return reachedBy(dispatch, chained, dependencies).has(name) ? 'applies' : 'not-applicable';
+}
+
+/**
+ * The group's files a foreign dispatcher reaches: each chained guard its executable lines name,
+ * and every carried file those run in turn, transitively.
+ */
+export function reachedBy(
+	dispatch: Dispatch,
+	chained: Set<string>,
+	dependencies: ReadonlyMap<string, ReadonlySet<string>>,
+): Set<string> {
+	const code = executableShell(dispatch.foreign ?? '');
+	const pending = [...chained].filter((name) => invokes(code, name));
+	const reached = new Set<string>();
+	for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+		if (reached.has(name)) continue;
+		reached.add(name);
+		pending.push(...(dependencies.get(name) ?? []));
 	}
-	return 'applies';
+	return reached;
 }
 
 /** The finding for a file that is not compared here because of how this target dispatches. */
@@ -172,11 +199,12 @@ export function hookClaim(
  * picks neither. The gate stays red until a person decides, and the writer is given no destination
  * to decide it with.
  *
- * Matching the OTHER variant is deliberately not this: that is a target whose package.json now
- * satisfies the script contract it did not before, and moving it to the right variant is exactly
- * what `requiresScripts` is for. It is drift. Nor is matching a generation the owner once
- * committed: that is the stale copy drift was defined for, and the only way a fleet ever takes a
- * hook change (the first change to pre-push since aidd 3.0.0 read all sixty targets as diverged).
+ * Matching ANOTHER variant is deliberately not this: that is a target whose package.json now
+ * defines a different set of the scripts the variants require, and moving it to the matching
+ * variant is exactly what `requiresScripts` is for. It is drift. Nor is matching a generation the
+ * owner once committed: that is the stale copy drift was defined for, and the only way a fleet
+ * ever takes a hook change (the first change to pre-push since aidd 3.0.0 read all sixty targets as
+ * diverged).
  */
 function divergedHook(
 	group: SharedCoreGroup,
@@ -226,5 +254,19 @@ export function differingHookFinding(
 		group: group.name,
 		kind: 'diverged-hook',
 		target,
+	};
+}
+
+/**
+ * What a group's hook reaches, read once per check: the guards it chains, and what each carried file
+ * runs in turn. standingOf takes both, so a foreign dispatcher is judged by its whole closure.
+ */
+export function hookReach(
+	group: SharedCoreGroup,
+	ownerRoot: string,
+): { chained: Set<string>; dependencies: Map<string, Set<string>> } {
+	return {
+		chained: chainedByHook(group, ownerRoot),
+		dependencies: carriedDependencies(group, ownerRoot),
 	};
 }

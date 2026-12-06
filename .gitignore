@@ -97,3 +97,5 @@ Thumbs.db
 
 # release excludes
 docs/internal/
+/.smokestack-result.json
+/.smokestack-result.json.*

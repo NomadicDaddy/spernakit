@@ -36,6 +36,7 @@ import {
 	readPendingMap,
 	writtenPending,
 } from './delivery-shape.ts';
+import { asDispatchSection, type DispatchSection } from './dispatch-record.ts';
 import { type HookClaim, isClaim, type Lock } from './lock.ts';
 import { configRoot } from './roots.ts';
 
@@ -86,17 +87,21 @@ export function rootKey(fleetRoot: string): string {
  * The whole record: every confirmed section by root key, and the deliveries into linked worktrees
  * not yet confirmed in their canonical checkout (`pending`, pending.ts). Both are checked in full
  * on every read (delivery-shape.ts), and this module carries `pending` through every write, so
- * both always change in one write.
+ * both always change in one write. `dispatch` is what git runs in each target a hook group reached,
+ * locked or not, by root key (dispatch-record.ts); every write carries it too.
  */
 export interface RecordParts {
+	dispatch: Record<string, DispatchSection>;
 	pending: PendingRecord | undefined;
 	roots: Record<string, Deliveries>;
 }
 
+const PARTS: readonly string[] = ['dispatch', 'pending', 'roots'];
+
 /** The owner's whole record. Empty when the file is not there. */
 export function readRecordParts(ownerRoot: string): RecordParts {
 	const path = join(configRoot(ownerRoot), DELIVERIES_FILE);
-	if (!existsSync(path)) return { pending: undefined, roots: {} };
+	if (!existsSync(path)) return { dispatch: {}, pending: undefined, roots: {} };
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(readFileSync(path, 'utf8'));
@@ -106,13 +111,21 @@ export function readRecordParts(ownerRoot: string): RecordParts {
 	}
 	const keys = isRecord(parsed) ? Object.keys(parsed) : [];
 	const pending = isRecord(parsed) ? parsed['pending'] : undefined;
+	const dispatch = isRecord(parsed) ? parsed['dispatch'] : undefined;
 	if (
 		!isRecord(parsed) ||
 		!isRecord(parsed['roots']) ||
-		keys.some((key) => key !== 'roots' && key !== 'pending') ||
-		(pending !== undefined && !isRecord(pending))
+		keys.some((key) => !PARTS.includes(key)) ||
+		(pending !== undefined && !isRecord(pending)) ||
+		(dispatch !== undefined && !isRecord(dispatch))
 	) {
-		throw new Error(`${path}: expected an object holding "roots" and optionally "pending".`);
+		throw new Error(
+			`${path}: expected an object holding "roots" and optionally "pending" and "dispatch".`,
+		);
+	}
+	const dispatched: Record<string, DispatchSection> = {};
+	for (const [root, section] of Object.entries(dispatch ?? {})) {
+		dispatched[root] = asDispatchSection(section, `${path}: root ${root}`);
 	}
 	const all: Record<string, Deliveries> = {};
 	for (const [root, section] of Object.entries(parsed['roots'])) {
@@ -124,6 +137,7 @@ export function readRecordParts(ownerRoot: string): RecordParts {
 		all[root] = read;
 	}
 	return {
+		dispatch: dispatched,
 		pending: pending === undefined ? undefined : readPendingMap(pending, path),
 		roots: all,
 	};
@@ -165,7 +179,23 @@ export function writeRecordParts(ownerRoot: string, parts: RecordParts): boolean
 	const path = join(configRoot(ownerRoot), DELIVERIES_FILE);
 	const written = writtenPending(parts.pending ?? {});
 	const pending = Object.keys(written).length === 0 ? {} : { pending: written };
-	const content = `${JSON.stringify({ ...pending, roots }, null, '\t')}\n`;
+	const sections = Object.entries(parts.dispatch).filter(([, s]) => Object.keys(s).length > 0);
+	const dispatch =
+		sections.length === 0
+			? {}
+			: {
+					dispatch: sorted(Object.fromEntries(sections), (section) =>
+						sorted(section, (target) => ({
+							folder: target.folder,
+							hooks: sorted(target.hooks, (hook) => ({
+								hash: hook.hash,
+								identical: hook.identical,
+								...(hook.reaches === undefined ? {} : { reaches: hook.reaches }),
+							})),
+						})),
+					),
+				};
+	const content = `${JSON.stringify({ ...dispatch, ...pending, roots }, null, '\t')}\n`;
 	if (existsSync(path) && readFileSync(path, 'utf8') === content) return false;
 	writeFileSync(path, content);
 	return true;

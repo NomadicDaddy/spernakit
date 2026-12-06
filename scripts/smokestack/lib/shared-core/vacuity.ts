@@ -22,6 +22,55 @@
  */
 
 import { type GroupReport } from './check.ts';
+import { type Deliveries } from './deliveries.ts';
+
+/**
+ * Each `--only` name that matches no directory the selected groups reach, as a `[FAIL]` line. The
+ * one rule for both paths: the entry point applies it before a check reports and before a write,
+ * dry run or real, writes anything. A run that named one real target and one typo otherwise passed,
+ * because its target count was not zero, and a write named by the capitalised directory (`Perl` for
+ * `perl`) said OK over nothing for a day (Hugo #71296). Names are compared exactly, so a
+ * case-only match is named, not taken. A name the record of deliveries still holds for a selected
+ * group says so: its lost-delivery finding, with the forget hint, is what a run without `--only`
+ * reports (delivery-check.ts), and this refusal would otherwise hide it (Morticia #83388).
+ */
+export function unmatchedOnly(
+	only: Set<string>,
+	reachable: Iterable<string>,
+	deliveries: Deliveries | null,
+	groups: string[],
+): string[] {
+	const reached = new Set(reachable);
+	return [...only]
+		.filter((name) => !reached.has(name))
+		.map((name) => {
+			const lower = name.toLowerCase();
+			const onDisk = [...reached].find((directory) => directory.toLowerCase() === lower);
+			const hint =
+				onDisk === undefined
+					? ''
+					: ` The directory on disk is ${onDisk}; names are compared exactly.`;
+			// Own keys only: the record is a parsed object, so `constructor` or `toString` would
+			// otherwise resolve through its prototype (Roger #83454, Morticia #83462).
+			const entry =
+				deliveries !== null && Object.hasOwn(deliveries, name)
+					? deliveries[name]
+					: undefined;
+			const held = groups.filter(
+				(group) => entry !== undefined && Object.hasOwn(entry.groups, group),
+			);
+			const record =
+				held.length === 0
+					? ''
+					: ` The record of deliveries still holds it for ${held.join(', ')}: run ` +
+						'check:shared-core without --only to see that finding and how to forget it.';
+			return (
+				`[FAIL] --only ${name} matched no target in the selected groups.${hint}${record} ` +
+				'--only takes repository directory names, not group names (use --group for those). ' +
+				'Nothing was compared or written.'
+			);
+		});
+}
 
 /**
  * `known` counts the rows a known-drift entry held back (known-drift.ts), which a pass names.

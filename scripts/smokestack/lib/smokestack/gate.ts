@@ -20,8 +20,10 @@
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 import type { CacheSession } from './cache.ts';
+import type { StepRecord, StepStatus } from './result-file.ts';
 
 import { skipReason, type Step } from './config.ts';
+import { seconds } from './gate-summary.ts';
 import { HEAVY_HELD, type HeavyPolicy } from './heavy-config.ts';
 import { describeBlocking, takeSlot } from './heavy.ts';
 import {
@@ -50,6 +52,8 @@ export interface GateResult {
 	selected: number;
 	/** Another repository's steps (`onlyIn`) and steps whose gate reported a skip. */
 	skipped: number;
+	/** Selected steps, preflight first. runGate always sets it; a consumer's literal may not. */
+	steps?: StepRecord[];
 }
 
 /** A check made before the steps and reported as the first of them. */
@@ -90,13 +94,21 @@ const EXIT_PASSED = 0;
 const EXIT_FAILED = 1;
 const EXIT_INTERRUPTED = 130;
 
-function seconds(ms: number): string {
-	return `${(ms / 1000).toFixed(1)}s`;
+/** Records what happened to one selected step, for the result file (result-file.ts). */
+function note(
+	result: GateResult,
+	name: string,
+	status: StepStatus,
+	durationMs: null | number = null,
+	reason: null | string = null,
+): void {
+	(result.steps ??= []).push({ durationMs, name, reason, status });
 }
 
 function reportPreflight(preflight: Preflight, result: GateResult): void {
 	console.info(`==> ${preflight.name}`);
 	for (const line of preflight.lines) console.info(`    ${line}`);
+	note(result, preflight.name, preflight.passed ? 'pass' : 'fail');
 	if (preflight.passed) {
 		console.info(`[PASS] ${preflight.name}`);
 		result.passed += 1;
@@ -135,21 +147,25 @@ async function settleExit0(
 	options: GateOptions,
 	result: GateResult,
 	report: string,
-	took: string,
+	ms: number,
 	assessed: Exclude<Awaited<ReturnType<CacheSession['assess']>>, { replay: true }> | null,
 ): Promise<void> {
 	const { cache } = options;
+	const took = seconds(ms);
 	const verdict = classifyExit0(report, step.onSkip ?? 'skip');
 	if (verdict.kind !== 'pass' && assessed !== null) cache?.forget(step);
 	if (verdict.kind === 'fail') {
 		console.error(`[FAIL] ${step.name} (${verdict.why}) ${took}`);
 		result.failures.push({ detail: verdict.detail, name: step.name });
+		note(result, step.name, 'fail', ms);
 	} else if (verdict.kind === 'skipped') {
 		console.info(`[SKIPPED] ${step.name} (${verdict.reason}) ${took}`);
 		result.skipped += 1;
+		note(result, step.name, 'skip', ms, verdict.reason);
 	} else {
 		console.info(`[PASS] ${step.name} ${took}`);
 		result.passed += 1;
+		note(result, step.name, 'pass', ms);
 		if (cache !== null && assessed !== null && assessed.before !== null) {
 			console.info(`    cache: ${await cache.record(step, assessed.before)}`);
 		}
@@ -170,6 +186,7 @@ async function runOne(
 		console.info(`[CACHED] ${step.name} (${assessed.reason})`);
 		result.passed += 1;
 		result.replayed += 1;
+		note(result, step.name, 'cached');
 		return;
 	}
 	console.info(`==> ${step.name}`);
@@ -188,12 +205,14 @@ async function runOne(
 		const by = describeBlocking(taken.blocking, true);
 		console.error(`[FAIL] ${step.name} (waited ${waited} for a heavy slot, held by ${by})`);
 		result.failures.push({ detail: `waited ${waited} for a heavy slot`, name: step.name });
+		note(result, step.name, 'fail');
 		return;
 	}
 	if (!isFree(report)) {
 		if (taken?.kind === 'free') taken.release();
 		console.error(`[FAIL] ${step.name} (its skip-report path is already in use: ${report})`);
 		result.failures.push({ detail: 'skip-report path in use', name: step.name });
+		note(result, step.name, 'fail');
 		return;
 	}
 	const started = Date.now();
@@ -205,22 +224,23 @@ async function runOne(
 		const ended = await runHolding(step, options, held, report).finally(() => {
 			if (taken?.kind === 'free') taken.release();
 		});
-		const took = seconds(Date.now() - started);
+		const ms = Date.now() - started;
 		if (ended.state === 'stopped') {
 			result.interrupted = true;
-			console.error(`[STOPPED] ${step.name} ${took}`);
+			console.error(`[STOPPED] ${step.name} ${seconds(ms)}`);
 			return;
 		}
 		if (ended.state === 'could-not-start' || ended.code !== 0) {
 			const detail =
 				ended.state === 'could-not-start' ? 'could not start' : `exit ${ended.code}`;
 			const why = ended.state === 'could-not-start' ? `${detail}: ${ended.reason}` : detail;
-			console.error(`[FAIL] ${step.name} (${why}) ${took}`);
+			console.error(`[FAIL] ${step.name} (${why}) ${seconds(ms)}`);
 			result.failures.push({ detail, name: step.name });
+			note(result, step.name, 'fail', ms);
 			if (assessed !== null) cache?.forget(step);
 			return;
 		}
-		await settleExit0(step, options, result, report, took, assessed);
+		await settleExit0(step, options, result, report, ms, assessed);
 	} finally {
 		removeReport(report);
 	}
@@ -237,28 +257,34 @@ export async function runGate(options: GateOptions): Promise<GateResult> {
 		replayed: 0,
 		selected: steps.length + (preflight === null ? 0 : 1),
 		skipped: 0,
+		steps: [],
 	};
 	if (preflight !== null) reportPreflight(preflight, result);
 
 	const reports = openSkipReports();
+	const notRunFrom = (index: number): void => {
+		result.notRun = steps.length - index;
+		for (const step of steps.slice(index)) note(result, step.name, 'not-run');
+	};
 	try {
 		for (const [index, step] of steps.entries()) {
 			const stop = options.signal.aborted || (mode === 'fast' && result.failures.length > 0);
 			if (stop) {
 				result.interrupted ||= options.signal.aborted;
-				result.notRun = steps.length - index;
+				notRunFrom(index);
 				break;
 			}
 			const skip = skipReason(step, options.packageName);
 			if (skip !== null) {
 				console.info(`[SKIPPED] ${step.name} (${skip})`);
 				result.skipped += 1;
+				note(result, step.name, 'skip', null, skip);
 				continue;
 			}
 			await runOne(step, options, result, reports.pathFor(index));
 			if (result.interrupted) {
 				// The stopped step did not finish, so it is counted with those that did not run.
-				result.notRun = steps.length - index;
+				notRunFrom(index);
 				break;
 			}
 		}
@@ -271,30 +297,4 @@ export async function runGate(options: GateOptions): Promise<GateResult> {
 export function exitCodeFor(result: GateResult): number {
 	if (result.interrupted) return EXIT_INTERRUPTED;
 	return result.failures.length > 0 ? EXIT_FAILED : EXIT_PASSED;
-}
-
-/**
- * The last lines of a run. `fullCount` is the number of steps in the full gate, so a fast run says
- * in its verdict that it was not the full gate: people and tools read this line as the result.
- */
-export function summarise(result: GateResult, mode: Mode, fullCount: number, ms: number): void {
-	const scope =
-		mode === 'fast' ? ` (fast subset of ${fullCount} qc steps, not the full gate)` : '';
-	const replayed = result.replayed > 0 ? ` (${result.replayed} replayed from the cache)` : '';
-	const skipped = result.skipped > 0 ? `, ${result.skipped} skipped` : '';
-	const counts =
-		`${result.selected} selected, ${result.passed} passed${replayed}${skipped}, ` +
-		`${result.failures.length} failed, ${result.notRun} not run`;
-	if (result.interrupted) {
-		console.error(`smokestack: ${mode} INTERRUPTED${scope}: ${counts} (${seconds(ms)})`);
-		return;
-	}
-	if (result.failures.length === 0) {
-		console.info(`smokestack: ${mode} passed${scope}: ${counts} (${seconds(ms)})`);
-		return;
-	}
-	console.error(`smokestack: ${mode} FAILED${scope}: ${counts} (${seconds(ms)})`);
-	for (const failure of result.failures) {
-		console.error(`  [FAIL] ${failure.name} (${failure.detail})`);
-	}
 }

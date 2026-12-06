@@ -29,9 +29,12 @@ import { writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { argv, cwd, env, exit } from 'node:process';
 
+import { baselinesOrNone } from './lib/shared-core/behind-lockless.ts';
 import { checkGroup } from './lib/shared-core/check.ts';
 import { noRecord } from './lib/shared-core/deliveries.ts';
 import { departedOrNone } from './lib/shared-core/departed.ts';
+import { dispatchPartsLines } from './lib/shared-core/dispatch-parts.ts';
+import { gitVariablesRefusal } from './lib/shared-core/dispatched.ts';
 import { frozenRefusal, loadOwnerFrozen } from './lib/shared-core/frozen.ts';
 import { holdListedRows, localToday } from './lib/shared-core/known-drift.ts';
 import { scopeFindings } from './lib/shared-core/lock-scope.ts';
@@ -48,18 +51,16 @@ import {
 } from './lib/shared-core/roots.ts';
 import { forgetRunAnswers } from './lib/shared-core/run-cache.ts';
 import { runSelfCheck } from './lib/shared-core/self-check.ts';
-import { parseSharedCoreArgs, type SharedCoreOptions, USAGE } from './lib/shared-core/sync-args.ts';
+import {
+	parseSharedCoreArgs,
+	selectGroups,
+	type SharedCoreOptions,
+	USAGE,
+} from './lib/shared-core/sync-args.ts';
+import { resolveTargets } from './lib/shared-core/targets.ts';
+import { unmatchedOnly } from './lib/shared-core/vacuity.ts';
 import { runRecord, type RunRecord } from './lib/shared-core/worktree-record.ts';
 import { repoIdentity } from './lib/shared-core/write.ts';
-
-function selectGroups(groups: SharedCoreGroup[], names: string[]): SharedCoreGroup[] {
-	if (names.length === 0) return groups;
-	// Every unknown name at once, and an error rather than a silent empty run: a typo in one of
-	// several --group flags would otherwise read as "that group had nothing to do".
-	const unknown = names.filter((name) => !groups.some((g) => g.name === name));
-	if (unknown.length > 0) throw new Error(`No manifest group named '${unknown.join("', '")}'.`);
-	return groups.filter((g) => names.includes(g.name));
-}
 
 /**
  * Where a run happens. The command line runs here, from `cwd()` with the manifest beside this
@@ -111,7 +112,9 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 	// through the same loader as the wrapper and the installers; this one holds for a write typed
 	// by hand.
 	if (options.write) {
-		const refusal = frozenRefusal(loadOwnerFrozen(root), options.only);
+		const refusal =
+			gitVariablesRefusal('shared-core:write') ??
+			frozenRefusal(loadOwnerFrozen(root), options.only);
 		if (refusal !== null) {
 			console.error(`[FAIL] ${refusal} Nothing was written.`);
 			return 1;
@@ -139,15 +142,35 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 	if (run.unrecorded.length > 0 && !(options.write && options.dryRun)) return 1;
 	const { deliveries } = run;
 	// Forgotten repositories, and those a write was made in that no reconcile has settled, are
-	// never an installer's copy: both withhold the lockless allowance (lib/shared-core/behind.ts).
+	// never an installer's copy: both withhold the lockless allowance (lib/shared-core/behind.ts),
+	// which a group takes only against its reviewed baseline (lib/shared-core/behind-lockless.ts).
 	const forgotten = departedOrNone(root, fleetRoot);
-	const departed = forgotten === null ? null : new Set([...forgotten, ...run.written]);
+	const lockless =
+		forgotten === null
+			? null
+			: {
+					baselines: baselinesOrNone(root, fleetRoot),
+					departed: new Set([...forgotten, ...run.written]),
+				};
 	// One committed-lock read per repository for the whole run, shared by every declared group.
 	const read = membershipReader(
 		manifest.filter((group) => group.targets.model === 'declared').map((group) => group.name),
 	);
+	// Every --only name has to reach a target of the selected groups before anything is compared or
+	// written, dry run included (vacuity.ts). Under a write's record lock, with the same reader the
+	// comparison uses, so a membership that changes while a write waits is seen by both (Roger
+	// #83389). The groups resolve unnarrowed, so this only reports: each group's model decides reach.
+	if (options.only !== undefined) {
+		const reachable = groups.flatMap((group) =>
+			resolveTargets(group, fleetRoot, undefined, read).map((target) => target.directory),
+		);
+		const names = groups.map((group) => group.name);
+		const unmatched = unmatchedOnly(options.only, reachable, deliveries, names);
+		for (const line of unmatched) console.error(line);
+		if (unmatched.length > 0) return 1;
+	}
 	const reports = groups.map((group) =>
-		checkGroup(group, fleetRoot, root, options.only, deliveries, departed, read),
+		checkGroup(group, fleetRoot, root, options.only, deliveries, lockless, read),
 	);
 
 	if (options.check) {
@@ -172,6 +195,7 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 			place.onSkip,
 		);
 		for (const line of held.lines) console.info(line);
+		for (const line of dispatchPartsLines(reports, groups, root, fleetRoot)) console.info(line);
 		// Read against a delivery the write made and the target has not yet been shown to keep
 		// (lib/shared-core/worktree-record.ts). Not a failure: the files were held to it above.
 		for (const [directory, version] of run.pendingHeld) {

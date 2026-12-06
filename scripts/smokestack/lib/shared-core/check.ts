@@ -17,15 +17,17 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { LocklessRecords } from './behind-lockless.ts';
 import type { Deliveries } from './deliveries.ts';
 import type { SharedCoreGroup } from './manifest.ts';
 
 import { classifyBehind } from './behind.ts';
 import { departedFindings } from './delivery-check.ts';
-import { chainedByHook, runByGit } from './dispatch.ts';
+import { runByGit } from './dispatch.ts';
 import { skipReason } from './eligibility.ts';
 import {
 	differingHookFinding,
+	hookReach,
 	readDispatch,
 	standingFinding,
 	standingOf,
@@ -63,6 +65,7 @@ export type FindingKind =
 	| 'uncovered'
 	| 'undeclared-carrier'
 	| 'unguarded'
+	| 'unignored'
 	| 'unmanaged-dispatch'
 	| 'unnamed'
 	| 'unreadable-membership'
@@ -87,6 +90,7 @@ export interface Finding {
 	 * the manifest would be a second copy of the rule.
 	 */
 	executable?: true;
+	gitignore?: { lines: string[]; paths: string[] }; // Set on a writable `unignored`: ignores.ts.
 	group: string;
 	kind: FindingKind;
 	source?: string;
@@ -114,17 +118,17 @@ export function checkGroup(
 	// also withholds the lockless allowance (behind.ts), which needs the record to say "never".
 	deliveries: Deliveries | null = null,
 	// The directories the owner has forgotten under this root (departed.ts), with any a write left
-	// pending. Null, where it keeps no list or cannot read it, withholds the lockless allowance.
-	departed: null | Set<string> = null,
+	// pending, and its lockless baselines (behind-lockless.ts). Null, where it keeps no departed
+	// list or cannot read it, withholds the lockless allowance.
+	lockless: LocklessRecords | null = null,
 	// One membership read per repository for the whole run (membership.ts), shared across groups.
 	read: (root: string) => Membership = membershipReader([group.name]),
 ): GroupReport {
 	const recorded = deliveries ?? {};
 	assertSourcesExist(group, ownerRoot);
-	// After assertSourcesExist, which is what lets this one read both variants without guarding.
-	assertVariantsDiffer(group, ownerRoot);
+	assertVariantsDiffer(group, ownerRoot); // after assertSourcesExist: reads every variant unguarded
 	assertHookChainIsCarried(group, ownerRoot);
-	const chained = chainedByHook(group, ownerRoot);
+	const { chained, dependencies } = hookReach(group, ownerRoot);
 	const generationsOf = generationReader(ownerRoot, group.sourceRoot);
 
 	const report: GroupReport = {
@@ -172,7 +176,7 @@ export function checkGroup(
 			// findings. eligibility.ts has already turned away a package.json that is merely broken.
 			if (file.requiresPackageJson === true && scripts === null) continue;
 			const name = file.target ?? file.source;
-			const standing = standingOf(group, name, dispatch, chained);
+			const standing = standingOf(group, name, dispatch, chained, dependencies);
 			if (standing === 'unmanaged-dispatch' || (standing === 'not-applicable' && !locked)) {
 				report.findings.push(standingFinding(group, name, standing, target.directory));
 			}
@@ -239,16 +243,14 @@ export function checkGroup(
 			});
 		}
 
-		const entry = recorded[target.directory];
+		const { directory } = target;
+		const entry = Object.hasOwn(recorded, directory) ? recorded[directory] : undefined;
 		const classified = classifyBehind(
 			group,
 			target,
 			ownerRoot,
 			report.findings.slice(first),
-			deliveries !== null &&
-				departed !== null &&
-				entry === undefined &&
-				!departed.has(target.directory),
+			deliveries !== null && entry === undefined ? lockless : null,
 		);
 		report.findings.splice(first, report.findings.length - first, ...classified);
 		report.findings.push(...wiringFindings(group, target, scripts));

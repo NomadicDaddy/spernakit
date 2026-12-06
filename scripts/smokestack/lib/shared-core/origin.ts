@@ -8,7 +8,7 @@
  * of.
  *
  * The source of an installed path is found through the manifest as it stood at that commit: the
- * group's file entry, its `target`, and its variants. Either declared variant is a match, since
+ * group's file entry, its `target`, and its variants. Any declared variant is a match, since
  * which one a repository is due depends on its own package.json.
  *
  * Three outcomes, and the difference between the first two is the point. An owner that does not
@@ -21,6 +21,7 @@
  */
 import { posix } from 'node:path';
 
+import { targetEnv } from './dispatched.ts';
 import { syncedPaths } from './expected.ts';
 import { hashText, installedPath, isClaim, type Lock, LOCK_FILE } from './lock.ts';
 import { parseManifestAt, type PastGroup } from './manifest.ts';
@@ -38,12 +39,15 @@ const answered = runCache<string, Buffer | null>();
  * Every question asked here reads the owner's history (tags, and files at a tagged commit), which
  * does not change while one sweep runs, so each is answered once per run. The owner's sweep
  * verifies every target's lock and most name the same tag; asking git again for each of them was
- * over half of the whole check's time.
+ * over half of the whole check's time. Each is asked of the owner alone (`targetEnv`, #85190).
  */
 function git(root: string, args: string[], stdin?: string): Buffer | null {
 	const key = JSON.stringify([root, args, stdin ?? null]);
 	if (answered.has(key)) return answered.get(key) ?? null;
+	const env = targetEnv();
+	if (env === null) return null;
 	const result = Bun.spawnSync(['git', '-C', root, ...args], {
+		env,
 		stderr: 'pipe',
 		stdout: 'pipe',
 		windowsHide: true,

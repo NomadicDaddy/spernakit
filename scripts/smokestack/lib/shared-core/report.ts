@@ -5,9 +5,8 @@
  * findings check.ts already classified and the outcomes write.ts already produced, and their only
  * contribution beyond printing is the exit code the shape of those findings implies.
  *
- * Both modes stay together rather than splitting one file per mode, because they render the same
- * `Finding` list in the same severity order and a second copy of that ordering is the drift this
- * subsystem exists to catch.
+ * Both modes stay together: they render one `Finding` list in one severity order, and a second
+ * copy of that ordering is the drift this subsystem exists to catch.
  *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
@@ -18,7 +17,9 @@ import type { SharedCoreGroup } from './manifest.ts';
 
 import { type Finding, type GroupReport, isFatal } from './check.ts';
 import { type Deliveries, DELIVERIES_FILE, noRecord } from './deliveries.ts';
+import { dispatchWrite } from './dispatch-record.ts';
 import { hooksPath } from './dispatch.ts';
+import { deferredTargets, withoutDeferred } from './hook-defer.ts';
 import { planLocks } from './lock-plan.ts';
 import { writeLocks } from './lock-write.ts';
 import { LOCK_FILE } from './lock.ts';
@@ -29,6 +30,7 @@ import { identities, recordSelves } from './self-record.ts';
 import { type Delivery, tagStanding } from './tag.ts';
 import { reportClean } from './vacuity.ts';
 import { type RunRecord, settleRun } from './worktree-record.ts';
+import { closeWrite, writeFails } from './write-close.ts';
 import { applyFindings, ownershipRefusal, type WriteOutcome } from './write.ts';
 
 function order(findings: Finding[]): Finding[] {
@@ -51,6 +53,7 @@ function order(findings: Finding[]): Finding[] {
 		uncovered: 5,
 		'undeclared-carrier': 2,
 		unguarded: 3,
+		unignored: 5,
 		'unmanaged-dispatch': 7,
 		unnamed: 2,
 		'unreadable-membership': 2,
@@ -171,7 +174,7 @@ export function reportWrite(
 	manifest: SharedCoreGroup[],
 	fleetRoot: string,
 	root: string,
-	write: { dryRun: boolean; retire: Set<string> },
+	write: { dryRun: boolean; groups: string[]; only?: Set<string>; retire: Set<string> },
 	run: RunRecord,
 ): number {
 	const { dryRun, retire } = write;
@@ -186,11 +189,15 @@ export function reportWrite(
 	const record: Deliveries = deliveries ?? {};
 	const byName = new Map(manifest.map((g) => [g.name, g]));
 	const verb = dryRun ? 'would write' : 'wrote';
-	const owned = reports.filter((report) => {
+	const ours = reports.filter((report) => {
 		const refusal = ownershipRefusal(byName.get(report.group) as SharedCoreGroup, root);
 		if (refusal !== null) console.info(`\n${report.group} — not ours to write: ${refusal}.`);
 		return refusal === null;
 	});
+	// A locked target whose hooks this write leaves alone, and to which it would deliver a hook file,
+	// gets nothing at all this run (hook-defer.ts), so every step below works without it.
+	const deferred = deferredTargets(ours, byName, fleetRoot, root);
+	const owned = withoutDeferred(ours, deferred);
 	const groups = owned.map((report) => byName.get(report.group) as SharedCoreGroup);
 
 	// Both refusals below come before the first file, so a refused write has written nothing.
@@ -262,6 +269,7 @@ export function reportWrite(
 	if (plan.targets.length > 0) console.info(`\n${LOCK_FILE}`);
 	for (const directory of locks.written) console.info(`  ${verb.toUpperCase()} ${directory}`);
 	for (const reason of locks.withheld) console.info(`  WITHHELD    ${reason}`);
+	for (const reason of deferred.values()) console.info(`  DEFERRED    ${reason}`);
 	// Old copies go only where the lock now names the new paths. A withheld lock still names the old
 	// ones, so that target keeps both until a later write settles it. Every withheld reason starts
 	// with its target's directory (lock-write.ts).
@@ -270,31 +278,21 @@ export function reportWrite(
 	for (const line of applyRetirements(plan.retired, held, fleetRoot, dryRun)) console.info(line);
 	const moved = applyMoves(moves, fleetRoot, dryRun);
 	if (moved.length > 0) console.info(`\nmoved\n${moved.map((line) => `  ${line}`).join('\n')}`);
-	const recorded = dryRun ? [] : settleRun(root, fleetRoot, run, locks.settled);
+	const close = {
+		dryRun,
+		locksWithheld: locks.withheld.length,
+		locksWritten: locks.written.length,
+		outcomes,
+		refusedBeforeFiles,
+		unnamed: selves.refused,
+	};
+	// What git runs in each target a hook group reached, recorded with the settled deliveries
+	// (dispatch-record.ts), and only by a write that succeeds. A retired group delivers nothing,
+	// and its hooks leave the record for the targets it was retired from.
+	// The retirements as applied: never a held target, and only a group that left whole.
+	const retired = plan.retired.filter((r) => !held.has(r.directory) && !r.dropped);
+	const dispatch = writeFails(close) ? null : dispatchWrite(owned, byName, write, retired);
+	const recorded = dryRun ? [] : settleRun(root, fleetRoot, run, locks.settled, dispatch);
 	if (recorded.length > 0) console.info(`\n${DELIVERIES_FILE}: recorded ${recorded.join(', ')}`);
-
-	const wrote = [...outcomes.values()].reduce((sum, o) => sum + o.written.length, 0);
-	const blocked = [...outcomes.values()].reduce((sum, o) => sum + o.blocked.length, 0);
-	console.info('');
-	if (blocked > 0) {
-		console.error(
-			`[FAIL] Refused to write ${blocked} file(s) with uncommitted changes in the target ` +
-				'repository. Commit or discard them there, then run this again.',
-		);
-	}
-	if (locks.withheld.length > 0) {
-		console.error(
-			`[FAIL] ${locks.withheld.length} ${LOCK_FILE} file(s) were not rewritten, so each still ` +
-				'describes the delivery before this one. Settle what is named above and run again.',
-		);
-	}
-	const unnamed = selves.refused;
-	if (unnamed > 0) console.error(`[FAIL] ${unnamed} target(s) got no own-name record (NO SELF).`);
-	if (blocked > 0 || locks.withheld.length > 0 || unnamed > 0 || refusedBeforeFiles) return 1;
-	console.info(
-		dryRun
-			? `[OK] Dry run: ${wrote} file(s) and ${locks.written.length} lock(s) would change.`
-			: `[OK] Wrote ${wrote} file(s) and ${locks.written.length} lock(s).`,
-	);
-	return 0;
+	return closeWrite(close);
 }

@@ -19,6 +19,7 @@ import { join, resolve } from 'node:path';
 
 import type { SharedCoreGroup } from './manifest.ts';
 
+import { hooksFolder } from './dispatched.ts';
 import { GIT_HOOKS } from './git-hooks.ts';
 import { effectiveHooksPath } from './hooks-scope.ts';
 import { runCache } from './run-cache.ts';
@@ -56,8 +57,8 @@ export function invokes(body: string, file: string): boolean {
  * The files a group's own hook chains, read out of the hook body rather than declared beside it.
  *
  * The hook already states this and cannot be wrong about it: the delivered pre-commit runs
- * leak-guard.sh and not leak-guard-setup.sh, which `prepare` runs instead. Both pre-commit variants
- * chain the same guard, so this is a property of the group rather than of the variant a particular
+ * leak-guard.sh and not leak-guard-setup.sh, which `prepare` runs instead. Every pre-commit variant
+ * chains the same guard, so this is a property of the group rather than of the variant a particular
  * target receives — which of them a target actually runs is settled separately, against that
  * target's real dispatcher.
  */
@@ -202,13 +203,6 @@ function substitutionAt(line: string, start: number): { end: number; inner: stri
 }
 
 /**
- * The body of the hook git will actually run for `hookName`, or null when nothing is dispatched.
- *
- * An unset core.hooksPath is not "no hooks" — it is git's default, `.git/hooks`, which is exactly
- * where a foreign dispatcher such as simple-git-hooks writes. Reading it is how a caller tells a
- * guard a target genuinely runs from one it merely holds a copy of.
- */
-/**
  * Whether `configured`, a core.hooksPath value, names `targetRoot` inside `repoPath`. Compared as
  * resolved paths, the way git and `dispatcherBody` read it: `./.githooks`, a trailing separator and
  * an absolute path all name the same directory, and on Windows so does any other letter case.
@@ -222,12 +216,24 @@ export function namesTargetRoot(repoPath: string, configured: string, targetRoot
 	return canonical(resolve(repoPath, configured)) === canonical(resolve(repoPath, targetRoot));
 }
 
+/**
+ * The body of the hook git will actually run for `hookName`, or null when nothing is dispatched.
+ *
+ * An unset core.hooksPath is not "no hooks": git runs its default hooks folder, which is exactly
+ * where a foreign dispatcher such as simple-git-hooks writes. That folder is git's own answer
+ * (dispatched.ts), because in a linked worktree `.git` is a file and the hooks run from the
+ * common git directory. Reading it is how a caller tells a guard a target genuinely runs from one
+ * it merely holds a copy of. Where git cannot name the folder, `.git/hooks` is read as before.
+ */
 export function dispatcherBody(
 	repoPath: string,
 	configured: string,
 	hookName: string,
 ): null | string {
-	const dir = configured === '' ? join(repoPath, '.git', 'hooks') : resolve(repoPath, configured);
+	const dir =
+		configured === ''
+			? (hooksFolder(repoPath) ?? join(repoPath, '.git', 'hooks'))
+			: resolve(repoPath, configured);
 	const path = join(dir, hookName);
 	return existsSync(path) ? readFileSync(path, 'utf8') : null;
 }

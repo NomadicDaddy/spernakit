@@ -1,5 +1,6 @@
 /**
- * Whether a target's package.json wires the scripts a group needs.
+ * Whether a target's package.json wires the scripts a group needs, and whether its .gitignore holds
+ * the lines the group needs (ignores.ts).
  *
  * Split out of check.ts, which compares files and reads hook dispatch; this reads package.json and,
  * for explicit setup, the script file a command names.
@@ -13,6 +14,8 @@ import { join } from 'node:path';
 import type { Finding } from './check.ts';
 import type { SharedCoreGroup } from './manifest.ts';
 import type { Target } from './targets.ts';
+
+import { ignoreFindings } from './ignores.ts';
 
 /**
  * Explicit contributor setup that stands in for an automatic `prepare`. summon wires its hooks
@@ -66,12 +69,24 @@ function holdsGroup(group: SharedCoreGroup, target: Target): boolean {
 }
 
 /**
+ * What the target lacks around the group's files: its package.json scripts (below) and the lines
+ * its .gitignore must hold (ignores.ts).
+ */
+export function wiringFindings(
+	group: SharedCoreGroup,
+	target: Target,
+	scripts: null | Record<string, string>,
+): Finding[] {
+	return [...scriptFindings(group, target, scripts), ...ignoreFindings(group, target)];
+}
+
+/**
  * One `unwired` finding per required script the target does not run. Contains, not equals: see
  * SharedCoreGroup.wiring for why, and for what each value has to name so that a passing substring
  * is real evidence rather than a looser test. A target with no package.json has nothing to wire.
  * A group whose wiring is required is held to equality instead, and reported as `not-run`.
  */
-export function wiringFindings(
+function scriptFindings(
 	group: SharedCoreGroup,
 	target: Target,
 	scripts: null | Record<string, string>,

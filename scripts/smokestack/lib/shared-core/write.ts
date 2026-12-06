@@ -2,7 +2,8 @@
  * The write half of the shared-core sync.
  *
  * It has no rules of its own. Its worklist is the `uncovered`, `behind` and `drift` findings that
- * check.ts already produced, and it reaches them only through the `source`/`destination` fields
+ * check.ts already produced, with the `unignored` ones that ignores.ts settles first, and it
+ * reaches them only through the `source`/`destination` fields
  * that classifier sets — so a foreign hook, a hand-maintained local chain, a repository whose
  * dispatcher is not ours, and a `seeded` file that has since diverged are all unwritable here
  * because they never arrive carrying a destination. That is deliberate. The failure this design
@@ -30,6 +31,7 @@ import { dirname, join, relative } from 'node:path';
 import type { Finding } from './check.ts';
 import type { SharedCoreGroup } from './manifest.ts';
 
+import { applyIgnores } from './ignores.ts';
 import { type Delivery, taggedBatches } from './tag.ts';
 
 export interface WriteOutcome {
@@ -142,7 +144,14 @@ export function applyFindings(
 	delivery: Delivery | null = null,
 	ownerRoot: null | string = null,
 ): WriteOutcome {
-	const outcome: WriteOutcome = { blocked: [], skipped: [], written: [] };
+	// A target's .gitignore first: one that cannot be made to ignore what the group's files write
+	// there gets none of them on this run (ignores.ts).
+	const ignores = applyIgnores(findings, fleetRoot, dryRun, hasUncommittedChanges);
+	const outcome: WriteOutcome = {
+		blocked: ignores.blocked,
+		skipped: [],
+		written: ignores.written,
+	};
 
 	// The bytes come from the tag commit itself, not the working tree: a source that differs
 	// from its blob without git reporting it modified would otherwise ship disk bytes under a
@@ -162,10 +171,16 @@ export function applyFindings(
 	}
 
 	for (const finding of findings) {
+		if (finding.kind === 'unignored') continue; // Settled above.
 		// Not a mistake and not filtered upstream: this is where every non-writable kind lands, and
 		// it lands here by having no destination rather than by being named in a list.
 		if (finding.destination === undefined || finding.source === undefined) {
 			outcome.skipped.push(finding);
+			continue;
+		}
+		const held = ignores.held.get(finding.target);
+		if (held !== undefined) {
+			outcome.blocked.push({ ...finding, detail: `not written, as its .gitignore: ${held}` });
 			continue;
 		}
 

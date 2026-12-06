@@ -15,7 +15,7 @@ import type { Finding } from './check.ts';
 import type { SharedCoreGroup } from './manifest.ts';
 import type { Target } from './targets.ts';
 
-import { locklessBehind } from './behind-lockless.ts';
+import { locklessBehind, type LocklessRecords } from './behind-lockless.ts';
 import { gitModes, type GroupState, lockDifferences } from './expected.ts';
 import { hookClaim } from './hook.ts';
 import { hashShared, isClaim, readLock } from './lock.ts';
@@ -44,15 +44,16 @@ function precedesOwner(ownerRoot: string, commit: string): boolean {
 }
 
 /**
- * `neverDelivered` is true only where the owner's record of deliveries for this fleet root was
- * read and has no entry for the target (check.ts). It is the one way into the lockless allowance.
+ * `lockless` is given only where the owner's record of deliveries for this fleet root was read
+ * and has no entry for the target, and its departed list was read (check.ts). Null otherwise. With
+ * the departed list not naming the target, it is the one way into the lockless allowance.
  */
 export function classifyBehind(
 	group: SharedCoreGroup,
 	target: Target,
 	ownerRoot: string,
 	findings: Finding[],
-	neverDelivered: boolean,
+	lockless: LocklessRecords | null,
 ): Finding[] {
 	if (!findings.some((finding) => finding.kind === 'drift')) return findings;
 	let lock: ReturnType<typeof readLock>;
@@ -63,7 +64,9 @@ export function classifyBehind(
 		return findings;
 	}
 	if (lock === null) {
-		return neverDelivered ? locklessBehind(group, target, ownerRoot, findings) : findings;
+		return lockless === null || lockless.departed.has(target.directory)
+			? findings
+			: locklessBehind(group, target, ownerRoot, findings, lockless.baselines);
 	}
 	if (!lock.version || !lock.commit) return findings;
 	const recorded = lock.groups[group.name];

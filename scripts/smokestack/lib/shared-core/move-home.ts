@@ -55,6 +55,24 @@ function readsHomeConfig(groups: SharedCoreGroup[]): boolean {
 	return runner?.files.some((file) => installedPath(runner, file) === RUNNER_ENTRY) === true;
 }
 
+/**
+ * The move of a hook group's file out of the folder git dispatches from (`configured`), which is
+ * what makes a write point core.hooksPath at the group's new folder. Only there: unset, or another
+ * tool's folder, is dispatch that is not ours, and stays as it is.
+ */
+export function leavingMove(
+	root: string,
+	configured: string,
+	moves: Move[],
+	groups: SharedCoreGroup[],
+): Move | undefined {
+	const hooked = new Set(groups.filter((g) => g.hook !== undefined).map((g) => g.name));
+	return moves.find(
+		(move) =>
+			hooked.has(move.group) && namesTargetRoot(root, configured, posix.dirname(move.from)),
+	);
+}
+
 /** What one target needs beyond its delivered files' moves, and why it may not be made. */
 export function planHome(
 	root: string,
@@ -79,14 +97,9 @@ export function planHome(
 		else home.push({ directory, from: PREVIOUS_CONFIG_FILE, kind: 'config', to: CONFIG_FILE });
 	}
 
-	// Only where git dispatches from the folder the hooks are leaving. Unset, or another tool's
-	// folder, is dispatch that is not ours, and stays as it is.
 	const byName = new Map(groups.map((group) => [group.name, group]));
 	const configured = hooksPath(root);
-	const hookMoves = moves.filter((move) => byName.get(move.group)?.hook !== undefined);
-	const leaving = hookMoves.find((move) =>
-		namesTargetRoot(root, configured, posix.dirname(move.from)),
-	);
+	const leaving = leavingMove(root, configured, moves, groups);
 	const group = leaving === undefined ? undefined : byName.get(leaving.group);
 	if (group !== undefined) {
 		// Everything the hook groups install, moved or new (post-checkout arrives new in v0.6.0).

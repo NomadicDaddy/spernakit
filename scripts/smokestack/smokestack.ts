@@ -44,10 +44,13 @@ import {
 	RESTART_MARK,
 	withoutNames,
 } from './lib/smokestack/env.ts';
-import { exitCodeFor, GATE_MARK, type Mode, runGate, summarise } from './lib/smokestack/gate.ts';
+import { summarise } from './lib/smokestack/gate-summary.ts';
+import { exitCodeFor, GATE_MARK, type Mode, runGate } from './lib/smokestack/gate.ts';
 import { heavyForRun } from './lib/smokestack/heavy-config.ts';
 import { printListing, printListingJson } from './lib/smokestack/list.ts';
 import { standing } from './lib/smokestack/preflight.ts';
+import { resultIgnoreRefusal } from './lib/smokestack/result-file.ts';
+import { startResult } from './lib/smokestack/result-run.ts';
 import { relayInterrupts } from './lib/smokestack/spawn.ts';
 
 const USAGE = 'Usage: bun run smoke:qc -- [--fast] [--list [--json] | --cache-status] [--force]';
@@ -171,6 +174,12 @@ export async function runSmokestack(
 		console.error(`[FAIL] smokestack will not start: ${stand.reason}.`);
 		return EXIT_CANNOT_START;
 	}
+	const unignored = resultIgnoreRefusal(root);
+	if (unignored !== null) {
+		// No closing full stop: the message may end with a .gitignore line to copy.
+		console.error(`[FAIL] smokestack will not start: ${unignored}`);
+		return EXIT_CANNOT_START;
+	}
 
 	if (process.env[GATE_MARK] !== undefined) {
 		console.error(
@@ -195,6 +204,8 @@ export async function runSmokestack(
 	const env = childEnv(config.env);
 	const { preflight } = stand;
 	const { packageName } = config;
+	const names = [...(preflight === null ? [] : [preflight.name]), ...steps.map((s) => s.name)];
+	const record = startResult(root, mode, stand.version, names);
 	const result = await runGate({
 		cache,
 		env,
@@ -207,7 +218,9 @@ export async function runSmokestack(
 		steps,
 	});
 	summarise(result, mode, config.qc.length, Date.now() - started);
-	return exitCodeFor(result);
+	const code = exitCodeFor(result);
+	record.finish(result, code);
+	return code;
 }
 
 /**
