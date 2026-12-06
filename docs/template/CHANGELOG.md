@@ -3,7 +3,7 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.53.31] - 2026-12-06
 
 ### Added
 
@@ -11,9 +11,12 @@ this release.
   `bun audit` and lists each advisory with its package, the version `bun.lock` holds, the path
   from a workspace's direct dependency and the first fixed version. It is a report and never fails
   the gate: advisories are decided at release, and those reached only through development tooling
-  are accepted by rule. When the audit cannot run, for example offline, the step is reported as
+  are accepted by rule. When the audit cannot run, for example offline, or prints something other
+  than an advisory report, or when `bun.lock` can't be read against it, the step is reported as
   skipped. It always runs, because the advisory database changes without any change to the
-  lockfile. `test:report-advisories` covers it with fixture lockfiles.
+  lockfile. The audit gets only the environment variables it needs (paths, Bun's folders, the
+  registry address and proxy settings), so no token reaches it. `test:report-advisories` covers it
+  with fixture lockfiles.
 
 ### Changed
 
