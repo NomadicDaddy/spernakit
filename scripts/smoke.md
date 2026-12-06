@@ -497,7 +497,11 @@ Steps (in order):
      - Tracked .aidd metadata matches the repository Prettier shape.
 170. `bun run check-deps`
      - Check dependency versions.
-171. `bun run check:dead-code`
+171. `bun run report:advisories`
+     - Report each bun audit advisory with its package, locked version, path from a direct dependency and fixed version; report only, never fails.
+172. `bun run test:report-advisories`
+     - The advisory report names the locked version, the path from a direct dependency and the fixed version for a known-advisory lockfile, drops a fixed one, and skips without failing when the audit cannot run.
+173. `bun run check:dead-code`
      - Dead code detection (knip).
 
 ### 5. Docker Prod

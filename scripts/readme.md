@@ -20,6 +20,7 @@ has to land with.
 - [Scripts](#scripts)
     - [`check-application.ts`](#check-applicationts)
     - [`check-deps.ts`](#check-depsts)
+    - [`report-advisories.ts`](#report-advisoriests)
     - [`setup.ts`](#setupts)
     - [`load-json-config.ts`](#load-json-configts)
     - [`dev-with-logs.ts`](#dev-with-logsts)
@@ -47,6 +48,7 @@ has to land with.
 | ------------------------------------------------ | ----------------------------------------------------- | ---------------------------------------------- |
 | Validate repo identity/config/Docker consistency | `bun run check-application`                           | `scripts/check-application.ts`                 |
 | Check critical dependencies are pinned           | `bun run check-deps`                                  | `scripts/check-deps.ts`                        |
+| List dependency advisories (report only)         | `bun run report:advisories`                           | `scripts/report-advisories.ts`                 |
 | Check every gate follows the gate conventions    | `bun run check:gate-conventions`                      | `scripts/smokestack/check-gate-conventions.ts` |
 | Check every package.json script resolves         | `bun run check:script-targets`                        | `scripts/smokestack/check-script-targets.ts`   |
 | Initialize or re-template a derived app repo     | `bun run setup`                                       | `scripts/setup.ts`                             |
@@ -113,6 +115,16 @@ If you run scripts in a derived application repo, ensure:
 - **Run**
     - `bun run check-deps`
     - `bun scripts/check-deps.ts`
+
+### `report-advisories.ts`
+
+- **Purpose**
+    - Runs `bun audit` and lists each advisory with its package, the version `bun.lock` holds, the path from a workspace's direct dependency, and the first fixed version.
+    - Reports only: it always exits 0, and the full gate runs it on every run. Advisories are decided at release (release-readiness D1); those reached only through development tooling are accepted by rule.
+    - When the audit cannot run (offline, or no JSON report), it prints `[SKIP]` and tells the gate runner that the step looked at nothing.
+- **Run**
+    - `bun run report:advisories`
+    - `bun scripts/report-advisories.ts`
 
 ### `setup.ts`
 

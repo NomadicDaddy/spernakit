@@ -159,6 +159,16 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-release-notes-changelog.ts',
 		],
 	},
+	// Fixture lockfiles and a fixed audit report; the step's own `bun audit` call is replaced.
+	'test:report-advisories': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'scripts/lib/advisories.ts',
+			'scripts/lib/skip-report.ts',
+			'scripts/report-advisories.ts',
+			'scripts/test-report-advisories.ts',
+		],
+	},
 	// Imports parseInterval from schedulerRegistry.ts, which reaches the database and logger modules,
 	// and reads schedulerLifecycle.ts, so the whole backend source tree is the input.
 	'test:scheduler-long-interval': {

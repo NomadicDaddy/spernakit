@@ -53,6 +53,10 @@ export const UNCACHEABLE_STEPS = new Set([
 	// It records the managed browser's runtime, which no file in the tree names, and it is the
 	// regression suite's own cache input, so it must describe this machine every run.
 	'regression:fingerprint',
+	// What it reports is the registry's advisory database, which changes with no commit here: a
+	// replay keyed on bun.lock would hide every advisory published since the last lockfile change,
+	// which is the gap the step exists to close. One `bun audit` call, so it always runs.
+	'report:advisories',
 	'test:aidd-format',
 	// Seeds a throwaway database and runs the real alert path; a second or two, so it always runs.
 	'test:alert-cooldown',

@@ -5,6 +5,16 @@ this release.
 
 ## [Unreleased]
 
+### Added
+
+- The full gate now reports dependency advisories. A new step, `report:advisories`, runs
+  `bun audit` and lists each advisory with its package, the version `bun.lock` holds, the path
+  from a workspace's direct dependency and the first fixed version. It is a report and never fails
+  the gate: advisories are decided at release, and those reached only through development tooling
+  are accepted by rule. When the audit cannot run, for example offline, the step is reported as
+  skipped. It always runs, because the advisory database changes without any change to the
+  lockfile. `test:report-advisories` covers it with fixture lockfiles.
+
 ### Changed
 
 - Carries Smokestack 1.1.18 in place of 1.1.11 (5a2cae9, with its licence attribution in d7955c4).
