@@ -14,28 +14,15 @@ import { type StepDependencies } from './types.ts';
 
 export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	// Mandatory API-key request signing (the residual core of the 2026-10-20 SECURITY audit High):
-	// the gate mints a real key and drives the real application, so the auth plugin chain, the key
-	// minting/validation services and the signature validator all decide the verdict - kept
-	// identical to the runner's smokestack.json inputs.
+	// the gate mints a real key and boots the whole application, then sends signed requests through
+	// the mounted audit, task and bug routes to their handlers and the database, so all of
+	// backend/src decides the verdict - kept identical to the runner's smokestack.json inputs.
 	// Its native Elysia preflight also guards the patched params/defaulting boundary in both builds.
 	'test:api-key-request-signing': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'backend/drizzle/*.sql',
-			'backend/src/config/configLoader.ts',
-			'backend/src/create-api-app.ts',
-			'backend/src/db/autoMigrate.ts',
-			'backend/src/db/index.ts',
-			'backend/src/db/schema/apiKeyNonces.ts',
-			'backend/src/db/schema/apiKeys.ts',
-			'backend/src/db/schema/users.ts',
-			'backend/src/plugins/**',
-			'backend/src/routes/domain.ts',
-			'backend/src/routes/tasks.ts',
-			'backend/src/services/api-key/apiKeyGeneration.ts',
-			'backend/src/services/api-key/apiKeyManagement.ts',
-			'backend/src/services/apiKeyService.ts',
-			'backend/src/services/apiKeySignatureService.ts',
+			'backend/src/**',
 			'patches/elysia@1.4.32.patch',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-api-key-request-signing.ts',

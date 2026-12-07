@@ -27,11 +27,13 @@ this release.
   gate run it could show another runner's state. It now runs
   `scripts/smokestack/smokestack.ts --cache-status`, and a new app that has not received the
   runner yet gets it rewritten to `smoke.ts` with the two gate commands.
-- Two cached auth tests now rerun when a route mount changes. `test:api-key-request-signing` and
-  `test:auth-rate-limit-state` start the real app, whose routes are mounted through
-  `backend/src/routes/domain.ts`, but neither listed it, so a mount change could replay a stale
-  pass. Both list it now, and the runner's entries match the cache map again, including the
-  rate-limit test's fixture helpers and the signing test's route and plugin inputs.
+- Two cached auth tests now rerun when any backend source changes. `test:api-key-request-signing`
+  and `test:auth-rate-limit-state` boot the whole app and send requests through the mount table
+  (`backend/src/routes/domain.ts`), the routes, their handlers and the database, but each listed
+  only a hand-picked subset of those files, so a change to a route or mount it exercised could
+  replay a stale pass. Both now take `backend/src/**`, as `test:auth-session-rate-limit` already
+  did, and the runner's entries match the cache map again, including the rate-limit test's
+  fixture helpers.
 
 ### Upgrade notes
 

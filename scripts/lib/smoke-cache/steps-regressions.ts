@@ -18,22 +18,13 @@ import { COMMON_EXCLUDES } from './globs.ts';
 import { type StepDependencies } from './types.ts';
 
 export const REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
-	// Sends real sign-ins through the limiter and reads the settings route back, so its world is
-	// the rate limit plugin family, the auth security service that owns the shared rule, the login
-	// and settings routes the two probes use and the mount table that reaches them, the fixture
-	// that boots the API, and the card that states the result to a reader.
+	// Boots the whole API on a temp database, sends real sign-ins through the limiter and reads the
+	// settings route back through its mount chain, so its world is all of backend/src, the fixture
+	// that boots it, and the card that states the result to a reader.
 	'test:auth-rate-limit-state': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
-			'backend/src/config/**',
-			'backend/src/create-api-app.ts',
-			'backend/src/db/seed/**',
-			'backend/src/plugins/**',
-			'backend/src/routes/auth/**',
-			'backend/src/routes/domain.ts',
-			'backend/src/routes/settings/auth-security.ts',
-			'backend/src/services/auth/authSecurityService.ts',
-			'backend/src/services/authService.ts',
+			'backend/src/**',
 			'frontend/src/api/authSecurity.ts',
 			'frontend/src/pages/settings/auth/AuthRateLimitSection.tsx',
 			'frontend/src/pages/settings/auth/AuthenticationTab.tsx',
