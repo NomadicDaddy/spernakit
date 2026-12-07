@@ -1659,6 +1659,30 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/src/**",
+						"bun.lock",
+						"package.json",
+						"scripts/lib/api-types/spec-extract.ts",
+						"scripts/test-openapi-health-examples.ts"
+					]
+				},
+				"description": "The /health OpenAPI description and both 200 examples match the handler's { lastChecked, status } shape",
+				"name": "test:openapi-health-examples",
+				"run": ["bun", "run", "test:openapi-health-examples"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/db/schema/bugReports.ts",
 						"backend/src/db/seed/**",

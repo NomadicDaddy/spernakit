@@ -445,6 +445,10 @@
 					"description": "Production loads neither swagger nor the zod it carries; the docs load only through a dynamic import in development and in the spec extractor"
 				},
 				{
+					"command": "bun run test:openapi-health-examples",
+					"description": "The /health OpenAPI description and both 200 examples match the handler's { lastChecked, status } shape"
+				},
+				{
 					"command": "bun run test:bug-report-supersede",
 					"description": "A corrected bug report can name the one that replaced it, both reports read the link back, the default inbox stops counting the superseded one as open work, and a link that is circular, self-referential, or points at nothing is refused"
 				},

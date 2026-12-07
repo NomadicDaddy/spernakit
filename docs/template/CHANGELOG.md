@@ -13,6 +13,15 @@ this release.
   temporary copy, `scripts/lib/template/git-hooks-scope.ts`, is removed: the compatibility bridge
   approved for 3.50.4 (Yes #59446) is gone, and the rules have one owner again.
 
+### Fixed
+
+- The `/health` API docs now describe what the endpoint returns. The handler answers
+  `{ lastChecked, status }`, but the OpenAPI description and both 200 examples showed `{ status }`
+  alone. A derived app found it in an audit and could not keep its own fix, because
+  `backend/src/create-api-app.ts` is drift-checked security infrastructure. The new
+  `test:openapi-health-examples` extracts the live spec in process and holds both examples and
+  the description to the handler's shape.
+
 ### Upgrade notes
 
 - An app must carry Smokestack 0.10.12 or later before it takes this release. Below that, the app

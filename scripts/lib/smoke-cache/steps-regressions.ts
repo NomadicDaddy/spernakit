@@ -122,6 +122,18 @@ export const REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-metrics-history-window.ts',
 		],
 	},
+	// Extracts the live spec in process through the api-types extractor, so its world is the
+	// extractor and the whole backend source the spec is built from.
+	'test:openapi-health-examples': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/src/**',
+			'bun.lock',
+			'package.json',
+			'scripts/lib/api-types/spec-extract.ts',
+			'scripts/test-openapi-health-examples.ts',
+		],
+	},
 	// Reads the shared page-size module in process and scans the two Selects that render from it, so
 	// its world is that module, both controls, the store that holds the size, and the server-side
 	// default the module is kept equal to.
