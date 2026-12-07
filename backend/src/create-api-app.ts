@@ -126,8 +126,8 @@ function createApiApp(options?: CreateApiAppOptions) {
 						'Lightweight health check that runs all system checks (database, memory, ' +
 						'filesystem) and returns the overall status. No authentication required. ' +
 						'Returns { lastChecked, status } where lastChecked is an ISO timestamp of the ' +
-						'probe run and status is "healthy" | "degraded" | "unhealthy". Use for ' +
-						'load-balancer or uptime monitoring probes.',
+						'last check run and status is "healthy" | "degraded" | "unhealthy". ' +
+						'Use for load-balancer or uptime monitoring probes.',
 					responses: {
 						'200': {
 							content: {

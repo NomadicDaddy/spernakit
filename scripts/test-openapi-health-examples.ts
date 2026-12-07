@@ -6,7 +6,7 @@
  * `{ status }`, so the published contract contradicted the code. A derived app found it first
  * (its openapi-response-docs-accuracy audit) and could not keep its fix, because the file is
  * security-infrastructure drift. This extracts the live spec in process (no server) through the
- * extractor the api-types gate uses.
+ * extractor the api-types gate uses, with config created from defaults in a disposable directory.
  * 1. The spec extracts, and it has exactly one /health path with a GET.
  * 2. Both 200 examples, degraded and healthy, hold an ISO `lastChecked` beside a known `status`,
  *    and no other key.
@@ -16,6 +16,10 @@
  *
  * Run: bun scripts/test-openapi-health-examples.ts
  */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { extractOpenAPISpec, type OpenAPISpec } from './lib/api-types/spec-extract.ts';
 
 const HEALTH_STATUSES: readonly string[] = ['healthy', 'degraded', 'unhealthy'];
@@ -93,9 +97,16 @@ function checkLiveSpec(spec: OpenAPISpec): void {
 }
 
 console.log('--- the live /health operation ---');
-const extracted = await extractOpenAPISpec();
-expect(extracted !== null, 'the OpenAPI spec extracts in-process');
-if (extracted) checkLiveSpec(extracted.spec);
+// A test-owned config directory: the checkout's config/ is never read, created or re-permissioned,
+// so the result depends only on the source the cache keys (Roger #87958).
+const configDir = mkdtempSync(join(tmpdir(), 'openapi-health-'));
+try {
+	const extracted = await extractOpenAPISpec(configDir);
+	expect(extracted !== null, 'the OpenAPI spec extracts in-process');
+	if (extracted) checkLiveSpec(extracted.spec);
+} finally {
+	rmSync(configDir, { force: true, recursive: true });
+}
 
 console.log('\n--- stale shapes are refused (negative controls) ---');
 const stale = checkHealthExample({ status: 'healthy' });

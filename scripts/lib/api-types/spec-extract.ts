@@ -13,12 +13,17 @@ export interface OpenAPISpec {
 	paths: Record<string, Record<string, unknown>>;
 }
 
-export async function extractOpenAPISpec(): Promise<{
+/**
+ * @param configDir - Absolute disposable config directory for a test fixture, passed through to
+ *   initializeConfig so the checkout's own config is neither read nor created. The api-types gate
+ *   omits it and keeps the checkout's config.
+ */
+export async function extractOpenAPISpec(configDir?: string): Promise<{
 	endpointCount: number;
 	spec: OpenAPISpec;
 } | null> {
 	try {
-		initializeConfig();
+		initializeConfig(configDir);
 		// Disable rate limiting for spec extraction — no database is available and
 		// rate limiting is irrelevant when extracting the OpenAPI schema.
 		getConfig().rateLimit.enabled = false;
