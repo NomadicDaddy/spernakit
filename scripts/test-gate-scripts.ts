@@ -3,7 +3,7 @@
  * Regression test for a new app's bootstrap gate-command mapping.
  *
  * Init withholds the smokestack runner until direct delivery, so setup temporarily rewrites
- * the template's two gate commands to smoke.ts before pruning absent script targets. Once
+ * the template's gate commands (and qc:status) to smoke.ts before pruning absent script targets. Once
  * delivered, the app uses the runner. Both sanctioned forms normalize together for drift;
  * unrelated commands remain visible (Roger 88317845).
  */
@@ -17,10 +17,12 @@ import { normalizePackageJson } from './lib/template/branding-normalizers.ts';
 const failures: string[] = [];
 
 const templateScripts: Record<string, string> = {
+	'qc:status': 'bun scripts/smokestack/smokestack.ts --cache-status',
 	'smoke:qc': 'bun scripts/smokestack/smokestack.ts',
 	'smoke:qc:fast': 'bun scripts/smokestack/smokestack.ts --fast',
 };
 const appScripts: Record<string, string> = {
+	'qc:status': 'bun scripts/smoke.ts --mode qc --cache-status',
 	'smoke:qc': 'bun scripts/smoke.ts --mode qc',
 	'smoke:qc:fast': 'bun scripts/smoke.ts --mode qc --fast',
 };

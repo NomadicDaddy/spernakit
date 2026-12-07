@@ -149,7 +149,7 @@
 		"profile:cpu": "bun --cpu-prof-md run --cwd backend start",
 		"profile:heap": "bun --heap-prof-md run --cwd backend start",
 		"qc:fix": "bun run lint:fix && bun run format && bun run smoke:qc",
-		"qc:status": "bun scripts/smoke.ts --mode qc --cache-status",
+		"qc:status": "bun scripts/smokestack/smokestack.ts --cache-status",
 		"regression:fingerprint": "bun scripts/regression-fingerprint.ts",
 		"release:notes": "bun scripts/release-notes.ts",
 		"report:advisories": "bun scripts/report-advisories.ts",

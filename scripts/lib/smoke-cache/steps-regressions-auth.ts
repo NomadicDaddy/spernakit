@@ -30,6 +30,7 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'backend/src/db/schema/apiKeys.ts',
 			'backend/src/db/schema/users.ts',
 			'backend/src/plugins/**',
+			'backend/src/routes/domain.ts',
 			'backend/src/routes/tasks.ts',
 			'backend/src/services/api-key/apiKeyGeneration.ts',
 			'backend/src/services/api-key/apiKeyManagement.ts',
@@ -98,31 +99,6 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-auth-before-validation.ts',
-		],
-	},
-	// Sends real sign-ins through the limiter and reads the settings route back, so its world is
-	// the rate limit plugin family, the auth security service that owns the shared rule, the login
-	// and settings routes the two probes use, and the card that states the result to a reader.
-	'test:auth-rate-limit-state': {
-		excludes: COMMON_EXCLUDES,
-		globs: [
-			'backend/src/config/**',
-			'backend/src/create-api-app.ts',
-			'backend/src/db/seed/**',
-			'backend/src/plugins/**',
-			'backend/src/routes/auth/**',
-			'backend/src/routes/settings/auth-security.ts',
-			'backend/src/services/auth/authSecurityService.ts',
-			'backend/src/services/authService.ts',
-			'frontend/src/api/authSecurity.ts',
-			'frontend/src/pages/settings/auth/AuthRateLimitSection.tsx',
-			'frontend/src/pages/settings/auth/AuthenticationTab.tsx',
-			'scripts/lib/auth-ordering-fixture.ts',
-			'scripts/lib/disposable-env.ts',
-			'scripts/lib/fixture-teardown.ts',
-			'scripts/lib/temp-db-app.ts',
-			'scripts/lib/test-auth-keys.ts',
-			'scripts/test-auth-rate-limit-state.ts',
 		],
 	},
 	// Sends real logins and refreshes through the limiter against a migrated temp database, so its
