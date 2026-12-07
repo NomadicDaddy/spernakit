@@ -138,32 +138,41 @@ function tokenFailure(conn: TrackedConnection, now: number): null | string {
 }
 
 /**
- * Check the connection's token, then read its account once and store its current role, so every
- * delivery fails closed without waiting for the periodic revalidation. A revoked token or a
- * deleted or locked account is closed with WS_CLOSE_AUTHORIZATION_CHANGED. An expired token is
- * closed with 1008, as revalidation does, so a client that is still signed in reconnects with its
- * refreshed cookie. A failed read is logged and sends nothing this time, without closing the
- * connection or throwing to the caller.
+ * Whether the connection's token still authorizes a delivery. An expired token is closed with
+ * 1008, as revalidation does, so a client that is still signed in reconnects with its refreshed
+ * cookie; a revoked one is closed with WS_CLOSE_AUTHORIZATION_CHANGED. A failed revocation read is
+ * logged and withholds this delivery without closing the connection.
  * @param connId
  * @param conn
- * @returns The current identity, or null when the connection was closed or a read failed
+ * @returns True when the token is still valid
  */
-export function currentIdentity(connId: string, conn: TrackedConnection): AuthPayload | null {
+function tokenStillValid(connId: string, conn: TrackedConnection): boolean {
 	let failure: null | string;
 	try {
 		failure = tokenFailure(conn, Date.now());
 	} catch (err) {
 		logger.warn({ connId, err }, 'WebSocket: token revocation read failed, withholding');
-		return null;
+		return false;
 	}
 	if (failure === 'Token expired') {
 		closeUnauthorized(connId, conn, failure, WS_CLOSE_TOKEN_EXPIRED);
-		return null;
-	}
-	if (failure) {
+	} else if (failure) {
 		closeUnauthorized(connId, conn, failure);
-		return null;
 	}
+	return failure === null;
+}
+
+/**
+ * Check the connection's token, then read its account once and store its current role, so every
+ * delivery fails closed without waiting for the periodic revalidation. A deleted or locked account
+ * is closed with WS_CLOSE_AUTHORIZATION_CHANGED. A failed read is logged and sends nothing this
+ * time, without closing the connection or throwing to the caller.
+ * @param connId
+ * @param conn
+ * @returns The current identity, or null when the connection was closed or a read failed
+ */
+export function currentIdentity(connId: string, conn: TrackedConnection): AuthPayload | null {
+	if (!tokenStillValid(connId, conn)) return null;
 	let status: ReturnType<typeof getUserAccountStatus>;
 	try {
 		status = getUserAccountStatus(conn.user.id);
