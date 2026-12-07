@@ -53,6 +53,15 @@ this release.
   has no `scripts/smokestack/lib/shared-core/hooks-scope.ts`, so `prepare` cannot set its hooks.
   Take the Smokestack delivery on main first, then upgrade.
 
+### Known issues
+
+- The template's audits were last run on 2026-12-04, so all 36 that apply to it still read as out
+  of date for this release: 90 source files and 5,086 lines have changed since then across 18 code
+  commits, against aidd's limits of 25 files, 750 lines and 10 commits. Most of that is 3.53.31's
+  Smokestack files, which are audited in Smokestack itself. This release adds the WebSocket token
+  check, the /health docs and the gate fixes above. Phillip accepted releasing without a rerun at
+  Room #88452 on #88451, as he did for 3.53.31. The rerun follows.
+
 ## [3.53.31] - 2026-12-06
 
 ### Added
