@@ -3820,6 +3820,7 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"bun.lock",
 						"scripts/lib/crypto-keys.ts",
 						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-websocket-token-revocation.ts"
@@ -3844,6 +3845,7 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"bun.lock",
 						"scripts/test-websocket-entitlements.ts",
 						"shared/src/**"
 					]
@@ -3867,6 +3869,7 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"bun.lock",
 						"scripts/test-websocket-delivery-token.ts",
 						"shared/src/**"
 					]

@@ -262,6 +262,8 @@ try {
 	assertRevalidationClose(locked, changed('Account locked'), 'locked: revalidation 4403');
 	const wide = { ...issued, userId: USER_WIDE };
 	assertRevalidationClose(wide, revoked, 'revoked: revalidation closes with 4403');
+	const own = { accessTokenHash: hashToken('own-revoked-token'), userId: VALID };
+	assertRevalidationClose(own, revoked, 'own token revoked: revalidation closes with 4403');
 } finally {
 	for (const [connId] of connectionEntries()) cleanupConnection(connId);
 	await closeDatabase();

@@ -226,37 +226,40 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 		],
 	},
 	// Drives the real broadcast, subscribe and revalidation code on tracked connections whose token
-	// expired or was revoked, against a migrated temp database: the same world as the entitlements
-	// gate, with its own script.
+	// expired or was revoked, against a migrated temp database through the installed SQLite
+	// adapter, so bun.lock is part of its world along with the sources and the gate itself.
 	'test:websocket-delivery-token': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'backend/drizzle/**',
 			'backend/src/**',
+			'bun.lock',
 			'scripts/test-websocket-delivery-token.ts',
 			'shared/src/**',
 		],
 	},
 	// Drives the real subscribe, broadcast, member-removal and revalidation code on tracked
-	// connections against a migrated temp database, so its world is the migrations, the backend
-	// sources, the shared close code and the gate itself.
+	// connections against a migrated temp database through the installed SQLite adapter, so its
+	// world is the migrations, the backend sources, bun.lock, the shared close code and the gate.
 	'test:websocket-entitlements': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'backend/drizzle/**',
 			'backend/src/**',
+			'bun.lock',
 			'scripts/test-websocket-entitlements.ts',
 			'shared/src/**',
 		],
 	},
 	// Drives the real upgrade handler, logout route and revalidation against a migrated temp
-	// database with ephemeral keys, so its world is the migrations, the backend sources, the key
-	// fixture and the gate itself.
+	// database with ephemeral keys through the installed SQLite adapter, so its world is the
+	// migrations, the backend sources, bun.lock, the key fixture and the gate itself.
 	'test:websocket-token-revocation': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'backend/drizzle/**',
 			'backend/src/**',
+			'bun.lock',
 			'scripts/lib/crypto-keys.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-websocket-token-revocation.ts',
