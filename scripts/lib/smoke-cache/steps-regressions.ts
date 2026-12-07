@@ -29,6 +29,7 @@ export const REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'frontend/src/pages/settings/auth/AuthRateLimitSection.tsx',
 			'frontend/src/pages/settings/auth/AuthenticationTab.tsx',
 			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/crypto-keys.ts',
 			'scripts/lib/disposable-env.ts',
 			'scripts/lib/fixture-teardown.ts',
 			'scripts/lib/temp-db-app.ts',

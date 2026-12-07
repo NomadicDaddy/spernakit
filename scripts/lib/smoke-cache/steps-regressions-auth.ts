@@ -24,6 +24,7 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'backend/drizzle/*.sql',
 			'backend/src/**',
 			'patches/elysia@1.4.32.patch',
+			'scripts/lib/crypto-keys.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-api-key-request-signing.ts',
 			'scripts/test-elysia-native-params.ts',
