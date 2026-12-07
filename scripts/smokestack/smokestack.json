@@ -3867,6 +3867,29 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/test-websocket-delivery-token.ts",
+						"shared/src/**"
+					]
+				},
+				"description": "Every WebSocket delivery checks the token the connection was opened with: an expired token gets nothing and a 1008 close so the client reconnects, and a revoked one gets nothing and a 4403 close, without waiting for the periodic revalidation",
+				"name": "test:websocket-delivery-token",
+				"run": ["bun", "run", "test:websocket-delivery-token"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/lib/totp-replay-races.ts",
 						"scripts/test-totp-replay.ts"
 					]

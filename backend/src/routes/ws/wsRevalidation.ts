@@ -1,4 +1,5 @@
 import jwt from 'jsonwebtoken';
+import { WS_CLOSE_AUTHORIZATION_CHANGED } from 'spernakit-shared';
 
 import type { UserRole } from '../../types/roles.ts';
 
@@ -99,7 +100,7 @@ function revalidateConnection(
 				{ connId: ctx.connId, userId: ctx.userId },
 				'WebSocket: user deleted, closing',
 			);
-			ws.close(1008, 'Account deleted');
+			ws.close(WS_CLOSE_AUTHORIZATION_CHANGED, 'Account deleted');
 			return false;
 		}
 		if (userRecord.lockedUntil && userRecord.lockedUntil > new Date()) {
@@ -107,7 +108,7 @@ function revalidateConnection(
 				{ connId: ctx.connId, userId: ctx.userId },
 				'WebSocket: user locked, closing',
 			);
-			ws.close(1008, 'Account locked');
+			ws.close(WS_CLOSE_AUTHORIZATION_CHANGED, 'Account locked');
 			return false;
 		}
 		currentRole = userRecord.role;
@@ -122,7 +123,7 @@ function revalidateConnection(
 			{ connId: ctx.connId, userId: ctx.userId },
 			'WebSocket: token revoked, closing',
 		);
-		ws.close(1008, 'Token revoked');
+		ws.close(WS_CLOSE_AUTHORIZATION_CHANGED, 'Token revoked');
 		return false;
 	}
 
@@ -133,7 +134,7 @@ function revalidateConnection(
 			{ connId: ctx.connId, userId: ctx.userId },
 			'WebSocket: access token revoked, closing',
 		);
-		ws.close(1008, 'Token revoked');
+		ws.close(WS_CLOSE_AUTHORIZATION_CHANGED, 'Token revoked');
 		return false;
 	}
 

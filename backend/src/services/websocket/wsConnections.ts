@@ -14,10 +14,16 @@ import { logger } from '../../utils/logger.ts';
  * was last authorized with, refreshed from the database before each subscribe and broadcast.
  */
 export interface TrackedConnection {
+	/** SHA-256 of the access token the socket was opened with; never the raw token. */
+	accessTokenHash?: string;
 	channels: Set<string>;
 	clientIp: string;
 	close: (code?: number, reason?: string) => void;
 	send: (data: string) => void;
+	/** Expiry of that token, in epoch milliseconds. */
+	tokenExpiresAt?: number;
+	/** Issue time of that token, for the user-wide revocation check. */
+	tokenIssuedAt?: Date;
 	user: AuthPayload;
 }
 

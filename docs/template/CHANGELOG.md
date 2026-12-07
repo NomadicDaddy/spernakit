@@ -13,6 +13,18 @@ this release.
   temporary copy, `scripts/lib/template/git-hooks-scope.ts`, is removed: the compatibility bridge
   approved for 3.50.4 (Yes #59446) is gone, and the rules have one owner again.
 
+### Security
+
+- An open WebSocket now checks its token at every delivery, not only at the periodic
+  revalidation. Broadcasts and subscribe checked the account's status and role, but not whether
+  the token the socket was opened with had expired or been revoked, so a logged-out or revoked
+  session kept receiving its user, workspace and admin events for up to two minutes. A revoked
+  token, on its own or by a user-wide revocation, now gets nothing and is closed with the
+  authorization-changed code (4403), which stops the client reconnecting. An expired token gets
+  nothing and is closed with 1008, as revalidation does, so a client that is still signed in
+  reconnects with its refreshed cookie. Revalidation now also closes deleted and locked accounts
+  and revoked tokens with 4403. `test:websocket-delivery-token` covers each case.
+
 ### Fixed
 
 - The `/health` API docs now describe what the endpoint returns. The handler answers

@@ -7,7 +7,7 @@
  * deliver through each tracked connection's send, so a fake socket records exactly what it
  * received. Sections 1 to 7 below: a stale SYSOP token, a demoted ADMIN, a demoted SYSOP (at the
  * periodic check and at a broadcast), member removal (a removed SYSOP keeps the feed), the
- * unchanged periodic closes plus the 4403 broadcast close, fail-closed delivery, and failed
+ * periodic close reasons plus the 4403 broadcast close, fail-closed delivery, and failed
  * entitlement reads that withhold delivery but neither fail a change nor drop an allowed channel.
  */
 import { Database } from 'bun:sqlite';
@@ -216,8 +216,8 @@ try {
 	bulkRemoveMembers(ws, [MEMBER_B]);
 	assert(!holds('b', channel), 'bulkRemoveMembers drops the removed member at once');
 
-	// 5. The periodic check's closes are unchanged; a deleted account found at broadcast time is
-	// closed with the authorization close code.
+	// 5. The periodic check's close reasons hold (test-websocket-delivery-token checks their codes);
+	// a deleted account found at broadcast time is closed with the authorization close code.
 	const lastClose: { reason: string | undefined } = { reason: undefined };
 	const raw = {
 		close: (_c?: number, reason?: string) => void Object.assign(lastClose, { reason }),

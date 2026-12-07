@@ -92,12 +92,16 @@ function handleOpen(ws: {
 
 	const rawWs = ws.raw;
 	const tracked: TrackedConnection = {
+		// The token state goes with the connection so every delivery re-checks it (Roger #88044).
+		...(wsContext.accessTokenHash ? { accessTokenHash: wsContext.accessTokenHash } : {}),
 		channels: new Set<string>(),
 		clientIp: wsContext.clientIp ?? '',
 		close: (code, reason) => rawWs.close(code, reason),
 		send: (str: string) => {
 			rawWs.send(str);
 		},
+		...(wsContext.tokenExpiresAt ? { tokenExpiresAt: wsContext.tokenExpiresAt } : {}),
+		...(wsContext.tokenIssuedAt ? { tokenIssuedAt: wsContext.tokenIssuedAt } : {}),
 		user,
 	};
 

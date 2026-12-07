@@ -21,6 +21,7 @@ import type { UserRole } from '../../types/roles.ts';
 import type { TrackedConnection } from './wsConnections.ts';
 
 import { hasMinimumRole } from '../../types/roles.ts';
+import { isTokenHashRevoked, isUserTokensRevokedAfter } from '../../utils/auth/tokenBlacklist.ts';
 import { logger } from '../../utils/logger.ts';
 import { getUserAccountStatus } from '../user/userAuthQueries.ts';
 import { isWorkspaceMember } from '../workspace/workspaceHelpers.ts';
@@ -55,20 +56,30 @@ export function isAuthorizedForChannel(user: AuthPayload, channel: string): bool
 	return false;
 }
 
+/** Policy-violation close for an expired token: the client reconnects with its refreshed cookie. */
+const WS_CLOSE_TOKEN_EXPIRED = 1008;
+
 /**
  * Close a connection whose identity is no longer authorized and stop tracking it. Tracking stops
  * even when the close throws, so the connection receives nothing further either way.
  * @param connId
  * @param conn
  * @param reason - Short close reason for the client and the log
+ * @param code - Close code: WS_CLOSE_AUTHORIZATION_CHANGED, which stops the client reconnecting,
+ *   unless the token merely expired
  */
-function closeUnauthorized(connId: string, conn: TrackedConnection, reason: string): void {
+function closeUnauthorized(
+	connId: string,
+	conn: TrackedConnection,
+	reason: string,
+	code: number = WS_CLOSE_AUTHORIZATION_CHANGED,
+): void {
 	logger.debug(
-		{ connId, reason, userId: conn.user.id },
+		{ code, connId, reason, userId: conn.user.id },
 		'WebSocket: authorization changed, closing',
 	);
 	try {
-		conn.close(WS_CLOSE_AUTHORIZATION_CHANGED, reason);
+		conn.close(code, reason);
 	} catch {
 		logger.warn({ connId }, 'Failed to close an unauthorized WebSocket connection');
 	} finally {
@@ -111,14 +122,48 @@ function checkChannel(connId: string, user: AuthPayload, channel: string): boole
 }
 
 /**
- * Read the connection's account once and store its current role. A deleted or locked account is
- * closed with WS_CLOSE_AUTHORIZATION_CHANGED. A failed read is logged and sends nothing this time,
- * without closing the connection or throwing to the caller.
+ * Why the token a connection was opened with no longer authorizes it: expired, revoked on its
+ * own, or caught by a user-wide revocation issued after it. Null while it is still valid.
+ * @param conn
+ * @param now - Epoch milliseconds
+ * @returns The close reason, or null
+ */
+function tokenFailure(conn: TrackedConnection, now: number): null | string {
+	if (conn.tokenExpiresAt !== undefined && now > conn.tokenExpiresAt) return 'Token expired';
+	if (conn.accessTokenHash && isTokenHashRevoked(conn.accessTokenHash)) return 'Token revoked';
+	if (conn.tokenIssuedAt && isUserTokensRevokedAfter(conn.user.id, conn.tokenIssuedAt)) {
+		return 'Token revoked';
+	}
+	return null;
+}
+
+/**
+ * Check the connection's token, then read its account once and store its current role, so every
+ * delivery fails closed without waiting for the periodic revalidation. A revoked token or a
+ * deleted or locked account is closed with WS_CLOSE_AUTHORIZATION_CHANGED. An expired token is
+ * closed with 1008, as revalidation does, so a client that is still signed in reconnects with its
+ * refreshed cookie. A failed read is logged and sends nothing this time, without closing the
+ * connection or throwing to the caller.
  * @param connId
  * @param conn
- * @returns The current identity, or null when the connection was closed or the read failed
+ * @returns The current identity, or null when the connection was closed or a read failed
  */
 export function currentIdentity(connId: string, conn: TrackedConnection): AuthPayload | null {
+	let failure: null | string;
+	try {
+		failure = tokenFailure(conn, Date.now());
+	} catch (err) {
+		logger.warn({ connId, err }, 'WebSocket: token revocation read failed, withholding');
+		return null;
+	}
+	if (failure === 'Token expired') {
+		closeUnauthorized(connId, conn, failure, WS_CLOSE_TOKEN_EXPIRED);
+		return null;
+	}
+	if (failure) {
+		closeUnauthorized(connId, conn, failure);
+		return null;
+	}
 	let status: ReturnType<typeof getUserAccountStatus>;
 	try {
 		status = getUserAccountStatus(conn.user.id);

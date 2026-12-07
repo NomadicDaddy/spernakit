@@ -665,6 +665,10 @@
 					"description": "An open WebSocket closes once the access token it was opened with is revoked on its own, as a logout does, while another browser keeps its socket"
 				},
 				{
+					"command": "bun run test:websocket-delivery-token",
+					"description": "Every WebSocket delivery checks the token the connection was opened with: an expired token gets nothing and a 1008 close so the client reconnects, and a revoked one gets nothing and a 4403 close, without waiting for the periodic revalidation"
+				},
+				{
 					"command": "bun run test:websocket-entitlements",
 					"description": "An open WebSocket receives only what its user may receive now: a demoted ADMIN or SYSOP and a removed member stop receiving admin and workspace events at once, while deletion, lock and revocation still close the socket"
 				},
