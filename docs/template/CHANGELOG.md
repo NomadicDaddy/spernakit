@@ -3,6 +3,19 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Changed
+
+- The qc gate runs Smokestack 1.1.20's `check:cached-step-entries`, delivered in its new
+  `cached-step-entries` group. It follows each cached qc step's command through `package.json`,
+  `bun run` chains included, to the script files the step runs, and fails on any file the step
+  cache doesn't key, so an edit to a step's own script can't replay a pass recorded over the old
+  code. Spernakit passes it: 161 cached steps examined, 159 checked against their keys, and two
+  (`format:check`, `check:dead-code`) run no repository file. The same delivery brings Smokestack's
+  1.1.19 pre-commit hook, which clears the commit's author and committer identity before the gate
+  runs, and `check:script-targets` now reads a `--cwd` given before `run`.
+
 ## [3.53.32] - 2026-12-07
 
 ### Changed

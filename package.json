@@ -64,6 +64,7 @@
 		"check:aidd-format": "bun scripts/check-aidd-format.ts",
 		"check:api-types": "bun scripts/check-api-types.ts",
 		"check:audit-artifact-hygiene": "bun scripts/smokestack/check-audit-artifact-hygiene.ts",
+		"check:cached-step-entries": "bun scripts/smokestack/check-cached-step-entries.ts",
 		"check:config": "bun scripts/check-config-invariants.ts",
 		"check:crawl-route-coverage": "bun scripts/check-crawl-route-coverage.ts",
 		"check:critical-path": "bun scripts/check-critical-path.ts",

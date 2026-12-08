@@ -597,6 +597,10 @@
 					"description": "Every package.json script resolves to a real file and task"
 				},
 				{
+					"command": "bun run check:cached-step-entries",
+					"description": "Every file a cached qc step runs is a file its cache keys"
+				},
+				{
 					"command": "bun run check:gates-wired",
 					"description": "Every test:* script is run by a smoke step, or excused by name with a reason"
 				},
