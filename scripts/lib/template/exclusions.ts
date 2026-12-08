@@ -74,6 +74,9 @@ const INIT_EXCLUDED_PATTERNS = [
 	// holding the tools grants no owner-delivery authority. Apps still run scripts/smoke.ts.
 	/^smoke-cache\.json$/,
 	/^sync\.ps1$/,
+	// A new app starts from the seeded overrides (seedTemplateOverrides), never the source's own:
+	// the template tracks none, but a derived app's checkout would hand the new app its KEEPs.
+	/^\.templateoverrides$/,
 ];
 
 // Patterns excluded from DRIFT only (copied into apps, then diverge per-app): the license inventories

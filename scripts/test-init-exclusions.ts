@@ -155,6 +155,17 @@ try {
 	copyFileSync(join(repoRoot, 'scripts/smokestack/hooks/pre-commit'), hook);
 	verifyLockedCopy(target);
 
+	// A new app gets the seeded overrides, never the source checkout's own: run from a derived
+	// app's checkout, init would otherwise hand the new app that app's KEEPs (Carl #88902).
+	assert(
+		isInitExcluded('.templateoverrides'),
+		"init must not copy the source's .templateoverrides",
+	);
+	assert(
+		readFileSync(join(target, '.templateoverrides'), 'utf8').includes('# Seeded by init.ts'),
+		'the new app should carry the seeded .templateoverrides',
+	);
+
 	// Self-consistency of the copy, scoped to the failure class this control exists for: the
 	// consumer files the template copies (license/destructive/setup tooling) must not import a
 	// smokestack module the exclusions withheld. A whole-tree import sweep would false-positive on

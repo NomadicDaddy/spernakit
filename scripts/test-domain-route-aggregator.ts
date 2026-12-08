@@ -102,7 +102,10 @@ function checkScaffold(target: string): string | undefined {
 
 function typecheckExtended(target: string, domainSource: string): void {
 	const extended = extendDomainSource(domainSource);
-	assert(extended !== null, "2: the scaffold's domainRoutes chain should end at workspaceRoutes");
+	assert(
+		extended !== null,
+		"2: the scaffold's domainRoutes chain should mount workspaceRoutes and end with a .use()",
+	);
 	if (extended === null) return;
 	writeFileSync(join(target, 'backend/src/routes/domain.ts'), extended);
 	writeFileSync(join(target, 'backend/src/routes/app.ts'), appRoutesSource());
@@ -182,6 +185,27 @@ function typecheckExtended(target: string, domainSource: string): void {
 	assert(
 		extendDomainSource('export const domainRoutes = base;\n') === null,
 		'3: an unknown chain end should refuse',
+	);
+	// A derived app that mounts its own group after workspaceRoutes, with a comment between, as g5
+	// does (Dave #89787): the fixture mounts after the app's group, and the chain keeps both.
+	const appTail = [
+		"import { Elysia } from 'elysia';",
+		"import { workspaceRoutes } from './workspaces.ts';",
+		'export const domainRoutes = new Elysia()',
+		'\t.use(workspaceRoutes)',
+		'\t// the app group',
+		'\t.use(g5Routes);',
+		'',
+	].join('\n');
+	assert(
+		extendDomainSource(appTail)?.includes(
+			'\t.use(workspaceRoutes)\n\t// the app group\n\t.use(g5Routes)\n\t.use(appRoutes);',
+		) === true,
+		"3: a chain that ends at the app's own group should gain .use(appRoutes) after it",
+	);
+	assert(
+		extendDomainSource(appTail.replace('\t.use(workspaceRoutes)\n', '')) === null,
+		'3: a chain without workspaceRoutes should refuse',
 	);
 }
 

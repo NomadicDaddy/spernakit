@@ -16,6 +16,18 @@ this release.
   1.1.19 pre-commit hook, which clears the commit's author and committer identity before the gate
   runs, and `check:script-targets` now reads a `--cwd` given before `run`.
 
+### Fixed
+
+- `test:domain-route-aggregator` can now run in a derived app, so apps no longer need to mark it
+  `templateOnly`. It failed there for two reasons. `init` copied the source checkout's own
+  `.templateoverrides` into the probe app, so an app that KEEPs `backend/src/create-api-app.ts`
+  failed the "no override needed for route mounting" check. Now `init` never copies the source's
+  `.templateoverrides`, and every new app starts from the seeded set. And the check that extends
+  the route chain looked for the template's exact `.use(workspaceRoutes);` ending. An app that
+  mounts its own group after `workspaceRoutes`, as the documented pattern allows, couldn't match
+  it. The check now requires `.use(workspaceRoutes)` in the chain and mounts its fixture after the
+  chain's last `.use()`. The typecheck that proves the app keeps full route types is unchanged.
+
 ## [3.53.32] - 2026-12-07
 
 ### Changed

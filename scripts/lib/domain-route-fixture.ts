@@ -43,26 +43,32 @@ function appRoutesSource(): string {
  * Apply the documented extension to a copy of domain.ts: import the app aggregator and mount it
  * with one more .use() at the end of the domainRoutes chain.
  *
- * A derived app that has already applied this extension (its own routes/app.ts, mounted last) is
- * returned unchanged; the probe then replaces that app.ts with the fixture's twelve groups.
+ * The chain must mount workspaceRoutes, the template's last group. A derived app may already end
+ * the chain with its own groups after it, as the documented pattern allows, so the fixture's .use()
+ * goes after the chain's last `.use(...)`, wherever that is. A derived app that has already mounted
+ * its own routes/app.ts is returned unchanged; the probe then replaces that app.ts with the
+ * fixture's twelve groups.
  *
  * @param domainSource - The probe app's backend/src/routes/domain.ts
- * @returns The extended source, or null when the chain's end cannot be found
+ * @returns The extended source, or null when the chain has no workspaceRoutes or no end
  */
 function extendDomainSource(domainSource: string): null | string {
 	const appImport = "import { appRoutes } from './app.ts';\n";
-	const extendedEnd = '\t.use(workspaceRoutes)\n\t.use(appRoutes);';
-	if (domainSource.includes(appImport) && domainSource.split(extendedEnd).length === 2) {
+	const workspaceUse = '\t.use(workspaceRoutes)';
+	if (domainSource.split(workspaceUse).length !== 2) return null;
+	if (domainSource.includes(appImport) && domainSource.split('\t.use(appRoutes)').length === 2) {
 		return domainSource;
 	}
-	const chainEnd = '\t.use(workspaceRoutes);';
-	if (domainSource.split(chainEnd).length !== 2) return null;
-	return domainSource
-		.replace(
-			"import { Elysia } from 'elysia';\n",
-			() => "import { Elysia } from 'elysia';\n\nimport { appRoutes } from './app.ts';\n",
-		)
-		.replace(chainEnd, () => '\t.use(workspaceRoutes)\n\t.use(appRoutes);');
+	// The chain ends at the first `.use(...)` closed by a semicolon, from workspaceRoutes on.
+	const fromWorkspaces = domainSource.indexOf(workspaceUse);
+	const chainEnd = /\t\.use\([A-Za-z_$][\w$]*\);/.exec(domainSource.slice(fromWorkspaces));
+	if (chainEnd === null) return null;
+	const endAt = fromWorkspaces + chainEnd.index + chainEnd[0].length - 1;
+	const extended = `${domainSource.slice(0, endAt)}\n\t.use(appRoutes)${domainSource.slice(endAt)}`;
+	return extended.replace(
+		"import { Elysia } from 'elysia';\n",
+		() => "import { Elysia } from 'elysia';\n\nimport { appRoutes } from './app.ts';\n",
+	);
 }
 
 /**
