@@ -1,5 +1,5 @@
 {
-	"commit": "76616cb7011ff9f47c5d8a7a8d4c652c8feb81b0",
+	"commit": "1b196ecdceafa1a5925a9f24044c5d46a93d77c6",
 	"groups": {
 		"gate-conventions": {
 			"files": {
@@ -9,7 +9,7 @@
 				},
 				"scripts/smokestack/check-script-targets.ts": {
 					"mode": "100644",
-					"sha256": "5f77481331636cbbea6c1114af1f1151ba7488be40936251371d7bb2829b64a0"
+					"sha256": "5674b518c71df8354e5ea5f0c8afef7b4f52324e1fe3282ba3d4824510b68a28"
 				},
 				"scripts/smokestack/docs/gate-conventions.md": {
 					"mode": "100644",
@@ -81,7 +81,7 @@
 				},
 				"scripts/smokestack/hooks/pre-commit": {
 					"mode": "100755",
-					"sha256": "56e5674fba7317e5aa44ad367893162d88809fb4f9686af4664d086f5076cebb"
+					"sha256": "869b9375dacb78f9580445206e1a611869d024a9c527f4926eedee94ee774bf8"
 				},
 				"scripts/smokestack/hooks/reference-transaction": {
 					"mode": "100755",
@@ -577,7 +577,7 @@
 				},
 				"scripts/smokestack/shared-core-manifest.json": {
 					"mode": "100644",
-					"sha256": "c679b9b15514ed89d7ee7be00b4d5102ff0458648d46f87c13a399d06cf9b53d"
+					"sha256": "2e28c94a2b873320cba1925d7a5bb9e7089c4f9c5c4a05fe223c33fb1eec78dd"
 				},
 				"scripts/smokestack/sync-shared-core.ts": {
 					"mode": "100644",
@@ -588,5 +588,5 @@
 	},
 	"owner": "smokestack",
 	"self": "spernakit",
-	"version": "1.1.18"
+	"version": "1.1.20"
 }

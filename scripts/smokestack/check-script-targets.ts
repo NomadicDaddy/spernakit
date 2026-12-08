@@ -128,7 +128,8 @@ export interface TaskReference {
  * `--parallel` and `--sequential` take several task names. `--` ends the runner's arguments
  * outright. `--cwd <dir>`, and npm's `-w <dir>` and `--workspace <dir>`, move the lookup to that
  * directory; a workspace named by package name rather than path finds no manifest there and is
- * skipped, the same as any other absent workspace.
+ * skipped, the same as any other absent workspace. The runner's own flags may also come before
+ * `run` (`bun --cwd sub run check`), and a directory flag there moves the lookup the same way.
  */
 export function taskReferences(tokens: string[]): TaskReference[] {
 	if (tokens.length === 0 || !RUNNERS.has(tokens[0] ?? '')) return [];
@@ -137,6 +138,11 @@ export function taskReferences(tokens: string[]): TaskReference[] {
 
 	const references: TaskReference[] = [];
 	let dir = '.';
+	for (let index = 1; index < runAt; index += 1) {
+		const token = tokens[index] ?? '';
+		const npmDirectory = tokens[0] === 'npm' && NPM_DIRECTORY_FLAGS.has(token);
+		if (DIRECTORY_FLAGS.has(token) || npmDirectory) dir = tokens[index + 1] ?? dir;
+	}
 	let several = false;
 	for (let index = runAt + 1; index < tokens.length; index += 1) {
 		const token = tokens[index] ?? '';
@@ -154,6 +160,15 @@ export function taskReferences(tokens: string[]): TaskReference[] {
 		if (!several) break;
 	}
 	return references;
+}
+
+/**
+ * Every task a command runs through `<runner> run`, across all of its segments. Exported for
+ * check:cached-step-entries, which follows the same chain to the files a gate step runs, so the two
+ * gates never disagree about what a command names.
+ */
+export function commandTaskReferences(command: string): TaskReference[] {
+	return segments(command).flatMap(taskReferences);
 }
 
 interface Manifests {

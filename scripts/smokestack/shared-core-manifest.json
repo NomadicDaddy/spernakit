@@ -394,6 +394,30 @@
 			"wiringRequired": true
 		},
 		{
+			"files": [
+				{ "disposition": "synced", "source": "check-cached-step-entries.ts" },
+				{ "disposition": "synced", "source": "lib/cached-step-entries/check.ts" },
+				{ "disposition": "synced", "source": "lib/cached-step-entries/run-files.ts" }
+			],
+			"gates": [
+				{
+					"id": "cached-step-entries",
+					"purpose": "Every file a cached qc step runs is a file its cache keys.",
+					"script": "check:cached-step-entries"
+				}
+			],
+			"name": "cached-step-entries",
+			"owner": "smokestack",
+			"requires": ["gate-conventions", "runner"],
+			"requiresPackageJson": true,
+			"sourceRoot": "scripts",
+			"targetRoot": "scripts/smokestack",
+			"targets": { "model": "declared" },
+			"wiring": {
+				"check:cached-step-entries": "bun scripts/smokestack/check-cached-step-entries.ts"
+			}
+		},
+		{
 			"files": [{ "disposition": "synced", "source": "record-release-states.ts" }],
 			"name": "release-states-recorder",
 			"owner": "smokestack",
