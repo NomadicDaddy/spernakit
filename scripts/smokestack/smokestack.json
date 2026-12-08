@@ -2507,6 +2507,23 @@
 				"cache": {
 					"excludes": [
 						"**/node_modules/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inventory": "git"
+				},
+				"description": "Every file a cached qc step runs is a file its cache keys",
+				"name": "check:cached-step-entries",
+				"run": ["bun", "run", "check:cached-step-entries"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
 						"**/dist/**",
 						".git/**",
 						"logs/**",

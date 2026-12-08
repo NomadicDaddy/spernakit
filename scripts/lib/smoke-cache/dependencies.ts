@@ -29,6 +29,10 @@ export const UNCACHEABLE_STEPS = new Set([
 	// removed without moving that hash at all. Its other input is the wall clock, which no glob can
 	// name.
 	'check:audit-artifact-hygiene',
+	// It follows every cached qc step's command to the files that step runs, wherever they are, so
+	// its inputs are the whole tree. Only smokestack's git inventory can key that honestly, and the
+	// active runner does so from its smokestack.json cache block, so it always runs here.
+	'check:cached-step-entries',
 	'check:drift',
 	'check:fleet-manifest',
 	'check:fresh-release',
