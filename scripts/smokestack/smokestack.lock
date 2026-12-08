@@ -1,7 +1,22 @@
 {
 	"commit": "1b196ecdceafa1a5925a9f24044c5d46a93d77c6",
 	"groups": {
-		"cached-step-entries": {},
+		"cached-step-entries": {
+			"files": {
+				"scripts/smokestack/check-cached-step-entries.ts": {
+					"mode": "100644",
+					"sha256": "1748b3f825c00a413bf9b1c74915de023686f0d48930e4d183dafb651a135af3"
+				},
+				"scripts/smokestack/lib/cached-step-entries/check.ts": {
+					"mode": "100644",
+					"sha256": "2404a2ad55e3f9607240e474e636d05f010b41982336205157e11eeed1642490"
+				},
+				"scripts/smokestack/lib/cached-step-entries/run-files.ts": {
+					"mode": "100644",
+					"sha256": "c1daca26c53c7f1e43e3e2b89a5a0a9d288ab93efacb71386d37dbfad8027048"
+				}
+			}
+		},
 		"gate-conventions": {
 			"files": {
 				"scripts/smokestack/check-gate-conventions.ts": {
