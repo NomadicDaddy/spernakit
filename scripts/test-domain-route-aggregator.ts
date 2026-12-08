@@ -207,6 +207,26 @@ function typecheckExtended(target: string, domainSource: string): void {
 		extendDomainSource(appTail.replace('\t.use(workspaceRoutes)\n', '')) === null,
 		'3: a chain without workspaceRoutes should refuse',
 	);
+	// Comments are not code (Roger 5Q-1, 5Q-3, #89884). A commented-out .use(...) between the real
+	// mounts must not be taken for the chain's end, and a commented-out workspaceRoutes mount
+	// counts for nothing.
+	const commentedTail = appTail.replace(
+		'\t// the app group\n',
+		'\t/* example:\n\t.use(exampleRoutes);\n\t*/\n',
+	);
+	const extendedTail = extendDomainSource(commentedTail);
+	assert(
+		extendedTail?.includes('\t.use(g5Routes)\n\t.use(appRoutes);') === true &&
+			extendedTail.includes('\t.use(exampleRoutes);\n\t*/') &&
+			extendedTail.split('.use(appRoutes)').length === 2,
+		'3: a commented-out .use() inside the chain should be skipped, and the fixture mounted last',
+	);
+	assert(
+		extendDomainSource(
+			appTail.replace('\t.use(workspaceRoutes)', '\t// .use(workspaceRoutes)'),
+		) === null,
+		'3: a commented-out workspaceRoutes mount should refuse',
+	);
 }
 
 const workDir = mkdtempSync(join(tmpdir(), 'spernakit-domain-routes-'));

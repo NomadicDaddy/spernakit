@@ -40,30 +40,61 @@ function appRoutesSource(): string {
 }
 
 /**
+ * Blank out comments, keeping every other character (and every newline) at its offset, so a search
+ * over the result sees only code and its positions map straight back onto the source. String
+ * literals are skipped whole, so a `//` inside one is not read as a comment.
+ *
+ * @param source - TypeScript source text
+ * @returns The source with each comment character replaced by a space
+ */
+function maskComments(source: string): string {
+	const out = source.split('');
+	let index = 0;
+	while (index < source.length) {
+		const pair = source.slice(index, index + 2);
+		const char = source.charAt(index);
+		if (pair === '//' || pair === '/*') {
+			const close = pair === '//' ? '\n' : '*/';
+			const found = source.indexOf(close, index + 2);
+			const end = found === -1 ? source.length : found + (pair === '//' ? 0 : 2);
+			for (let at = index; at < end; at++) if (out[at] !== '\n') out[at] = ' ';
+			index = end;
+		} else if (char === "'" || char === '"' || char === '`') {
+			index++;
+			while (index < source.length && source.charAt(index) !== char) {
+				index += source.charAt(index) === '\\' ? 2 : 1;
+			}
+			index++;
+		} else {
+			index++;
+		}
+	}
+	return out.join('');
+}
+
+/**
  * Apply the documented extension to a copy of domain.ts: import the app aggregator and mount it
  * with one more .use() at the end of the domainRoutes chain.
  *
- * The chain must mount workspaceRoutes, the template's last group. A derived app may already end
- * the chain with its own groups after it, as the documented pattern allows, so the fixture's .use()
- * goes after the chain's last `.use(...)`, wherever that is. A derived app that has already mounted
- * its own routes/app.ts is returned unchanged; the probe then replaces that app.ts with the
- * fixture's twelve groups.
+ * Only code inside the `const domainRoutes = ...;` statement counts; comments are ignored. The
+ * chain must mount workspaceRoutes, the template's last group, exactly once. A derived app may
+ * mount its own groups after it, as the documented pattern allows, so the fixture's .use() goes
+ * just before the statement's semicolon, after the chain's last real call. A derived app that has
+ * already mounted its own routes/app.ts is returned unchanged; the probe then replaces that app.ts
+ * with the fixture's twelve groups.
  *
  * @param domainSource - The probe app's backend/src/routes/domain.ts
- * @returns The extended source, or null when the chain has no workspaceRoutes or no end
+ * @returns The extended source, or null when the chain is missing or has no workspaceRoutes
  */
 function extendDomainSource(domainSource: string): null | string {
+	const code = maskComments(domainSource);
+	const start = code.search(/\bconst domainRoutes\s*=/);
+	const endAt = start === -1 ? -1 : code.indexOf(';', start);
+	if (endAt === -1) return null;
+	const chain = code.slice(start, endAt);
+	if (chain.match(/\.use\(\s*workspaceRoutes\s*\)/g)?.length !== 1) return null;
 	const appImport = "import { appRoutes } from './app.ts';\n";
-	const workspaceUse = '\t.use(workspaceRoutes)';
-	if (domainSource.split(workspaceUse).length !== 2) return null;
-	if (domainSource.includes(appImport) && domainSource.split('\t.use(appRoutes)').length === 2) {
-		return domainSource;
-	}
-	// The chain ends at the first `.use(...)` closed by a semicolon, from workspaceRoutes on.
-	const fromWorkspaces = domainSource.indexOf(workspaceUse);
-	const chainEnd = /\t\.use\([A-Za-z_$][\w$]*\);/.exec(domainSource.slice(fromWorkspaces));
-	if (chainEnd === null) return null;
-	const endAt = fromWorkspaces + chainEnd.index + chainEnd[0].length - 1;
+	if (code.includes(appImport) && /\.use\(\s*appRoutes\s*\)/.test(chain)) return domainSource;
 	const extended = `${domainSource.slice(0, endAt)}\n\t.use(appRoutes)${domainSource.slice(endAt)}`;
 	return extended.replace(
 		"import { Elysia } from 'elysia';\n",
