@@ -227,6 +227,26 @@ function typecheckExtended(target: string, domainSource: string): void {
 		) === null,
 		'3: a commented-out workspaceRoutes mount should refuse',
 	);
+	// Nor is string content (Roger #89898): a semicolon inside a string must not end the chain, and
+	// mount-shaped text inside a string is not a mount.
+	const stringSemicolon = appTail.replace(
+		'new Elysia()',
+		'new Elysia({ name: "routes; local" })',
+	);
+	assert(
+		extendDomainSource(stringSemicolon)?.includes('\t.use(g5Routes)\n\t.use(appRoutes);') ===
+			true,
+		'3: a semicolon inside a string in the chain should not end it',
+	);
+	assert(
+		extendDomainSource(
+			appTail.replace(
+				'\t.use(workspaceRoutes)',
+				"\t.use(new Elysia({ name: '.use(workspaceRoutes)' }))",
+			),
+		) === null,
+		'3: a workspaceRoutes mount that is only text inside a string should refuse',
+	);
 }
 
 const workDir = mkdtempSync(join(tmpdir(), 'spernakit-domain-routes-'));
