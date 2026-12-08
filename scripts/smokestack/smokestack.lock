@@ -1,6 +1,7 @@
 {
 	"commit": "1b196ecdceafa1a5925a9f24044c5d46a93d77c6",
 	"groups": {
+		"cached-step-entries": {},
 		"gate-conventions": {
 			"files": {
 				"scripts/smokestack/check-gate-conventions.ts": {
