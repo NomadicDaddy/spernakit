@@ -10,6 +10,9 @@
  * behind — `prepareForRestore` learns the output path only after decompression resolves, so a
  * partial file orphaned here is a partial file nobody ever deletes.
  *
+ * The writer side is pinned too: `compressBackupFile` must only produce archives that guard
+ * accepts, so a backup that reports success can always be restored.
+ *
  * Also pinned here: the `spernakit-backup-encryption` HKDF info string. That literal looks like
  * branding and its file is listed in the `branded` set of `scripts/template-manifest.json`, so the
  * drift tooling's branding normalizer runs over it. It is not branding — it is key-derivation
@@ -19,7 +22,16 @@
  * Fixtures live under `<repo>/tmp/`, which is gitignored, so a crashed run leaves nothing tracked.
  */
 
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { Database } from 'bun:sqlite';
+import {
+	existsSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	rmSync,
+	truncateSync,
+	writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { exit } from 'node:process';
 
@@ -28,6 +40,7 @@ import {
 	decompressBackupFile,
 	MAX_COMPRESSION_RATIO,
 	MAX_DECOMPRESSED_SIZE,
+	restoreLimit,
 } from '../backend/src/services/backup/backupCompressionService.ts';
 import { normalizeBranding } from './lib/template/branding.ts';
 import { type BrandingValues, TEMPLATE_BRANDING } from './lib/template/types.ts';
@@ -127,8 +140,9 @@ try {
 	//    that happened to compress poorly would make the rest of this block pass vacuously).
 	const bombSource = fixture('bomb.db');
 	writeFileSync(bombSource, BOMB_PAYLOAD);
+	// Built directly: the shipped writer no longer produces an archive that restore rejects.
 	const bombArchive = fixture('bomb.db.gz');
-	compressBackupFile(bombSource, bombArchive);
+	writeFileSync(bombArchive, Bun.gzipSync(Buffer.from(BOMB_PAYLOAD)));
 
 	const compressedSize = readFileSync(bombArchive).byteLength;
 	const effectiveLimit = Math.min(EXPECTED_CEILING, compressedSize * EXPECTED_RATIO);
@@ -178,7 +192,57 @@ try {
 		'A corrupt archive must not leave its partial output behind',
 	);
 
-	// 6. The HKDF info string is intact in the source, and survives branding normalization under
+	// 6. The writer only produces archives restore accepts. A mostly-empty SQLite database gzips
+	//    past the ratio bound at the default level; the fixture is checked to do so first, so the
+	//    case cannot pass vacuously. Its archive must restore byte-for-byte to a sound database.
+	const sparseSource = fixture('sparse.db');
+	const sparseDb = new Database(sparseSource);
+	sparseDb.run('CREATE TABLE pages (body BLOB)');
+	sparseDb.run('INSERT INTO pages VALUES (zeroblob(2400000))');
+	sparseDb.close();
+	const sparseContents = readFileSync(sparseSource);
+	assert(
+		sparseContents.byteLength > restoreLimit(Bun.gzipSync(sparseContents).byteLength),
+		'Fixture must gzip past the ratio bound at the default level',
+	);
+	for (const [label, source, contents] of [
+		['sparse SQLite', sparseSource, sparseContents],
+		['bomb payload', bombSource, Buffer.from(BOMB_PAYLOAD)],
+	] as const) {
+		const archive = `${source}.writer.gz`;
+		compressBackupFile(source, archive);
+		const restored = `${source}.writer.restored`;
+		await decompressBackupFile(archive, restored);
+		assert(
+			contents.equals(readFileSync(restored)),
+			`The writer's ${label} archive must restore byte-for-byte`,
+		);
+	}
+	const restoredDb = new Database(`${sparseSource}.writer.restored`, { readonly: true });
+	const integrity = restoredDb
+		.query<{ integrity_check: string }, []>('PRAGMA integrity_check')
+		.get();
+	restoredDb.close();
+	assert(integrity?.integrity_check === 'ok', 'The restored database must pass integrity_check');
+
+	// 7. A snapshot larger than any restore will decompress is refused before it is read, and no
+	//    archive is written, so the backup fails instead of publishing something unrestorable.
+	//    truncateSync extends the file without writing its bytes.
+	const hugeSource = fixture('huge.db');
+	writeFileSync(hugeSource, '');
+	truncateSync(hugeSource, EXPECTED_CEILING + 1);
+	const hugeArchive = fixture('huge.db.gz');
+	let refusal = '';
+	try {
+		compressBackupFile(hugeSource, hugeArchive);
+	} catch (err) {
+		refusal = err instanceof Error ? err.message : String(err);
+	}
+	rmSync(hugeSource, { force: true });
+	assert(refusal.includes(`${EXPECTED_CEILING}-byte limit`), `Oversized refusal: '${refusal}'`);
+	assert(!existsSync(hugeArchive), 'An oversized snapshot must leave no archive behind');
+
+	// 8. The HKDF info string is intact in the source, and survives branding normalization under
 	//    both the template's own branding and a derived app's.
 	const encryptionSource = readFileSync(join(repoRoot, ENCRYPTION_SERVICE), 'utf8');
 	assert(
