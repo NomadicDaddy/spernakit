@@ -2,7 +2,8 @@
  * Rotating log files for the development launcher (scripts/dev-with-logs.ts).
  *
  * An existing log is moved aside at startup when it is over 10MB or more than a day old, and
- * each new stream rotates daily or at 10MB, keeping 7 files. Rotated files are not compressed.
+ * each new stream rotates daily or at 10MB, keeping the 7 files it rotated most recently. Rotated
+ * files are not compressed.
  */
 import { existsSync, renameSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -70,12 +71,15 @@ function createRotatingStream(
 	// Rotate existing log file if needed
 	rotateExistingLog(logsDir, filename, report);
 
+	// `size` is what rotates the open log at 10MB. rotating-file-stream's `maxSize` is a different
+	// thing, a budget for the rotated files kept, so it is not set: `maxFiles` alone bounds the
+	// history. That history counts only files this stream rotated, not the startup move-aside
+	// above.
 	return createStream(filename, {
-		interval: '1d', // Rotate daily
-		maxFiles: 7, // Keep 7 days of logs
-		maxSize: '10M', // Rotate when file reaches 10MB
+		interval: '1d',
+		maxFiles: 7,
 		path: logsDir,
-		// Note: compression disabled - rotated files will not be compressed
+		size: '10M',
 	});
 }
 
