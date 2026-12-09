@@ -17,6 +17,24 @@ this release.
   shipped. A file of the app's own at that path is left alone, and a `DELETED` line in
   `.templateoverrides` keeps the template copy.
 
+### Known issues
+
+- Backups are encrypted by default, and an encrypted backup can only be restored through a
+  running copy of the app, signed in as a SYSOP. A new host that has only the backup, its key and
+  the image has no offline way to extract it; the stopped-container procedure in DEPLOYMENT.md
+  covers raw SQLite backups only. An offline export follows in a later release. Phillip accepted
+  releasing 3.53.38 with this open at Room #91692.
+- A workspace member who isn't a SYSOP sees a broken image in the sidebar once the workspace has a
+  saved logo, because the browser fetches the logo without the workspace header the download
+  requires. SYSOP accounts see the logo. A fix follows in a later release. Phillip accepted
+  releasing 3.53.38 with this open at Room #91692.
+- The template's code audits were last run on the morning of this release, and the ten code
+  commits since then mark all of them out of date. They are rerun after this release. Phillip
+  accepted releasing 3.53.38 with them out of date at Room #91693.
+- The fleet-scripts fix above is verified in full only when the first derived app upgrades to
+  this release, so its record stays open until then. Phillip accepted releasing 3.53.38 with it
+  open at Room #91695.
+
 ## [3.53.37] - 2026-12-09
 
 ### Fixed
