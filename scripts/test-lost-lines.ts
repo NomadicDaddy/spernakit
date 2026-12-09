@@ -231,7 +231,7 @@ try {
 		'Scaffold-mapped and ordinary template paths are both audited',
 	);
 	assert(
-		!isTemplateManagedPath('scripts/lib/fleet/manifest.ts') &&
+		!isTemplateManagedPath('scripts/check-fleet-manifest.ts') &&
 			!isTemplateManagedPath('data/x.ts'),
 		'Paths the template never copies into an app are not audited',
 	);

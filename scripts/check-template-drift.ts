@@ -209,6 +209,7 @@ async function report(options: TemplateDriftOptions): Promise<number> {
 			: scanTemplateDeletions(
 					repoRoot,
 					spernakitPath,
+					version,
 					targetVersion,
 					templateFiles,
 					templateOverrides,

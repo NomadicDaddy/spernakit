@@ -17,7 +17,7 @@ import {
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 
-import { isInitExcluded } from './lib/template/exclusions.ts';
+import { isFileExcluded, isInitExcluded } from './lib/template/exclusions.ts';
 
 const repoRoot = resolve(import.meta.dir, '..');
 
@@ -32,6 +32,7 @@ const forbidden = [
 	'smokestack.lock',
 	'scripts/test-init-exclusions.ts',
 	'scripts/test-init-lockfile-branding.ts',
+	'scripts/check-fleet-manifest.ts',
 ];
 
 /** App-facing smokestack files the template owes every initialized app. */
@@ -166,6 +167,19 @@ try {
 		'the new app should carry the seeded .templateoverrides',
 	);
 
+	// sync-template-features.ts, which apps run as check:template-features, imports lib/fleet, so
+	// lib/fleet must be copied AND drift-managed: a drift-only copy rots while its importer moves on.
+	// check-fleet-manifest.ts backs only the templateOnly check:fleet-manifest, so init withholds it.
+	assert(
+		existsSync(join(target, 'scripts/lib/fleet/manifest.ts')) &&
+			!isFileExcluded('scripts/lib/fleet/manifest.ts'),
+		'scripts/lib/fleet/ must be copied into a new app and compared by drift',
+	);
+	assert(
+		isInitExcluded('scripts/check-fleet-manifest.ts'),
+		'check-fleet-manifest.ts must be template-only',
+	);
+
 	// Self-consistency of the copy, scoped to the failure class this control exists for: the
 	// consumer files the template copies (license/destructive/setup tooling) must not import a
 	// smokestack module the exclusions withheld. A whole-tree import sweep would false-positive on
@@ -173,7 +187,7 @@ try {
 	// review, with .js specifiers resolving to their compiled neighbours.
 	const importPattern = /from\s+'(\.[^']+)'/g;
 	const consumerPattern =
-		/[\\/]scripts[\\/](lib[\\/](third-party-licenses|setup)[\\/]|test-destructive-)/;
+		/[\\/]scripts[\\/](lib[\\/](third-party-licenses|setup|fleet)[\\/]|test-destructive-|sync-template-features\.ts$)/;
 	const unresolved: string[] = [];
 	for (const file of tsFiles(join(target, 'scripts'))) {
 		const normalized = file.replaceAll('\\', '/');

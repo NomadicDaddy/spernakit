@@ -23,13 +23,30 @@
 import type { TemplateOverrides } from './types.ts';
 
 import { enumerateTemplateFiles } from './classify.ts';
-import { fileExistsInApp } from './repo.ts';
+import { isInitExcluded } from './exclusions.ts';
+import { fileExistsInApp, hashAppFile, listTemplateTree, templateBlobHistory } from './repo.ts';
 
 export interface RetainedDeletion {
 	filePath: string;
 	status: 'retained' | 'suppressed';
 	/** When status === 'suppressed', the reason recorded on the `.templateoverrides` DELETED line */
 	suppression?: { action: 'DELETED'; reason: string };
+	/** True for a template-only script the template wrote into the app (findWithheldCopies). */
+	withheld?: boolean;
+}
+
+/** Code-unit order, the same order `detectRetainedDeletions` sorts its paths in. */
+function byPath(a: RetainedDeletion, b: RetainedDeletion): number {
+	if (a.filePath === b.filePath) return 0;
+	return a.filePath < b.filePath ? -1 : 1;
+}
+
+/** A `.templateoverrides` DELETED line suppresses a retained path, whatever its reason. */
+function toDeletion(filePath: string, overrides: TemplateOverrides): RetainedDeletion {
+	const reason = overrides.deleted.get(filePath);
+	return reason === undefined
+		? { filePath, status: 'retained' }
+		: { filePath, status: 'suppressed', suppression: { action: 'DELETED', reason } };
 }
 
 export interface RetainedDeletionInput {
@@ -83,15 +100,43 @@ export function detectRetainedDeletions(input: RetainedDeletionInput): RetainedD
 	const results: RetainedDeletion[] = [];
 	for (const filePath of [...findRemovedPaths(input)].sort()) {
 		if (!input.existsInApp(filePath)) continue;
-
-		const reason = input.overrides.deleted.get(filePath);
-		results.push(
-			reason === undefined
-				? { filePath, status: 'retained' }
-				: { filePath, status: 'suppressed', suppression: { action: 'DELETED', reason } },
-		);
+		results.push(toDeletion(filePath, input.overrides));
 	}
 	return results;
+}
+
+/**
+ * Template-only scripts the template itself wrote into the app, which the app still carries.
+ *
+ * An init-excluded path is drift-excluded at both versions, so `findRemovedPaths` never sees it. A
+ * script that moves from copied to template-only (check-fleet-manifest.ts did) would otherwise stay
+ * in every app that received it. A path is reported only when all of these hold (Roger #91124):
+ *   - it is under `scripts/` and init-excluded at the target, so app-tracked init-excluded data
+ *     (`.templateoverrides`, `*.db`) is never a candidate;
+ *   - the recorded version's tree has it, and the app still has it;
+ *   - the app's copy is byte-identical (`git hash-object`) to a blob the path held in the template's
+ *     history up to the recorded version. Any historical blob counts, because a drift-only file was
+ *     never refreshed, so an app's copy is often older than its recorded version's.
+ * Blob equality is content provenance, not proof of authorship: an app that wrote identical bytes
+ * can't be told apart, and keeps its file with a DELETED line. An edited copy matches no blob and
+ * is not reported, which is the conservative side.
+ */
+export function findWithheldCopies(
+	repoRoot: string,
+	spernakitPath: string,
+	recordedVersion: string,
+	targetVersion: string,
+): string[] {
+	const recordedTree = new Set(listTemplateTree(spernakitPath, recordedVersion));
+	const copies: string[] = [];
+	for (const filePath of listTemplateTree(spernakitPath, targetVersion)) {
+		if (!filePath.startsWith('scripts/') || !isInitExcluded(filePath)) continue;
+		if (!recordedTree.has(filePath) || !fileExistsInApp(repoRoot, filePath)) continue;
+		const appBlob = hashAppFile(repoRoot, filePath);
+		const history = templateBlobHistory(spernakitPath, recordedVersion, filePath);
+		if (appBlob !== null && history.has(appBlob)) copies.push(filePath);
+	}
+	return copies;
 }
 
 export interface DeletionScan {
@@ -102,15 +147,16 @@ export interface DeletionScan {
 }
 
 /**
- * Compare the drift-managed path sets at the two versions.
+ * Compare the drift-managed path sets at the two versions, then add the template-only copies.
  *
- * Both sides come from `enumerateTemplateFiles`, so both are app-relative: scaffold-mapped paths
- * (`scaffolding/.gitignore`) are already resolved through `toTemplatePath` to the app path they
- * land on, on both sides, before anything is compared.
+ * Both drift-managed sides come from `enumerateTemplateFiles`, so both are app-relative:
+ * scaffold-mapped paths (`scaffolding/.gitignore`) are already resolved through `toTemplatePath` to
+ * the app path they land on, on both sides, before anything is compared.
  */
 export function scanTemplateDeletions(
 	repoRoot: string,
 	spernakitPath: string,
+	recordedVersion: string,
 	targetVersion: string,
 	recordedPaths: string[],
 	overrides: TemplateOverrides,
@@ -121,8 +167,14 @@ export function scanTemplateDeletions(
 		recordedPaths,
 		targetPaths: enumerateTemplateFiles(spernakitPath, targetVersion),
 	};
+	const withheld = findWithheldCopies(
+		repoRoot,
+		spernakitPath,
+		recordedVersion,
+		targetVersion,
+	).map((filePath): RetainedDeletion => ({ ...toDeletion(filePath, overrides), withheld: true }));
 	return {
-		deletions: detectRetainedDeletions(input),
+		deletions: [...detectRetainedDeletions(input), ...withheld].sort(byPath),
 		removed: findRemovedPaths(input),
 		targetVersion,
 	};

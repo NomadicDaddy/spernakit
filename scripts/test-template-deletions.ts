@@ -20,6 +20,11 @@ import {
 	KEPT_FILE,
 	REMOVED_FILE,
 	REMOVED_SCAFFOLD,
+	TEMPLATE_CONTENTS,
+	WITHHELD_ADDED_CONTENT,
+	WITHHELD_ADDED_LATER,
+	WITHHELD_FILE,
+	WITHHELD_HISTORICAL,
 } from './lib/template/deletions-fixture.ts';
 import { checkDeletionDetectorUnits } from './lib/template/deletions-unit-checks.ts';
 
@@ -222,7 +227,51 @@ try {
 		`--target-version without a value must be rejected, not silently ignored:\n${noValue.output}`,
 	);
 
-	// ===== 10. Detector unit behavior the CLI fixture cannot isolate (deletions-unit-checks.ts). =====
+	// ===== 10. A template copy of a template-only script is a deletion; an app's own file is not. =====
+	// check-fleet-manifest.ts is init-excluded, so drift never compares it and no version "removes"
+	// it: only provenance says the template wrote the app's copy. A never-refreshed copy holds an
+	// older blob than the recorded version's, so any blob in the path's history up to v9.0.0 counts.
+	fixture.remove(REMOVED_FILE);
+	fixture.remove(REMOVED_SCAFFOLD);
+	for (const copy of [WITHHELD_HISTORICAL, TEMPLATE_CONTENTS[WITHHELD_FILE] ?? '']) {
+		fixture.write(WITHHELD_FILE, copy);
+		const withheld = fixture.runDrift(['--target-version', '9.1.0']);
+		assert(
+			withheld.exitCode !== 0 &&
+				withheld.output.includes(WITHHELD_FILE) &&
+				withheld.output.includes('template-only at v9.1.0') &&
+				withheld.output.includes('No template drift detected'),
+			`A template copy of a template-only script must be a deletion:\n${withheld.output}`,
+		);
+	}
+	fixture.write(
+		'.templateoverrides',
+		`DELETED ${WITHHELD_FILE} # kept for a local fleet audit\n`,
+	);
+	const kept = fixture.runDrift(['--target-version', '9.1.0']);
+	assert(
+		kept.exitCode === 0 && kept.output.includes('kept for a local fleet audit'),
+		`A DELETED line must suppress a template-only copy:\n${kept.output}`,
+	);
+	fixture.remove('.templateoverrides');
+	// Negative (Roger #91124): one file holds bytes no template commit ever had; the other matches
+	// the target's blob exactly, but the recorded v9.0.0 never shipped that path, so the template
+	// cannot have written the app's copy. Neither is the template's to delete.
+	fixture.write(WITHHELD_FILE, 'export const fleetCheck = "our own";\n');
+	fixture.write(WITHHELD_ADDED_LATER, WITHHELD_ADDED_CONTENT);
+	const appOwned = fixture.runDrift(['--target-version', '9.1.0']);
+	assert(
+		appOwned.exitCode === 0 &&
+			!appOwned.output.includes(WITHHELD_FILE) &&
+			!appOwned.output.includes(WITHHELD_ADDED_LATER),
+		`App-owned files at template-only paths must not be reported:\n${appOwned.output}`,
+	);
+	fixture.remove(WITHHELD_FILE);
+	fixture.remove(WITHHELD_ADDED_LATER);
+	fixture.restore(REMOVED_FILE);
+	fixture.restore(REMOVED_SCAFFOLD, 'scaffolding/.prettierignore');
+
+	// ===== 11. Detector unit behavior the CLI fixture cannot isolate (deletions-unit-checks.ts). =====
 	checkDeletionDetectorUnits(assert);
 
 	console.log(`Template deletion detection test passed (${checks} assertions).`);

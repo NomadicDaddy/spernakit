@@ -252,9 +252,10 @@ export function printRetainedDeletions(
 
 	if (retained.length > 0) {
 		console.log(`   REMOVED FROM TEMPLATE (${retained.length} file(s), FAILING):`);
-		printFileList(
-			retained,
-			() => `shipped at v${recordedVersion}, absent at v${targetVersion}`,
+		printFileList(retained, (d) =>
+			d.withheld === true
+				? `template-only at v${targetVersion}, a template copy`
+				: `shipped at v${recordedVersion}, absent at v${targetVersion}`,
 		);
 		if (hooksPathReady) {
 			console.log('     Delete these files, or acknowledge an intentional retention with a');

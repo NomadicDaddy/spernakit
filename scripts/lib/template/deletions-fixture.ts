@@ -19,6 +19,14 @@ export const MANIFEST = 'scripts/template-manifest.json';
 /** Scaffold-mapped: `scaffolding/.prettierignore` in the template, `.prettierignore` in the app. */
 export const REMOVED_SCAFFOLD = '.prettierignore';
 export const APP_ONLY_FILE = 'frontend/src/pages/AppOnly.tsx';
+/** Init-excluded (template-only) at every tag; its history has two blobs before v9.0.0. */
+export const WITHHELD_FILE = 'scripts/check-fleet-manifest.ts';
+/** The blob WITHHELD_FILE had before v9.0.0: what a never-refreshed app copy still holds. */
+export const WITHHELD_HISTORICAL = 'export const fleetCheck = 1;\n';
+/** Init-excluded too, but first shipped at v9.1.0, so the recorded v9.0.0 never had it. */
+export const WITHHELD_ADDED_LATER = 'scripts/test-init-lockfile-branding.ts';
+/** WITHHELD_ADDED_LATER's content at v9.1.0. */
+export const WITHHELD_ADDED_CONTENT = 'export const brandingCheck = 1;\n';
 
 /** Template contents at v9.0.0, keyed by their path IN THE TEMPLATE. */
 export const TEMPLATE_CONTENTS: Readonly<Record<string, string>> = {
@@ -27,6 +35,7 @@ export const TEMPLATE_CONTENTS: Readonly<Record<string, string>> = {
 	[REMOVED_FILE]: 'export const mfaRateLimit = 5;\n',
 	'scaffolding/.gitignore': 'node_modules/\n',
 	'scaffolding/.prettierignore': 'dist/\n',
+	[WITHHELD_FILE]: 'export const fleetCheck = 2;\n',
 };
 
 export interface DriftRun {
@@ -59,9 +68,11 @@ function writeFile(root: string, relPath: string, content: string): void {
 /**
  * Build a template repo tagged v9.0.0 and v9.1.0, plus an app scaffolded from v9.0.0.
  *
- * v9.1.0 drops one ordinary file and one scaffold-mapped file. The app is byte-identical to v9.0.0,
- * so ordinary drift is zero and any non-zero exit is attributable to the deletion check alone; it
- * also carries two app-authored files at paths no template tag has ever shipped.
+ * v9.1.0 drops one ordinary file and one scaffold-mapped file, and adds a template-only script. The
+ * app is byte-identical to v9.0.0's app-facing files, so ordinary drift is zero and any non-zero
+ * exit is attributable to the deletion check alone; it also carries two app-authored files at paths
+ * no template tag has ever shipped. It starts without the template-only scripts, which section 10
+ * of the test writes in.
  */
 export function createDeletionFixture(repoRoot: string): DeletionFixture {
 	const driftScript = join(repoRoot, 'scripts', 'check-template-drift.ts');
@@ -83,6 +94,9 @@ export function createDeletionFixture(repoRoot: string): DeletionFixture {
 
 	mkdirSync(templateDir, { recursive: true });
 	git('init', '-b', 'main');
+	writeFile(templateDir, WITHHELD_FILE, WITHHELD_HISTORICAL);
+	git('add', '-A');
+	git('commit', '-m', 'before v9.0.0');
 	for (const [relPath, content] of Object.entries(TEMPLATE_CONTENTS)) {
 		writeFile(templateDir, relPath, content);
 	}
@@ -92,6 +106,7 @@ export function createDeletionFixture(repoRoot: string): DeletionFixture {
 
 	rmSync(join(templateDir, REMOVED_FILE));
 	rmSync(join(templateDir, 'scaffolding/.prettierignore'));
+	writeFile(templateDir, WITHHELD_ADDED_LATER, WITHHELD_ADDED_CONTENT);
 	git('add', '-A');
 	git('commit', '-m', 'v9.1.0');
 	git('tag', 'v9.1.0');

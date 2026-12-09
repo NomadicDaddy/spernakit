@@ -70,6 +70,10 @@ const INIT_EXCLUDED_PATTERNS = [
 	/^scripts\/test-fresh-release\.ts$/,
 	// These controls exercise THIS template's copier and workspace branding, not an app workflow.
 	/^scripts\/test-init-(?:exclusions|lockfile-branding)\.ts$/,
+	// It backs only the templateOnly check:fleet-manifest, and nothing an app runs imports it. An
+	// app that already carries a template copy is told to delete it by the upgrade's deletion scan
+	// (findWithheldCopies in deletions.ts).
+	/^scripts\/check-fleet-manifest\.ts$/,
 	// Init copies the complete locked Smokestack tree. Apps verify those delivered copies locally;
 	// holding the tools grants no owner-delivery authority. Apps still run scripts/smoke.ts.
 	/^smoke-cache\.json$/,
@@ -143,16 +147,17 @@ export function isFileExcluded(filePath: string): boolean {
 	if (filePath.startsWith('docs/template/')) return false;
 
 	// Scripts that only spernakit runs (drift-only exclusion — init copies them inertly, but a
-	// derived app never invokes them). Each backs a smoke step marked templateOnly: the
-	// fleet-manifest check reads a registry only this repo keeps. Not every spernakit-authored
-	// script belongs here: sync-license-core.ts ships deliberately, because an app having it is how
-	// a wrong-way run gets refused rather than silently succeeding. check-leak-guard.sh left this
-	// list in 3.35.0 — every app runs the guard now, so its self-test has to stay in step with the
-	// hook rather than being allowed to rot at whatever version the app was scaffolded from.
-	if (filePath === 'scripts/check-fleet-manifest.ts') return true;
+	// derived app never invokes them). read-fleet-manifest.ps1 is spawned only by loadFleetManifest,
+	// which apps never reach (the --all push refuses outside spernakit), and test-fleet-manifest.ts
+	// backs the templateOnly test:fleet-manifest and is imported by nothing. Not every
+	// spernakit-authored script belongs here: sync-license-core.ts ships deliberately, because an
+	// app having it is how a wrong-way run gets refused rather than silently succeeding.
+	// check-leak-guard.sh left this list in 3.35.0, and scripts/lib/fleet/ left it after 3.53.37:
+	// sync-template-features.ts, which apps run as check:template-features, imports
+	// lib/fleet/manifest.ts, so a drift-only copy would rot at whatever version the app was
+	// scaffolded from while its importer kept moving.
 	if (filePath === 'scripts/read-fleet-manifest.ps1') return true;
 	if (filePath === 'scripts/test-fleet-manifest.ts') return true;
-	if (filePath.startsWith('scripts/lib/fleet/')) return true;
 
 	// Drift-only directory exclusions (generated/app-specific content copied into apps but not
 	// drift-checked).

@@ -142,3 +142,57 @@ export function readLocalFile(repoRoot: string, filePath: string): null | string
 export function fileExistsInApp(repoRoot: string, filePath: string): boolean {
 	return fs.existsSync(path.join(repoRoot, filePath));
 }
+
+function gitOutput(args: string[]): null | string {
+	const result = Bun.spawnSync(['git', ...args], {
+		stderr: 'pipe',
+		stdout: 'pipe',
+		windowsHide: true,
+	});
+	return result.exitCode === 0 ? result.stdout.toString() : null;
+}
+
+/** Every path in the template's tree at `v<version>`; empty when the tag cannot be listed. */
+export function listTemplateTree(spernakitPath: string, version: string): string[] {
+	const out = gitOutput(['-C', spernakitPath, 'ls-tree', '--name-only', '-r', `v${version}`]);
+	return (out ?? '').split('\n').filter(Boolean);
+}
+
+/**
+ * Every blob `filePath` has held in the template's history up to and including `v<version>`, read
+ * from the new-blob column of `git log --raw`. Empty when the path has no history there.
+ */
+export function templateBlobHistory(
+	spernakitPath: string,
+	version: string,
+	filePath: string,
+): Set<string> {
+	const out = gitOutput([
+		'-C',
+		spernakitPath,
+		'log',
+		'--no-abbrev',
+		'--format=',
+		'--raw',
+		`v${version}`,
+		'--',
+		filePath,
+	]);
+	const blobs = new Set<string>();
+	for (const line of (out ?? '').split('\n')) {
+		// `:100644 100644 <old> <new> M\t<path>`; a deletion's new blob is all zeros.
+		const blob = line.split('\t')[0]?.split(' ')[3];
+		if (blob !== undefined && /^[0-9a-f]{40,64}$/.test(blob) && !/^0+$/.test(blob))
+			blobs.add(blob);
+	}
+	return blobs;
+}
+
+/**
+ * The blob id git would store for the app's copy of `filePath`, with the app repository's own
+ * filters applied (so a CRLF checkout hashes as its LF blob), or null when it cannot be hashed.
+ */
+export function hashAppFile(repoRoot: string, filePath: string): null | string {
+	const out = gitOutput(['-C', repoRoot, 'hash-object', '--', filePath]);
+	return out === null ? null : out.trim();
+}
