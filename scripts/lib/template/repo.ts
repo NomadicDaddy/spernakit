@@ -191,6 +191,9 @@ export function templateBlobHistory(
 /**
  * The blob id git would store for the app's copy of `filePath`, with the app repository's own
  * filters applied (so a CRLF checkout hashes as its LF blob), or null when it cannot be hashed.
+ * Given a file rather than stdin, `git hash-object` selects filters from that file's own path, the
+ * same as `--path=<filePath>`; only `--no-filters` skips them. test-template-deletions section 10
+ * holds a CRLF copy to that.
  */
 export function hashAppFile(repoRoot: string, filePath: string): null | string {
 	const out = gitOutput(['-C', repoRoot, 'hash-object', '--', filePath]);

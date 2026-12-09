@@ -233,7 +233,12 @@ try {
 	// older blob than the recorded version's, so any blob in the path's history up to v9.0.0 counts.
 	fixture.remove(REMOVED_FILE);
 	fixture.remove(REMOVED_SCAFFOLD);
-	for (const copy of [WITHHELD_HISTORICAL, TEMPLATE_CONTENTS[WITHHELD_FILE] ?? '']) {
+	// The third copy is a CRLF checkout of the historical blob. The app's own attributes normalize
+	// it, and hashAppFile applies them, so it still matches the LF blob in the template's history
+	// (Roger #91316). Without the app's filters (`--no-filters`) it would hash differently.
+	fixture.write('.gitattributes', '* text=auto eol=lf\n');
+	const crlf = WITHHELD_HISTORICAL.replaceAll('\n', '\r\n');
+	for (const copy of [WITHHELD_HISTORICAL, TEMPLATE_CONTENTS[WITHHELD_FILE] ?? '', crlf]) {
 		fixture.write(WITHHELD_FILE, copy);
 		const withheld = fixture.runDrift(['--target-version', '9.1.0']);
 		assert(
@@ -244,6 +249,7 @@ try {
 			`A template copy of a template-only script must be a deletion:\n${withheld.output}`,
 		);
 	}
+	fixture.remove('.gitattributes');
 	fixture.write(
 		'.templateoverrides',
 		`DELETED ${WITHHELD_FILE} # kept for a local fleet audit\n`,
