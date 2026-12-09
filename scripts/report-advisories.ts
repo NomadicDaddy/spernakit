@@ -2,8 +2,8 @@
 /**
  * report-advisories.ts
  *
- * Report-only advisory audit (Phillip, option (b), #86758; record
- * remediation-20261206-check-deps-runs-no-advisory-audit). Runs `bun audit --json` and lists each
+ * Report-only advisory audit (Phillip, option (b), #86758; record smokeqc-quality-gate-scripts,
+ * criterion 40). Runs `bun audit --json` and lists each
  * advisory with its package, the version bun.lock holds, the path from a workspace's direct
  * dependency, and the first fixed version. It never fails the gate: advisories are read here and
  * decided at release (release-readiness D1), and an advisory reached only through development

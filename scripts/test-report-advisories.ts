@@ -1,8 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Test: the report-only advisory step (`report:advisories`, record
- * remediation-20261206-check-deps-runs-no-advisory-audit, option (b) #86758) reports what a
- * lockfile holds and never fails the gate.
+ * Test: the report-only advisory step (`report:advisories`, record smokeqc-quality-gate-scripts
+ * criterion 40, option (b) #86758) reports what a lockfile holds and never fails the gate.
  *
  * Against fixture lockfiles and a fixed `bun audit --json` report, with no network:
  *  1. A lockfile holding a known-advisory version (cross-spawn 7.0.6) makes the step report it,
