@@ -3,6 +3,20 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.38] - 2026-12-09
+
+### Fixed
+
+- Template upgrades now compare and refresh the fleet library under `scripts/lib/fleet/` in a
+  derived app. It was copied when an app was created and never updated afterwards, so the app's
+  `check:template-features` step, which imports it, could run new template code against an old
+  copy of the library.
+- New apps no longer receive `scripts/check-fleet-manifest.ts`, which only the template itself
+  runs. In an app that already has it, the template drift report now lists it as a deletion when
+  the file is still a template copy, meaning its contents match a version the template once
+  shipped. A file of the app's own at that path is left alone, and a `DELETED` line in
+  `.templateoverrides` keeps the template copy.
+
 ## [3.53.37] - 2026-12-09
 
 ### Fixed
