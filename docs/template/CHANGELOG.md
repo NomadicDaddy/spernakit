@@ -3,6 +3,20 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.36] - 2026-12-09
+
+### Fixed
+
+- A backup made with compression turned on can now always be restored. A mostly-empty database
+  compresses far past the 100:1 ratio that a restore accepts, so the backup reported success and
+  the restore of that archive was then refused. The backup now checks its own archive against the
+  same limit a restore applies, and stores the data uncompressed inside the gzip file whenever the
+  normal compression would be refused. A database larger than 1 GiB, the most any restore will
+  decompress, now fails the backup with an error naming the limit, so nothing unrestorable is
+  published; turn compression off for a database that size. Compression is off by default.
+  Archives made before this release with too high a ratio still can't be restored, so take a new
+  backup after upgrading if compression was on.
+
 ## [3.53.35] - 2026-12-09
 
 ### Fixed
