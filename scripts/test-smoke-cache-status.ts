@@ -117,11 +117,12 @@ try {
 
 // The map keys what a step's declared code imports, through smokestack's walk. Known positives
 // here: test:auth-session-rate-limit declares test-auth-keys.ts, which imports crypto-keys.ts,
-// and backend/src, which imports shared/src. Its globs name neither.
+// and backend/src, which imports shared/src. Its globs name neither. backend/src also imports
+// installed packages, so bun.lock is keyed too, with no lock rule of the app's own.
 const authDeps = STEP_DEPENDENCIES['test:auth-session-rate-limit'];
 assert(authDeps !== undefined, 'test:auth-session-rate-limit must have a dependency map');
 const authFiles = await collectDependencyFiles(projectRoot, authDeps);
-for (const file of ['scripts/lib/crypto-keys.ts', 'shared/src/index.ts']) {
+for (const file of ['scripts/lib/crypto-keys.ts', 'shared/src/index.ts', 'bun.lock']) {
 	assert(authFiles.includes(file), `test:auth-session-rate-limit must key ${file}, its import`);
 }
 
@@ -176,9 +177,20 @@ try {
 		readFileSync(cachePath).equals(recorded),
 		'a step whose inputs cannot be keyed must record nothing',
 	);
+
+	// A package import keys the root bun.lock, so a lockfile change alone re-runs the step.
+	write('scripts/lib/deep.ts', "import 'cache-fixture-package';\n");
+	write('bun.lock', '{ "lockfileVersion": 1 }\n');
+	await recordStepResult(importsDir, step, 'pass', 1, { cachePath });
+	const locked = await canSkipStep(importsDir, step, { cachePath });
+	assert(locked.skip, `an unchanged lockfile must replay the pass; got: ${locked.reason}`);
+	write('bun.lock', '{ "lockfileVersion": 2 }\n');
+	const relocked = await canSkipStep(importsDir, step, { cachePath });
+	assert(!relocked.skip, 'a bun.lock change must re-run a step whose code imports a package');
 	console.log(
 		`[OK] the map keys imports: ${String(authFiles.length)} files for ` +
-			'test:auth-session-rate-limit, transitive and excluded imports, unkeyable inputs run',
+			'test:auth-session-rate-limit, transitive and excluded imports, unkeyable inputs run, ' +
+			'a bun.lock change re-runs a package import',
 	);
 } finally {
 	rmSync(importsDir, { force: true, recursive: true });
