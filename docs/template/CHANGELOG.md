@@ -3,6 +3,20 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.34] - 2026-12-08
+
+### Fixed
+
+- A new app's `smoke:qc`, which runs `scripts/smoke.ts --mode qc` until Smokestack is delivered
+  to the app, now keys each cached step on the files its code imports as well as the files the
+  step lists. It follows static imports transitively with Smokestack's own walk, the one its
+  runner already uses, and still applies the step's excludes. Before this, 113 of the 147 cached
+  steps ran code whose imports they didn't key, such as `shared/src` and the test key helper's
+  `crypto-keys.ts`, so an edit to one of those files could replay an old pass. A step whose code
+  has a relative or absolute import that resolves to no file is no longer skipped, and records no
+  pass, so it runs every time until the import is fixed. A package name that resolves to nothing
+  is taken for a package that isn't installed, and doesn't stop the step being keyed.
+
 ## [3.53.33] - 2026-12-08
 
 ### Changed
