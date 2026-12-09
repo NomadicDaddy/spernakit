@@ -3,6 +3,22 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.37] - 2026-12-09
+
+### Fixed
+
+- The development launcher (`bun run dev`) now rotates its backend and frontend logs when a log
+  reaches 10MB, as well as daily. It had passed the 10MB limit as the library's budget for rotated
+  files rather than as the rotate trigger, so a busy dev log grew without limit until the next day.
+  The launcher keeps the 7 files it rotated most recently; the log moved aside at startup is not
+  counted in those 7. The size is checked after each write, so a single very large write can leave
+  a rotated file slightly over 10MB.
+
+### Changed
+
+- rotating-file-stream, used only by the development launcher, is updated from 3.2.10 to 4.0.0.
+  It is ESM-only and needs Node 22 or later; Spernakit runs it under Bun.
+
 ## [3.53.36] - 2026-12-09
 
 ### Fixed
