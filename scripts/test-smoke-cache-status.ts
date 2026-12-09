@@ -1,10 +1,14 @@
 #!/usr/bin/env bun
-/** Regression coverage for invocation-scoped cache-status reuse and ordered results. */
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+/**
+ * Regression coverage for invocation-scoped cache-status reuse and ordered results, and for the
+ * map keying what a step's declared code imports.
+ */
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
-import { isKnownSmokeCacheStep } from './lib/smoke-cache/dependencies.ts';
+import { collectDependencyFiles } from './lib/smoke-cache/collect.ts';
+import { isKnownSmokeCacheStep, STEP_DEPENDENCIES } from './lib/smoke-cache/dependencies.ts';
 import {
 	canSkipStep,
 	getCacheStatus,
@@ -20,7 +24,7 @@ function stepKey(command: string): string {
 	return command.match(/bun run (\S+)/)?.[1] ?? command;
 }
 
-function assert(condition: boolean, message: string): void {
+function assert(condition: boolean, message: string): asserts condition {
 	if (!condition) throw new Error(message);
 }
 
@@ -109,6 +113,75 @@ try {
 	);
 } finally {
 	rmSync(fixtureDir, { force: true, recursive: true });
+}
+
+// The map keys what a step's declared code imports, through smokestack's walk. Known positives
+// here: test:auth-session-rate-limit declares test-auth-keys.ts, which imports crypto-keys.ts,
+// and backend/src, which imports shared/src. Its globs name neither.
+const authDeps = STEP_DEPENDENCIES['test:auth-session-rate-limit'];
+assert(authDeps !== undefined, 'test:auth-session-rate-limit must have a dependency map');
+const authFiles = await collectDependencyFiles(projectRoot, authDeps);
+for (const file of ['scripts/lib/crypto-keys.ts', 'shared/src/index.ts']) {
+	assert(authFiles.includes(file), `test:auth-session-rate-limit must key ${file}, its import`);
+}
+
+const importsDir = mkdtempSync(join(tmpdir(), 'spernakit-cache-imports-'));
+function write(path: string, text: string): void {
+	mkdirSync(dirname(join(importsDir, path)), { recursive: true });
+	writeFileSync(join(importsDir, path), text);
+}
+
+try {
+	const step = 'test:smoke-cache-status';
+	const deps = STEP_DEPENDENCIES[step];
+	assert(deps !== undefined, `${step} must have a dependency map`);
+	// The declared script imports a helper outside its globs, which imports another; a third
+	// import sits under logs/, which the step excludes.
+	write(
+		'scripts/test-smoke-cache-status.ts',
+		"import './lib/helper.ts';\nimport '../logs/out.ts';\n",
+	);
+	write('scripts/lib/helper.ts', "export { deep } from './deep.ts';\n");
+	write('scripts/lib/deep.ts', 'export const deep = 1;\n');
+	write('logs/out.ts', 'export {};\n');
+	const keyed = await collectDependencyFiles(importsDir, deps);
+	const expected = [
+		'scripts/lib/deep.ts',
+		'scripts/lib/helper.ts',
+		'scripts/test-smoke-cache-status.ts',
+	];
+	assert(
+		keyed.join('\n') === expected.join('\n'),
+		`imports are keyed transitively and excludes still apply; keyed: ${keyed.join(', ')}`,
+	);
+
+	const cachePath = join(importsDir, 'cache', 'smoke-cache.json');
+	await recordStepResult(importsDir, step, 'pass', 1, { cachePath });
+	const unchanged = await canSkipStep(importsDir, step, { cachePath });
+	assert(unchanged.skip, `an unchanged fixture must replay its pass; got: ${unchanged.reason}`);
+	write('scripts/lib/deep.ts', 'export const deep = 2;\n');
+	const changed = await canSkipStep(importsDir, step, { cachePath });
+	assert(!changed.skip, 'a change to a file reached only by import must re-run the step');
+
+	await recordStepResult(importsDir, step, 'pass', 1, { cachePath });
+	write('scripts/lib/deep.ts', "import './gone.ts';\n");
+	const recorded = readFileSync(cachePath);
+	const broken = await canSkipStep(importsDir, step, { cachePath });
+	assert(
+		!broken.skip && broken.reason.startsWith('Inputs cannot be keyed'),
+		`an import that resolves to no file must run the step; got: ${broken.reason}`,
+	);
+	await recordStepResult(importsDir, step, 'pass', 1, { cachePath });
+	assert(
+		readFileSync(cachePath).equals(recorded),
+		'a step whose inputs cannot be keyed must record nothing',
+	);
+	console.log(
+		`[OK] the map keys imports: ${String(authFiles.length)} files for ` +
+			'test:auth-session-rate-limit, transitive and excluded imports, unkeyable inputs run',
+	);
+} finally {
+	rmSync(importsDir, { force: true, recursive: true });
 }
 
 function existsSafeBytes(path: string): Buffer {

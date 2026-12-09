@@ -1,12 +1,13 @@
 /**
  * File collection and hashing helpers for the smoke test cache.
  *
- * Resolves a step's dependency globs to concrete file/directory lists and
- * hashes file contents for change detection.
+ * Resolves a step's dependency globs to concrete file/directory lists, adds the files its code
+ * imports, and hashes file contents for change detection.
  */
 import { readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { importedFiles } from '../../smokestack/lib/smokestack/cache-imports.ts';
 import { PRETTIER_CANDIDATE_GLOBS } from './globs.ts';
 import { type StepDependencies } from './types.ts';
 
@@ -165,7 +166,15 @@ export async function collectDependencyFiles(
 		return collectPrettierFiles(projectRoot, deps);
 	}
 
-	return collectFiles(projectRoot, deps.globs, deps.excludes, deps.dot);
+	// A declared script runs what it imports, so those files are keyed beside it, through the walk
+	// smokestack's runner keys its own steps with. The step's excludes still apply to them. An
+	// import that resolves to no file throws, and the step, which cannot then be keyed, runs.
+	const declared = await collectFiles(projectRoot, deps.globs, deps.excludes, deps.dot);
+	const excluded = deps.excludes.map((pattern) => new Bun.Glob(pattern));
+	const imported = importedFiles(projectRoot, declared).filter(
+		(file) => !excluded.some((glob) => glob.match(file)),
+	);
+	return [...new Set([...declared, ...imported])].sort();
 }
 
 export async function hashFile(projectRoot: string, filePath: string): Promise<string> {

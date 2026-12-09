@@ -189,7 +189,14 @@ async function checkStepAgainstCache(
 		return { reason: 'Outputs missing', skip: false };
 	}
 
-	const currentHash = await computeStepHash(projectRoot, stepName, context);
+	let currentHash: string;
+	try {
+		currentHash = await computeStepHash(projectRoot, stepName, context);
+	} catch (err) {
+		// An import that resolves to no file leaves the step's inputs unknown, so it runs.
+		const detail = err instanceof Error ? err.message : String(err);
+		return { reason: `Inputs cannot be keyed: ${detail}`, skip: false };
+	}
 
 	if (currentHash !== cached.hash) {
 		return { reason: 'Files changed', skip: false };
@@ -210,8 +217,15 @@ export async function recordStepResult(
 ): Promise<void> {
 	if (!isCacheableStep(stepName)) return;
 
+	let hash: string;
+	try {
+		hash = await computeStepHash(projectRoot, stepName, createHashContext());
+	} catch {
+		// A step whose inputs cannot be keyed records nothing, so its next run checks it again.
+		return;
+	}
+
 	const cache = loadCache(projectRoot, undefined, options?.cachePath);
-	const hash = await computeStepHash(projectRoot, stepName, createHashContext());
 
 	cache.steps[stepName] = {
 		duration,
