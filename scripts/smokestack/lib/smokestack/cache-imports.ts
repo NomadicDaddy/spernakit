@@ -6,10 +6,12 @@
  * Followed: static `import` and `export ... from`, type-only ones included, from every TypeScript
  * or JavaScript file given and from every file reached that way. A specifier is resolved as Bun
  * resolves it: extensions, index files, a `.js` naming a `.ts`, tsconfig paths. What resolves to a
- * file in the repository outside `node_modules` is kept; a package is keyed through `bun.lock` and
- * a built-in by the Bun version. A relative or absolute specifier that resolves to no file throws,
- * and the step, which cannot then be keyed, runs. A bare one that resolves to nothing is taken for
- * a package that is not installed.
+ * file in the repository outside `node_modules` is kept, a bare specifier that does so (a tsconfig
+ * path, a workspace package) included. A built-in is keyed by the Bun version. Any other bare
+ * specifier is a package, installed or not, and brings in the root's `bun.lock`, so a change to
+ * dependencies alone runs the step again without the step naming the lock. A type-only import of
+ * a package counts too. A relative or absolute specifier that resolves to no file throws, and the
+ * step, which cannot then be keyed, runs.
  *
  * Not followed: dynamic `import()`, `require`, and files read at run time; a step declares those.
  * A file Bun cannot parse imports nothing, since it cannot run: a fixture that is broken on purpose
@@ -20,7 +22,7 @@
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
-import { readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { dirname, isAbsolute, join, relative, sep } from 'node:path';
 
 type Loader = 'js' | 'jsx' | 'ts' | 'tsx';
@@ -107,7 +109,13 @@ function isBare(specifier: string): boolean {
 	return !specifier.startsWith('.') && !isAbsolute(specifier) && !specifier.startsWith('/');
 }
 
-/** Every repository file `files` reach through static imports, not counting `files` themselves. */
+/** The lockfile a package import is keyed through, repository-relative. */
+const LOCKFILE = 'bun.lock';
+
+/**
+ * Every repository file `files` reach through static imports, not counting `files` themselves,
+ * and the root's `bun.lock` when any of them imports a package.
+ */
 export function importedFiles(root: string, files: readonly string[]): string[] {
 	// Bun answers with the real path; the root may be reached through a junction or a subst drive.
 	const realRoot = realpathSync.native(root);
@@ -120,6 +128,7 @@ export function importedFiles(root: string, files: readonly string[]): string[] 
 	const seen = new Set(files);
 	const queue = [...files];
 	const found: string[] = [];
+	let importsPackage = false;
 	for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
 		const loader = loaderOf(file);
 		if (loader === null) continue;
@@ -129,18 +138,33 @@ export function importedFiles(root: string, files: readonly string[]): string[] 
 			// resolves, which names no file on disk. A leading '#' is a package.json imports
 			// subpath ('#lib/helper.ts'), not a suffix, so the strip starts after the first character.
 			const target = specifier.replace(/(?!^)[?#].*$/, '');
+			let resolved: string;
 			let path: null | string;
 			try {
-				path = local(Bun.resolveSync(target, dirname(join(root, file))));
+				resolved = Bun.resolveSync(target, dirname(join(root, file)));
+				path = local(resolved);
 			} catch {
-				if (isBare(target)) continue;
+				// A bare specifier that resolves to nothing is a package that is not installed:
+				// installing it changes what the step runs.
+				if (isBare(target)) {
+					importsPackage = true;
+					continue;
+				}
 				throw new Error(`${file} imports '${specifier}', which resolves to no file`);
 			}
-			if (path === null || seen.has(path)) continue;
+			if (path === null) {
+				// Under node_modules or outside the repository: a package, unless it is a built-in.
+				if (isBare(target) && isAbsolute(resolved)) importsPackage = true;
+				continue;
+			}
+			if (seen.has(path)) continue;
 			seen.add(path);
 			found.push(path);
 			queue.push(path);
 		}
+	}
+	if (importsPackage && !seen.has(LOCKFILE) && existsSync(join(root, LOCKFILE))) {
+		found.push(LOCKFILE);
 	}
 	return found;
 }

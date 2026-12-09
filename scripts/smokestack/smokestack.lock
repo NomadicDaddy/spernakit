@@ -1,5 +1,5 @@
 {
-	"commit": "1b196ecdceafa1a5925a9f24044c5d46a93d77c6",
+	"commit": "a1f169b4217e47b84b08d8fe538000624a3ae2ba",
 	"groups": {
 		"cached-step-entries": {
 			"files": {
@@ -257,11 +257,11 @@
 				},
 				"scripts/smokestack/lib/smokestack/cache-imports.ts": {
 					"mode": "100644",
-					"sha256": "b28531927761e2d0ab619ecdfef8fb9047ec023da96500f6931ff8c787523d35"
+					"sha256": "0a01fcfd654e782c52eb89a78fa819bd904bf2156043f9269927d2aec81d03fc"
 				},
 				"scripts/smokestack/lib/smokestack/cache-inputs.ts": {
 					"mode": "100644",
-					"sha256": "1d9542a82a28a9180552014da1c9b2ba13f90ccd76a32106befbe087a6e12327"
+					"sha256": "3072b29211b8f64c8844cd562b4942a7b95e67ed7dbd50720caae7a36fc8cc09"
 				},
 				"scripts/smokestack/lib/smokestack/cache-prettier.ts": {
 					"mode": "100644",
@@ -604,5 +604,5 @@
 	},
 	"owner": "smokestack",
 	"self": "spernakit",
-	"version": "1.1.20"
+	"version": "1.1.21"
 }

@@ -5,11 +5,13 @@
  * was found: by a glob (Bun gives `\` on Windows), by git's inventory, or through Prettier. So one
  * file is one key on every platform and by every route.
  *
- * Never inputs, whatever a pattern says: `.git` and `node_modules` (a step that depends on
- * installed packages declares `bun.lock`), the cache file and its temporary sibling, and the
- * step's own declared outputs, which it writes and so would never hash the same after as before.
+ * Never inputs, whatever a pattern says: `.git` and `node_modules`, the cache file and its
+ * temporary sibling, and the step's own declared outputs, which it writes and so would never hash
+ * the same after as before.
  *
- * A declared input that is a script brings in the repository files it imports (cache-imports.ts).
+ * A declared input that is a script brings in the repository files it imports, and `bun.lock` when
+ * it imports a package (cache-imports.ts). A step that loads packages some other way, such as a
+ * tool it runs, declares `bun.lock`.
  *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
