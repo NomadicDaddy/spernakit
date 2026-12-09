@@ -17,6 +17,19 @@ this release.
   pass, so it runs every time until the import is fixed. A package name that resolves to nothing
   is taken for a package that isn't installed, and doesn't stop the step being keyed.
 
+### Known issues
+
+- A cached qc step's key now covers the files its code imports, but not `bun.lock`. So after a
+  dependency update, a step whose code imports an installed package, and which doesn't list
+  `bun.lock` itself, can replay a pass recorded against the old version until one of its own files
+  changes. Smokestack 1.1.21 adds the lockfile to the key, and its delivery to the template
+  follows this release. Phillip accepted releasing without it at Room #90167 on #90066.
+- The template's audits were last run on 2026-12-04, so all 36 that apply to it still read as out
+  of date for 3.53.33 and 3.53.34: 102 source files and 5,888 lines have changed since then across
+  30 code commits, against aidd's limits of 25 files, 750 lines and 10 commits. Phillip accepted
+  releasing without a rerun in the console, answering #90067 (recorded at Room #90193), as he did
+  for 3.53.31 and 3.53.32. The rerun follows this release.
+
 ## [3.53.33] - 2026-12-08
 
 ### Changed
