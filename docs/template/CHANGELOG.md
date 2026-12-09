@@ -3,6 +3,18 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.35] - 2026-12-09
+
+### Fixed
+
+- A cached qc step whose code imports a package now also keys `bun.lock`, so after a dependency
+  update it runs again instead of replaying a pass recorded against the old version. The template
+  takes Smokestack 1.1.21, whose import walk adds the root `bun.lock` to a step's key whenever a
+  file the step's code reaches imports a package, installed or not and type-only imports
+  included. Imports of built-ins, and package names that resolve to a file in the repository,
+  don't add it. Both the delivered runner and the template's own `smoke:qc` collector use that
+  walk, so this closes the 3.53.34 known issue below.
+
 ## [3.53.34] - 2026-12-08
 
 ### Fixed
@@ -22,8 +34,8 @@ this release.
 - A cached qc step's key now covers the files its code imports, but not `bun.lock`. So after a
   dependency update, a step whose code imports an installed package, and which doesn't list
   `bun.lock` itself, can replay a pass recorded against the old version until one of its own files
-  changes. Smokestack 1.1.21 adds the lockfile to the key, and its delivery to the template
-  follows this release. Phillip accepted releasing without it at Room #90167 on #90066.
+  changes. Smokestack 1.1.21 adds the lockfile to the key, and the template takes it in 3.53.35.
+  Phillip accepted releasing without it at Room #90167 on #90066.
 - The template's audits were last run on 2026-12-04, so all 36 that apply to it still read as out
   of date for 3.53.33 and 3.53.34: 102 source files and 5,888 lines have changed since then across
   30 code commits, against aidd's limits of 25 files, 750 lines and 10 commits. Phillip accepted
