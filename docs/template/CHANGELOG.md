@@ -19,6 +19,22 @@ this release.
 - rotating-file-stream, used only by the development launcher, is updated from 3.2.10 to 4.0.0.
   It is ESM-only and needs Node 22 or later; Spernakit runs it under Bun.
 
+### Known issues
+
+- Backups are encrypted by default, and an encrypted backup can only be restored through a
+  running copy of the app, signed in as a SYSOP. A new host that has only the backup, its key and
+  the image has no offline way to extract it; the stopped-container procedure in DEPLOYMENT.md
+  covers raw SQLite backups only. An offline export follows in a later release. Phillip accepted
+  releasing 3.53.37 with this open at Room #91247.
+- A workspace member who isn't a SYSOP sees a broken image in the sidebar once the workspace has a
+  saved logo, because the browser fetches the logo without the workspace header the download
+  requires. SYSOP accounts see the logo. A fix follows in a later release. Phillip accepted
+  releasing 3.53.37 with this open at Room #91247.
+- Template upgrades still treat the fleet scripts under `scripts/lib/fleet/` as drift-only, so an
+  upgrade neither compares nor refreshes them in a derived app, and a derived app can keep the
+  template-only `scripts/check-fleet-manifest.ts`. The fix is in progress and ships in the next
+  release. Phillip accepted releasing 3.53.37 with it in progress at Room #91248.
+
 ## [3.53.36] - 2026-12-09
 
 ### Fixed
