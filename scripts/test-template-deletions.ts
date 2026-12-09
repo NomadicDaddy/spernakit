@@ -236,11 +236,18 @@ try {
 	// The third copy is a CRLF checkout of the historical blob. The app's own attributes normalize
 	// it, and hashAppFile applies them, so it still matches the LF blob in the template's history
 	// (Roger #91316). Without the app's filters (`--no-filters`) it would hash differently.
+	// Git for Windows sets core.autocrlf=true system-wide, which would normalize the copy that Linux
+	// leaves alone, so these runs turn it off and only the app's attributes can normalize it.
+	const autocrlfOff = {
+		GIT_CONFIG_COUNT: '1',
+		GIT_CONFIG_KEY_0: 'core.autocrlf',
+		GIT_CONFIG_VALUE_0: 'false',
+	};
 	fixture.write('.gitattributes', '* text=auto eol=lf\n');
 	const crlf = WITHHELD_HISTORICAL.replaceAll('\n', '\r\n');
 	for (const copy of [WITHHELD_HISTORICAL, TEMPLATE_CONTENTS[WITHHELD_FILE] ?? '', crlf]) {
 		fixture.write(WITHHELD_FILE, copy);
-		const withheld = fixture.runDrift(['--target-version', '9.1.0']);
+		const withheld = fixture.runDrift(['--target-version', '9.1.0'], autocrlfOff);
 		assert(
 			withheld.exitCode !== 0 &&
 				withheld.output.includes(WITHHELD_FILE) &&
@@ -250,11 +257,13 @@ try {
 		);
 	}
 	fixture.remove('.gitattributes');
+	// The loop leaves the CRLF copy, which no longer matches once the attributes are gone.
+	fixture.write(WITHHELD_FILE, WITHHELD_HISTORICAL);
 	fixture.write(
 		'.templateoverrides',
 		`DELETED ${WITHHELD_FILE} # kept for a local fleet audit\n`,
 	);
-	const kept = fixture.runDrift(['--target-version', '9.1.0']);
+	const kept = fixture.runDrift(['--target-version', '9.1.0'], autocrlfOff);
 	assert(
 		kept.exitCode === 0 && kept.output.includes('kept for a local fleet audit'),
 		`A DELETED line must suppress a template-only copy:\n${kept.output}`,
@@ -265,7 +274,7 @@ try {
 	// cannot have written the app's copy. Neither is the template's to delete.
 	fixture.write(WITHHELD_FILE, 'export const fleetCheck = "our own";\n');
 	fixture.write(WITHHELD_ADDED_LATER, WITHHELD_ADDED_CONTENT);
-	const appOwned = fixture.runDrift(['--target-version', '9.1.0']);
+	const appOwned = fixture.runDrift(['--target-version', '9.1.0'], autocrlfOff);
 	assert(
 		appOwned.exitCode === 0 &&
 			!appOwned.output.includes(WITHHELD_FILE) &&
