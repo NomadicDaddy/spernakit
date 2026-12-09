@@ -3,7 +3,7 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.53.33] - 2026-12-08
 
 ### Changed
 
@@ -25,8 +25,10 @@ this release.
   `.templateoverrides`, and every new app starts from the seeded set. And the check that extends
   the route chain looked for the template's exact `.use(workspaceRoutes);` ending. An app that
   mounts its own group after `workspaceRoutes`, as the documented pattern allows, couldn't match
-  it. The check now requires `.use(workspaceRoutes)` in the chain and mounts its fixture after the
-  chain's last `.use()`. The typecheck that proves the app keeps full route types is unchanged.
+  it. The check now parses `domain.ts`, requires `.use(workspaceRoutes)` in the `domainRoutes`
+  chain, and mounts its fixture at the end of the `domainRoutes` initializer, so comments and
+  string contents never count. The typecheck that proves the app keeps full route types is
+  unchanged.
 
 ## [3.53.32] - 2026-12-07
 
