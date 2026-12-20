@@ -23,8 +23,8 @@ by license family, and it does not inventory the Alpine base system.
 | [drizzle-orm](https://www.npmjs.com/package/drizzle-orm)                               | 0.45.4  | Apache-2.0    |
 | [elysia](https://www.npmjs.com/package/elysia)                                         | 1.4.32  | MIT           |
 | [jsonwebtoken](https://www.npmjs.com/package/jsonwebtoken)                             | 9.0.3   | MIT           |
-| [lru-cache](https://www.npmjs.com/package/lru-cache)                                   | 11.5.3  | BlueOak-1.0.0 |
-| [nodemailer](https://www.npmjs.com/package/nodemailer)                                 | 10.6.1  | MIT-0         |
+| [lru-cache](https://www.npmjs.com/package/lru-cache)                                   | 11.6.4  | BlueOak-1.0.0 |
+| [nodemailer](https://www.npmjs.com/package/nodemailer)                                 | 10.6.8  | MIT-0         |
 | [openapi-types](https://www.npmjs.com/package/openapi-types)                           | 12.1.3  | MIT           |
 | [otpauth](https://www.npmjs.com/package/otpauth)                                       | 9.6.0   | MIT           |
 | [pg](https://www.npmjs.com/package/pg)                                                 | 8.23.1  | MIT           |
@@ -35,37 +35,37 @@ by license family, and it does not inventory the Alpine base system.
 
 | Package                                                                                      | Version | License    |
 | -------------------------------------------------------------------------------------------- | ------- | ---------- |
-| [@fontsource-variable/inter](https://www.npmjs.com/package/@fontsource-variable/inter)       | 5.3.0   | OFL-1.1    |
-| [@fontsource-variable/manrope](https://www.npmjs.com/package/@fontsource-variable/manrope)   | 5.3.0   | OFL-1.1    |
-| [@radix-ui/react-alert-dialog](https://www.npmjs.com/package/@radix-ui/react-alert-dialog)   | 1.2.1   | MIT        |
-| [@radix-ui/react-avatar](https://www.npmjs.com/package/@radix-ui/react-avatar)               | 1.3.1   | MIT        |
-| [@radix-ui/react-checkbox](https://www.npmjs.com/package/@radix-ui/react-checkbox)           | 1.4.1   | MIT        |
-| [@radix-ui/react-dialog](https://www.npmjs.com/package/@radix-ui/react-dialog)               | 1.3.1   | MIT        |
-| [@radix-ui/react-dropdown-menu](https://www.npmjs.com/package/@radix-ui/react-dropdown-menu) | 2.2.1   | MIT        |
-| [@radix-ui/react-label](https://www.npmjs.com/package/@radix-ui/react-label)                 | 2.1.17  | MIT        |
-| [@radix-ui/react-popover](https://www.npmjs.com/package/@radix-ui/react-popover)             | 1.3.1   | MIT        |
-| [@radix-ui/react-progress](https://www.npmjs.com/package/@radix-ui/react-progress)           | 1.2.1   | MIT        |
-| [@radix-ui/react-select](https://www.npmjs.com/package/@radix-ui/react-select)               | 2.4.1   | MIT        |
-| [@radix-ui/react-separator](https://www.npmjs.com/package/@radix-ui/react-separator)         | 1.2.0   | MIT        |
-| [@radix-ui/react-slot](https://www.npmjs.com/package/@radix-ui/react-slot)                   | 1.5.0   | MIT        |
-| [@radix-ui/react-switch](https://www.npmjs.com/package/@radix-ui/react-switch)               | 1.4.1   | MIT        |
-| [@radix-ui/react-tabs](https://www.npmjs.com/package/@radix-ui/react-tabs)                   | 1.2.1   | MIT        |
-| [@radix-ui/react-tooltip](https://www.npmjs.com/package/@radix-ui/react-tooltip)             | 1.4.1   | MIT        |
-| [@tanstack/react-query](https://www.npmjs.com/package/@tanstack/react-query)                 | 5.108.2 | MIT        |
-| [@tanstack/react-table](https://www.npmjs.com/package/@tanstack/react-table)                 | 9.3.1   | MIT        |
-| [@tanstack/react-virtual](https://www.npmjs.com/package/@tanstack/react-virtual)             | 3.14.28 | MIT        |
+| [@fontsource-variable/inter](https://www.npmjs.com/package/@fontsource-variable/inter)       | 5.3.2   | OFL-1.1    |
+| [@fontsource-variable/manrope](https://www.npmjs.com/package/@fontsource-variable/manrope)   | 5.3.2   | OFL-1.1    |
+| [@radix-ui/react-alert-dialog](https://www.npmjs.com/package/@radix-ui/react-alert-dialog)   | 1.2.6   | MIT        |
+| [@radix-ui/react-avatar](https://www.npmjs.com/package/@radix-ui/react-avatar)               | 1.3.5   | MIT        |
+| [@radix-ui/react-checkbox](https://www.npmjs.com/package/@radix-ui/react-checkbox)           | 1.4.6   | MIT        |
+| [@radix-ui/react-dialog](https://www.npmjs.com/package/@radix-ui/react-dialog)               | 1.3.6   | MIT        |
+| [@radix-ui/react-dropdown-menu](https://www.npmjs.com/package/@radix-ui/react-dropdown-menu) | 2.3.1   | MIT        |
+| [@radix-ui/react-label](https://www.npmjs.com/package/@radix-ui/react-label)                 | 2.1.21  | MIT        |
+| [@radix-ui/react-popover](https://www.npmjs.com/package/@radix-ui/react-popover)             | 1.4.1   | MIT        |
+| [@radix-ui/react-progress](https://www.npmjs.com/package/@radix-ui/react-progress)           | 1.2.5   | MIT        |
+| [@radix-ui/react-select](https://www.npmjs.com/package/@radix-ui/react-select)               | 2.5.1   | MIT        |
+| [@radix-ui/react-separator](https://www.npmjs.com/package/@radix-ui/react-separator)         | 1.2.4   | MIT        |
+| [@radix-ui/react-slot](https://www.npmjs.com/package/@radix-ui/react-slot)                   | 1.5.4   | MIT        |
+| [@radix-ui/react-switch](https://www.npmjs.com/package/@radix-ui/react-switch)               | 1.4.6   | MIT        |
+| [@radix-ui/react-tabs](https://www.npmjs.com/package/@radix-ui/react-tabs)                   | 1.2.6   | MIT        |
+| [@radix-ui/react-tooltip](https://www.npmjs.com/package/@radix-ui/react-tooltip)             | 1.5.1   | MIT        |
+| [@tanstack/react-query](https://www.npmjs.com/package/@tanstack/react-query)                 | 5.108.9 | MIT        |
+| [@tanstack/react-table](https://www.npmjs.com/package/@tanstack/react-table)                 | 9.3.3   | MIT        |
+| [@tanstack/react-virtual](https://www.npmjs.com/package/@tanstack/react-virtual)             | 3.15.4  | MIT        |
 | [class-variance-authority](https://www.npmjs.com/package/class-variance-authority)           | 0.7.1   | Apache-2.0 |
 | [clsx](https://www.npmjs.com/package/clsx)                                                   | 2.1.1   | MIT        |
 | [cmdk](https://www.npmjs.com/package/cmdk)                                                   | 1.1.1   | MIT        |
-| [lucide-react](https://www.npmjs.com/package/lucide-react)                                   | 1.77.0  | ISC        |
+| [lucide-react](https://www.npmjs.com/package/lucide-react)                                   | 1.94.0  | ISC        |
 | [qrcode](https://www.npmjs.com/package/qrcode)                                               | 1.5.4   | MIT        |
 | [react](https://www.npmjs.com/package/react)                                                 | 19.3.1  | MIT        |
 | [react-dom](https://www.npmjs.com/package/react-dom)                                         | 19.3.1  | MIT        |
 | [react-grid-layout](https://www.npmjs.com/package/react-grid-layout)                         | 2.3.0   | MIT        |
-| [react-router](https://www.npmjs.com/package/react-router)                                   | 8.5.2   | MIT        |
-| [recharts](https://www.npmjs.com/package/recharts)                                           | 3.11.0  | MIT        |
+| [react-router](https://www.npmjs.com/package/react-router)                                   | 8.5.5   | MIT        |
+| [recharts](https://www.npmjs.com/package/recharts)                                           | 3.11.3  | MIT        |
 | [sonner](https://www.npmjs.com/package/sonner)                                               | 2.0.8   | MIT        |
-| [tailwind-merge](https://www.npmjs.com/package/tailwind-merge)                               | 3.7.1   | MIT        |
+| [tailwind-merge](https://www.npmjs.com/package/tailwind-merge)                               | 3.7.3   | MIT        |
 | [web-vitals](https://www.npmjs.com/package/web-vitals)                                       | 6.2.3   | Apache-2.0 |
 | [zustand](https://www.npmjs.com/package/zustand)                                             | 5.1.0   | MIT        |
 
@@ -176,25 +176,25 @@ are included in the distributed asset tree.
 ## Conservative production closure
 
 The tables above enumerate the direct production dependencies. The lockfile-resolved
-closure follows everything they pull in transitively and covers **225**
-third-party package versions (223 unique names). It includes backend runtime
+closure follows everything they pull in transitively and covers **226**
+third-party package versions (219 unique names). It includes backend runtime
 packages, frontend bundle inputs, and any optional packages the lockfile resolves for them,
 regardless of the platform generating this file. It can therefore be larger than the
 package-directory count in the Linux image, but it must never be smaller. Development-only
 tooling is excluded. Its license distribution is:
 
-| License          | Packages |
-| ---------------- | -------- |
-| MIT              | 190      |
-| ISC              | 22       |
-| Apache-2.0       | 4        |
-| BSD-3-Clause     | 2        |
-| OFL-1.1          | 2        |
-| (MIT OR CC0-1.0) | 1        |
-| 0BSD             | 1        |
-| BlueOak-1.0.0    | 1        |
-| MIT AND ISC      | 1        |
-| MIT-0            | 1        |
+| License                      | Packages |
+| ---------------------------- | -------- |
+| MIT                          | 191      |
+| ISC                          | 22       |
+| Apache-2.0                   | 4        |
+| BSD-3-Clause                 | 2        |
+| OFL-1.1                      | 2        |
+| (MIT OR CC0-1.0)             | 1        |
+| 0BSD                         | 1        |
+| BlueOak-1.0.0                | 1        |
+| MIT AND ISC AND BSD-3-Clause | 1        |
+| MIT-0                        | 1        |
 
 No copyleft or weak-copyleft licensed package (GPL, AGPL, SSPL, EUPL, CDDL,
 OSL, MPL) appears in this production closure. Build tooling is a separate question:
