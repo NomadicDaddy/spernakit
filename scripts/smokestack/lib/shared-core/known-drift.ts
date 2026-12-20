@@ -31,7 +31,9 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { type Finding, type FindingKind, type GroupReport, isFatal } from './check.ts';
+import type { Finding, FindingKind, GroupReport } from './check.ts';
+
+import { isFatal } from './fatal.ts';
 
 export const KNOWN_DRIFT_FILE = 'known-drift.json';
 const MAX_DAYS = 14;

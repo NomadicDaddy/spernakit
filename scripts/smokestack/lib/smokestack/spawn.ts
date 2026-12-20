@@ -21,6 +21,8 @@ import { type ChildProcess, spawn, spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { execPath, kill, platform } from 'node:process';
 
+import type { StepLog } from './step-log.ts';
+
 export type Ended =
 	| { code: number; state: 'exited' }
 	| { reason: string; state: 'could-not-start' }
@@ -163,6 +165,7 @@ function stopTree(child: ChildProcess): void {
  * `env` is the whole environment the step is handed; undefined hands it this process's (env.ts),
  * and only then does a bun the runner starts load .env files.
  * `onStart` is told the step's pid once it is running (a heavy slot records it; heavy.ts).
+ * `log` gets what the step prints, beside the console (step-log.ts); its end waits for the log.
  */
 export function runProcess(
 	run: string[],
@@ -170,28 +173,32 @@ export function runProcess(
 	env: Record<string, string> | undefined,
 	signal: AbortSignal,
 	onStart?: (pid: number) => void,
+	log?: StepLog,
 ): Promise<Ended> {
+	// Every way out closes the log first, so a step's end is reported only once its log is whole.
+	const end = async (ended: Ended): Promise<Ended> => {
+		await log?.finish();
+		return ended;
+	};
 	const [program, ...args] = run;
-	if (program === undefined) {
-		return Promise.resolve({ reason: 'the step has no program', state: 'could-not-start' });
-	}
-	if (signal.aborted) return Promise.resolve({ state: 'stopped' });
+	if (program === undefined)
+		return end({ reason: 'the step has no program', state: 'could-not-start' });
+	if (signal.aborted) return end({ state: 'stopped' });
 
 	return new Promise<Ended>((resolve) => {
 		let child: ChildProcess;
+		const output = log === undefined ? 'inherit' : 'pipe';
 		try {
 			child = spawn(resolveProgram(program), argsFor(program, args, env), {
 				cwd,
 				detached: platform !== 'win32',
 				env,
-				stdio: ['ignore', 'inherit', 'inherit'],
+				stdio: ['ignore', output, output],
 				windowsHide: true,
 			});
 		} catch (err) {
-			resolve({
-				reason: err instanceof Error ? err.message : String(err),
-				state: 'could-not-start',
-			});
+			const reason = err instanceof Error ? err.message : String(err);
+			void end({ reason, state: 'could-not-start' }).then(resolve);
 			return;
 		}
 
@@ -210,9 +217,10 @@ export function runProcess(
 				);
 			}
 		}
+		log?.attach(child);
 		const settle = (ended: Ended): void => {
 			signal.removeEventListener('abort', onAbort);
-			resolve(signal.aborted ? { state: 'stopped' } : ended);
+			void end(signal.aborted ? { state: 'stopped' } : ended).then(resolve);
 		};
 		child.once('error', (err) => {
 			settle({ reason: err.message, state: 'could-not-start' });

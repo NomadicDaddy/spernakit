@@ -18,11 +18,123 @@
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 import { createHash } from 'node:crypto';
-import { accessSync, constants, readFileSync, statSync } from 'node:fs';
+import { accessSync, constants, lstatSync, readFileSync, type Stats, statSync } from 'node:fs';
+import { dirname } from 'node:path';
 
 /** sha256 of a file's raw bytes. */
 export function rawHash(path: string): string {
 	return createHash('sha256').update(readFileSync(path)).digest('hex');
+}
+
+/** A file that is there, or may be, but could not be read: never taken for one that is missing. */
+export class ReadError extends Error {
+	constructor(message: string, cause: unknown) {
+		super(message, { cause });
+		this.name = 'ReadError';
+	}
+}
+
+/** A delivered hook's installed copy that could not be read in one target. */
+export class HookReadError extends ReadError {
+	readonly hook: string;
+	/** Why it could not be read, with the error code. */
+	readonly reason: string;
+	readonly target: string;
+
+	constructor(target: string, hook: string, cause: unknown) {
+		const reason = cause instanceof Error ? cause.message : String(cause);
+		super(`${target}: ${hook}: ${reason}`, cause);
+		this.name = 'HookReadError';
+		this.hook = hook;
+		this.reason = reason;
+		this.target = target;
+	}
+}
+
+function failedRead(path: string, cause: unknown): ReadError {
+	const reason = cause instanceof Error ? cause.message : String(cause);
+	return new ReadError(`cannot read ${path}: ${reason}`, cause);
+}
+
+/**
+ * The nearest existing parent of `path` when it is a file, not a folder. POSIX reports a file standing
+ * where a folder should be as ENOTDIR; Windows reports ENOENT, so this tells the two apart there. A
+ * parent that cannot be stat'ed is a failed read of `path`, never a reason to keep walking.
+ */
+function fileAbove(path: string): null | string {
+	try {
+		for (let parent = dirname(path); parent !== dirname(parent); parent = dirname(parent)) {
+			const stat = statSync(parent, { throwIfNoEntry: false });
+			if (stat !== undefined) return stat.isDirectory() ? null : parent;
+		}
+		return null;
+	} catch (err) {
+		throw failedRead(path, err);
+	}
+}
+
+/**
+ * Why a path whose stat said ENOENT still has an entry, or null when it has none. A link whose
+ * target is gone is an entry, not a missing copy (Roger #93862); any other entry appeared between
+ * the two reads. The probe's own failure is a failed read of `path` (Roger #93873).
+ */
+function entryAt(path: string): null | string {
+	let entry;
+	try {
+		entry = lstatSync(path, { throwIfNoEntry: false });
+	} catch (err) {
+		throw failedRead(path, err);
+	}
+	if (entry === undefined) return null;
+	return entry.isSymbolicLink()
+		? 'ENOENT: a symbolic link whose target is missing'
+		: 'the entry changed while it was being read';
+}
+
+/**
+ * What is at `path`, of any kind, or null only when nothing is there (ENOENT). A stat error other
+ * than ENOENT, a symbolic link whose target is missing, or a file where one of its folders should
+ * be throws a ReadError naming the path and its code, so an entry that cannot be read is never
+ * taken for a missing one. A caller that needs a regular file uses readUnlessMissing; one that
+ * needs only presence checks this for null (scope-snapshot-unreadable-is-not-absent).
+ */
+export function entryUnlessMissing(path: string): null | Stats {
+	try {
+		return statSync(path);
+	} catch (err) {
+		if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw failedRead(path, err);
+		const entry = entryAt(path);
+		if (entry !== null) throw failedRead(path, entry);
+		const file = fileAbove(path);
+		if (file === null) return null;
+		throw failedRead(path, `ENOTDIR: ${file} is a file, not a folder`);
+	}
+}
+
+/**
+ * `read(path)`, or null only when nothing is there (entryUnlessMissing). Anything else that is not
+ * a readable regular file throws a ReadError naming the path and its code: a stat or read error, a
+ * folder or other non-regular file at the path, a symbolic link whose target is missing, or a file
+ * where one of its folders should be. An unreadable file is never taken for a missing one
+ * (dispatch-record-unreadable-is-not-absent, Roger #93727).
+ */
+export function readUnlessMissing<T>(path: string, read: (path: string) => T): null | T {
+	const stat = entryUnlessMissing(path);
+	if (stat === null) return null;
+	if (!stat.isFile()) {
+		const kind = stat.isDirectory() ? 'a folder' : 'another kind of entry';
+		throw failedRead(path, `not a regular file (${kind})`);
+	}
+	try {
+		return read(path);
+	} catch (err) {
+		throw failedRead(path, err);
+	}
+}
+
+/** sha256 of the installed copy at `path`, or null only when nothing is there (readUnlessMissing). */
+export function installedHash(path: string): null | string {
+	return readUnlessMissing(path, rawHash);
 }
 
 /**
@@ -51,19 +163,24 @@ function fold(name: string): string {
  * GIT_INDEX_FILE and the rest `git rev-parse --local-env-vars` names), folded, or null when git
  * cannot name them. The list is git's own and does not change while a process runs, so git is
  * asked once: every read through `targetEnv` asking again doubled the spawns of a sweep. A failure
- * is not kept, so the next call asks again.
+ * is not kept, so the next call asks again. A git that cannot start is a failure too, never a
+ * throw: callers turn null into their own finding (Roger #102404).
  */
 let knownVariables: null | Set<string> = null;
 function hookRepoVariables(): null | Set<string> {
 	if (knownVariables !== null) return knownVariables;
-	const asked = Bun.spawnSync(['git', 'rev-parse', '--local-env-vars'], {
-		stderr: 'pipe',
-		stdout: 'pipe',
-		windowsHide: true,
-	});
-	if (asked.exitCode !== 0) return null;
-	knownVariables = new Set(asked.stdout.toString().split(/\s+/u).filter(Boolean).map(fold));
-	return knownVariables;
+	try {
+		const asked = Bun.spawnSync(['git', 'rev-parse', '--local-env-vars'], {
+			stderr: 'pipe',
+			stdout: 'pipe',
+			windowsHide: true,
+		});
+		if (asked.exitCode !== 0) return null;
+		knownVariables = new Set(asked.stdout.toString().split(/\s+/u).filter(Boolean).map(fold));
+		return knownVariables;
+	} catch {
+		return null;
+	}
 }
 
 /**
@@ -104,6 +221,13 @@ export function targetEnv(): null | Record<string, string> {
 	return env;
 }
 
+/** What a read of another repository passes git first: no optional locks, no fsmonitor. */
+export const READ_ONLY_GIT_FLAGS: readonly string[] = [
+	'--no-optional-locks',
+	'-c',
+	'core.fsmonitor=false',
+];
+
 /**
  * Run git in `root` without taking optional locks, running a configured fsmonitor, or inheriting
  * another repository's git variables.
@@ -111,8 +235,7 @@ export function targetEnv(): null | Record<string, string> {
 export function readOnlyGit(root: string, args: string[]): null | string {
 	const env = targetEnv();
 	if (env === null) return null;
-	const flags = ['--no-optional-locks', '-c', 'core.fsmonitor=false'];
-	const result = Bun.spawnSync(['git', '-C', root, ...flags, ...args], {
+	const result = Bun.spawnSync(['git', '-C', root, ...READ_ONLY_GIT_FLAGS, ...args], {
 		env,
 		stderr: 'pipe',
 		stdout: 'pipe',

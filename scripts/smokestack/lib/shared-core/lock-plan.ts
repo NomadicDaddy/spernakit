@@ -17,6 +17,7 @@ import { join } from 'node:path';
 import type { GroupReport } from './check.ts';
 import type { Deliveries } from './deliveries.ts';
 import type { SharedCoreGroup } from './manifest.ts';
+import type { Membership } from './membership.ts';
 import type { Delivery } from './tag.ts';
 
 import { installedPath, type Lock, LOCK_FILE, lockFileIn, readLock } from './lock.ts';
@@ -64,6 +65,7 @@ export function planLocks(
 	delivery: Delivery | null,
 	retiring: Set<string>,
 	deliveries: Deliveries,
+	read: (root: string) => Membership,
 	rehearsal = false,
 ): LockPlan {
 	const plan: LockPlan = { refusals: [], rehearsed: [], retired: [], targets: [] };
@@ -104,7 +106,7 @@ export function planLocks(
 			'narrow with --only to leave this one out.';
 		if (refuse(dirty ? [dirtyLock] : [])) continue;
 
-		const reached = reachingGroups(directory, reports, all, fleetRoot);
+		const reached = reachingGroups(directory, reports, all, fleetRoot, read);
 		const reaching = reached.filter((name) => !retiring.has(name)); // --retire takes it out
 		const declared = Object.keys(lock.groups).filter((name) => !reaching.includes(name));
 		// A file a group still taken here installs is that group's now, whichever group it left.

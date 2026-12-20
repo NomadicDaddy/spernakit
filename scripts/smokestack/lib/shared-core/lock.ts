@@ -23,11 +23,12 @@
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
 import type { SharedCoreFile, SharedCoreGroup } from './manifest.ts';
 
+import { ReadError, readUnlessMissing } from './dispatched.ts';
 import { readShared } from './owner.ts';
 
 export const LOCK_FILE = 'scripts/smokestack/smokestack.lock';
@@ -40,11 +41,36 @@ export const LOCK_OWNER = 'smokestack';
  */
 export const PREVIOUS_LOCK_FILE = 'smokestack.lock';
 
+/**
+ * The lock in `root` and its text: LOCK_FILE, else PREVIOUS_LOCK_FILE, else null. A path is passed
+ * over only when nothing is there; a lock that is there but will not read throws a ReadError, so a
+ * denied lock is never taken for none or swapped for the previous-name one.
+ */
+export function lockTextIn(root: string): { file: string; text: string } | null {
+	for (const file of [LOCK_FILE, PREVIOUS_LOCK_FILE]) {
+		const text = readUnlessMissing(join(root, file), (path) => readFileSync(path, 'utf8'));
+		if (text !== null) return { file, text };
+	}
+	return null;
+}
+
 /** The lock's path in `root`, relative to it: LOCK_FILE, else PREVIOUS_LOCK_FILE, else null. */
 export function lockFileIn(root: string): null | string {
-	if (existsSync(join(root, LOCK_FILE))) return LOCK_FILE;
-	if (existsSync(join(root, PREVIOUS_LOCK_FILE))) return PREVIOUS_LOCK_FILE;
-	return null;
+	return lockTextIn(root)?.file ?? null;
+}
+
+/**
+ * Whether `root` keeps a lock: one that reads, or one that is there but cannot be read. A sweep
+ * asks this to decide a target's shape; the unreadable lock is then reported against that target
+ * by the reader that needs its contents, rather than stopping the whole sweep here.
+ */
+export function keepsLock(root: string): boolean {
+	try {
+		return lockTextIn(root) !== null;
+	} catch (err) {
+		if (err instanceof ReadError) return true;
+		throw err;
+	}
 }
 
 export interface HashedFile {
@@ -203,10 +229,8 @@ function asLock(parsed: unknown, path: string): Lock {
 
 /** The repository's lock, or null when it has none. Throws on a file it cannot vouch for. */
 export function readLock(root: string): Lock | null {
-	const file = lockFileIn(root);
-	if (file === null) return null;
-	const path = join(root, file);
-	return parseLock(readFileSync(path, 'utf8'), path);
+	const lock = lockTextIn(root);
+	return lock === null ? null : parseLock(lock.text, join(root, lock.file));
 }
 
 /** A lock's text read as readLock reads the file; `path` names it in a refusal. */

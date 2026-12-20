@@ -250,7 +250,7 @@ fixed there, never patched in a delivered copy.
 | `GC2` | Exit codes     | Partly: literal `exit(...)`, `process.exit(...)` and `process.exitCode` assignments use `0`, `1`, or `2` |
 | `GC3` | Output         | Partly: a status tag is present, and no pictographs anywhere                                             |
 | `GC4` | Arguments      | Partly: hand-read `argv` where the file has no `parseArgs` call, and `parseArgs` carries `strict: true`  |
-| `GC5` | Anti-vacuity   | Partly: a discovering gate's `[OK]` line states a count; an unreported `[SKIP]` is warned, for now       |
+| `GC5` | Anti-vacuity   | Partly: a discovering gate's `[OK]` line states a count; a whole-run `[SKIP]` reads the skip report      |
 | `GC6` | Rule linkage   | Partly: an `Enforces:` line; if IDs are cited and the catalog has IDs, at least one resolves             |
 | `GC7` | Waiver forms   | No: reviewed when the gate is migrated                                                                   |
 | `GC8` | `--json` shape | Yes: if `--json` appears, all four envelope keys appear                                                  |
@@ -284,14 +284,15 @@ a destructuring default that happens to be it, a type-only import, or a constant
 them: a marker assembled at runtime (`'[SK' + 'IP] '`, or a name bound to anything but a literal
 opening `[SKIP] `); a marker imported from another module (`import { SKIP } from './marks.ts'`,
 since bindings are read per file); and a print through an alias of `console`
-(`const log = console.log`). The sweep that makes the skip half a finding searches for each
-separately.
+(`const log = console.log`). The sweep that made the skip half a finding searched for each
+separately, and found none in a gate.
 
-For now the skip half is a `[WARN]` line naming how many gates miss the report, not a finding. When
-it was written, a grep found 217 candidate `[SKIP]` literals across 15 repositories, most of them in
-gates the Spernakit template owns. That's a candidate literal inventory, not a count of gates: it
-includes files no gate runs. The gate-level count is this check's own `[WARN]`, taken across the
-fleet once the skip half is released, and the skip half becomes a finding once that count is zero.
+A gate the skip half reaches is a `GC5` finding against the gate's own file, and it fails the run
+like any other finding. When the print is in a module the gate imports, the finding names that
+file. Until 1.1.26 it was a `[WARN]` line, not a finding, while the Spernakit template and its apps
+moved their gates to the report. The finding came once this check, run read-only against every
+repository the gate-conventions group reaches, listed no gate, and each search above found nothing
+a gate prints through.
 
 GC6 accepts an `Enforces:` line with no assertion ID. When IDs are cited, resolution is checked
 only if the catalog supplies at least one ID. Review still verifies that a gate cites an existing
@@ -396,11 +397,10 @@ the **same commit** as the change.
    that repository runs the same command, argument for argument. So a step missing from
    `fast.steps` fails, and so does a `fast.replace` that runs something else or passes other
    arguments, such as `--root` naming another tree. A qc step that `onlyIn` skips in that
-   repository is exempt. In aidd
-   the equivalent is `scripts/lib/smoke-qc/steps.ts`, plus
-   `FAST_QC_STEP_NAMES` in `fast-subset.ts` if the step belongs to the fast subset; the same
-   `bun run smoke:docs` regenerates `scripts/smoke-qc.md` from it, and `check:smoke-docs` fails when
-   the two drift. Where a repository also keeps `scripts/smoke.json` and its generated
+   repository is exempt. aidd is configured the same way: its steps, cache inputs and fast subset
+   are in `scripts/smokestack/smokestack.json`. Its `bun run smoke:docs` regenerates the step lists
+   in `scripts/smoke-qc.md` from that config, and `check:smoke-docs` fails when the two drift.
+   Where a repository also keeps `scripts/smoke.json` and its generated
    `scripts/smoke.md` runbook, update those and run its `smoke:docs`; they do not replace the
    smokestack runner's config. smokestack itself has no `smoke:docs` task.
 6. **Update template ownership where applicable.** Repositories with
@@ -438,6 +438,21 @@ should be marked `"heavy": true` in `smokestack.json`. The runner then holds it 
 gate on the machine is running a heavy step (see the smokestack README, "Heavy steps wait for each
 other"). That is a backstop for runner steps only. It does not replace the team's heavy-work slot rule,
 which also covers installs, builds and VM runs that never pass through a runner.
+
+## A gate must not write into what it checks
+
+A step whose `smokestack.json` entry has a `cache` block is checked against its inputs and its cache
+key twice, before it runs and after it exits 0. If they differ, the runner fails the step, even on
+exit 0, with a line naming what moved: "input src/a.txt changed while it ran", "package.json's
+scripts changed while it ran", or "the commit changed while it ran" for a step keyed on the commit.
+A step that rewrites its own inputs therefore fails every run. A formatter run with `--write` as
+a check is one example, and so is a step that regenerates a tracked file it also reads, or commits.
+Check with a read-only mode (`--check`), or write somewhere outside the step's inputs.
+
+The rule only covers cached steps. A step with no `cache` block, one marked `uncacheable`, or one
+whose key could not be resolved before it ran (`cache: runs, cannot be keyed: ...`) is not
+compared and passes on its exit code alone. It only compares the two snapshots, so a change
+undone before the step exits isn't seen.
 
 ## Adding a new gate
 

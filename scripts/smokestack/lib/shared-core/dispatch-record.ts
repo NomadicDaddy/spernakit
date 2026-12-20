@@ -11,14 +11,12 @@
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
-import { existsSync, statSync } from 'node:fs';
 import { join, posix } from 'node:path';
 
 import type { SharedCoreGroup } from './manifest.ts';
 
-import { isRecord } from './delivery-shape.ts';
 import { chainedByHook } from './dispatch.ts';
-import { dispatchedHash, hooksFolder, rawHash } from './dispatched.ts';
+import { dispatchedHash, HookReadError, hooksFolder, installedHash } from './dispatched.ts';
 import { GIT_HOOKS } from './git-hooks.ts';
 import { reachedBy, readDispatch } from './hook.ts';
 import { installedPath, lockFileIn } from './lock.ts';
@@ -54,10 +52,6 @@ export interface TargetDispatch {
 /** Targets by directory, under one fleet root's key. */
 export type DispatchSection = Record<string, TargetDispatch>;
 
-function fileHash(path: string): null | string {
-	return existsSync(path) && statSync(path).isFile() ? rawHash(path) : null;
-}
-
 /** Each git hook `group` delivers, by hook name, with its installed path in a target. */
 export function deliveredHooks(group: SharedCoreGroup): Map<string, string> {
 	const hooks = new Map<string, string>();
@@ -69,13 +63,22 @@ export function deliveredHooks(group: SharedCoreGroup): Map<string, string> {
 	return hooks;
 }
 
-/** What git would run in `targetPath` for each hook in `hooks` (name to installed path). */
+/**
+ * What git would run in `targetPath` for each hook in `hooks` (name to installed path). An
+ * installed copy that cannot be read throws a HookReadError naming the target and hook, never an
+ * `identical` it could not know.
+ */
 export function targetDispatch(targetPath: string, hooks: Map<string, string>): TargetDispatch {
 	const folder = hooksFolder(targetPath);
 	const read: Record<string, HookDispatch> = {};
 	for (const [name, installed] of hooks) {
 		const hash = folder === null ? null : dispatchedHash(join(folder, name));
-		const delivered = fileHash(join(targetPath, installed));
+		let delivered: null | string;
+		try {
+			delivered = installedHash(join(targetPath, installed));
+		} catch (err) {
+			throw new HookReadError(targetPath, name, err);
+		}
 		read[name] = { hash, identical: hash !== null && hash === delivered };
 	}
 	return { folder, hooks: read };
@@ -142,8 +145,15 @@ export function retiredHooks(retired: Reach): Map<string, string[]> {
  * stood down in a target with no lock (check.ts, clause 4): where nothing dispatches it, it
  * delivered nothing and records nothing; where another tool does, it records only the group's own
  * hook, with what that dispatcher reaches. A locked target is held to its whole group.
+ *
+ * A target whose installed copy cannot be read is left out of `section` and named in `failed`, so
+ * the write keeps its recorded entry and fails, and every other target is still read.
  */
-export function dispatchOf(reached: Reach, fleetRoot: string, ownerRoot: string): DispatchSection {
+export function dispatchOf(
+	reached: Reach,
+	fleetRoot: string,
+	ownerRoot: string,
+): { failed: HookReadError[]; section: DispatchSection } {
 	const hooksByTarget = new Map<string, Map<string, string>>();
 	const reachesByTarget = new Map<string, Map<string, string[]>>();
 	for (const { directories, group } of reached) {
@@ -176,15 +186,23 @@ export function dispatchOf(reached: Reach, fleetRoot: string, ownerRoot: string)
 		}
 	}
 	const section: DispatchSection = {};
+	const failed: HookReadError[] = [];
 	for (const [directory, hooks] of hooksByTarget) {
-		const target = targetDispatch(join(fleetRoot, directory), hooks);
+		let target: TargetDispatch;
+		try {
+			target = targetDispatch(join(fleetRoot, directory), hooks);
+		} catch (err) {
+			if (!(err instanceof HookReadError)) throw err;
+			failed.push(new HookReadError(directory, err.hook, err.cause));
+			continue;
+		}
 		for (const [hook, reaches] of reachesByTarget.get(directory) ?? []) {
 			const read = target.hooks[hook];
 			if (read !== undefined) target.hooks[hook] = { ...read, reaches };
 		}
 		section[directory] = target;
 	}
-	return section;
+	return { failed, section };
 }
 
 /**
@@ -246,44 +264,4 @@ export function mergedSection(
 		else merged[directory] = { folder: target.folder, hooks: left };
 	}
 	return merged;
-}
-
-function asHook(raw: unknown, where: string): HookDispatch {
-	const hash = isRecord(raw) ? raw['hash'] : undefined;
-	if (
-		!isRecord(raw) ||
-		typeof raw['identical'] !== 'boolean' ||
-		(hash !== null && (typeof hash !== 'string' || !/^[0-9a-f]{64}$/u.test(hash)))
-	) {
-		throw new Error(`${where}: expected { hash: sha256 or null, identical: boolean }.`);
-	}
-	const reaches = raw['reaches'];
-	if (reaches === undefined) return { hash, identical: raw['identical'] };
-	if (!Array.isArray(reaches) || reaches.some((name) => typeof name !== 'string')) {
-		throw new Error(`${where}: reaches must be an array of file names.`);
-	}
-	return { hash, identical: raw['identical'], reaches: reaches as string[] };
-}
-
-/** One fleet root's dispatch section, checked in full as it is read. */
-export function asDispatchSection(raw: unknown, where: string): DispatchSection {
-	if (!isRecord(raw)) throw new Error(`${where}: dispatch must be an object.`);
-	const section: DispatchSection = {};
-	for (const [directory, target] of Object.entries(raw)) {
-		const at = `${where}: dispatch for ${directory}`;
-		const folder = isRecord(target) ? target['folder'] : undefined;
-		if (
-			!isRecord(target) ||
-			!isRecord(target['hooks']) ||
-			(folder !== null && typeof folder !== 'string')
-		) {
-			throw new Error(`${at}: expected { folder: string or null, hooks: object }.`);
-		}
-		const hooks: Record<string, HookDispatch> = {};
-		for (const [name, hook] of Object.entries(target['hooks'])) {
-			hooks[name] = asHook(hook, `${at}, hook ${name}`);
-		}
-		section[directory] = { folder, hooks };
-	}
-	return section;
 }

@@ -34,11 +34,18 @@ import type { SharedCoreFile, SharedCoreGroup } from './manifest.ts';
 
 import { runByGit } from './dispatch.ts';
 import { hookClaim } from './hook.ts';
-import { hashShared, installedPath, isClaim, type LockedFile, type LockedFiles } from './lock.ts';
+import { hashText, installedPath, isClaim, type LockedFile, type LockedFiles } from './lock.ts';
 import { readShared } from './owner.ts';
 
 /** The only mode git will execute a hook from on Linux or macOS. */
 const EXECUTABLE = '100755';
+const NOT_EXECUTABLE = '100644';
+
+/** A file a rehearsed write would leave at an installed path (groupState). */
+export interface WrittenFile {
+	body: string;
+	executable: boolean;
+}
 
 export interface SyncedPath {
 	file: SharedCoreFile;
@@ -115,7 +122,13 @@ export function gitModes(root: string, paths: string[]): Map<string, string> {
  * record for it now. An absent file is null, the hook included: absence claims nothing, so an
  * absent hook is still the group's to deliver and still required.
  */
-export function groupState(group: SharedCoreGroup, root: string): GroupState {
+export function groupState(
+	group: SharedCoreGroup,
+	root: string,
+	// A rehearsal's files as the write would leave them, by installed path (report-write.ts): their
+	// bytes, and whether the write makes them executable. Absent for every real read.
+	written: Map<string, WrittenFile> = new Map(),
+): GroupState {
 	const hook = hookPath(group);
 	const paths = syncedPaths(group).map((synced) => synced.path);
 	const present = paths.filter((path) => existsSync(join(root, path)));
@@ -123,15 +136,18 @@ export function groupState(group: SharedCoreGroup, root: string): GroupState {
 
 	const state: GroupState = {};
 	for (const path of paths) {
-		if (!present.includes(path)) {
+		const will = written.get(path);
+		if (!present.includes(path) && will === undefined) {
 			state[path] = null;
 			continue;
 		}
-		const claim = path === hook ? hookClaim(group, readShared(join(root, path))) : 'ours';
-		state[path] =
-			claim === 'ours'
-				? { mode: modes.get(path) as string, sha256: hashShared(join(root, path)) }
-				: { claim };
+		const text =
+			will === undefined ? readShared(join(root, path)) : will.body.replaceAll('\r\n', '\n');
+		const claim = path === hook ? hookClaim(group, text) : 'ours';
+		// The write sets the executable bit where it delivers a hook, and otherwise leaves the mode
+		// git holds; a file it creates is not executable (write.ts makeExecutable).
+		const mode = will?.executable === true ? EXECUTABLE : (modes.get(path) ?? NOT_EXECUTABLE);
+		state[path] = claim === 'ours' ? { mode, sha256: hashText(text) } : { claim };
 	}
 	return state;
 }

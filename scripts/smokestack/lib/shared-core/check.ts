@@ -22,9 +22,10 @@ import type { Deliveries } from './deliveries.ts';
 import type { SharedCoreGroup } from './manifest.ts';
 
 import { classifyBehind } from './behind.ts';
+import { unknownDeclineDetail } from './decline-probe.ts';
 import { departedFindings } from './delivery-check.ts';
 import { runByGit } from './dispatch.ts';
-import { skipReason } from './eligibility.ts';
+import { skipDecision } from './eligibility.ts';
 import {
 	differingHookFinding,
 	hookReach,
@@ -34,8 +35,9 @@ import {
 	unguardedFinding,
 } from './hook.ts';
 import { lockFindings } from './lock-check.ts';
-import { lockFileIn } from './lock.ts';
+import { keepsLock } from './lock.ts';
 import { type Membership, membershipReader } from './membership.ts';
+import { outsideFindings, type OutsideKind } from './outside-hooks.ts';
 import {
 	assertHookChainIsCarried,
 	assertSourcesExist,
@@ -44,7 +46,7 @@ import {
 	readShared,
 	resolveSource,
 } from './owner.ts';
-import { ownerSelfProblems } from './self-record.ts';
+import { ownerSelfFindings } from './self-record.ts';
 import { readScripts, resolveTargets } from './targets.ts';
 import { wiringFindings } from './wiring.ts';
 
@@ -60,6 +62,7 @@ export type FindingKind =
 	| 'not-run'
 	| 'old-path'
 	| 'own-gate'
+	| 'stale-hooks-path'
 	| 'stale-layout'
 	| 'stale-lock'
 	| 'uncovered'
@@ -68,8 +71,14 @@ export type FindingKind =
 	| 'unignored'
 	| 'unmanaged-dispatch'
 	| 'unnamed'
+	| 'unreached'
+	| 'unreadable-decline'
+	| 'unreadable-folder'
+	| 'unreadable-hooks'
 	| 'unreadable-membership'
-	| 'unwired';
+	| 'unreadable-remote'
+	| 'unwired'
+	| OutsideKind;
 
 /**
  * `destination` and `source` are absolute paths, set only on kinds a write path may act on:
@@ -104,7 +113,8 @@ export interface GroupReport {
 	owner: string;
 	/** The directory of every target compared, which is every target the group reaches. */
 	reached: string[];
-	skipped: string[];
+	skipped: string[]; // As printed: `<directory> (<reason>)`.
+	skippedDirectories: string[];
 	targets: number;
 }
 
@@ -123,6 +133,9 @@ export function checkGroup(
 	lockless: LocklessRecords | null = null,
 	// One membership read per repository for the whole run (membership.ts), shared across groups.
 	read: (root: string) => Membership = membershipReader([group.name]),
+	// The targets this run reports as unreadable-membership (membership-check.ts). A recorded one
+	// has not departed: its own finding fails the run by path (lock-read-unreadable-is-not-absent).
+	unknownMembership: ReadonlySet<string> = new Set(),
 ): GroupReport {
 	const recorded = deliveries ?? {};
 	assertSourcesExist(group, ownerRoot);
@@ -138,19 +151,29 @@ export function checkGroup(
 		owner: group.owner,
 		reached: [],
 		skipped: [],
+		skippedDirectories: [],
 		targets: 0,
 	};
 
 	const skipReasons = new Map<string, string>();
+	const unknownDecline = new Set<string>();
 	for (const target of resolveTargets(group, fleetRoot, only, read)) {
 		const scripts = readScripts(target.path);
-		// A skipped target produces no findings, and the write path takes its worklist from findings,
-		// so every exclusion eligibility.ts makes is unwritable by the same construction that makes a
-		// foreign hook unwritable — not by a second copy of the rule kept in the writer.
-		const skip = skipReason(group, target, scripts);
+		// A skipped target produces no writable finding, and the write path takes its worklist from
+		// findings, so every exclusion eligibility.ts makes is unwritable by the same construction that
+		// makes a foreign hook unwritable — not by a second copy of the rule kept in the writer. A
+		// decline honoured on an unreadable file or remote list also fails the gate (same probe).
+		const { decline, reason: skip } = skipDecision(group, target, scripts);
 		if (skip !== null) {
 			report.skipped.push(`${target.directory} (${skip})`);
+			report.skippedDirectories.push(target.directory);
 			skipReasons.set(target.directory, skip);
+			if (decline.kind === 'unknown') {
+				unknownDecline.add(target.directory);
+				const detail = unknownDeclineDetail(decline);
+				const at = { group: group.name, target: target.directory };
+				report.findings.push({ ...at, detail, kind: decline.finding });
+			}
 			continue;
 		}
 		report.targets += 1;
@@ -168,7 +191,7 @@ export function checkGroup(
 		// expected.ts), so standing a file down here would leave the lock unwritable or untrue. It
 		// is still told that nothing runs, or that dispatch is not ours. A target with no lock is
 		// stood down exactly as before. A lock still where v0.5.7 kept it counts: the write moves it.
-		const locked = lockFileIn(target.path) !== null;
+		const locked = keepsLock(target.path);
 
 		for (const file of group.files) {
 			// Not this target's: it has no package.json, so the file is neither absent nor written.
@@ -258,43 +281,19 @@ export function checkGroup(
 		report.findings.push(
 			...lockFindings(group, target, ownerRoot, report.findings.slice(first), entry),
 		);
-		// The leak guard's verified own name, written with that group's delivery: self-record.ts.
-		for (const detail of ownerSelfProblems(group, target))
-			report.findings.push({
-				detail,
-				group: group.name,
-				kind: 'unnamed',
-				target: target.directory,
-			});
+		// The leak guard's verified own name (self-record.ts) and a fork's copy (outside-hooks.ts).
+		report.findings.push(
+			...ownerSelfFindings(group, target),
+			...outsideFindings(group, target),
+		);
 	}
 
 	// A repository the record says was delivered this group, and which was not reached above.
+	// Suppressed only where this run emits its unreadable-* finding (Roger #99478, Morticia #103210).
+	const unknown = (name: string): boolean =>
+		unknownMembership.has(name) || unknownDecline.has(name);
 	report.findings.push(
-		...departedFindings(group, recorded, fleetRoot, report.reached, skipReasons, only),
+		...departedFindings(group, recorded, fleetRoot, report.reached, skipReasons, only, unknown),
 	);
 	return report;
-}
-
-/**
- * The kinds that fail the gate. Two are a target running a stale copy of a guard while reporting as
- * covered: see the header for why absence is not one of them, and `divergedHook` in hook.ts for why
- * that fatal kind is deliberately unwritable. The other two come from a target's lock: files that
- * are current under a lock that does not say so, and a file the lock's delivery included that is
- * gone, which is the one absence that is not a rollout gap. See lock-check.ts. The last is a group
- * whose wiring is its point, held by a repository that does not run it: see wiring.ts. And a script
- * or hook still naming where a moved group used to be: see old-path.ts. And a repository whose
- * membership cannot be read or no longer covers what it carries: see membership-check.ts.
- */
-export function isFatal(finding: Finding): boolean {
-	return (
-		finding.kind === 'diverged-hook' ||
-		finding.kind === 'drift' ||
-		finding.kind === 'lost-delivery' ||
-		finding.kind === 'not-run' ||
-		finding.kind === 'old-path' ||
-		finding.kind === 'stale-lock' ||
-		finding.kind === 'undeclared-carrier' ||
-		finding.kind === 'unnamed' ||
-		finding.kind === 'unreadable-membership'
-	);
 }

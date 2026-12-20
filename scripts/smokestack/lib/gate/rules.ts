@@ -148,30 +148,51 @@ export function checkArguments(gate: Gate): Finding[] {
 }
 
 /**
- * GC5 -- anti-vacuity, the half of it that has a static form.
+ * GC5 -- anti-vacuity, the two halves of it that have a static form.
  *
- * Only the count half is decidable here, and only where the population is discovered rather than
- * fixed. A gate comparing one artifact against one source has no count to state, and demanding one
- * would produce more waivers than findings. See `vacuity.ts` for why each half falls where it does.
+ * The count half is decidable only where the population is discovered rather than fixed. A gate
+ * comparing one artifact against one source has no count to state, and demanding one would produce
+ * more waivers than findings. See `vacuity.ts` for why each half falls where it does.
+ *
+ * The skip half: a gate that prints a whole-run `[SKIP]`, in its own file or one it imports
+ * (skip-reach.ts), without reading `SMOKESTACK_SKIP_REPORT`, leaves the runner counting its skip as
+ * a pass. It was a warning until the fleet's gate-level count read zero (Steward #78788), and is a
+ * finding since (record gc5-skip-half-becomes-a-finding).
  */
 export function checkAntiVacuity(gate: Gate): Finding[] {
+	const findings: Finding[] = [];
 	const { countlessLine, discovers } = inspectVacuity(gate.source);
-	if (!discovers || countlessLine === null) return [];
-	return [
-		finding(
-			gate,
-			countlessLine,
-			'GC5',
-			'discovers the items it examines, but its success line states no count, so a run that ' +
-				'found nothing reads exactly like a run that looked at nothing',
-		),
-	];
+	if (discovers && countlessLine !== null) {
+		findings.push(
+			finding(
+				gate,
+				countlessLine,
+				'GC5',
+				'discovers the items it examines, but its success line states no count, so a run that ' +
+					'found nothing reads exactly like a run that looked at nothing',
+			),
+		);
+	}
+	if (skipUnreported(gate)) {
+		const where =
+			gate.skipPrinter === gate.path ? '' : ` (printed in ${gate.skipPrinter ?? ''})`;
+		findings.push(
+			finding(
+				gate,
+				0,
+				'GC5',
+				`prints a whole-run \`[SKIP]\`${where} but never reads SMOKESTACK_SKIP_REPORT, so the ` +
+					'runner counts its skip as a pass',
+			),
+		);
+	}
+	return findings;
 }
 
 /**
- * GC5's skip half: whether a gate prints a whole-run `[SKIP]`, in its own file or one it imports
- * (skip-reach.ts), without naming `SMOKESTACK_SKIP_REPORT`, so the runner would count its skip as
- * a pass. A warning, not a finding, until no gate in the fleet does (Steward #78788).
+ * GC5's skip half as a predicate: the gate prints a whole-run `[SKIP]`, in its own file or one it
+ * imports (skip-reach.ts), and does not read `SMOKESTACK_SKIP_REPORT` in a form the scan
+ * recognizes.
  */
 export function skipUnreported(gate: Gate): boolean {
 	return Boolean(gate.skipPrinter) && !namesSkipReport(gate.source);

@@ -49,6 +49,7 @@ import { exitCodeFor, GATE_MARK, type Mode, runGate } from './lib/smokestack/gat
 import { heavyForRun } from './lib/smokestack/heavy-config.ts';
 import { printListing, printListingJson } from './lib/smokestack/list.ts';
 import { standing } from './lib/smokestack/preflight.ts';
+import { warnIfSlow } from './lib/smokestack/projection.ts';
 import { resultIgnoreRefusal } from './lib/smokestack/result-file.ts';
 import { startResult } from './lib/smokestack/result-run.ts';
 import { relayInterrupts } from './lib/smokestack/spawn.ts';
@@ -119,7 +120,7 @@ async function cacheStatus(
 		const assessed =
 			cache === null || step.cache === null
 				? { reason: 'no cache declared', replay: false }
-				: await cache.assess(step);
+				: await cache.assess(step, { statusOnly: true });
 		const verdict = assessed.replay ? 'would-replay' : 'would-run';
 		console.info(`${step.name}\t${verdict}\t${assessed.reason}`);
 	}
@@ -205,6 +206,10 @@ export async function runSmokestack(
 	const { preflight } = stand;
 	const { packageName } = config;
 	const names = [...(preflight === null ? [] : [preflight.name]), ...steps.map((s) => s.name)];
+	// Before the started entry replaces the mode's last one, which the projection reads.
+	const runnable = steps.filter((step) => skipReason(step, packageName) === null);
+	const warnSeconds = config.warnProjectedSeconds;
+	await warnIfSlow({ cache, mode, root, steps: runnable, warnSeconds });
 	const record = startResult(root, mode, stand.version, names);
 	const result = await runGate({
 		cache,

@@ -10,7 +10,11 @@
  * the next start sequence number, one more than the highest in the file. A run replaces its mode's
  * entry only when that entry has its own run id or a lower sequence number: a fast and a full run
  * that overlap each keep their entry, and an older run that ends after a newer one of its mode
- * started leaves the newer entry in place. How to read an entry is result-reader/result-status.ts.
+ * started leaves the newer entry in place. A stored entry that is not an object, or whose sequence
+ * is not a non-negative whole number, counts for nothing: it is left out of the highest, and its
+ * mode's next run replaces it with a [WARN] that says why, never what it holds. A run cannot start
+ * once the highest is the largest safe integer (`nextSequence`). How to read an entry is
+ * result-reader/result-status.ts.
  *
  * Like the cache it is one checkout's memory and is never tracked: the runner refuses to start in a
  * work tree that does not ignore it, its lock and its temporary files (`resultIgnoreRefusal`).
@@ -24,11 +28,11 @@ import { join } from 'node:path';
 import type { Identity } from './result-identity.ts';
 import type { TreeState } from './result-tree.ts';
 
-import { stageWhole, stagingOf, takeLock } from './result-lock.ts';
+import { dropStagingIfEmpty, stageWhole, stagingOf, takeLock } from './result-lock.ts';
 
 export const RESULT_FILE = '.smokestack-result.json';
 const RESULT_LOCK = `${RESULT_FILE}.lock`;
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 
 /**
  * Every path the runner writes at the root, each of which git must ignore: the file, its lock, the
@@ -51,13 +55,23 @@ export type ResultMode = 'fast' | 'full';
 export type StepStatus = 'cached' | 'fail' | 'not-run' | 'pass' | 'skip';
 export type Outcome = 'fail' | 'interrupted' | 'pass';
 
-export interface StepRecord {
+/** What the gate says happened to one step (gate.ts). */
+export interface StepOutcome {
 	/** How long the step ran; null for a step that did not run (cached, not run, an onlyIn skip). */
 	durationMs: null | number;
 	name: string;
-	/** Why it was skipped; null for every other status. */
+	/** Why it was skipped, or why a step that exited 0 failed (gate-settle.ts); otherwise null. */
 	reason: null | string;
 	status: StepStatus;
+}
+
+export interface StepRecord extends StepOutcome {
+	/**
+	 * The step's time when it last passed in this mode: `durationMs` when it passed now, otherwise
+	 * what the mode's previous entry carried, so a replay, a skip or a failure does not lose it;
+	 * null when it has never passed (projection.ts).
+	 */
+	lastPassMs: null | number;
 }
 
 export interface RunPoint {
@@ -99,14 +113,102 @@ function readResult(root: string): null | ResultFile {
 	if (typeof parsed !== 'object' || parsed === null) return null;
 	const file = parsed as { entries?: unknown; version?: unknown };
 	if (file.version !== FORMAT_VERSION) return null;
-	if (typeof file.entries !== 'object' || file.entries === null) return null;
+	// An array would take an entry as a property JSON.stringify drops, losing every write.
+	if (typeof file.entries !== 'object' || file.entries === null || Array.isArray(file.entries)) {
+		return null;
+	}
 	return parsed as ResultFile;
+}
+
+/** Whether `value` is a sequence as a run writes one: a non-negative safe integer. */
+function isSequence(value: unknown): value is number {
+	return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+/**
+ * Why a stored entry does not count, or null when it does: an object with a sequence as a run
+ * writes one. The file is read from disk, where anything could have written it, and one bad stored
+ * value must never stop its mode, or both, from being written again (Morticia #85915, #92484). The
+ * reason names what is wrong and never the value, which could be anything (Roger #92483).
+ */
+function notCounting(held: unknown): null | string {
+	if (typeof held !== 'object' || held === null || Array.isArray(held)) return 'is not an object';
+	if (!('sequence' in held)) return 'has no sequence';
+	const { sequence } = held;
+	if (typeof sequence !== 'number') {
+		const kind = sequence === null ? 'null' : typeof sequence;
+		return `has a sequence of type ${kind}, not a number`;
+	}
+	return isSequence(sequence) ? null : 'has a sequence that is not a non-negative whole number';
+}
+
+/** A time as a run writes one: null, or a finite, non-negative number of milliseconds. */
+function isTime(value: unknown): value is null | number {
+	return value === null || (typeof value === 'number' && Number.isFinite(value) && value >= 0);
+}
+
+/**
+ * Each step's last passing time (`lastPassMs`) in `mode`'s stored entry, by name, leaving out one
+ * with none. Null when there is no entry, or it does not count, or any step is not as a run writes
+ * it: a time that cannot be trusted projects nothing (Roger #104978).
+ */
+export function passTimes(file: null | ResultFile, mode: ResultMode): Map<string, number> | null {
+	const held: unknown = file?.entries[mode];
+	if (held === undefined || notCounting(held) !== null) return null;
+	const { steps } = held as { steps?: unknown };
+	if (!Array.isArray(steps)) return null;
+	const times = new Map<string, number>();
+	for (const step of steps as unknown[]) {
+		if (typeof step !== 'object' || step === null) return null;
+		const { durationMs, lastPassMs, name } = step as Record<string, unknown>;
+		if (typeof name !== 'string' || !isTime(durationMs) || !isTime(lastPassMs)) return null;
+		if (lastPassMs !== null) times.set(name, lastPassMs);
+	}
+	return times;
+}
+
+/** `passTimes` for the file at `root` as it is now, read without the lock: a write is a rename. */
+export function readPassTimes(root: string, mode: ResultMode): Map<string, number> | null {
+	return passTimes(readResult(root), mode);
+}
+
+/** The highest sequence among the stored entries that count, or -1 when none does. */
+function highestSequence(file: ResultFile): number {
+	let highest = -1;
+	for (const held of Object.values(file.entries) as unknown[]) {
+		if (notCounting(held) === null) highest = Math.max(highest, (held as Entry).sequence);
+	}
+	return highest;
+}
+
+/**
+ * The sequence a run starting now takes: one more than `highest`. At the largest safe integer
+ * there is no next one, and the start is refused: the run's write fails with a [WARN], its exit
+ * code stands, and the file stays as it is for a person to remove (Roger #92483, Morticia #92496).
+ * Only a damaged file gets there; 2^53 runs never will.
+ */
+export function nextSequence(highest: number): number {
+	if (highest >= Number.MAX_SAFE_INTEGER) {
+		throw new Error(
+			'its sequence has reached the largest safe integer; remove the file when no gate runs here',
+		);
+	}
+	return highest + 1;
 }
 
 /** Whether `entry` may replace what `file` holds for its mode (see the header). */
 function mayReplace(file: ResultFile, entry: Entry): boolean {
-	const held = file.entries[entry.mode];
-	return held === undefined || held.runId === entry.runId || held.sequence < entry.sequence;
+	const held: unknown = file.entries[entry.mode];
+	if (held === undefined) return true;
+	const reason = notCounting(held);
+	if (reason !== null) {
+		console.error(
+			`[WARN] ${RESULT_FILE}: the stored ${entry.mode} entry ${reason}; this run replaces it.`,
+		);
+		return true;
+	}
+	const counted = held as Entry;
+	return counted.runId === entry.runId || counted.sequence < entry.sequence;
 }
 
 /**
@@ -125,19 +227,19 @@ function publish(root: string, file: ResultFile): void {
 
 /**
  * Under the lock: reads the file (an unreadable one or another version starts afresh), lets `make`
- * build this run's entry from the highest sequence number in it, and publishes the entry if it may
- * replace its mode's. Returns the entry, and whether it was published.
+ * build this run's entry from the highest sequence number in it and the file as read, and
+ * publishes the entry if it may replace its mode's. A stored entry that does not count
+ * (`notCounting`) is left out of the highest. Returns the entry, and whether it was published.
  */
 export function writeEntry(
 	root: string,
 	who: Identity,
-	make: (highest: number) => Entry,
+	make: (highest: number, file: ResultFile) => Entry,
 ): { entry: Entry; published: boolean } {
 	const held = takeLock(join(root, RESULT_LOCK), who);
 	try {
 		const file = readResult(root) ?? { entries: {}, version: FORMAT_VERSION };
-		const sequences = Object.values(file.entries).map((entry) => entry.sequence);
-		const entry = make(Math.max(-1, ...sequences));
+		const entry = make(highestSequence(file), file);
 		if (!mayReplace(file, entry)) return { entry, published: false };
 		file.entries[entry.mode] = entry;
 		publish(root, file);
@@ -145,6 +247,15 @@ export function writeEntry(
 	} finally {
 		held.release();
 	}
+}
+
+/**
+ * Removes the staging folder at `root` once no writer is using it, after a write has finished,
+ * whatever its outcome (result-run.ts). Returns null, or why the folder could not be removed, which
+ * the caller reports beside the write's own outcome; it never throws (`dropStagingIfEmpty`).
+ */
+export function tidyStaging(root: string): null | string {
+	return dropStagingIfEmpty(join(root, RESULT_LOCK));
 }
 
 /**

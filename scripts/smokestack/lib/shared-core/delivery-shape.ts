@@ -3,11 +3,13 @@
  * every write: a confirmed delivery (`roots`) and a delivery into a linked worktree still pending
  * in its canonical checkout (`pending`, pending.ts). Both maps are validated in full wherever the
  * record is read, so no write carries a malformed entry through unseen (Roger, 95427f3).
+ * Each root's `dispatch` section (dispatch-record.ts) is checked here the same way.
  *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 import type { DeliveredGroup, DeliveredTarget } from './deliveries.ts';
+import type { DispatchSection, HookDispatch } from './dispatch-record.ts';
 
 /** One delivery into a linked worktree: the confirmed shape plus the checkout and branch written. */
 export interface PendingDelivery extends DeliveredTarget {
@@ -115,4 +117,44 @@ export function writtenPending(record: PendingRecord): Record<string, unknown> {
 		if (Object.keys(section).length > 0) out[root] = section;
 	}
 	return out;
+}
+
+function asHook(raw: unknown, where: string): HookDispatch {
+	const hash = isRecord(raw) ? raw['hash'] : undefined;
+	if (
+		!isRecord(raw) ||
+		typeof raw['identical'] !== 'boolean' ||
+		(hash !== null && (typeof hash !== 'string' || !/^[0-9a-f]{64}$/u.test(hash)))
+	) {
+		throw new Error(`${where}: expected { hash: sha256 or null, identical: boolean }.`);
+	}
+	const reaches = raw['reaches'];
+	if (reaches === undefined) return { hash, identical: raw['identical'] };
+	if (!Array.isArray(reaches) || reaches.some((name) => typeof name !== 'string')) {
+		throw new Error(`${where}: reaches must be an array of file names.`);
+	}
+	return { hash, identical: raw['identical'], reaches: reaches as string[] };
+}
+
+/** One fleet root's dispatch section, checked in full as it is read. */
+export function asDispatchSection(raw: unknown, where: string): DispatchSection {
+	if (!isRecord(raw)) throw new Error(`${where}: dispatch must be an object.`);
+	const section: DispatchSection = {};
+	for (const [directory, target] of Object.entries(raw)) {
+		const at = `${where}: dispatch for ${directory}`;
+		const folder = isRecord(target) ? target['folder'] : undefined;
+		if (
+			!isRecord(target) ||
+			!isRecord(target['hooks']) ||
+			(folder !== null && typeof folder !== 'string')
+		) {
+			throw new Error(`${at}: expected { folder: string or null, hooks: object }.`);
+		}
+		const hooks: Record<string, HookDispatch> = {};
+		for (const [name, hook] of Object.entries(target['hooks'])) {
+			hooks[name] = asHook(hook, `${at}, hook ${name}`);
+		}
+		section[directory] = { folder, hooks };
+	}
+	return section;
 }

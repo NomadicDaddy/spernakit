@@ -8,10 +8,8 @@
  *
  * `--check` compares each manifest group's targets against its owner and reports; `--write` delivers
  * what `--check` found absent or drifted. Neither is the default: running with no arguments does
- * nothing except say so. The write path landed per group, absorbing the license sync script it
- * replaced, install-leak-guard.ts and install-history-guard.ts one at a time, each kept working
- * as a thin delegate to this script. The ownership and safety contract is documented by the types
- * and assertions in `scripts/lib/shared-core/`.
+ * nothing except say so. The ownership and safety contract is documented by the types and
+ * assertions in `scripts/lib/shared-core/`.
  *
  * OWNER VERSUS RUNNER. This script is itself a shared file present in more than one repository, so
  * it cannot infer ownership from where it is running — that would make whichever repository you
@@ -42,7 +40,8 @@ import { loadManifest, type SharedCoreGroup } from './lib/shared-core/manifest.t
 import { membershipFindings } from './lib/shared-core/membership-check.ts';
 import { membershipReader } from './lib/shared-core/membership.ts';
 import { holdRecordLock, holdRecordLockUntilExit } from './lib/shared-core/record-lock.ts';
-import { reportCheck, reportWrite } from './lib/shared-core/report.ts';
+import { type Rehearsal, reportWrite } from './lib/shared-core/report-write.ts';
+import { reportCheck } from './lib/shared-core/report.ts';
 import {
 	configRoot,
 	defaultFleetRoot,
@@ -58,6 +57,7 @@ import {
 	USAGE,
 } from './lib/shared-core/sync-args.ts';
 import { resolveTargets } from './lib/shared-core/targets.ts';
+import { sweepUnreached } from './lib/shared-core/unreached.ts';
 import { unmatchedOnly } from './lib/shared-core/vacuity.ts';
 import { runRecord, type RunRecord } from './lib/shared-core/worktree-record.ts';
 import { repoIdentity } from './lib/shared-core/write.ts';
@@ -72,6 +72,8 @@ export interface SyncPlace {
 	manifestDir: string;
 	/** Told why a check compared nothing; only this file's entry passes it (gate-conventions.md). */
 	onSkip?: (reason: string) => void;
+	/** A read-only rehearsal (report-write.ts): a --write --dry-run, unlocked, frozen planned. */
+	rehearsal?: Rehearsal;
 	releases?: (() => void)[];
 	root: string;
 }
@@ -99,22 +101,22 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 		return runAsConsumer(options, root, manifest);
 	}
 
-	// From here this checkout is the owner of every group (the loader admits one owner): the baseline
-	// is this checkout wherever the targets live, and what a write delivers from.
-	// The deliveries record and the frozen and known-drift lists are gitignored, so from a branch
-	// worktree they are read from the main checkout, and the fleet root defaults to that checkout's
-	// parent (lib/shared-core/roots.ts). Saying which were used keeps a worktree run from passing on
-	// an empty record unseen.
+	// From here this checkout owns every group (the loader admits one owner) and is what a write
+	// delivers from. The record and the frozen and known-drift lists are gitignored, so a worktree
+	// reads them from the main checkout, whose parent is the default fleet root (roots.ts); saying
+	// which were used keeps a worktree run from passing on an empty record unseen.
 	const fleetRoot =
 		options.fleetRoot === undefined ? defaultFleetRoot(root) : resolve(options.fleetRoot);
 	const groups = selectGroups(manifest, options.groups);
-	// The frozen list before any target is read, dry run included (lib/shared-core/frozen.ts),
-	// through the same loader as the wrapper and the installers; this one holds for a write typed
-	// by hand.
+	const { rehearsal } = place;
+	if (rehearsal !== undefined && !(options.write && options.dryRun)) {
+		throw new Error('A rehearsal is a --write --dry-run, and this run is not one.');
+	}
+	// Inherited git variables and the frozen list before any target is read, dry run included
+	// (frozen.ts), through the installers' loader. A rehearsal plans frozen targets too.
 	if (options.write) {
-		const refusal =
-			gitVariablesRefusal('shared-core:write') ??
-			frozenRefusal(loadOwnerFrozen(root), options.only);
+		const frozen = (): null | string => frozenRefusal(loadOwnerFrozen(root), options.only);
+		const refusal = gitVariablesRefusal('shared-core:write') ?? (rehearsal ? null : frozen());
 		if (refusal !== null) {
 			console.error(`[FAIL] ${refusal} Nothing was written.`);
 			return 1;
@@ -124,13 +126,15 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 	console.info(describeRoots(fleetRoot, loadFleetRoots(fleetRoot)));
 
 	// The owner's record of deliveries (lib/shared-core/deliveries.ts), read under the record lock by a
-	// write. Unreadable is exit 2; missing fails on its own account, after the comparison. A target
-	// that is a linked worktree is read against its canonical checkout (lib/shared-core/worktree-
-	// record.ts), and one whose canonical checkout has no record is refused, naming that root.
+	// write; a rehearsal takes no lock, as its caller checks its inputs held still. Unreadable is exit
+	// 2; missing fails on its own account, after the comparison. A linked worktree target is read
+	// against its canonical checkout (worktree-record.ts), refused where that has no record.
 	let run: RunRecord;
 	try {
-		if (options.write && place.releases) place.releases.push(holdRecordLock(root));
-		else if (options.write) holdRecordLockUntilExit(root);
+		if (rehearsal === undefined && options.write) {
+			if (place.releases) place.releases.push(holdRecordLock(root));
+			else holdRecordLockUntilExit(root);
+		}
 		run = runRecord(root, fleetRoot);
 	} catch (err) {
 		const reason = err instanceof Error ? err.message : String(err);
@@ -143,7 +147,7 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 	const { deliveries } = run;
 	// Forgotten repositories, and those a write was made in that no reconcile has settled, are
 	// never an installer's copy: both withhold the lockless allowance (lib/shared-core/behind.ts),
-	// which a group takes only against its reviewed baseline (lib/shared-core/behind-lockless.ts).
+	// which a group takes only against its recorded release or baseline (behind-lockless.ts).
 	const forgotten = departedOrNone(root, fleetRoot);
 	const lockless =
 		forgotten === null
@@ -151,6 +155,7 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 			: {
 					baselines: baselinesOrNone(root, fleetRoot),
 					departed: new Set([...forgotten, ...run.written]),
+					releases: run.releases,
 				};
 	// One committed-lock read per repository for the whole run, shared by every declared group.
 	const read = membershipReader(
@@ -169,18 +174,21 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 		for (const line of unmatched) console.error(line);
 		if (unmatched.length > 0) return 1;
 	}
+	const membership = membershipFindings(manifest, fleetRoot, read, options.only);
+	const unreadable = membership.filter((finding) => finding.kind === 'unreadable-membership');
+	const unknown = new Set(unreadable.map((finding) => finding.target));
 	const reports = groups.map((group) =>
-		checkGroup(group, fleetRoot, root, options.only, deliveries, lockless, read),
+		checkGroup(group, fleetRoot, root, options.only, deliveries, lockless, read, unknown),
 	);
 
 	if (options.check) {
+		sweepUnreached(reports, groups, fleetRoot, options.only); // The check's alone: unreached.ts.
 		const scope = [
-			...scopeFindings(reports, manifest, deliveries ?? {}, fleetRoot, options.only),
-			...membershipFindings(manifest, fleetRoot, read, options.only),
+			...scopeFindings(reports, manifest, deliveries ?? {}, fleetRoot, read, options.only),
+			...membership,
 		];
-		// Rows already known (an end date) and repositories that keep their own gate (a decision),
-		// from lib/shared-core/known-drift.ts. Untracked, so a branch worktree reads the main
-		// checkout's.
+		// Rows already known (an end date) and repositories keeping their own gate (a decision),
+		// from lib/shared-core/known-drift.ts; untracked, so a worktree reads the main checkout's.
 		const held = holdListedRows(configRoot(root), reports, scope, localToday());
 		if (typeof held === 'string') {
 			console.error(`[FAIL] ${held}`);
@@ -196,8 +204,7 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 		);
 		for (const line of held.lines) console.info(line);
 		for (const line of dispatchPartsLines(reports, groups, root, fleetRoot)) console.info(line);
-		// Read against a delivery the write made and the target has not yet been shown to keep
-		// (lib/shared-core/worktree-record.ts). Not a failure: the files were held to it above.
+		// Held above to a write's delivery not yet shown kept (worktree-record.ts); not a failure.
 		for (const [directory, version] of run.pendingHeld) {
 			if (options.only !== undefined && !options.only.has(directory)) continue;
 			console.info(
@@ -208,26 +215,21 @@ export function runSharedCoreSync(options: SharedCoreOptions, place: SyncPlace =
 		}
 		return code;
 	}
-	// A repository whose membership cannot be read could be taking a declared group the write cannot
-	// see, so nothing is written while one is in scope (membership-check.ts). Every one is named; a
-	// rehearsal goes on to name the other blockers too.
-	const unreadable = membershipFindings(manifest, fleetRoot, read, options.only).filter(
-		(finding) => finding.kind === 'unreadable-membership',
-	);
+	// A repository whose membership cannot be read may take a declared group the write cannot see,
+	// so nothing is written while one is in scope (membership-check.ts); a dry run names the rest.
 	const meanwhile =
 		'To write the other targets meanwhile, narrow with --only to leave this one out.';
 	for (const f of unreadable)
 		console.error(`REFUSED ${f.target}: ${f.detail} ${meanwhile} Nothing was written.`);
 	if (unreadable.length > 0 && !options.dryRun) return 1;
-	// A group on --retire leaves the named targets while their committed lock still declares it, so
-	// its recorded hashes are there to prove each file untouched (Roger 5Q-1). This run delivers
-	// nothing of it, and the lock plan stops counting it as reaching them (lock-plan.ts), so it is
-	// retired with every guard in retire.ts. --retire needs --only: exactly the named repositories.
+	// A group on --retire leaves the named targets while their committed lock still declares it, its
+	// hashes proving each file untouched (Roger 5Q-1). This run delivers none of it and the lock plan
+	// stops counting it there (lock-plan.ts), so retire.ts guards it. --retire needs --only.
 	const writing = reports.map((report) =>
 		options.retire.has(report.group) ? { ...report, findings: [] } : report,
 	);
 	// The whole manifest, not the selection: a narrowed write has to know what else a target takes.
-	const code = reportWrite(writing, manifest, fleetRoot, root, options, run);
+	const code = reportWrite(writing, manifest, fleetRoot, root, options, run, read, rehearsal);
 	return run.unrecorded.length > 0 || unreadable.length > 0 ? Math.max(code, 1) : code;
 }
 

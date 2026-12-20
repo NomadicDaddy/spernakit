@@ -46,9 +46,9 @@ function git(cwd: string, args: string[]): null | string {
  * them (rootKey), never as typed, so a subst drive or a junction spelling is the same checkout.
  */
 export function canonicalOf(target: string): Canonical | null {
-	const common = git(target, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-	const own = git(target, ['rev-parse', '--absolute-git-dir']);
-	if (common === null || own === null || rootKey(common) === rootKey(own)) return null;
+	const flags = ['--path-format=absolute', '--git-common-dir', '--absolute-git-dir'];
+	const [common, own] = git(target, ['rev-parse', ...flags])?.split(/\r?\n/u) ?? [];
+	if (common === undefined || own === undefined || rootKey(common) === rootKey(own)) return null;
 	// A linked worktree of a bare repository has no canonical checkout to record it against.
 	if (basename(common) !== '.git') {
 		throw new Error(
@@ -75,8 +75,8 @@ export function readPending(ownerRoot: string): PendingRecord {
 
 /**
  * Replaces the pending record, and the confirmed one with `roots` when given (else as it is), in
- * one write, so a reconcile's promotion is one change of both. The dispatch record is kept as it
- * is. Caller holds the record lock.
+ * one write, so a reconcile's promotion is one change of both. The dispatch record and the
+ * lockless releases are kept as they are. Caller holds the record lock.
  */
 export function writePending(
 	ownerRoot: string,
@@ -84,11 +84,7 @@ export function writePending(
 	roots?: Record<string, Deliveries>,
 ): boolean {
 	const parts = readRecordParts(ownerRoot);
-	return writeRecordParts(ownerRoot, {
-		dispatch: parts.dispatch,
-		pending: record,
-		roots: roots ?? parts.roots,
-	});
+	return writeRecordParts(ownerRoot, { ...parts, pending: record, roots: roots ?? parts.roots });
 }
 
 /**

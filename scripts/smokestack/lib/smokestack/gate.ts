@@ -11,7 +11,8 @@
  * did not run. It is never recorded as a failed step followed by more work.
  *
  * The summary counts what happened. A step passes when it exits 0 and reports no skip
- * (skip-report.ts), or when the cache replays a pass over the same key and inputs (cache.ts).
+ * (skip-report.ts), or when the cache replays a pass over the same key and inputs (cache.ts). A
+ * cached step whose key or inputs moved while it ran fails instead (gate-settle.ts).
  * A step whose gate reports a skip, or whose `onlyIn` names another repository, is skipped:
  * said so, counted as skipped, never cached, any earlier pass forgotten. Under `onSkip: "fail"`
  * the gate's own skip fails the step, which then never replays; an `onlyIn` skip isn't the gate's.
@@ -20,20 +21,16 @@
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 import type { CacheSession } from './cache.ts';
-import type { StepRecord, StepStatus } from './result-file.ts';
+import type { StepOutcome } from './result-file.ts';
 
 import { skipReason, type Step } from './config.ts';
+import { note, settleExit0 } from './gate-settle.ts';
 import { seconds } from './gate-summary.ts';
 import { HEAVY_HELD, type HeavyPolicy } from './heavy-config.ts';
 import { describeBlocking, takeSlot } from './heavy.ts';
-import {
-	classifyExit0,
-	isFree,
-	openSkipReports,
-	removeReport,
-	SKIP_REPORT,
-} from './skip-report.ts';
-import { runProcess } from './spawn.ts';
+import { isFree, openSkipReports, removeReport, SKIP_REPORT } from './skip-report.ts';
+import { type Ended, runProcess } from './spawn.ts';
+import { openStepLog } from './step-log.ts';
 
 export type Mode = 'fast' | 'qc';
 
@@ -53,7 +50,7 @@ export interface GateResult {
 	/** Another repository's steps (`onlyIn`) and steps whose gate reported a skip. */
 	skipped: number;
 	/** Selected steps, preflight first. runGate always sets it; a consumer's literal may not. */
-	steps?: StepRecord[];
+	steps?: StepOutcome[];
 }
 
 /** A check made before the steps and reported as the first of them. */
@@ -94,17 +91,6 @@ const EXIT_PASSED = 0;
 const EXIT_FAILED = 1;
 const EXIT_INTERRUPTED = 130;
 
-/** Records what happened to one selected step, for the result file (result-file.ts). */
-function note(
-	result: GateResult,
-	name: string,
-	status: StepStatus,
-	durationMs: null | number = null,
-	reason: null | string = null,
-): void {
-	(result.steps ??= []).push({ durationMs, name, reason, status });
-}
-
 function reportPreflight(preflight: Preflight, result: GateResult): void {
 	console.info(`==> ${preflight.name}`);
 	for (const line of preflight.lines) console.info(`    ${line}`);
@@ -123,52 +109,28 @@ function reportPreflight(preflight: Preflight, result: GateResult): void {
  * starts (test fixtures run the runner) doesn't wait on its parent's slot, and the slot records the
  * step's pid. Without an env policy both go into this process's environment for the spawn only.
  */
-function runHolding(
+async function runHolding(
 	step: Step,
 	options: GateOptions,
 	held: { recordChild: (pid: number) => void; slot: string } | null,
 	report: string,
-) {
+): Promise<Ended> {
 	const extra: Record<string, string> = { [SKIP_REPORT]: report };
 	if (held !== null) extra[HEAVY_HELD] = held.slot;
 	const { root, signal } = options;
+	const log =
+		step.log === undefined || step.log === null ? undefined : openStepLog(root, step.log);
+	if (log !== undefined && 'refused' in log)
+		return { reason: log.refused, state: 'could-not-start' };
+	const record = held?.recordChild;
 	if (options.env !== undefined) {
-		return runProcess(step.run, root, { ...options.env, ...extra }, signal, held?.recordChild);
+		return runProcess(step.run, root, { ...options.env, ...extra }, signal, record, log);
 	}
 	Object.assign(process.env, extra);
-	return runProcess(step.run, root, undefined, signal, held?.recordChild).finally(() => {
+	try {
+		return await runProcess(step.run, root, undefined, signal, record, log);
+	} finally {
 		for (const name of Object.keys(extra)) delete process.env[name];
-	});
-}
-
-/** After an exit 0: a pass, or the skip its gate reported (a fail under `onSkip: "fail"`). */
-async function settleExit0(
-	step: Step,
-	options: GateOptions,
-	result: GateResult,
-	report: string,
-	ms: number,
-	assessed: Exclude<Awaited<ReturnType<CacheSession['assess']>>, { replay: true }> | null,
-): Promise<void> {
-	const { cache } = options;
-	const took = seconds(ms);
-	const verdict = classifyExit0(report, step.onSkip ?? 'skip');
-	if (verdict.kind !== 'pass' && assessed !== null) cache?.forget(step);
-	if (verdict.kind === 'fail') {
-		console.error(`[FAIL] ${step.name} (${verdict.why}) ${took}`);
-		result.failures.push({ detail: verdict.detail, name: step.name });
-		note(result, step.name, 'fail', ms);
-	} else if (verdict.kind === 'skipped') {
-		console.info(`[SKIPPED] ${step.name} (${verdict.reason}) ${took}`);
-		result.skipped += 1;
-		note(result, step.name, 'skip', ms, verdict.reason);
-	} else {
-		console.info(`[PASS] ${step.name} ${took}`);
-		result.passed += 1;
-		note(result, step.name, 'pass', ms);
-		if (cache !== null && assessed !== null && assessed.before !== null) {
-			console.info(`    cache: ${await cache.record(step, assessed.before)}`);
-		}
 	}
 }
 
@@ -179,9 +141,8 @@ async function runOne(
 	report: string,
 ): Promise<void> {
 	const { cache } = options;
-	// A step that must not skip never replays: an input outside its key could be gone now.
-	const cached = cache !== null && step.cache !== null && step.onSkip !== 'fail';
-	const assessed = cached ? await cache.assess(step) : null;
+	// A step under `onSkip: "fail"` is assessed too, so its tree is compared, but never replays.
+	const assessed = cache !== null && step.cache !== null ? await cache.assess(step) : null;
 	if (assessed?.replay === true) {
 		console.info(`[CACHED] ${step.name} (${assessed.reason})`);
 		result.passed += 1;

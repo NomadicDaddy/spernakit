@@ -13,6 +13,7 @@
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 import type { Finding } from './check.ts';
+import type { HookReadError } from './dispatched.ts';
 import type { WriteOutcome } from './write.ts';
 
 import { LOCK_FILE } from './lock.ts';
@@ -67,8 +68,13 @@ function leftAlone(outcomes: Map<string, WriteOutcome>): { lines: string[]; targ
 	return { lines, targets: all.size };
 }
 
-/** Prints the write's closing lines and returns its exit code. */
-export function closeWrite(close: WriteClose): number {
+/**
+ * Prints the write's closing lines and returns its exit code. `dispatchFailed` names each target
+ * whose installed hook copy could not be read once the write had settled: its recorded dispatch
+ * stays as it was and the write fails, though every other change has landed
+ * (dispatch-record-unreadable-is-not-absent, Roger #93720).
+ */
+export function closeWrite(close: WriteClose, dispatchFailed: HookReadError[] = []): number {
 	const { dryRun, locksWithheld, locksWritten, outcomes, unnamed } = close;
 	const wrote = [...outcomes.values()].reduce((sum, o) => sum + o.written.length, 0);
 	const blocked = blockedFiles(outcomes);
@@ -95,6 +101,16 @@ export function closeWrite(close: WriteClose): number {
 	const counts = dryRun
 		? `Dry run: ${wrote} file(s) and ${locksWritten} lock(s) would change`
 		: `Wrote ${wrote} file(s) and ${locksWritten} lock(s)`;
+	if (dispatchFailed.length > 0) {
+		for (const error of dispatchFailed)
+			console.error(`FAILED dispatch record ${error.message}`);
+		console.error(
+			`[FAIL] ${counts}: those changes have landed. But ${String(dispatchFailed.length)} ` +
+				'installed hook copy(ies) could not be read, so their targets keep the dispatch ' +
+				'recorded before. Fix the access and write again.',
+		);
+		return 1;
+	}
 	if (unrun.targets === 0) console.info(`[OK] ${counts}.`);
 	else {
 		console.warn(

@@ -1,37 +1,23 @@
 /**
- * The reporting half of the shared-core sync — how a run of `--check` or `--write` reads.
+ * The checking half of the shared-core sync's reporting — how a run of `--check` reads.
  *
- * Split out of sync-shared-core.ts at the 300-line cap. `reportCheck` and `reportWrite` consume the
- * findings check.ts already classified and the outcomes write.ts already produced, and their only
- * contribution beyond printing is the exit code the shape of those findings implies.
+ * Split out of sync-shared-core.ts at the 300-line cap. `reportCheck` consumes the findings
+ * check.ts already classified, and its only contribution beyond printing is the exit code the
+ * shape of those findings implies. The write half is report-write.ts.
  *
- * Both modes stay together: they render one `Finding` list in one severity order, and a second
- * copy of that ordering is the drift this subsystem exists to catch.
+ * Every finding is rendered here, in one severity order: a second copy of that ordering is the
+ * drift this subsystem exists to catch.
  *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
-import { join } from 'node:path';
+import type { Finding, GroupReport } from './check.ts';
 
-import type { SharedCoreGroup } from './manifest.ts';
-
-import { type Finding, type GroupReport, isFatal } from './check.ts';
-import { type Deliveries, DELIVERIES_FILE, noRecord } from './deliveries.ts';
-import { dispatchWrite } from './dispatch-record.ts';
-import { hooksPath } from './dispatch.ts';
-import { deferredTargets, withoutDeferred } from './hook-defer.ts';
-import { planLocks } from './lock-plan.ts';
-import { writeLocks } from './lock-write.ts';
+import { cleanProbeLine } from './decline-probe.ts';
+import { noRecord } from './deliveries.ts';
+import { isFatal } from './fatal.ts';
 import { LOCK_FILE } from './lock.ts';
-import { applyMoves, holdBack, planMoves } from './move.ts';
-import { untrackedSourcesRefusal } from './owner.ts';
-import { applyRetirements } from './retire.ts';
-import { identities, recordSelves } from './self-record.ts';
-import { type Delivery, tagStanding } from './tag.ts';
 import { reportClean } from './vacuity.ts';
-import { type RunRecord, settleRun } from './worktree-record.ts';
-import { closeWrite, writeFails } from './write-close.ts';
-import { applyFindings, ownershipRefusal, type WriteOutcome } from './write.ts';
 
 function order(findings: Finding[]): Finding[] {
 	// Keys are alphabetical to satisfy the sort rule; the VALUES carry the reporting order, which is
@@ -41,6 +27,10 @@ function order(findings: Finding[]): Finding[] {
 		'diverged-hook': 1,
 		drift: 0,
 		'foreign-hook': 2,
+		'hooks-not-run-on-branch': 3,
+		'hooks-outside-not-selected': 3,
+		'hooks-outside-source-missing': 4,
+		'hooks-outside-stale': 1,
 		'known-drift': 4,
 		'local-chain': 6,
 		'lost-delivery': 1,
@@ -48,6 +38,7 @@ function order(findings: Finding[]): Finding[] {
 		'not-run': 2,
 		'old-path': 1,
 		'own-gate': 4,
+		'stale-hooks-path': 1,
 		'stale-layout': 5,
 		'stale-lock': 2,
 		uncovered: 5,
@@ -56,10 +47,23 @@ function order(findings: Finding[]): Finding[] {
 		unignored: 5,
 		'unmanaged-dispatch': 7,
 		unnamed: 2,
+		unreached: 1,
+		'unreadable-decline': 2,
+		'unreadable-folder': 2,
+		'unreadable-hooks': 2,
 		'unreadable-membership': 2,
+		'unreadable-remote': 2,
 		unwired: 4,
 	};
 	return [...findings].sort((a, b) => rank[a.kind] - rank[b.kind]);
+}
+
+/**
+ * A finding's target as printed. The target stays raw for matching (the hold lists, the writer);
+ * a nested folder's name is repository-controlled (unreached.ts), so the shown form is cleaned.
+ */
+function shownTarget(finding: Finding): string {
+	return cleanProbeLine(finding.target);
 }
 
 export function printReport(report: GroupReport): void {
@@ -71,7 +75,7 @@ export function printReport(report: GroupReport): void {
 	);
 	for (const finding of findings) {
 		const label = finding.kind === 'drift' ? 'DRIFT' : finding.kind.toUpperCase();
-		console.info(`  ${label.padEnd(19)} ${finding.target}: ${finding.detail}`);
+		console.info(`  ${label.padEnd(19)} ${shownTarget(finding)}: ${finding.detail}`);
 	}
 	for (const skip of report.skipped) console.info(`  ${'SKIPPED'.padEnd(19)} ${skip}`);
 }
@@ -91,7 +95,7 @@ export function reportCheck(
 		console.info(`\n${LOCK_FILE}, by repository — ${scope.length} finding(s) no group covers.`);
 		for (const finding of order(scope)) {
 			const label = finding.kind.toUpperCase().padEnd(19);
-			console.info(`  ${label} ${finding.target}: ${finding.detail}`);
+			console.info(`  ${label} ${shownTarget(finding)}: ${finding.detail}`);
 		}
 	}
 
@@ -160,139 +164,4 @@ export function reportCheck(
 	}
 	const known = findings.filter((f) => f.kind === 'known-drift').length;
 	return reportClean(reports, only, known, onSkip);
-}
-
-/**
- * Ownership is enforced per group rather than per run, so a `--write` from spernakit pushes the
- * license core and says plainly that it left the aidd-owned hook groups alone. Refusing the whole
- * command because the manifest also describes someone else's groups would make the common case an
- * error and teach people to reach for `--group` reflexively, which is the opposite of the habit
- * this wants.
- */
-export function reportWrite(
-	reports: GroupReport[],
-	manifest: SharedCoreGroup[],
-	fleetRoot: string,
-	root: string,
-	write: { dryRun: boolean; groups: string[]; only?: Set<string>; retire: Set<string> },
-	run: RunRecord,
-): number {
-	const { dryRun, retire } = write;
-	const { deliveries } = run;
-	// A write updates the record and never creates it, so with none it stops before anything else.
-	// A rehearsal says so and goes on against an empty record, to name every other blocker too.
-	let refusedBeforeFiles = deliveries === null;
-	if (deliveries === null) {
-		console.error(`${noRecord(fleetRoot)} Nothing was written.`);
-		if (!dryRun) return 1;
-	}
-	const record: Deliveries = deliveries ?? {};
-	const byName = new Map(manifest.map((g) => [g.name, g]));
-	const verb = dryRun ? 'would write' : 'wrote';
-	const ours = reports.filter((report) => {
-		const refusal = ownershipRefusal(byName.get(report.group) as SharedCoreGroup, root);
-		if (refusal !== null) console.info(`\n${report.group} — not ours to write: ${refusal}.`);
-		return refusal === null;
-	});
-	// A locked target whose hooks this write leaves alone, and to which it would deliver a hook file,
-	// gets nothing at all this run (hook-defer.ts), so every step below works without it.
-	const deferred = deferredTargets(ours, byName, fleetRoot, root);
-	const owned = withoutDeferred(ours, deferred);
-	const groups = owned.map((report) => byName.get(report.group) as SharedCoreGroup);
-
-	// Both refusals below come before the first file, so a refused write has written nothing.
-	let delivery: Delivery | null = null;
-	if (owned.length > 0) {
-		const tagged = tagStanding(root);
-		const untracked = untrackedSourcesRefusal(groups, root);
-		const standing =
-			'delivery' in tagged && untracked !== null ? { refusal: untracked } : tagged;
-		if ('delivery' in standing) delivery = standing.delivery;
-		else if (dryRun) {
-			console.warn(`[WARN] A write from here would be refused: ${standing.refusal}.`);
-			// Off the tag a write names only the tag; a rehearsal names untracked sources as well.
-			if (untracked !== null && standing.refusal !== untracked)
-				console.warn(`[WARN] A write from here would also be refused: ${untracked}.`);
-		} else {
-			console.error(
-				`[FAIL] A write is made only from a tagged version, and ${standing.refusal}. ` +
-					'Nothing was written.',
-			);
-			return 1;
-		}
-	}
-	const plan = planLocks(owned, groups, manifest, fleetRoot, delivery, retire, record, dryRun);
-	// A delivered file whose installed path changed (move.ts): planned now, applied after the locks.
-	// A rehearsal plans the targets refused above too, so their hooks path is reported as well.
-	const directories = [...plan.targets.map((target) => target.directory), ...plan.rehearsed];
-	const moves = planMoves(directories, groups, fleetRoot, root);
-	plan.refusals.push(...moves.refusals);
-	if (plan.refusals.length > 0) {
-		for (const refusal of plan.refusals) console.error(`- ${refusal}`);
-		console.error(
-			`[FAIL] ${plan.refusals.length} target(s) would be left with a ${LOCK_FILE} that does ` +
-				'not describe them. Nothing was written.',
-		);
-		if (!dryRun) return 1;
-		refusedBeforeFiles = true;
-	}
-	if (dryRun) {
-		for (const directory of [...directories].sort()) {
-			const configured = hooksPath(join(fleetRoot, directory));
-			console.info(`  HOOKS       ${directory}: core.hooksPath ${configured || 'unset'}`);
-		}
-	}
-
-	const outcomes = new Map<string, WriteOutcome>();
-	for (const report of owned) {
-		const outcome = applyFindings(report.findings, fleetRoot, dryRun, delivery, root);
-		outcomes.set(report.group, outcome);
-		// A stale lock is not the file writer's to settle and is not left alone either: the lock
-		// is rewritten below, and reported there. Nor is a lost delivery: the same absent file is
-		// also an `uncovered` finding, which is the one the writer acts on. Nor is an old layout: the
-		// moves below clear it.
-		const settledElsewhere = new Set(['lost-delivery', 'stale-layout', 'stale-lock']);
-		const skipped = outcome.skipped.filter((f) => !settledElsewhere.has(f.kind));
-
-		console.info(
-			`\n${report.group} (owner: ${report.owner}) — ${verb} ${outcome.written.length} ` +
-				`file(s), ${outcome.blocked.length} refused, ${skipped.length} not writable.`,
-		);
-		for (const f of outcome.written)
-			console.info(`  ${verb.toUpperCase()} ${f.target}: ${f.detail}`);
-		for (const f of outcome.blocked) console.info(`  REFUSED     ${f.target}: ${f.detail}`);
-		for (const f of skipped) console.info(`  LEFT ALONE  ${f.target}: ${f.kind} — ${f.detail}`);
-	}
-	// Each leak-guard target's own name, verified and recorded before its lock names it.
-	const selves = recordSelves(owned, outcomes, identities(run.worktrees, fleetRoot), dryRun);
-	const locks = writeLocks(plan, outcomes, groups, delivery, dryRun, record, selves.names);
-	if (plan.targets.length > 0) console.info(`\n${LOCK_FILE}`);
-	for (const directory of locks.written) console.info(`  ${verb.toUpperCase()} ${directory}`);
-	for (const reason of locks.withheld) console.info(`  WITHHELD    ${reason}`);
-	for (const reason of deferred.values()) console.info(`  DEFERRED    ${reason}`);
-	// Old copies go only where the lock now names the new paths. A withheld lock still names the old
-	// ones, so that target keeps both until a later write settles it. Every withheld reason starts
-	// with its target's directory (lock-write.ts).
-	const held = new Set(locks.withheld.map((reason) => reason.slice(0, reason.indexOf(': '))));
-	holdBack(moves, held);
-	for (const line of applyRetirements(plan.retired, held, fleetRoot, dryRun)) console.info(line);
-	const moved = applyMoves(moves, fleetRoot, dryRun);
-	if (moved.length > 0) console.info(`\nmoved\n${moved.map((line) => `  ${line}`).join('\n')}`);
-	const close = {
-		dryRun,
-		locksWithheld: locks.withheld.length,
-		locksWritten: locks.written.length,
-		outcomes,
-		refusedBeforeFiles,
-		unnamed: selves.refused,
-	};
-	// What git runs in each target a hook group reached, recorded with the settled deliveries
-	// (dispatch-record.ts), and only by a write that succeeds. A retired group delivers nothing,
-	// and its hooks leave the record for the targets it was retired from.
-	// The retirements as applied: never a held target, and only a group that left whole.
-	const retired = plan.retired.filter((r) => !held.has(r.directory) && !r.dropped);
-	const dispatch = writeFails(close) ? null : dispatchWrite(owned, byName, write, retired);
-	const recorded = dryRun ? [] : settleRun(root, fleetRoot, run, locks.settled, dispatch);
-	if (recorded.length > 0) console.info(`\n${DELIVERIES_FILE}: recorded ${recorded.join(', ')}`);
-	return closeWrite(close);
 }

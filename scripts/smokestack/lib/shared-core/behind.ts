@@ -66,7 +66,7 @@ export function classifyBehind(
 	if (lock === null) {
 		return lockless === null || lockless.departed.has(target.directory)
 			? findings
-			: locklessBehind(group, target, ownerRoot, findings, lockless.baselines);
+			: locklessBehind(group, target, ownerRoot, findings, lockless);
 	}
 	if (!lock.version || !lock.commit) return findings;
 	const recorded = lock.groups[group.name];

@@ -31,6 +31,7 @@ import { join } from 'node:path';
 import type { Finding, GroupReport } from './check.ts';
 import type { Deliveries } from './deliveries.ts';
 import type { SharedCoreGroup } from './manifest.ts';
+import type { Membership } from './membership.ts';
 
 import { syncedPaths } from './expected.ts';
 import { type Lock, LOCK_FILE, readLock } from './lock.ts';
@@ -52,6 +53,7 @@ export function scopeFindings(
 	manifest: SharedCoreGroup[],
 	deliveries: Deliveries,
 	fleetRoot: string,
+	read: (root: string) => Membership,
 	only?: Set<string>,
 ): Finding[] {
 	const findings: Finding[] = [];
@@ -64,7 +66,7 @@ export function scopeFindings(
 		const stale = (group: string, detail: string): void => {
 			findings.push({ detail, group, kind: 'stale-lock', target: directory });
 		};
-		const reaching = reachingGroups(directory, reports, manifest, fleetRoot);
+		const reaching = reachingGroups(directory, reports, manifest, fleetRoot, read);
 
 		for (const name of Object.keys(lock.groups).sort()) {
 			if (!known.has(name)) {

@@ -249,8 +249,8 @@ export function assertHookChainIsCarried(group: SharedCoreGroup, ownerRoot: stri
 
 /**
  * For each file the group carries, the other carried files its owner body runs or sources, by the
- * same static reading as `assertHookChainIsCarried`: leak-guard.sh names leak-guard-decode.sh and
- * leak-guard-private.sh, so a dispatcher that runs the guard reaches both. Every variant of a file
+ * same static reading as `assertHookChainIsCarried`: leak-guard.sh names leak-guard-decode.sh,
+ * leak-guard-private.sh and leak-guard-scan.sh, so a dispatcher that runs the guard reaches all three. Every variant of a file
  * counts, since any may be the one a target holds.
  */
 export function carriedDependencies(

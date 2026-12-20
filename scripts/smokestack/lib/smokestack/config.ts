@@ -6,13 +6,12 @@
  * any step starts: a gate that ran some steps and then met a mistyped key would have reported on a
  * gate nobody wrote.
  *
- * A step is a name and an argument list. Never a shell line: `&&`, pipes and quoting mean
- * different things to pwsh, cmd and bash, and every gate step in the fleet is `bun run <script>`
- * already. A step that needs more is a package script.
+ * A step is a name and an argument list, never a shell line: `&&`, pipes and quoting mean different
+ * things to pwsh, cmd and bash. A step that needs more is a package script.
  *
- * The fast gate is a subset of the full gate by name, with named substitutions (a cached lint for
- * the full one, say). It cannot name a step the full gate does not run, so nothing can be checked
- * at commit time that the gate itself never checks.
+ * The fast gate is a subset of the full gate by name, with named substitutions (a quicker lint for
+ * the full one, say, which may be cached under its own name). It cannot name a step the full gate
+ * does not run, so nothing can be checked at commit time that the gate itself never checks.
  *
  * A step may carry `onlyIn`, a package name: it runs only in the repository whose package.json
  * has that name and is skipped, out loud, everywhere else. The Spernakit template's own steps are
@@ -32,12 +31,28 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
-import { assertCacheCoverage, parseStepCache, type StepCache } from './cache-config.ts';
-import { asFlag, asObject, asOnSkip, asRun, asText, CONFIG_FILE, fail } from './config-read.ts';
+import {
+	assertCacheCoverage,
+	assertReplacementCache,
+	parseStepCache,
+	type StepCache,
+} from './cache-config.ts';
+import {
+	asFlag,
+	asObject,
+	asOnSkip,
+	asRun,
+	asText,
+	CONFIG_FILE,
+	fail,
+	readPackageName,
+} from './config-read.ts';
 import { type EnvPolicy, parseEnv } from './env.ts';
 import { assertFastGates, manifestBeside } from './fast-gates.ts';
 import { type HeavyConfig, parseHeavy } from './heavy-config.ts';
 import { parseOmits } from './omits.ts';
+import { parseWarnProjected } from './projection.ts';
+import { parseStepLog } from './step-log.ts';
 
 /** The folder the runner is installed in: two above this file, beside smokestack.ts. */
 const RUNNER_DIR = join(import.meta.dir, '..', '..');
@@ -74,6 +89,8 @@ export interface Step {
 	description: string;
 	/** Waits for a free heavy slot before it runs (heavy.ts). False unless the config says true. */
 	heavy: boolean;
+	/** Where the step's output is kept as well (step-log.ts). Absent or null: the console only. */
+	log?: null | string;
 	name: string;
 	/** The package name of the one repository this step runs in. Null: it runs everywhere. */
 	onlyIn: null | string;
@@ -96,6 +113,7 @@ export interface Config {
 	/** package.json's name, which each step's `onlyIn` is matched against. Null: none. */
 	packageName: null | string;
 	qc: Step[];
+	warnProjectedSeconds: null | number;
 }
 
 /** Why `step` does not run in the repository named `packageName`, or null when it does. */
@@ -139,6 +157,9 @@ function assertScriptExists(
 	}
 }
 
+const STEP_KEYS = ['cache', 'description', 'heavy', 'log', 'name', 'onlyIn', 'onSkip', 'run'];
+const TOP_KEYS = ['env', 'fast', 'heavy', 'omits', 'qc', 'version', 'warnProjectedSeconds'];
+
 function asSteps(
 	raw: unknown,
 	scripts: null | Record<string, string>,
@@ -150,19 +171,12 @@ function asSteps(
 	const seen = new Set<string>();
 	const steps = list.map((item, index) => {
 		const where = `qc.steps[${index}]`;
-		const object = asObject(item, where, [
-			'cache',
-			'description',
-			'heavy',
-			'name',
-			'onlyIn',
-			'onSkip',
-			'run',
-		]);
+		const object = asObject(item, where, STEP_KEYS);
 		const step: Step = {
 			cache: object['cache'] === undefined ? null : parseStepCache(object['cache'], where),
 			description: asText(object['description'], `${where}.description`),
 			heavy: asFlag(object['heavy'], `${where}.heavy`),
+			log: parseStepLog(object['log'], where),
 			name: asText(object['name'], `${where}.name`),
 			onlyIn:
 				object['onlyIn'] === undefined ? null : asText(object['onlyIn'], `${where}.onlyIn`),
@@ -178,21 +192,20 @@ function asSteps(
 	return steps;
 }
 
-function asReplacements(
-	raw: unknown,
-	fastNames: string[],
-): Map<string, Pick<Step, 'name' | 'run'>> {
-	const replacements = new Map<string, Pick<Step, 'name' | 'run'>>();
+type Replacement = Pick<Step, 'cache' | 'name' | 'run'>;
+
+function asReplacements(raw: unknown, fastNames: string[]): Map<string, Replacement> {
+	const replacements = new Map<string, Replacement>();
 	if (raw === undefined) return replacements;
 	const object = asObject(raw, 'fast.replace', fastNames);
 	for (const [replaced, value] of Object.entries(object)) {
 		const where = `fast.replace.${replaced}`;
-		const entry = asObject(value, where, ['name', 'run']);
-		const replacement = {
+		const entry = asObject(value, where, ['cache', 'name', 'run']);
+		replacements.set(replaced, {
+			cache: entry['cache'] === undefined ? null : parseStepCache(entry['cache'], where),
 			name: asText(entry['name'], `${where}.name`),
 			run: asRun(entry['run'], `${where}.run`),
-		};
-		replacements.set(replaced, replacement);
+		});
 	}
 	return replacements;
 }
@@ -210,19 +223,18 @@ function asFast(
 	const names = list.map((item, index) => asText(item, `fast.steps[${index}]`));
 	if (new Set(names).size !== names.length) fail('fast.steps names a step twice.');
 	const byName = new Map(qc.map((step) => [step.name, step]));
-	for (const name of names) {
-		if (!byName.has(name)) fail(`fast step '${name}' is not a qc step.`);
-	}
+	const stranger = names.find((name) => !byName.has(name));
+	if (stranger !== undefined) fail(`fast step '${stranger}' is not a qc step.`);
 	// asObject's allow-list is the fast step names, so a replacement for anything else is refused.
 	const replacements = asReplacements(fast['replace'], names);
 	const steps = names.map((name) => {
 		const full = byName.get(name) as Step;
 		const replacement = replacements.get(name);
 		if (replacement === undefined) return full;
-		// A substitute is other work in the step's place, so it never reads or writes the step's
-		// cache entry: its pass says nothing about what the full step would do. It inherits the
-		// step's onlyIn, so like the step its script is checked only where it would run.
-		const substitute = { ...full, ...replacement, cache: null };
+		// Other work in the step's place: never the step's cache entry, only its own block under
+		// its own name. It inherits onlyIn, so like the step its script is checked where it runs.
+		const substitute = { ...full, ...replacement };
+		assertReplacementCache(substitute, full, qc);
 		if (skipReason(substitute, packageName) === null) assertScriptExists(replacement, scripts);
 		return substitute;
 	});
@@ -244,13 +256,11 @@ function parseConfig(
 	} catch (err) {
 		fail(`is not JSON (${err instanceof Error ? err.message : String(err)}).`);
 	}
-	const root = asObject(raw, 'the file', ['env', 'fast', 'heavy', 'omits', 'qc', 'version']);
+	const root = asObject(raw, 'the file', TOP_KEYS);
 	const version = root['version'];
 	if (typeof version !== 'number' || !ACCEPTED_VERSIONS.includes(version)) {
-		fail(
-			`version ${JSON.stringify(version)} is not one this runner reads ` +
-				`(${ACCEPTED_VERSIONS.join(', ')}).`,
-		);
+		const read = ACCEPTED_VERSIONS.join(', ');
+		fail(`version ${JSON.stringify(version)} is not one this runner reads (${read}).`);
 	}
 	const qc = asSteps(root['qc'], scripts, packageName);
 	return {
@@ -260,19 +270,8 @@ function parseConfig(
 		omits: parseOmits(root['omits']),
 		packageName,
 		qc,
+		warnProjectedSeconds: parseWarnProjected(root['warnProjectedSeconds']),
 	};
-}
-
-/** package.json's name at `root`, or null when there is no file, no name, or no valid JSON. */
-function readPackageName(root: string): null | string {
-	try {
-		const parsed = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
-			name?: unknown;
-		};
-		return typeof parsed.name === 'string' ? parsed.name : null;
-	} catch {
-		return null;
-	}
 }
 
 /**

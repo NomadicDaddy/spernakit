@@ -33,7 +33,11 @@
 				{ "disposition": "synced", "source": "leak-guard.sh" },
 				{ "disposition": "synced", "source": "leak-guard-decode.sh" },
 				{ "disposition": "synced", "source": "leak-guard-private.sh" },
+				{ "disposition": "synced", "source": "leak-guard-scan.sh" },
 				{ "disposition": "synced", "source": "leak-guard-setup.sh" },
+				{ "disposition": "synced", "source": "hooks-outside-tree.ts" },
+				{ "disposition": "synced", "source": "hooks-outside-copy.ts" },
+				{ "disposition": "synced", "source": "commit-msg" },
 				{ "disposition": "synced", "source": "post-checkout" },
 				{ "disposition": "synced", "source": "post-merge" },
 				{ "disposition": "synced", "source": "reference-transaction" }
@@ -248,11 +252,22 @@
 				{ "disposition": "synced", "source": "lib/license-core/order.ts" },
 				{ "disposition": "synced", "source": "lib/license-core/resolve.ts" }
 			],
+			"gates": [
+				{
+					"id": "licenses",
+					"purpose": "The repository's dependency licences pass the licence core's review, and its own licence inventory is current.",
+					"script": "check:licenses"
+				}
+			],
 			"name": "license-core",
 			"owner": "smokestack",
+			"requiresPackageJson": true,
 			"sourceRoot": "scripts",
 			"targetRoot": "scripts/smokestack",
-			"targets": { "model": "declared" }
+			"targets": { "model": "declared" },
+			"wiring": {
+				"check:licenses": "bun run check:license-core"
+			}
 		},
 		{
 			"files": [{ "disposition": "synced", "source": "lib/third-party-licenses/resolve.ts" }],
@@ -269,6 +284,7 @@
 				{ "disposition": "synced", "source": "lib/shared-core/behind.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/behind-lockless.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/check.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/decline-probe.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/deliveries.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/delivery-shape.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/departed.ts" },
@@ -280,6 +296,7 @@
 				{ "disposition": "synced", "source": "lib/shared-core/dispatched.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/eligibility.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/expected.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/fatal.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/frozen.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/git-hooks.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/hook-defer.ts" },
@@ -302,12 +319,18 @@
 				{ "disposition": "synced", "source": "lib/shared-core/move.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/old-path.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/origin.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/outside-hooks.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/outside-source.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/owner.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/path-words.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/pending.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/reaching.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/read-text.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/references.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/release-ref.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/released-record.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/released-write.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/report-write.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/report.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/requires.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/retire.ts" },
@@ -318,10 +341,14 @@
 				{ "disposition": "synced", "source": "lib/shared-core/sync-args.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/tag.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/targets.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/unreached.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/vacuity.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/wiring.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/worktree-record.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/write-check.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/write-close.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/write-modes.ts" },
+				{ "disposition": "synced", "source": "lib/shared-core/write-nested.ts" },
 				{ "disposition": "synced", "source": "lib/shared-core/write.ts" }
 			],
 			"gates": [
@@ -354,6 +381,7 @@
 				{ "disposition": "synced", "source": "lib/smokestack/config.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/env.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/fast-gates.ts" },
+				{ "disposition": "synced", "source": "lib/smokestack/gate-settle.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/gate-summary.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/gate.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/heavy-config.ts" },
@@ -363,13 +391,16 @@
 				{ "disposition": "synced", "source": "lib/smokestack/omits.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/preflight.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/process-start.ts" },
+				{ "disposition": "synced", "source": "lib/smokestack/projection.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/result-file.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/result-identity.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/result-lock.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/result-run.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/result-tree.ts" },
 				{ "disposition": "synced", "source": "lib/smokestack/skip-report.ts" },
-				{ "disposition": "synced", "source": "lib/smokestack/spawn.ts" }
+				{ "disposition": "synced", "source": "lib/smokestack/spawn.ts" },
+				{ "disposition": "synced", "source": "lib/smokestack/step-log.ts" },
+				{ "disposition": "synced", "source": "lib/smokestack/step-output.ts" }
 			],
 			"gitignore": {
 				"lines": ["/.smokestack-result.json", "/.smokestack-result.json.*"],
@@ -416,15 +447,6 @@
 			"wiring": {
 				"check:cached-step-entries": "bun scripts/smokestack/check-cached-step-entries.ts"
 			}
-		},
-		{
-			"files": [{ "disposition": "synced", "source": "record-release-states.ts" }],
-			"name": "release-states-recorder",
-			"owner": "smokestack",
-			"requiresPackageJson": true,
-			"sourceRoot": "scripts",
-			"targetRoot": "scripts/smokestack",
-			"targets": { "model": "declared" }
 		},
 		{
 			"files": [{ "disposition": "synced", "source": "pre-commit-leak-guard-only" }],

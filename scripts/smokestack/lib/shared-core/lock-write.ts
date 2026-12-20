@@ -26,7 +26,7 @@ import type { Delivery } from './tag.ts';
 import type { WriteOutcome } from './write.ts';
 
 import { unrecordedClaims } from './delivery-check.ts';
-import { groupState, hookModeDefects } from './expected.ts';
+import { groupState, type GroupState, hookModeDefects } from './expected.ts';
 import { isUnsettled } from './lock-check.ts';
 import { type Lock, LOCK_FILE, type LockedFiles, serializeLock } from './lock.ts';
 import { SELF_GROUP } from './self-record.ts';
@@ -58,6 +58,9 @@ export function writeLocks(
 	deliveries: Deliveries,
 	// The own names this run verified and recorded (self-record.ts recordSelves), by directory.
 	selves: Map<string, string>,
+	// A read-only rehearsal (report-write.ts Rehearsal): each group's state as the write would leave
+	// it, so every lock is decided, and settled, as the write would decide it, with nothing written.
+	projected?: (group: SharedCoreGroup, directory: string, path: string) => GroupState,
 ): LockOutcome {
 	const result: LockOutcome = { settled: new Map(), withheld: [], written: [] };
 
@@ -85,7 +88,7 @@ export function writeLocks(
 		// Only a rehearsal gets here without a tag, or with files still to deliver: it has not
 		// written what the lock would hash, and off a tag it has no version to name. Either way the
 		// honest report is that the lock would be rewritten.
-		if (delivery === null || (dryRun && pending)) {
+		if (delivery === null || (dryRun && pending && projected === undefined)) {
 			result.written.push(directory);
 			continue;
 		}
@@ -95,7 +98,7 @@ export function writeLocks(
 		for (const name of carried) groups[name] = lock.groups[name] ?? null;
 		const unfit: string[] = [];
 		for (const group of delivering) {
-			const state = groupState(group, path);
+			const state = projected?.(group, directory, path) ?? groupState(group, path);
 			const files: LockedFiles = {};
 			for (const [installed, entry] of Object.entries(state)) {
 				if (entry === null) unfit.push(`${installed} is not there`);
@@ -122,7 +125,7 @@ export function writeLocks(
 		// Settled whether or not the lock has to change: a lock already holding exactly this is
 		// confirmed, and the owner's record is brought to agree with it. That is what heals a run
 		// that died between writing a lock and recording it.
-		if (!dryRun) result.settled.set(directory, { ...delivery, groups: compared });
+		if (!dryRun || projected) result.settled.set(directory, { ...delivery, groups: compared });
 		// Only a lock that differs is rewritten, so a second run of the same write changes nothing.
 		if (existsSync(file) && readFileSync(file, 'utf8').replaceAll('\r\n', '\n') === content) {
 			continue;

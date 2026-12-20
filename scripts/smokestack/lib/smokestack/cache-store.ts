@@ -125,8 +125,9 @@ export function writeStore(root: string, entries: ReadonlyMap<string, Entry>): v
  * Outside is only what git says it is. git exits 128 there, and with the same code in a repository
  * it cannot read: a broken one, one it refuses as of dubious ownership (safe.directory), one it
  * lacks the permissions for. So 128 alone is unknown, and unknown refuses the cache with git's own
- * reason; only "not a git repository" counts as outside. A git that prints that in another
- * language refuses too, which costs a run its cache and never lets a committable one through.
+ * reason; only exit 128 with "not a git repository" counts as outside. A git that prints that
+ * in another language refuses too, which costs a run its cache and never lets a committable one
+ * through.
  */
 export function cacheIgnoreRefusal(root: string): null | string {
 	let code: number;
@@ -149,7 +150,7 @@ export function cacheIgnoreRefusal(root: string): null | string {
 			"this checkout's memory and must never be committed"
 		);
 	}
-	if (reason.includes('not a git repository')) return null;
+	if (code === 128 && reason.includes('not a git repository')) return null;
 	return (
 		`git could not say whether ${CACHE_FILE} is ignored here ` +
 		`(exit ${code}: ${reason === '' ? 'no message' : reason})`

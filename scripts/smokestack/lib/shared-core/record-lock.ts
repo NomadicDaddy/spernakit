@@ -13,7 +13,28 @@ import { configRoot } from './roots.ts';
 
 /** Held, as a file created exclusively, by every read-modify-write of this record or departed.json. */
 export const RECORD_LOCK_FILE = 'deliveries.lock';
-const LOCK_WAIT_MS = 30_000;
+/** How long a command waits for another holder before it refuses. Every command waits this long. */
+export const RECORD_LOCK_WAIT_MS = 30_000;
+/** The shortest wait `recordLockWaitMs` gives. */
+export const SHORTEST_RECORD_LOCK_WAIT_MS = 100;
+
+/**
+ * A shorter wait asked for by smokestack's own tests, so a case that finds the lock held is refused
+ * in a second or two instead of thirty. Only test/_helpers/record-lock-wait.ts sets it, for the
+ * length of one call. No command, environment value or argument reaches it.
+ */
+export const recordLockWaitSetting: { ms: number } = { ms: RECORD_LOCK_WAIT_MS };
+
+/**
+ * The wait a lock taken now uses. The setting only ever shortens it: a value that isn't a whole
+ * number from `SHORTEST_RECORD_LOCK_WAIT_MS` to `RECORD_LOCK_WAIT_MS` gives the full wait.
+ */
+export function recordLockWaitMs(): number {
+	const { ms } = recordLockWaitSetting;
+	const shorter =
+		Number.isInteger(ms) && ms >= SHORTEST_RECORD_LOCK_WAIT_MS && ms <= RECORD_LOCK_WAIT_MS;
+	return shorter ? ms : RECORD_LOCK_WAIT_MS;
+}
 
 /**
  * Runs `action` holding the owner's record lock, so that no two commands that change
@@ -82,7 +103,7 @@ const SIGNAL_EXIT = [
 const held = new Set<string>();
 
 function acquire(path: string): number {
-	const until = Date.now() + LOCK_WAIT_MS;
+	const until = Date.now() + recordLockWaitMs();
 	for (;;) {
 		try {
 			const fd = openSync(path, 'wx');

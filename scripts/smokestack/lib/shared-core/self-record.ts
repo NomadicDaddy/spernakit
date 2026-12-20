@@ -24,6 +24,8 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative } from 'node:path';
 
+import type { Finding } from './check.ts';
+
 import { type Lock, readLock, SELF_NAME } from './lock.ts';
 import { canonicalOf } from './pending.ts';
 
@@ -265,21 +267,29 @@ export function selfProblems(
 }
 
 /**
- * selfProblems for `target` under `group`, the leak-guard hooks only. Whether its guard reads a
- * record is read from the copy installed there. A lock that cannot be read is lock-check.ts's
- * finding, and a canonical checkout git cannot place is pending.ts's, so neither is reported twice.
+ * selfProblems for `target` under `group`, the leak-guard hooks only, as UNNAMED findings. Whether
+ * its guard reads a record is read from the copy installed there. A lock that cannot be read is
+ * lock-check.ts's finding, and a canonical checkout git cannot place is pending.ts's, so neither is
+ * reported twice.
  */
-export function ownerSelfProblems(
+export function ownerSelfFindings(
 	group: { name: string; targetRoot: string },
 	target: { directory: string; path: string },
-): string[] {
+): Finding[] {
 	if (group.name !== SELF_GROUP) return [];
+	let problems: string[];
 	try {
 		const guard = join(target.path, group.targetRoot, 'leak-guard-private.sh');
 		const reads = existsSync(guard) && readFileSync(guard, 'utf8').includes(SELF_NAME_KEY);
 		const canonical = canonicalOf(target.path);
-		return selfProblems(target, readLock(target.path), reads, canonical?.directory ?? null);
+		problems = selfProblems(target, readLock(target.path), reads, canonical?.directory ?? null);
 	} catch {
 		return [];
 	}
+	return problems.map((detail) => ({
+		detail,
+		group: group.name,
+		kind: 'unnamed',
+		target: target.directory,
+	}));
 }

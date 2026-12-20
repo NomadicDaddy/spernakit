@@ -1,5 +1,5 @@
 /**
- * Whether every file a cached qc step runs is a file its cache keys.
+ * Whether every file a cached qc step or cached fast.replace entry runs is a file its cache keys.
  *
  * The cache keys a step on its declared inputs and on everything those inputs import
  * (cache-inputs.ts, cache-imports.ts). The import walk starts only from declared inputs, so a step
@@ -28,8 +28,10 @@ export interface EntriesResult {
 	notChecked: StepFinding[];
 }
 
+/** The cached steps that run here: the qc steps, then each fast step that is a replacement. */
 function cachedSteps(config: Config): { cache: CachedSpec; step: Step }[] {
-	return config.qc.flatMap((step) =>
+	const replacements = (config.fast ?? []).filter((step) => !config.qc.includes(step));
+	return [...config.qc, ...replacements].flatMap((step) =>
 		step.cache?.state === 'cached' && skipReason(step, config.packageName) === null
 			? [{ cache: step.cache, step }]
 			: [],

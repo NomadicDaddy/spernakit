@@ -20,10 +20,10 @@
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { LOCK_FILE, lockFileIn, parseLock, PREVIOUS_LOCK_FILE } from './lock.ts';
+import { ReadError } from './dispatched.ts';
+import { LOCK_FILE, lockTextIn, parseLock, PREVIOUS_LOCK_FILE } from './lock.ts';
 
 export type Membership =
 	| { groups: ReadonlySet<string>; kind: 'declared' }
@@ -60,8 +60,17 @@ export function committedMembership(root: string, optIn: ReadonlySet<string>): M
 	const inHead = git(root, ['rev-parse', '--verify', '-q', 'HEAD']).ok
 		? git(root, ['ls-tree', '--name-only', 'HEAD', '--', ...paths]).out.split('\n')
 		: [];
-	const onDisk = lockFileIn(root);
-	const file = onDisk ?? paths.find((p) => index.has(p) || inHead.includes(p));
+	// The lock on disk is read once, here, and its bytes are what the working-tree check below
+	// compares: a lock that cannot be read leaves membership unknown, not empty, and a second read
+	// can't fail after this one passed (lock-read-unreadable-is-not-absent, Roger #99438).
+	let onDisk: { file: string; text: string } | null;
+	try {
+		onDisk = lockTextIn(root);
+	} catch (err) {
+		if (err instanceof ReadError) return unreadable(err.message);
+		throw err;
+	}
+	const file = onDisk?.file ?? paths.find((p) => index.has(p) || inHead.includes(p));
 	if (file === undefined) return { kind: 'no-lock' };
 	if (!inHead.includes(file)) {
 		return unreadable(index.has(file) ? `${file} is not in HEAD` : `${file} is untracked`);
@@ -72,11 +81,11 @@ export function committedMembership(root: string, optIn: ReadonlySet<string>): M
 	// The next commit is made from the index, so a staged join or retirement moves membership
 	// whatever the working tree holds (Roger 5Q-3b); both have to agree with HEAD.
 	if (!index.has(file)) return unreadable(`${file} is deleted, uncommitted`);
-	if (onDisk !== file) return unreadable(`${file} is deleted in the working tree`);
+	if (onDisk?.file !== file) return unreadable(`${file} is deleted in the working tree`);
 	const staged = declaredAt(git(root, ['show', `:${file}`]).out, path);
 	if (typeof staged === 'string')
 		return unreadable(`${file} has staged changes that do not parse`);
-	const current = declaredAt(readFileSync(path, 'utf8'), path);
+	const current = declaredAt(onDisk.text, path);
 	if (typeof current === 'string') {
 		return unreadable(`${file} has uncommitted changes that do not parse`);
 	}

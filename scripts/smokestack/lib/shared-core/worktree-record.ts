@@ -23,6 +23,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { PendingDelivery } from './delivery-shape.ts';
+import type { HookReadError } from './dispatched.ts';
 
 import {
 	deliveredBy,
@@ -45,12 +46,21 @@ import {
 	recordPending,
 } from './pending.ts';
 import { withRecordLock } from './record-lock.ts';
+import {
+	ownValue,
+	type Releases,
+	type ReleaseWrite,
+	type ReleasingSection,
+	withReleases,
+} from './released-record.ts';
 
 export interface RunRecord {
 	/** What the run reads, by directory under its fleet root; null when no record applies. */
 	deliveries: Deliveries | null;
 	/** Canonical checkouts read against their own pending delivery, with its version. */
 	pendingHeld: Map<string, string>;
+	/** This fleet root's recorded and held lockless releases (released-record.ts). */
+	releases: { released: Releases; releasing: ReleasingSection };
 	/** The fleet root's own section as recorded. */
 	section: Deliveries | null;
 	/** Canonical fleet roots of worktree targets that have no record there, to refuse on. */
@@ -92,6 +102,12 @@ function lockNames(checkout: string, delivery: PendingDelivery): boolean {
 /** The record a run against `fleetRoot` reads, with its worktree targets resolved through git. */
 export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
 	const section = readDeliveries(ownerRoot, fleetRoot);
+	const parts = readRecordParts(ownerRoot);
+	const key = rootKey(fleetRoot);
+	const releases = {
+		released: ownValue(parts.released, key) ?? {},
+		releasing: ownValue(parts.releasing, key) ?? {},
+	};
 	const worktrees = new Map<string, Canonical>();
 	const directories = existsSync(fleetRoot)
 		? readdirSync(fleetRoot, { withFileTypes: true }).filter((entry) => entry.isDirectory())
@@ -124,7 +140,7 @@ export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
 	}
 	if (worktrees.size === 0) {
 		const deliveries = section === null ? null : read;
-		return { deliveries, pendingHeld, section, unrecorded: [], worktrees, written };
+		return { deliveries, pendingHeld, releases, section, unrecorded: [], worktrees, written };
 	}
 
 	const unrecorded = new Set<string>();
@@ -148,7 +164,7 @@ export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
 	// A root that also holds an ordinary repository still needs its own section for it.
 	const deliveries = section === null && plainRepositories > 0 ? null : read;
 	const sorted = [...unrecorded].sort();
-	return { deliveries, pendingHeld, section, unrecorded: sorted, worktrees, written };
+	return { deliveries, pendingHeld, releases, section, unrecorded: sorted, worktrees, written };
 }
 
 /**
@@ -162,7 +178,11 @@ export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
  * included (dispatch-record.ts): those targets are replaced, and a run narrowed by neither --only
  * nor --group drops any target no hook group reaches now, so the recorded set is the delivered
  * set. A narrowed run keeps every target it did not look at. A write that fails passes null and
- * records none of it.
+ * records none of it. `releases`, the release each lockless group now holds whole
+ * (released-write.ts), go into that same write or nowhere.
+ *
+ * A target whose installed hook copy cannot be read keeps its recorded dispatch and is returned in
+ * `failed`, so the write fails after every other target is recorded.
  */
 export function settleRun(
 	ownerRoot: string,
@@ -170,50 +190,91 @@ export function settleRun(
 	record: RunRecord,
 	settled: Map<string, Lock>,
 	dispatch: DispatchWrite | null,
-): string[] {
+	releases: ReleaseWrite[],
+): { failed: HookReadError[]; recorded: string[] } {
 	const recorded: string[] = [];
+	const failed: HookReadError[] = [];
 	withRecordLock(ownerRoot, () => {
-		const { section } = record;
-		if (section !== null) {
-			const ordinary = new Map(
-				[...settled].filter(([directory]) => !record.worktrees.has(directory)),
-			);
-			const confirmed = readDeliveries(ownerRoot, fleetRoot) ?? {};
-			for (const [directory, entry] of settledEntries(
-				ownerRoot,
-				fleetRoot,
-				section,
-				ordinary,
-			)) {
-				const checkout = join(fleetRoot, directory);
-				if (sameDelivery(confirmed[directory], entry)) {
-					clearPending(ownerRoot, fleetRoot, directory, checkout);
-					continue;
-				}
-				const pending = { ...entry, branch: branchOf(checkout), checkout };
-				if (recordPending(ownerRoot, fleetRoot, directory, pending)) {
-					recorded.push(`${directory} (pending until its commit is reconciled)`);
-				}
-			}
-		}
-		for (const [directory, lock] of settled) {
-			const canonical = record.worktrees.get(directory);
-			const delivered = canonical === undefined ? null : deliveredBy(lock);
-			if (canonical === undefined || delivered === null) continue;
-			const checkout = join(fleetRoot, directory);
-			const pending = { ...delivered, branch: canonical.branch, checkout };
-			if (recordPending(ownerRoot, canonical.fleetRoot, canonical.directory, pending)) {
-				recorded.push(`${directory} (pending in ${canonical.directory})`);
+		for (const change of pendingChanges(ownerRoot, fleetRoot, record, settled)) {
+			const { canonicalFleetRoot, checkout, delivery, directory } = change;
+			if (delivery === null) {
+				clearPending(ownerRoot, canonicalFleetRoot, directory, checkout);
+			} else if (recordPending(ownerRoot, canonicalFleetRoot, directory, delivery)) {
+				recorded.push(change.label);
 			}
 		}
 		if (dispatch === null) return;
 		const parts = readRecordParts(ownerRoot);
 		const key = rootKey(fleetRoot);
 		const reached = dispatchOf(dispatch.reached, fleetRoot, ownerRoot);
-		const dropped = retiredHooks(dispatch.retired);
+		failed.push(...reached.failed);
+		// A target that could not be read keeps its whole entry: no retirement prunes it either, so
+		// what closeWrite reports as kept is kept (Roger #93858).
+		const unread = new Set(reached.failed.map((error) => error.target));
+		const dropped = new Map(
+			[...retiredHooks(dispatch.retired)].filter(([directory]) => !unread.has(directory)),
+		);
 		const before = parts.dispatch[key];
-		const merged = mergedSection(before, reached, dispatch.narrowed, dropped, dispatch.kept);
-		writeRecordParts(ownerRoot, { ...parts, dispatch: { ...parts.dispatch, [key]: merged } });
+		const kept = [...dispatch.kept, ...unread];
+		const merged = mergedSection(before, reached.section, dispatch.narrowed, dropped, kept);
+		writeRecordParts(ownerRoot, {
+			...parts,
+			...withReleases(parts, releases, rootKey),
+			dispatch: { ...parts.dispatch, [key]: merged },
+		});
 	});
-	return recorded;
+	return { failed, recorded };
+}
+
+/** One pending entry a settled write replaces: the checkout's entry under its canonical record. */
+export interface PendingChange {
+	canonicalFleetRoot: string;
+	checkout: string;
+	/** What replaces the checkout's pending entry; null drops it (the target holds the confirmed). */
+	delivery: null | PendingDelivery;
+	directory: string;
+	label: string;
+}
+
+/**
+ * The pending entries settleRun replaces for `settled`, decided once, here, for the write and for
+ * a rehearsal alike (report-write.ts). Worktree targets go under their canonical checkout, the
+ * rest under their own directory in the fleet root's section; none without that section.
+ */
+export function pendingChanges(
+	ownerRoot: string,
+	fleetRoot: string,
+	record: RunRecord,
+	settled: Map<string, Lock>,
+): PendingChange[] {
+	const changes: PendingChange[] = [];
+	if (record.section !== null) {
+		const ordinary = new Map(
+			[...settled].filter(([directory]) => !record.worktrees.has(directory)),
+		);
+		const confirmed = readDeliveries(ownerRoot, fleetRoot) ?? {};
+		const entries = settledEntries(ownerRoot, fleetRoot, record.section, ordinary);
+		for (const [directory, entry] of entries) {
+			const checkout = join(fleetRoot, directory);
+			const delivery = sameDelivery(confirmed[directory], entry)
+				? null
+				: { ...entry, branch: branchOf(checkout), checkout };
+			const label = `${directory} (pending until its commit is reconciled)`;
+			changes.push({ canonicalFleetRoot: fleetRoot, checkout, delivery, directory, label });
+		}
+	}
+	for (const [directory, lock] of settled) {
+		const canonical = record.worktrees.get(directory);
+		const delivered = canonical === undefined ? null : deliveredBy(lock);
+		if (canonical === undefined || delivered === null) continue;
+		const checkout = join(fleetRoot, directory);
+		changes.push({
+			canonicalFleetRoot: canonical.fleetRoot,
+			checkout,
+			delivery: { ...delivered, branch: canonical.branch, checkout },
+			directory: canonical.directory,
+			label: `${directory} (pending in ${canonical.directory})`,
+		});
+	}
+	return changes;
 }

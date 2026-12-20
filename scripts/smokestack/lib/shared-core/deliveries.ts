@@ -29,15 +29,18 @@ import { existsSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { platform } from 'node:process';
 
+import type { DispatchSection } from './dispatch-record.ts';
+
 import {
+	asDispatchSection,
 	asTarget,
 	isRecord,
 	type PendingRecord,
 	readPendingMap,
 	writtenPending,
 } from './delivery-shape.ts';
-import { asDispatchSection, type DispatchSection } from './dispatch-record.ts';
 import { type HookClaim, isClaim, type Lock } from './lock.ts';
+import { readReleasedParts, type ReleasedParts, writtenReleasedParts } from './released-record.ts';
 import { configRoot } from './roots.ts';
 
 export const DELIVERIES_FILE = 'deliveries.json';
@@ -88,20 +91,23 @@ export function rootKey(fleetRoot: string): string {
  * not yet confirmed in their canonical checkout (`pending`, pending.ts). Both are checked in full
  * on every read (delivery-shape.ts), and this module carries `pending` through every write, so
  * both always change in one write. `dispatch` is what git runs in each target a hook group reached,
- * locked or not, by root key (dispatch-record.ts); every write carries it too.
+ * locked or not, by root key (dispatch-record.ts); every write carries it too. `released` and
+ * `releasing` are which release a write gave each lockless group (released-record.ts).
  */
-export interface RecordParts {
+export interface RecordParts extends ReleasedParts {
 	dispatch: Record<string, DispatchSection>;
 	pending: PendingRecord | undefined;
 	roots: Record<string, Deliveries>;
 }
 
-const PARTS: readonly string[] = ['dispatch', 'pending', 'roots'];
+const PARTS: readonly string[] = ['dispatch', 'pending', 'released', 'releasing', 'roots'];
 
 /** The owner's whole record. Empty when the file is not there. */
 export function readRecordParts(ownerRoot: string): RecordParts {
 	const path = join(configRoot(ownerRoot), DELIVERIES_FILE);
-	if (!existsSync(path)) return { dispatch: {}, pending: undefined, roots: {} };
+	if (!existsSync(path)) {
+		return { dispatch: {}, pending: undefined, released: {}, releasing: {}, roots: {} };
+	}
 	let parsed: unknown;
 	try {
 		parsed = JSON.parse(readFileSync(path, 'utf8'));
@@ -120,7 +126,8 @@ export function readRecordParts(ownerRoot: string): RecordParts {
 		(dispatch !== undefined && !isRecord(dispatch))
 	) {
 		throw new Error(
-			`${path}: expected an object holding "roots" and optionally "pending" and "dispatch".`,
+			`${path}: expected an object holding "roots" and optionally "pending", "dispatch", ` +
+				'"released" and "releasing".',
 		);
 	}
 	const dispatched: Record<string, DispatchSection> = {};
@@ -139,6 +146,7 @@ export function readRecordParts(ownerRoot: string): RecordParts {
 	return {
 		dispatch: dispatched,
 		pending: pending === undefined ? undefined : readPendingMap(pending, path),
+		...readReleasedParts(parsed, path),
 		roots: all,
 	};
 }
@@ -195,7 +203,8 @@ export function writeRecordParts(ownerRoot: string, parts: RecordParts): boolean
 						})),
 					),
 				};
-	const content = `${JSON.stringify({ ...dispatch, ...pending, roots }, null, '\t')}\n`;
+	const released = writtenReleasedParts(parts);
+	const content = `${JSON.stringify({ ...dispatch, ...pending, ...released, roots }, null, '\t')}\n`;
 	if (existsSync(path) && readFileSync(path, 'utf8') === content) return false;
 	writeFileSync(path, content);
 	return true;

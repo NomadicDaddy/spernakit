@@ -3,26 +3,39 @@
  * without being altered, as a locked delivery can (behind.ts).
  *
  * Such a repository has no lock, so nothing in it says which release its copies came from. The
- * owner says so instead, with a reviewed BASELINE per lockless group in baselines.json. Creating a
- * tag never changes a result here. An earlier rule took the newest tag before HEAD as every lockless
- * group's release, so each release tag moved it and turned unchanged copies to drift
+ * owner says so instead. Each group is judged against one release, its BASIS, chosen in order:
+ *
+ * 1. A PENDING DELIVERY: a write into a linked worktree of the repository, held in `releasing`
+ *    (released-record.ts), once this checkout holds every file of it, as after the branch merges.
+ *    Only the reconcile records it as delivered; until it qualifies here it is not the basis.
+ * 2. A RECORDED DELIVERY: the release the owner's write gave the group here, in `released`. When
+ *    there is one, the baseline is not consulted.
+ * 3. A reviewed BASELINE in baselines.json.
+ *
+ * Creating a tag never changes a result here. An earlier rule took the newest tag before HEAD as
+ * every lockless group's release, so each release tag moved it and turned unchanged copies to drift
  * (a-release-tag-keeps-lockless-copies-behind). A group reads as behind only when ALL of these
- * hold, and its differing files then name the baseline:
+ * hold, and its differing files then name the basis:
  *
  * - The owner's record of deliveries for this fleet root was read and has no entry for it, and its
  *   departed list was read and does not name it (check.ts). A missing record grants nothing.
  * - It holds no lock and its own history never tracked one, at either lock path. A repository that
  *   was delivered to, lost its lock and was then forgotten (deliveries:forget) has a lock in its
  *   history. Rewriting that history away is two deliberate acts, and is the accepted residual.
- * - baselines.json was read and records a baseline for this repository's group, found by own keys
- *   and the exact directory name, as deliveries.json is. Its tag still peels to the recorded commit,
- *   that commit precedes the owner's HEAD, and the whole group is that release: every synced path
- *   the owner's manifest gave the group at that commit is present and holds one of its variants
- *   there, or is the group's hook holding a chain that is the repository's own.
+ * - It has a basis, found by own keys and the exact directory name, as deliveries.json is. Its tag
+ *   still peels to the recorded commit, that commit precedes the owner's HEAD, and the whole group
+ *   is that release: every synced path the owner's manifest gave the group at that commit is
+ *   present and holds one of its variants there, or is the group's hook holding a chain that is the
+ *   repository's own.
  *
- * Anything else is drift: no baseline; a file missing, from another release, or a group mixing
- * releases; a tag moved or gone; a baselines.json missing or unreadable. A drift finding in a group
- * that has a baseline names the release it was expected to match.
+ * Anything else is drift: no basis; a file missing, from another release, or a group mixing
+ * releases; a coherent copy of a release other than its basis; a tag moved or gone; a record or
+ * baselines.json missing or unreadable. A drift finding in a group that has a basis names it.
+ *
+ * THE STATED LIMIT. This judges the files on disk, as the baseline rule always has. A recorded
+ * delivery that was written but never committed reads as current. Reconcile confirms a commit for a
+ * locked target; nothing confirms one for a lockless target, whose record trusts the working tree
+ * the way its baseline does.
  *
  * WHAT baselines.json IS. One untracked file beside deliveries.json at the owner's config root,
  * gitignored like it: `{ "roots": { <root key>: { <directory>: { <group>: { "tag", "commit" } } } } }`,
@@ -46,16 +59,12 @@ import { hookClaim } from './hook.ts';
 import { hashShared, LOCK_FILE, PREVIOUS_LOCK_FILE } from './lock.ts';
 import { deliveredAt, syncedPathsAt } from './origin.ts';
 import { readShared } from './owner.ts';
+import { asBaseline, type Baseline, compareTags, isRecord } from './release-ref.ts';
+import { ownValue, type Releases, type ReleasingSection } from './released-record.ts';
 import { configRoot } from './roots.ts';
 import { runCache } from './run-cache.ts';
 
 export const BASELINES_FILE = 'baselines.json';
-
-export interface Baseline {
-	/** The full commit `refs/tags/<tag>` peeled to when the baseline was recorded. */
-	commit: string;
-	tag: string;
-}
 
 /** One fleet root's baselines: by directory, then by group. */
 export type Baselines = Record<string, Record<string, Baseline>>;
@@ -65,40 +74,19 @@ export interface LocklessRecords {
 	baselines: Baselines;
 	/** Every directory forgotten under this root (departed.ts), and any a write left pending. */
 	departed: Set<string>;
+	/** This fleet root's recorded and pending lockless releases (released-record.ts). */
+	releases: { released: Releases; releasing: ReleasingSection };
 }
 
-const TAG = /^v[0-9A-Za-z][0-9A-Za-z.+-]*$/u;
-const COMMIT = /^[0-9a-f]{40}$/u;
-
-/** Whether `name` is a tag a baseline may name: v*, of letters, digits and `.+-` only. */
-export function isReleaseTag(name: string): boolean {
-	return TAG.test(name);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return value !== null && typeof value === 'object' && !Array.isArray(value);
+/** The release a lockless group is judged against, and what it is, as its findings name it. */
+interface Basis {
+	kind: 'baseline' | 'pending delivery' | 'recorded delivery';
+	release: Baseline;
 }
 
 /** `record[key]` only where `key` is the record's own: never a member of its prototype. */
 function own<T>(record: Record<string, T>, key: string): T | undefined {
 	return Object.hasOwn(record, key) ? record[key] : undefined;
-}
-
-/** `value` as a baseline: only a v* `tag` and a full `commit`. Throws, naming `where`, otherwise. */
-export function asBaseline(value: unknown, where: string): Baseline {
-	const tag = isRecord(value) ? value['tag'] : undefined;
-	const commit = isRecord(value) ? value['commit'] : undefined;
-	if (
-		!isRecord(value) ||
-		Object.keys(value).length !== 2 ||
-		typeof tag !== 'string' ||
-		!isReleaseTag(tag) ||
-		typeof commit !== 'string' ||
-		!COMMIT.test(commit)
-	) {
-		throw new Error(`${where}: expected only "tag", a v* tag, and "commit", a full commit id.`);
-	}
-	return { commit, tag };
 }
 
 function entriesOf(value: unknown, where: string): [string, unknown][] {
@@ -225,9 +213,12 @@ const standing = runCache<string, boolean>();
 
 /**
  * Whether `baseline` still stands in the owner: its tag peels to the recorded commit, and that
- * commit precedes HEAD. A tag moved, deleted or on another branch, or git failing, does not.
+ * commit precedes HEAD. A tag moved, deleted or on another branch, or git failing, does not. The
+ * answer is kept for the run (run-cache.ts), and only a sync run empties it, so an in-process
+ * caller that moves a tag between two reconciles reads the first answer; the reconcile is one per
+ * process (Morticia #92575).
  */
-function stands(ownerRoot: string, baseline: Baseline): boolean {
+export function stands(ownerRoot: string, baseline: Baseline): boolean {
 	const key = JSON.stringify([ownerRoot, baseline.tag, baseline.commit]);
 	const cached = standing.get(key);
 	if (cached !== undefined) return cached;
@@ -251,33 +242,58 @@ export function atBaseline(
 }
 
 /**
+ * The basis `group` is judged against in `target`, in the header's order, or null where it has
+ * none. A pending delivery is asked of the files here, so it qualifies only once every file of it
+ * is here (Roger #92420), and never once a recorded delivery the same or newer has overtaken it
+ * (Roger #92537, Morticia #92539). The reconcile alone moves it to a recorded delivery.
+ */
+function basisFor(
+	group: SharedCoreGroup,
+	target: Target,
+	ownerRoot: string,
+	records: LocklessRecords,
+): Basis | null {
+	const { released, releasing } = records.releases;
+	const recorded = ownValue(ownValue(released, target.directory) ?? {}, group.name);
+	for (const held of ownValue(releasing, target.directory) ?? []) {
+		const release = ownValue(held.groups, group.name);
+		if (release === undefined) continue;
+		if (recorded !== undefined && compareTags(recorded.tag, release.tag) >= 0) continue;
+		if (atBaseline(group, target, ownerRoot, release)) {
+			return { kind: 'pending delivery', release };
+		}
+	}
+	if (recorded !== undefined) return { kind: 'recorded delivery', release: recorded };
+	const baseline = baselineFor(records.baselines, target.directory, group.name);
+	return baseline === null ? null : { kind: 'baseline', release: baseline };
+}
+
+/**
  * The group's drift in a lockless, never-delivered repository, as behind where the header allows.
- * `baselines` is this fleet root's, read once for the run.
+ * `records` are this fleet root's, read once for the run.
  */
 export function locklessBehind(
 	group: SharedCoreGroup,
 	target: Target,
 	ownerRoot: string,
 	findings: Finding[],
-	baselines: Baselines,
+	records: LocklessRecords,
 ): Finding[] {
-	const baseline = baselineFor(baselines, target.directory, group.name);
-	if (baseline === null) return findings;
-	const release = `${baseline.tag} (${baseline.commit.slice(0, 8)})`;
-	const behind = !everLocked(target.path) && atBaseline(group, target, ownerRoot, baseline);
-	const paths = behind ? (syncedPathsAt(ownerRoot, baseline.commit)?.get(group.name) ?? []) : [];
+	const basis = basisFor(group, target, ownerRoot, records);
+	if (basis === null) return findings;
+	const { release } = basis;
+	const named = `${basis.kind} ${release.tag} (${release.commit.slice(0, 8)})`;
+	const behind = !everLocked(target.path) && atBaseline(group, target, ownerRoot, release);
+	const paths = behind ? (syncedPathsAt(ownerRoot, release.commit)?.get(group.name) ?? []) : [];
 	return findings.map((finding): Finding => {
 		if (finding.kind !== 'drift' || finding.destination === undefined) return finding;
 		const path = relative(target.path, finding.destination).replaceAll('\\', '/');
 		if (!paths.includes(path)) {
-			return {
-				...finding,
-				detail: `${finding.detail}; expected to match its baseline ${release}`,
-			};
+			return { ...finding, detail: `${finding.detail}; expected to match its ${named}` };
 		}
 		return {
 			...finding,
-			detail: `${finding.detail}; matches baseline ${release}, recorded for this lockless repository, so delivery is behind`,
+			detail: `${finding.detail}; matches ${named}, recorded for this lockless repository, so delivery is behind`,
 			kind: 'behind',
 		};
 	});

@@ -26,6 +26,7 @@ import {
 	invokes,
 	namesTargetRoot,
 } from './dispatch.ts';
+import { selectsOutsideCopy } from './outside-hooks.ts';
 import { carriedDependencies, readShared, sourcesOf } from './owner.ts';
 
 /**
@@ -60,8 +61,13 @@ export interface Dispatch {
 
 export function readDispatch(group: SharedCoreGroup, targetPath: string): Dispatch {
 	const configured = group.hook === undefined ? '' : hooksPath(targetPath);
+	// An opted-in fork dispatches from a verified copy under its git common directory instead of the
+	// in-tree folder, counted only while that copy is usable (outside-hooks.ts); the in-tree files
+	// are still compared against the lock.
 	const dispatches =
-		group.hook === undefined || namesTargetRoot(targetPath, configured, group.targetRoot);
+		group.hook === undefined ||
+		namesTargetRoot(targetPath, configured, group.targetRoot) ||
+		selectsOutsideCopy(targetPath, group.targetRoot);
 	const foreign = dispatches
 		? null
 		: dispatcherBody(targetPath, configured, group.hook as string);

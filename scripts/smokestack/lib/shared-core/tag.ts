@@ -40,12 +40,14 @@ const git = (root: string, ...args: string[]): null | string =>
  * git spawn per file costs more than the read itself on Windows; cat-file --batch answers the whole
  * report from one process. A path git cannot produce maps to null — the same refusal a single
  * missing read would raise — and a batch that fails outright yields an empty map, which blocks
- * every path it was asked for rather than letting any write fall back to disk.
+ * every path it was asked for rather than letting any write fall back to disk. `env` is the
+ * environment git runs in: a caller reading another repository passes `targetEnv()`.
  */
 export function taggedBatches(
 	root: string,
 	commit: string,
 	paths: string[],
+	env: Record<string, string | undefined> = process.env,
 ): Map<string, null | string> {
 	const results = new Map<string, null | string>();
 	if (paths.length === 0) return results;
@@ -53,6 +55,7 @@ export function taggedBatches(
 	// The request is fed through input rather than a pipe fd: spawnSync with an input buffer is the
 	// one form that cannot deadlock on a large batch answer.
 	const fed = Bun.spawnSync(['git', '-C', root, 'cat-file', '--batch'], {
+		env,
 		stderr: 'pipe',
 		stdin: new TextEncoder().encode(request),
 		stdout: 'pipe',

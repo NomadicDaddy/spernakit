@@ -20,12 +20,17 @@
  *   2. UNCOMMITTED WORK. Overwriting a target's committed divergence is this script's job and git
  *      can recover it. Uncommitted work is different: the write destroys it with no undo and the
  *      only trace is a cheerful "wrote" line. A git inspection that fails is treated as a refusal,
- *      not as a pass, because the script cannot then prove the overwrite is recoverable.
+ *      not as a pass, because the script cannot then prove the overwrite is recoverable. git is
+ *      asked once per target, and its answer for a file is used only while that file, the index
+ *      and HEAD are as they were when it answered; otherwise git is asked about that file again
+ *      just before it is written (write-check.ts). A destination inside a submodule or another
+ *      nested repository, which the target's git does not look into, is never written
+ *      (write-nested.ts).
  *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import type { Finding } from './check.ts';
@@ -33,6 +38,9 @@ import type { SharedCoreGroup } from './manifest.ts';
 
 import { applyIgnores } from './ignores.ts';
 import { type Delivery, taggedBatches } from './tag.ts';
+import { batchAnswer, type Checked, checkTargets, onDiskSpelling } from './write-check.ts';
+import { pendingMode, type PendingMode, recordModes } from './write-modes.ts';
+import { nestedRefusal } from './write-nested.ts';
 
 export interface WriteOutcome {
 	blocked: Finding[];
@@ -70,58 +78,36 @@ export function ownershipRefusal(group: SharedCoreGroup, root: string): null | s
 	return null;
 }
 
-/**
- * True when a target file has uncommitted changes in its own repository. Throws when git cannot
- * answer, which the caller treats as a refusal to write that file.
- */
-export function hasUncommittedChanges(targetRoot: string, relativePath: string): boolean {
-	const result = Bun.spawnSync(
-		['git', '-C', targetRoot, 'status', '--porcelain', '--', relativePath],
-		{ stderr: 'pipe', stdout: 'pipe', windowsHide: true },
+function inspectFailure(relativePath: string, targetRoot: string, detail: string): Error {
+	return new Error(
+		`git could not inspect ${relativePath} in ${targetRoot}.${detail ? ` ${detail}` : ''}`,
 	);
-	if (result.exitCode !== 0) {
-		const detail = result.stderr.toString().trim();
-		throw new Error(
-			`git could not inspect ${relativePath} in ${targetRoot}.${detail ? ` ${detail}` : ''}`,
-		);
-	}
-	return result.stdout.toString().trim().length > 0;
 }
 
 /**
- * Makes a delivered hook executable, on disk and in the index.
- *
- * The filesystem bit alone is not enough and the reason is not portability pedantry: these
- * repositories run with `core.fileMode=false` on Windows, so git ignores the on-disk mode and
- * records the hook as 100644 — and git will not run a non-executable hook on Linux or macOS.
- * Anyone cloning there would get a guard that is silently disabled, which is worse than an absent
- * one because the repository reads as protected. The index mode is the only part that survives a
- * clone. `install-leak-guard.ts` and `install-history-guard.ts` have both done this since they were
- * written; the shared-core writer shipped on 2026-08-07 without it and would have delivered exactly
- * that dead hook the first time it covered a new repository.
- *
- * `--add` is what makes `--chmod` reach a file git does not track yet, and it stages the hook as a
- * side effect. That is a real cost and it is the smaller one: the alternative is a writer that
- * cannot correctly deliver a hook at all. Failures are reported rather than thrown — the content is
- * already written, and a mode git refused to record is a partial result the caller has to see.
+ * True when a target file has uncommitted changes in its own repository. Throws when git cannot
+ * answer, which the caller treats as a refusal to write that file. Without optional locks, status
+ * leaves the index as it found it, so asking about one file never stales the batch's answers for
+ * the rest (write-check.ts).
  */
-function makeExecutable(
-	targetRoot: string,
-	relativePath: string,
-	destination: string,
-): null | string {
-	try {
-		chmodSync(destination, 0o755);
-	} catch {
-		/* Filesystems without POSIX modes; the index mode below is the one that matters. */
-	}
+export function hasUncommittedChanges(targetRoot: string, relativePath: string): boolean {
 	const result = Bun.spawnSync(
-		['git', '-C', targetRoot, 'update-index', '--add', '--chmod=+x', relativePath],
+		[
+			'git',
+			'-C',
+			targetRoot,
+			'--no-optional-locks',
+			'status',
+			'--porcelain',
+			'--',
+			relativePath,
+		],
 		{ stderr: 'pipe', stdout: 'pipe', windowsHide: true },
 	);
-	if (result.exitCode === 0) return null;
-	const detail = result.stderr.toString().trim();
-	return `wrote ${relativePath} but could not record its executable bit${detail ? `: ${detail}` : ''}`;
+	if (result.exitCode !== 0) {
+		throw inspectFailure(relativePath, targetRoot, result.stderr.toString().trim());
+	}
+	return result.stdout.toString().trim().length > 0;
 }
 
 /**
@@ -131,6 +117,24 @@ function makeExecutable(
  */
 function targetRootOf(finding: Finding, fleetRoot: string): string {
 	return join(fleetRoot, finding.target);
+}
+
+/**
+ * Why a destination may not be written, or null when it may. A destination another repository holds
+ * is refused (write-nested.ts). Otherwise uncommitted work is: the batch's answer while it still
+ * holds, and git's own answer for this file when it may not. Throws when git cannot answer.
+ */
+function writeRefusal(checked: Checked, root: string, relativePath: string): null | string {
+	const check = checked.get(root);
+	if (check !== undefined && 'failed' in check) {
+		throw inspectFailure(relativePath, root, check.failed);
+	}
+	const nested = nestedRefusal(root, relativePath, hasUncommittedChanges);
+	if (nested !== null) return nested;
+	const answer = check === undefined ? null : batchAnswer(check, root, relativePath);
+	// Asked under the name the file has on disk: a case alias names the same file there.
+	const dirty = answer ?? hasUncommittedChanges(root, onDiskSpelling(root, relativePath));
+	return dirty ? `${relativePath} has uncommitted changes this write would destroy` : null;
 }
 
 /**
@@ -147,11 +151,36 @@ export function applyFindings(
 	// A target's .gitignore first: one that cannot be made to ignore what the group's files write
 	// there gets none of them on this run (ignores.ts).
 	const ignores = applyIgnores(findings, fleetRoot, dryRun, hasUncommittedChanges);
-	const outcome: WriteOutcome = {
-		blocked: ignores.blocked,
-		skipped: [],
-		written: ignores.written,
+	const checked = checkTargets(findings, fleetRoot, ignores.held);
+	const rest = writeChecked(findings, fleetRoot, dryRun, checked, {
+		delivery,
+		held: ignores.held,
+		ownerRoot,
+	});
+	return {
+		blocked: [...ignores.blocked, ...rest.blocked],
+		skipped: rest.skipped,
+		written: [...ignores.written, ...rest.written],
 	};
+}
+
+/** Writes each writable finding that `checked` and the guards allow (applyFindings). */
+export function writeChecked(
+	findings: Finding[],
+	fleetRoot: string,
+	dryRun: boolean,
+	checked: Checked,
+	options: {
+		delivery?: Delivery | null;
+		held?: ReadonlyMap<string, string>;
+		ownerRoot?: null | string;
+	} = {},
+): WriteOutcome {
+	const delivery = options.delivery ?? null;
+	const ownerRoot = options.ownerRoot ?? null;
+	const held = options.held ?? new Map<string, string>();
+	const outcome: WriteOutcome = { blocked: [], skipped: [], written: [] };
+	const executables: { at: number; finding: Finding; mode: PendingMode }[] = [];
 
 	// The bytes come from the tag commit itself, not the working tree: a source that differs
 	// from its blob without git reporting it modified would otherwise ship disk bytes under a
@@ -170,67 +199,73 @@ export function applyFindings(
 		}
 	}
 
-	for (const finding of findings) {
-		if (finding.kind === 'unignored') continue; // Settled above.
-		// Not a mistake and not filtered upstream: this is where every non-writable kind lands, and
-		// it lands here by having no destination rather than by being named in a list.
-		if (finding.destination === undefined || finding.source === undefined) {
-			outcome.skipped.push(finding);
-			continue;
-		}
-		const held = ignores.held.get(finding.target);
-		if (held !== undefined) {
-			outcome.blocked.push({ ...finding, detail: `not written, as its .gitignore: ${held}` });
-			continue;
-		}
-
-		const targetRoot = targetRootOf(finding, fleetRoot);
-		const relativePath = relative(targetRoot, finding.destination).replaceAll('\\', '/');
-
-		let dirty: boolean;
-		try {
-			dirty = hasUncommittedChanges(targetRoot, relativePath);
-		} catch (err) {
-			outcome.blocked.push({
-				...finding,
-				detail: `${finding.detail} — ${err instanceof Error ? err.message : String(err)}`,
-			});
-			continue;
-		}
-		if (dirty) {
-			outcome.blocked.push({
-				...finding,
-				detail: `${relativePath} has uncommitted changes this write would destroy`,
-			});
-			continue;
-		}
-
-		let body: string;
-		if (tagged !== null) {
-			const taggedPath = relative(ownerRoot ?? '.', finding.source).replaceAll('\\', '/');
-			const bytes = tagged.get(taggedPath) ?? null;
-			if (bytes === null) {
+	try {
+		for (const finding of findings) {
+			if (finding.kind === 'unignored') continue; // Settled above.
+			// Not a mistake and not filtered upstream: this is where every non-writable kind
+			// lands, and it lands here by having no destination rather than by being in a list.
+			if (finding.destination === undefined || finding.source === undefined) {
+				outcome.skipped.push(finding);
+				continue;
+			}
+			const why = held.get(finding.target);
+			if (why !== undefined) {
 				outcome.blocked.push({
 					...finding,
-					detail: `git could not read ${taggedPath} at the tag commit ${delivery?.commit ?? '?'}`,
+					detail: `not written, as its .gitignore: ${why}`,
 				});
 				continue;
 			}
-			body = bytes;
-		} else {
-			body = readFileSync(finding.source, 'utf8');
-		}
 
-		let note: null | string = null;
-		if (!dryRun) {
-			mkdirSync(dirname(finding.destination), { recursive: true });
-			writeFileSync(finding.destination, body);
-			if (finding.executable === true) {
-				note = makeExecutable(targetRoot, relativePath, finding.destination);
+			const targetRoot = targetRootOf(finding, fleetRoot);
+			const relativePath = relative(targetRoot, finding.destination).replaceAll('\\', '/');
+
+			let refusal: null | string;
+			try {
+				refusal = writeRefusal(checked, targetRoot, relativePath);
+			} catch (err) {
+				const why = err instanceof Error ? err.message : String(err);
+				outcome.blocked.push({ ...finding, detail: `${finding.detail} — ${why}` });
+				continue;
 			}
-		}
-		outcome.written.push(note === null ? finding : { ...finding, detail: note });
-	}
+			if (refusal !== null) {
+				outcome.blocked.push({ ...finding, detail: refusal });
+				continue;
+			}
 
+			let body: string;
+			if (tagged !== null) {
+				const taggedPath = relative(ownerRoot ?? '.', finding.source).replaceAll('\\', '/');
+				const bytes = tagged.get(taggedPath) ?? null;
+				if (bytes === null) {
+					const commit = delivery?.commit ?? '?';
+					const detail = `git could not read ${taggedPath} at the tag commit ${commit}`;
+					outcome.blocked.push({ ...finding, detail });
+					continue;
+				}
+				body = bytes;
+			} else {
+				body = readFileSync(finding.source, 'utf8');
+			}
+
+			if (!dryRun) {
+				mkdirSync(dirname(finding.destination), { recursive: true });
+				writeFileSync(finding.destination, body);
+				if (finding.executable === true) {
+					const mode = pendingMode(targetRoot, relativePath, finding.destination, body);
+					executables.push({ at: outcome.written.length, finding, mode });
+				}
+			}
+			outcome.written.push(finding);
+		}
+	} finally {
+		// The bits go into the index only after the writes, and after them even when one throws: an
+		// index update moves the index the batch's answers depend on (write-modes.ts).
+		const notes = recordModes(executables.map(({ mode }) => mode));
+		executables.forEach(({ at, finding }, i) => {
+			const note = notes.get(i);
+			if (note !== undefined) outcome.written[at] = { ...finding, detail: note };
+		});
+	}
 	return outcome;
 }

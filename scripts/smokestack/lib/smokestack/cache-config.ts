@@ -127,23 +127,55 @@ interface Cacheable {
 export function assertCacheCoverage(steps: readonly Cacheable[]): void {
 	if (steps.every((step) => step.cache === null)) return;
 	for (const [index, step] of steps.entries()) {
-		const cache = step.cache;
-		if (cache === null) {
+		if (step.cache === null) {
 			fail(
 				`step '${step.name}' has no cache block. Once one step declares a cache, every ` +
 					'step must: its inputs, or { "uncacheable": "<reason>" }.',
 			);
 		}
-		if (cache.state !== 'cached') continue;
-		for (const name of cache.readsOutputs) {
-			const producer = steps.slice(0, index).find((earlier) => earlier.name === name);
-			const outputs = producer?.cache?.state === 'cached' ? producer.cache.outputs : [];
-			if (outputs.length === 0) {
-				fail(
-					`step '${step.name}' reads the outputs of '${name}', which is not an earlier ` +
-						'step that declares outputs.',
-				);
-			}
+		assertReadsOutputs(step, steps.slice(0, index));
+	}
+}
+
+/** Each step whose outputs `step` reads is one of `earlier` and declares outputs. */
+function assertReadsOutputs(step: Cacheable, earlier: readonly Cacheable[]): void {
+	if (step.cache?.state !== 'cached') return;
+	for (const name of step.cache.readsOutputs) {
+		const producer = earlier.find((candidate) => candidate.name === name);
+		const outputs = producer?.cache?.state === 'cached' ? producer.cache.outputs : [];
+		if (outputs.length === 0) {
+			fail(
+				`step '${step.name}' reads the outputs of '${name}', which is not an earlier ` +
+					'step that declares outputs.',
+			);
 		}
 	}
+}
+
+/**
+ * The rules for a fast.replace entry's own cache block (fast-gate-replacement-step-can-be-cached).
+ * The cache is on only when the qc steps declare one, so a block on a replacement in a file whose
+ * qc steps declare none would be ignored, and is refused. The cache keeps, and on a failure or
+ * skip drops, the entry of any replacement with a block, cached or uncacheable, under its name. So
+ * that name must be no qc step's, or the replacement's failure would drop the step's pass. And
+ * a step whose outputs it reads comes before `replaced` in qc and declares some, as for the step it
+ * stands for.
+ */
+export function assertReplacementCache(
+	replacement: Cacheable,
+	replaced: Cacheable,
+	qc: readonly Cacheable[],
+): void {
+	if (replacement.cache === null) return;
+	const at = `fast.replace.${replaced.name}.cache`;
+	if (qc.every((step) => step.cache === null)) {
+		fail(`${at} would be ignored: no qc step declares a cache, so the cache is off.`);
+	}
+	if (qc.some((step) => step.name === replacement.name)) {
+		fail(
+			`${at} keys the replacement's entry under its name, '${replacement.name}', ` +
+				"which is a qc step's: give the replacement a name of its own.",
+		);
+	}
+	assertReadsOutputs(replacement, qc.slice(0, qc.indexOf(replaced)));
 }
