@@ -19,13 +19,13 @@ this release.
   provider from their account settings, which Spernakit has no way to do. It asks them to sign in
   with their existing credentials or ask an administrator. Refusals are now logged by their code
   and provider only, without the profile's email or the error object.
-- A damaged authentication settings row no longer reopens self-registration. Before, if the stored
-  settings didn't parse, or any one value was invalid, every authentication setting fell back to
-  its default, and that default allows registration, so POST /auth/register and OAuth first
-  sign-in opened again. Now an empty, unparseable or invalid row closes registration until the
-  settings are saved again, and the log records an error naming the settings key and the reason.
-  Valid values in the row are kept. Invalid ones take their template default, except the
-  registration switch, which reads as off, and if the row can't be parsed at all, every other
+- A damaged authentication settings row no longer reopens self-registration. Before, if the
+  stored settings didn't parse, or any one value was invalid, every authentication setting fell
+  back to its default, and that default allows registration, so POST /auth/register and OAuth
+  first sign-in opened again. Now an empty, unparseable or invalid row closes registration until
+  an administrator turns it on again, and the log records an error naming the settings key and
+  the reason. Valid values in the row are kept. Invalid ones take their template default, except
+  the registration switch, which reads as off, and if the row can't be parsed at all, every other
   setting takes its default. Either way, a stricter value an administrator had set is lost if it
   can't be read, and needs to be entered again. Saving over a damaged row logs a warning that
   names the settings stored without being chosen.

@@ -17,7 +17,8 @@
  *  2. one rejected boolean beside a valid number: registration is closed and the number is kept;
  *  3. one rejected number beside registration off, on or missing: registration is closed in all
  *     three, and the number takes its default;
- *  4. an absent row: the defaults seed, registration is open, and nothing is logged;
+ *  4. an absent row: the defaults seed, nothing is logged, and registration is open, so POST
+ *     /auth/register and OAuth first sign-in both create an account;
  *  5. a partial save over an unreadable row repairs it, one warning names the fields stored with
  *     their fallback values, and neither the next read nor the next save logs anything.
  */
@@ -170,20 +171,50 @@ async function checkRejectedFields(): Promise<void> {
 	await checkClosed('rejected number switch missing', /maxLoginAttempts/);
 }
 
-async function checkAbsentRow(): Promise<void> {
+/** Delete the row and clear both cache layers, so the next read finds no row and seeds it. */
+function removeRow(): void {
 	getDb().delete(settings).where(eq(settings.key, 'authentication')).run();
 	settingsCache.delete('authentication');
 	expireCache();
+}
+
+function rowExists(): boolean {
+	return (
+		getDb().select().from(settings).where(eq(settings.key, 'authentication')).all().length > 0
+	);
+}
+
+async function checkAbsentRow(): Promise<void> {
+	removeRow();
 	const from = loggedLines().length;
 	check(
 		getAuthSettings().selfRegistrationEnabled,
 		'absent row: the seeded defaults must open registration',
 	);
 	check(unreadableLines(from).length === 0, 'absent row: nothing must be logged');
+
+	removeRow();
+	check(!rowExists(), 'absent row: register must start without a row');
 	const registered = await register();
 	check(
 		registered.status === 200 || registered.status === 201,
 		`absent row: register must succeed, got ${registered.status}`,
+	);
+
+	removeRow();
+	check(!rowExists(), 'absent row: OAuth first sign-in must start without a row');
+	const before = rows();
+	const signedIn = await signIn({ email: 'absent-row@example.com', id: 'g-absent-row' });
+	const after = rows();
+	check(
+		signedIn.set.redirect !== undefined && signedIn.set.status === undefined,
+		`absent row: OAuth first sign-in must succeed, got status ${String(signedIn.set.status)}`,
+	);
+	check(
+		after.users === before.users + 1 &&
+			after.links === before.links + 1 &&
+			after.members === before.members + 1,
+		`absent row: OAuth first sign-in must add one user, link and membership, went from ${JSON.stringify(before)} to ${JSON.stringify(after)}`,
 	);
 }
 

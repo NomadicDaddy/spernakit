@@ -89,8 +89,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
 function logUnreadable(reason: string, fields: string[]): void {
 	logger.error(
 		{ fields, reason, settingsKey: SETTINGS_KEY },
-		'Authentication settings are unreadable; the affected settings use their fallback values ' +
-			'(self-registration off) until the settings are saved again',
+		'Authentication settings are unreadable; the affected settings use their fallback values, ' +
+			'and self-registration stays off until an administrator turns it on again',
 	);
 }
 
