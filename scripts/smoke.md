@@ -510,6 +510,11 @@ Steps (in order):
 176. `bun run check:dead-code`
      - Dead code detection (knip).
 
+App-owned steps (scripts/smokestack/smokestack.json):
+
+1. `bun run test:oauth-registration-switch`
+    - With self-registration off, an OAuth sign-in for a new profile creates no account and logs AUTH_REGISTRATION_DISABLED, while a linked account still signs in; the email-collision refusal promises no linking feature.
+
 ### 5. Docker Prod
 
 Builds the production image locally, verifies its license notices, then runs the production docker-compose stack and crawl-tests it. Nothing is pulled from or pushed to a registry: Spernakit builds container images as local verification artifacts only (see `licenses/CONTAINER-DISTRIBUTION.md`).

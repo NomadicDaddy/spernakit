@@ -5,6 +5,21 @@ this release.
 
 ## [Unreleased]
 
+### Security
+
+- With self-registration turned off, signing in through an OAuth provider no longer creates an
+  account. Before, any provider profile that matched no linked account and no existing user got a
+  new VIEWER account in the default workspace, whatever the switch said. Now nothing is written,
+  the browser gets the usual OAuth failure, and the log records the sign-in as refused with
+  AUTH_REGISTRATION_DISABLED. Members whose provider account is already linked sign in as before.
+  One consequence: while the switch is off, OAuth can't bring in anyone new, and an administrator
+  can't get around that by creating the user first, since an existing email is refused rather
+  than linked. Invite such people to sign in with a password instead, or turn the switch on.
+- The refusal for an email that already has an account no longer tells the user to link the
+  provider from their account settings, which Spernakit has no way to do. It asks them to sign in
+  with their existing credentials or ask an administrator. Refusals are now logged by their code
+  and provider only, without the profile's email or the error object.
+
 ### Changed
 
 - Dependencies are updated to the 12-20 fleet versions. In the app: the Radix UI primitives

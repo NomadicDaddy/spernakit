@@ -1,3 +1,5 @@
+import type { ErrorCode } from 'spernakit-shared';
+
 class UniqueConstraintError extends Error {
 	constructor(message: string) {
 		super(message);
@@ -64,6 +66,25 @@ function isResourceProtectedError(error: unknown): error is ResourceProtectedErr
 	return error instanceof ResourceProtectedError;
 }
 
+/**
+ * An OAuth sign-in refused on purpose (registration switched off, or an email that already has
+ * an account), as opposed to a provider or network failure. It carries the error code the
+ * callback logs; the public response stays the generic OAuth failure.
+ */
+class OAuthRefusalError extends Error {
+	readonly code: ErrorCode;
+
+	constructor(code: ErrorCode, message: string) {
+		super(message);
+		this.name = 'OAuthRefusalError';
+		this.code = code;
+	}
+}
+
+function isOAuthRefusalError(error: unknown): error is OAuthRefusalError {
+	return error instanceof OAuthRefusalError;
+}
+
 function extractErrorMessage(err: unknown, fallback: string): string {
 	return err instanceof Error ? err.message : fallback;
 }
@@ -71,11 +92,13 @@ function extractErrorMessage(err: unknown, fallback: string): string {
 export {
 	extractErrorMessage,
 	isMfaAlreadyEnabledError,
+	isOAuthRefusalError,
 	isRawUniqueViolation,
 	isResourceProtectedError,
 	isUniqueConstraintError,
 	MfaAlreadyEnabledError,
 	NotFoundError,
+	OAuthRefusalError,
 	ResourceProtectedError,
 	UniqueConstraintError,
 };

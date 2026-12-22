@@ -523,6 +523,32 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"shared/src/**",
+						"scripts/lib/crypto-keys.ts",
+						"scripts/lib/oauth-registration-world.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-oauth-registration-switch.ts"
+					]
+				},
+				"description": "With self-registration off, an OAuth sign-in for a new profile creates no account and logs AUTH_REGISTRATION_DISABLED, while a linked account still signs in; the email-collision refusal promises no linking feature",
+				"name": "test:oauth-registration-switch",
+				"run": ["bun", "run", "test:oauth-registration-switch"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/test-admin-reset-email.ts"
 					]
 				},

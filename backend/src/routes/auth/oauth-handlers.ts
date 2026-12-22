@@ -22,6 +22,7 @@ import {
 	RESOURCE_ERROR_CODES,
 	serviceUnavailableError,
 } from '../../utils/errorResponse.ts';
+import { isOAuthRefusalError } from '../../utils/errorTypes.ts';
 import { logger } from '../../utils/logger.ts';
 import {
 	buildOAuthBindCookie,
@@ -154,7 +155,12 @@ async function handleOAuthCallback({
 	try {
 		return await processOAuthCallbackResult(provider, code, state, request, set);
 	} catch (err) {
-		logger.error({ error: err, provider }, 'OAuth callback failed');
+		// A refusal is logged by its code and provider alone: no profile email, token or error object.
+		if (isOAuthRefusalError(err)) {
+			logger.warn({ code: err.code, provider }, 'OAuth sign-in refused');
+		} else {
+			logger.error({ error: err, provider }, 'OAuth callback failed');
+		}
 		set.status = HTTP_STATUS.BAD_REQUEST;
 		return badRequestError('OAuth authentication failed', AUTH_ERROR_CODES.AUTH_OAUTH_FAILED);
 	}

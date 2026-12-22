@@ -1,5 +1,5 @@
 import { and, eq, like } from 'drizzle-orm';
-import { USERNAME_CHARACTER_CLASS, USERNAME_MAX_LENGTH } from 'spernakit-shared';
+import { AUTH_ERROR_CODES, USERNAME_CHARACTER_CLASS, USERNAME_MAX_LENGTH } from 'spernakit-shared';
 
 import type {
 	HandleCallbackResult,
@@ -13,7 +13,9 @@ import { oauthAccounts } from '../../db/schema/oauthAccounts.ts';
 import { users } from '../../db/schema/users.ts';
 import { generateSecurePassword } from '../../utils/auth/passwordGenerator.ts';
 import { encrypt } from '../../utils/encryption.ts';
+import { OAuthRefusalError } from '../../utils/errorTypes.ts';
 import { logger } from '../../utils/logger.ts';
+import { getAuthSettings } from '../auth/authSecurityService.ts';
 import { hashPassword } from '../authService.ts';
 import { addMemberToDefaultWorkspace, isMemberOfDefaultWorkspace } from '../workspaceService.ts';
 
@@ -176,8 +178,9 @@ function createNewOAuthUser(
  * Link OAuth account or create new user.
  * Dispatches to one of three handlers within a transaction:
  * 1. handleExistingOAuthAccount - OAuth account already linked, update tokens
- * 2. Email collision - Rejects login; user must link manually while authenticated
- * 3. createNewOAuthUser - Create user and link OAuth account
+ * 2. Email collision - refuses with an OAuthRefusalError, never linking to an existing account
+ * 3. createNewOAuthUser - Create user and link OAuth account, only while self-registration is
+ *    enabled; otherwise refuses with AUTH_REGISTRATION_DISABLED and nothing is written
  *
  * @param provider - OAuth provider name
  * @param oauthTokens - OAuth access and refresh tokens
@@ -196,6 +199,10 @@ async function linkAccountOrCreateUser(
 		encryptOAuthTokens(oauthTokens),
 		hashPassword(generateSecurePassword(48)),
 	]);
+
+	// Read after the awaits and outside the transaction: the read can seed the default settings,
+	// and a write made inside the transaction would roll back with a refusal below.
+	const { selfRegistrationEnabled } = getAuthSettings();
 
 	// Wrap all DB operations in a single transaction to prevent TOCTOU races.
 	// The unique index on (provider, provider_account_id) provides additional safety.
@@ -220,11 +227,18 @@ async function linkAccountOrCreateUser(
 
 		if (existingUser) {
 			// Refuse auto-linking to prevent account takeover via email collision.
-			// The user must log in with their existing credentials first and then
-			// link the OAuth provider manually through account settings.
-			throw new Error(
+			throw new OAuthRefusalError(
+				AUTH_ERROR_CODES.AUTH_OAUTH_FAILED,
 				'An account with this email already exists. ' +
-					'Please log in with your existing credentials and link this provider from your account settings.',
+					'Sign in with your existing credentials, or ask an administrator for help.',
+			);
+		}
+
+		// Only a new account is refused: a linked provider account signs in whatever the switch.
+		if (!selfRegistrationEnabled) {
+			throw new OAuthRefusalError(
+				AUTH_ERROR_CODES.AUTH_REGISTRATION_DISABLED,
+				'Self-registration is currently disabled',
 			);
 		}
 

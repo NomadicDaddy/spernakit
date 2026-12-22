@@ -251,6 +251,7 @@
 		"test:mfa-token-transport": "bun scripts/test-mfa-token-transport.ts",
 		"test:mutation-denylist": "bun scripts/test-mutation-denylist.ts",
 		"test:nginx-security": "bun scripts/test-nginx-security.ts",
+		"test:oauth-registration-switch": "bun scripts/test-oauth-registration-switch.ts",
 		"test:oauth-secret-update": "bun scripts/test-oauth-secret-update.ts",
 		"test:onboarding-password-step": "bun scripts/test-onboarding-password-step.ts",
 		"test:onboarding-reset": "bun scripts/test-onboarding-reset.ts",
