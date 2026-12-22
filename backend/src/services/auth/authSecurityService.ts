@@ -1,69 +1,16 @@
 import { getConfig } from '../../config/configLoader.ts';
-import { Type } from '../../config/configSchemaHelpers.ts';
-import { AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS } from '../../constants/rateLimit.ts';
 import { MS_PER_DAY } from '../../constants/scheduler.ts';
-import { parseSettingsJson } from '../../utils/validation.ts';
 import { getByKeyRaw, seedDefault, update } from '../settingsService.ts';
-
-const AuthSecuritySettingsSchema = Type.Object({
-	authRateLimitEnabled: Type.Optional(Type.Boolean()),
-	authRateLimitMaxRequests: Type.Optional(Type.Integer({ exclusiveMinimum: 0 })),
-	authRateLimitWindowMinutes: Type.Optional(Type.Integer({ exclusiveMinimum: 0 })),
-	enableAccountLocking: Type.Optional(Type.Boolean()),
-	lockoutDurationMinutes: Type.Optional(Type.Number()),
-	maxLoginAttempts: Type.Optional(Type.Number()),
-	minPasswordAgeDays: Type.Optional(Type.Number()),
-	passwordExpiryDays: Type.Optional(Type.Number()),
-	passwordHistoryDepth: Type.Optional(Type.Number()),
-	requirePasswordChange: Type.Optional(Type.Boolean()),
-	requireSpecialCharacter: Type.Optional(Type.Boolean()),
-	selfRegistrationEnabled: Type.Optional(Type.Boolean()),
-});
-
-/**
- * Auth security settings interface
- */
-interface AuthSecuritySettings {
-	authRateLimitEnabled: boolean;
-	authRateLimitMaxRequests: number;
-	authRateLimitWindowMinutes: number;
-	enableAccountLocking: boolean;
-	lockoutDurationMinutes: number;
-	maxLoginAttempts: number;
-	minPasswordAgeDays: number;
-	passwordExpiryDays: number;
-	passwordHistoryDepth: number;
-	requirePasswordChange: boolean;
-	requireSpecialCharacter: boolean;
-	selfRegistrationEnabled: boolean;
-}
-
-/**
- * Default auth security settings
- */
-const DEFAULT_AUTH_SECURITY_SETTINGS: AuthSecuritySettings = {
-	authRateLimitEnabled: true,
-	authRateLimitMaxRequests: 10,
-	authRateLimitWindowMinutes: 15,
-	enableAccountLocking: true,
-	lockoutDurationMinutes: 15,
-	// Derived as AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS + 1 so the lockout threshold sits
-	// strictly ABOVE the per-account login rate limit. Within one rate-limit window a
-	// known-username attacker is refused (HTTP 429) before reaching the threshold. The failure
-	// counter has no window of its own, though: it is cleared only by a successful login or
-	// by the next failure after a lock expires, so failures spread across windows can still
-	// trip the lock.
-	maxLoginAttempts: AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS + 1,
-	minPasswordAgeDays: 1,
-	passwordExpiryDays: 0,
-	passwordHistoryDepth: 5,
-	requirePasswordChange: false,
-	requireSpecialCharacter: true,
-	selfRegistrationEnabled: true,
-};
+import {
+	type AuthSecuritySettings,
+	type AuthSettingsRead,
+	DEFAULT_AUTH_SECURITY_SETTINGS,
+	logSaveOverUnreadable,
+	readAuthSettingsRow,
+} from './authSettingsRead.ts';
 
 /** Simple TTL cache for auth security settings. TTL: 60 seconds. */
-let cachedSettings: AuthSecuritySettings | null = null;
+let cachedRead: AuthSettingsRead | null = null;
 let settingsCacheExpiresAt = 0;
 
 /**
@@ -79,29 +26,33 @@ function ensureAuthSettingsSeeded(): void {
 }
 
 /**
- * Get auth security settings from database.
- * Seeds default settings if not present.
+ * Read the auth settings row through the 60-second cache, seeding it first if absent.
  *
- * @returns Auth security settings
+ * @returns The effective settings and the fields on fallback values
  */
-function getAuthSettings(): AuthSecuritySettings {
-	if (cachedSettings && Date.now() < settingsCacheExpiresAt) {
-		return cachedSettings;
+function loadAuthSettings(): AuthSettingsRead {
+	if (cachedRead && Date.now() < settingsCacheExpiresAt) {
+		return cachedRead;
 	}
 
 	ensureAuthSettingsSeeded();
 
 	const setting = getByKeyRaw('authentication');
-	const result = parseSettingsJson(
-		setting?.value ?? null,
-		AuthSecuritySettingsSchema,
-		DEFAULT_AUTH_SECURITY_SETTINGS,
-		'auth security settings',
-	);
-
-	cachedSettings = result;
+	// The value column is nullable: a row holding NULL is a damaged row, not a missing one.
+	cachedRead = readAuthSettingsRow(setting ? (setting.value ?? '') : null);
 	settingsCacheExpiresAt = Date.now() + 60_000;
-	return result;
+	return cachedRead;
+}
+
+/**
+ * Get auth security settings from database.
+ * Seeds default settings if not present. An unreadable row is read closed (self-registration
+ * off) and logged at error once per cache load; see readAuthSettingsRow.
+ *
+ * @returns Auth security settings
+ */
+function getAuthSettings(): AuthSecuritySettings {
+	return loadAuthSettings().settings;
 }
 
 /**
@@ -115,8 +66,9 @@ function updateAuthSettings(
 	settings: Partial<AuthSecuritySettings>,
 	updatedBy: number,
 ): AuthSecuritySettings {
-	const current = getAuthSettings();
-	const merged = { ...current, ...settings };
+	const current = loadAuthSettings();
+	const merged = { ...current.settings, ...settings };
+	const filled = current.unreadableFields.filter((field) => !(field in settings));
 
 	update({
 		description: 'Authentication security settings',
@@ -124,8 +76,11 @@ function updateAuthSettings(
 		updatedBy,
 		value: JSON.stringify(merged),
 	});
+	if (filled.length > 0) {
+		logSaveOverUnreadable(filled);
+	}
 
-	cachedSettings = null;
+	cachedRead = null;
 	settingsCacheExpiresAt = 0;
 	return merged;
 }

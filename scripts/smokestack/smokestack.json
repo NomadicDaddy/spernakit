@@ -549,6 +549,32 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"shared/src/**",
+						"scripts/lib/crypto-keys.ts",
+						"scripts/lib/oauth-registration-world.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-auth-settings-unreadable.ts"
+					]
+				},
+				"description": "An authentication settings row that doesn't parse, isn't an object or holds a rejected field reads with self-registration closed for POST /auth/register and OAuth first sign-in, keeps its valid fields, and logs one error per cache load",
+				"name": "test:auth-settings-unreadable",
+				"run": ["bun", "run", "test:auth-settings-unreadable"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/test-admin-reset-email.ts"
 					]
 				},
