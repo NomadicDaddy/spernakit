@@ -101,6 +101,44 @@ function unreadableRow(reason: string): AuthSettingsRead {
 }
 
 /**
+ * Parse a stored row.
+ *
+ * @param value - The row's raw JSON
+ * @returns The parsed object, or the reason it can't be read
+ */
+function parseRow(value: string): Record<string, unknown> | string {
+	if (value.trim() === '') return 'empty value';
+	try {
+		const parsed: unknown = JSON.parse(value);
+		return isPlainObject(parsed) ? parsed : 'not an object';
+	} catch {
+		return 'invalid JSON';
+	}
+}
+
+/**
+ * Lay the row over the defaults: valid fields as stored, rejected ones as unreadable.
+ *
+ * @param row - The parsed row
+ * @returns The merged settings and the fields the schema rejected
+ */
+function mergeFields(row: Record<string, unknown>): {
+	rejected: string[];
+	settings: AuthSecuritySettings;
+} {
+	const settings: AuthSecuritySettings = { ...DEFAULT_AUTH_SECURITY_SETTINGS };
+	const unreadable: Record<string, unknown> = { ...UNREADABLE_AUTH_SECURITY_SETTINGS };
+	const rejected: string[] = [];
+	for (const [key, schema] of Object.entries(AuthSecuritySettingsSchema.properties)) {
+		if (!(key in row)) continue;
+		const valid = Value.Check(schema, row[key]);
+		Object.assign(settings, { [key]: valid ? row[key] : unreadable[key] });
+		if (!valid) rejected.push(key);
+	}
+	return { rejected, settings };
+}
+
+/**
  * Read the stored authentication settings row. No row gives the defaults; getAuthSettings seeds
  * the row first, so this happens only if seeding failed. A row that is empty, doesn't parse, or
  * isn't an object gives the unreadable set. In an object, each valid field is kept, each rejected
@@ -116,29 +154,12 @@ function readAuthSettingsRow(value: null | string): AuthSettingsRead {
 	if (value === null) {
 		return { settings: { ...DEFAULT_AUTH_SECURITY_SETTINGS }, unreadableFields: [] };
 	}
-	if (value.trim() === '') {
-		return unreadableRow('empty value');
+	const row = parseRow(value);
+	if (typeof row === 'string') {
+		return unreadableRow(row);
 	}
 
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(value);
-	} catch {
-		return unreadableRow('invalid JSON');
-	}
-	if (!isPlainObject(parsed)) {
-		return unreadableRow('not an object');
-	}
-
-	const settings: AuthSecuritySettings = { ...DEFAULT_AUTH_SECURITY_SETTINGS };
-	const unreadable: Record<string, unknown> = { ...UNREADABLE_AUTH_SECURITY_SETTINGS };
-	const rejected: string[] = [];
-	for (const [key, schema] of Object.entries(AuthSecuritySettingsSchema.properties)) {
-		if (!(key in parsed)) continue;
-		const valid = Value.Check(schema, parsed[key]);
-		Object.assign(settings, { [key]: valid ? parsed[key] : unreadable[key] });
-		if (!valid) rejected.push(key);
-	}
+	const { rejected, settings } = mergeFields(row);
 	if (rejected.length === 0) {
 		return { settings, unreadableFields: [] };
 	}
