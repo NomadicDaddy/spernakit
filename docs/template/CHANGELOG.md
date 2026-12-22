@@ -3,6 +3,20 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Changed
+
+- Dependencies are updated to the 12-20 fleet versions. In the app: the Radix UI primitives
+  (dialog, dropdown menu, select, tooltip and the rest), @tanstack/react-query 5.108.9,
+  react-table 9.3.3 and react-virtual 3.15.4, lucide-react 1.94.0, react-router 8.5.5,
+  recharts 3.11.3, tailwind-merge 3.7.3, tw-animate-css 1.5.0 and the Inter and Manrope fonts
+  5.3.2. On the server: nodemailer 10.6.8 and lru-cache 11.6.4. The build and lint tooling moves
+  too: vite 8.4.4, @vitejs/plugin-react 6.3.1, @rolldown/plugin-babel 0.3.2,
+  rollup-plugin-visualizer 7.3.0, eslint 10.17.0, typescript-eslint 8.76.0, eslint-plugin-jsdoc
+  65.9.0, globals 17.15.0, knip 6.57.0, prettier 3.10.3, prettier-plugin-sort-json 4.3.0 and the
+  CodeQL upload action 4.39.7.
+
 ## [3.53.38] - 2026-12-09
 
 ### Fixed
