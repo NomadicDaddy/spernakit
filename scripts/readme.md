@@ -66,6 +66,7 @@ has to land with.
 | Test auth/reset UI (preview)                     | `bun run test:auth-reset-ui-preview`                  | `scripts/test-auth-reset-ui.ts`                |
 | Run database migrations                          | `bun run db:migrate`                                  | `scripts/migrate.ts`                           |
 | Show migration status                            | `bun run db:migrate:status`                           | `scripts/migrate.ts`                           |
+| Turn a backup into a plain database, app stopped | `bun run db:backup:export <backup> <new file>`        | `scripts/export-backup-snapshot.ts`            |
 | Generate new secure keys in config JSON          | `bun run generate-keys`                               | `scripts/generate-keys.ts`                     |
 | Verify compression behavior                      | `bun run verify-compression`                          | `scripts/verify-compression.ts`                |
 | Analyze bundle minification (static comparison)  | `bun run verify-minification`                         | `scripts/verify-minification.ts`               |

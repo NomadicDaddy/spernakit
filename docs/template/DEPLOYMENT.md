@@ -187,14 +187,11 @@ which version made it. If the new version applies a migration, this backup, rest
 version that made it, is the only way back (see [Rollback and Recovery](#rollback-and-recovery)).
 The new version's own pre-migration copy is deleted once its migrations succeed.
 
-Know which way back you have before you upgrade. The stock container supports rolling back past a
-migration only from an **unencrypted, uncompressed** backup (a file ending in `.backup.db`, made
-with `database.backup.encrypt` and `compress` off). An encrypted or compressed archive, which
-includes the default encrypted one, can only be restored by a running app with a SYSOP signed
-in. The stock container gives no usable SYSOP sign-in on a new database: see
-[Rolling back past a migration](#rolling-back-past-a-migration). If your backups are encrypted
-or compressed, have a recovery procedure of your own and test it, for example in the
-[Restore Drill](#restore-drill), before you upgrade to a version that migrates.
+Know your way back before you upgrade, and test it, for example in the
+[Restore Drill](#restore-drill). An encrypted or compressed backup, which includes the default
+encrypted one, first has to be turned into a plain database file. That needs the config file with
+the key the backup was made with: see
+[Exporting an encrypted or compressed backup](#exporting-an-encrypted-or-compressed-backup).
 
 Build the new local verification image, then update both `APP_IMAGE` and `APP_VERSION` in
 `compose.vars` before restarting:
@@ -547,23 +544,19 @@ file in place and reopens it without migrating, so the new process would keep ru
 schema it doesn't expect, and its next start would apply the same migration again. Anything
 written after the upgrade is lost, so export what you need from the migrated database first.
 
-**Supported: an unencrypted, uncompressed backup** (`.backup.db`), with the stack stopped:
+With the stack stopped:
 
 1. Stop the stack, then move the migrated database file and its `-wal` and `-shm` sidecars out
    of `${APPDATA_ROOT}/${APP_SLUG}/data/`. Keep them until the rollback is confirmed.
-2. Copy the pre-upgrade backup into place, as in step 2 of §2's
-   [CLI fallback](#2-database-restore-from-backup-bad-data), including removing the `-wal` and
-   `-shm` files.
+2. Put the pre-upgrade backup in place. For an encrypted or compressed one, run **only step 2** of
+   [the export](#exporting-an-encrypted-or-compressed-backup), with the **newer** image if the
+   previous version doesn't have the command yet, then come back here. Its step 3 would start the
+   newer version, which would migrate the database again. Copy a plain `.backup.db` as in step 2
+   of §2's [CLI fallback](#2-database-restore-from-backup-bad-data), including removing the `-wal`
+   and `-shm` files.
 3. Set `APP_IMAGE` and `APP_VERSION` to the previous version and start it.
 4. Check its startup log. It must show no "migration(s) applied" line and no refusal from §1.
    Then confirm health with the check in §1's step 2, sign in, and spot-check recent data.
-
-**Not supported by the stock container: an encrypted or compressed backup.** Restoring one needs
-a running app and a SYSOP sign-in. On a new database the previous version seeds a SYSOP account
-with a generated password, but the container never shows it: the backend runs under supervisord,
-so it has no interactive console. A password reset needs SMTP settings, which live in the
-database. Deployments whose backups are encrypted or compressed need their own tested recovery
-procedure before upgrading (see [Upgrading](#upgrading)).
 
 ### **2. Database restore from backup (bad data)**
 
@@ -594,7 +587,8 @@ Backup files are named `<db-name>.<timestamp>.backup.db`, with `.gz` appended wh
 
 **CLI fallback (container down, no auth path, disaster recovery):**
 
-An encrypted or compressed backup cannot be copied over the database: the file is ciphertext or gzip, not SQLite. Restore those through the admin UI or the REST call above, which needs a running container. If the current database is too damaged to start, move it aside, start the container on a new database, and restore from there. That needs a SYSOP sign-in on the new database, which the stock container doesn't provide (see [Rolling back past a migration](#rolling-back-past-a-migration)), so plan for it as part of a tested recovery procedure.
+An encrypted or compressed backup cannot be copied over the database: the file is ciphertext or
+gzip, not SQLite. Use [the export command](#exporting-an-encrypted-or-compressed-backup) for those.
 
 The raw copy below is valid only for a file that ends in `.backup.db`, with neither `.gz` nor `.enc` after it.
 
@@ -622,6 +616,48 @@ docker compose -f docker-compose.production.yml up -d
 curl -sf http://127.0.0.1:3330/api/v1/health
 ```
 
+#### Exporting an encrypted or compressed backup
+
+`db:backup:export` turns a backup into a plain SQLite database file while the app is stopped. It
+needs no sign-in and no working database, only the backup in `${BACKUPS_ROOT}/${APP_SLUG}` and the
+config file that holds the key it was made with. On a new host, put that config file back before
+you start any container: starting without one creates a config with new keys, which can't read the
+backup.
+
+With the variables from the CLI fallback above exported:
+
+```bash
+# 1. Stop the container, then move the old database and its -wal and -shm files into a new folder.
+#    The && matters: nothing is moved unless the stop and the new folder both worked.
+docker compose -f docker-compose.production.yml down &&
+   REPLACED="$(mktemp -d "${APPDATA_ROOT}/${APP_SLUG}/replaced-XXXXXX")" &&
+   mv "${APPDATA_ROOT}/${APP_SLUG}/data/your-app.db"* "$REPLACED/" &&
+   echo "The old database is in $REPLACED"
+
+# 2. Write the backup out as the new database.
+docker compose -f docker-compose.production.yml run --rm --no-deps --entrypoint bun \
+   "$(docker compose -f docker-compose.production.yml config --services)" \
+   scripts/export-backup-snapshot.ts \
+   your-app.2026-04-23T02-00-00.backup.db.enc /app/data/your-app.db
+```
+
+Go on only if step 2 printed `[OK] wrote /app/data/your-app.db`. If it failed, there is no database
+in place, and starting the app would create an empty one.
+
+```bash
+# 3. Bring the stack back up.
+docker compose -f docker-compose.production.yml up -d
+curl -sf http://127.0.0.1:3330/api/v1/health
+```
+
+The command checks the database's integrity before it writes it. It never overwrites a file, and if
+the key is wrong or the backup is damaged it says so and writes nothing. The new file is **not
+encrypted**. Outside a container, run `bun run db:backup:export <backup file name> <new file>` from
+the app's folder.
+
+Unlike a restore through the app, this doesn't sign anyone out: sign-ins saved in the backup that
+haven't expired work again. The raw copy above does the same.
+
 ### **3. Incident-response runbook**
 
 When a production alert fires or a user reports an outage:
@@ -635,7 +671,7 @@ When a production alert fires or a user reports an outage:
     ```
 
 3. **Decide the recovery path.**
-    - Error rate > 5 % **or** `/api/v1/health` failing → execute **image-tag rollback** (§1), if the previous version can still open the database. If the release applied a migration, roll back past it instead (§1, "Rolling back past a migration"), or use your own tested procedure if your backups are encrypted or compressed.
+    - Error rate > 5 % **or** `/api/v1/health` failing → execute **image-tag rollback** (§1), if the previous version can still open the database. If the release applied a migration, roll back past it instead (§1, "Rolling back past a migration").
     - Data corruption / missing rows → execute **database restore** (§2).
     - Both → rollback first, restore second (rollback is faster and may be sufficient). After a migration, the rollback already includes the restore.
 4. **Verify.** Re-run the health check and spot-check the most recently affected user-facing flow.
@@ -646,7 +682,7 @@ When a production alert fires or a user reports an outage:
 Run a **quarterly restore drill** against staging to prove the runbook works before you need it:
 
 1. Take a fresh production backup.
-2. Restore it into a staging instance by the same path you would use in an incident (§2): the admin UI or REST call for an encrypted backup, the CLI fallback only for an unencrypted one. The staging instance needs the production `security.backupEncryptionKey` to read an encrypted backup.
+2. Restore it into a staging instance by the same path you would use in an incident (§2): the admin UI or REST call, and also the export command, which is the way back when nobody can sign in. The staging instance needs the production `security.backupEncryptionKey` to read an encrypted backup.
 3. Run `bun run smoke:qc` against the restored staging.
 4. Record the drill date and outcome in `.aidd/CHANGELOG.md`.
 

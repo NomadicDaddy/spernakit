@@ -108,6 +108,7 @@
 		"crawltest": "bun scripts/crawltest.ts --mode dev && bun scripts/crawltest-analyze.ts",
 		"crawltest:analyze": "bun scripts/crawltest-analyze.ts",
 		"crawltest:preview": "bun scripts/crawltest.ts --mode preview && bun scripts/crawltest-analyze.ts",
+		"db:backup:export": "bun scripts/export-backup-snapshot.ts",
 		"db:generate": "bun run --cwd backend db:generate",
 		"db:migrate": "bun run --cwd backend db:migrate",
 		"db:migrate:baseline": "bun run --cwd backend db:migrate:baseline",

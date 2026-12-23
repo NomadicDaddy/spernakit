@@ -142,7 +142,7 @@ COPY --from=frontend-builder /app/frontend/dist/ frontend/dist/
 
 # Copy configuration and scripts (config/*.json is mounted at runtime, not baked into image)
 COPY package.json bunfig.toml ./
-COPY scripts/migrate.ts scripts/load-json-config.ts scripts/
+COPY scripts/migrate.ts scripts/load-json-config.ts scripts/export-backup-snapshot.ts scripts/
 COPY scripts/lib/ scripts/lib/
 COPY docker/nginx.conf /etc/nginx/nginx.conf.template
 COPY docker/supervisord.conf /etc/supervisord.conf

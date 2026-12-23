@@ -19,10 +19,11 @@ export function verifyDatabaseIntegrity(
 ): IntegrityCheckResult {
 	const startTime = performance.now();
 	try {
-		const db = new Database(dbPath, { readonly: true });
+		// Closed on every path: a file that is no database throws from the query, and a handle left
+		// open keeps Windows from removing the staged plaintext copy.
+		using db = new Database(dbPath, { readonly: true });
 		const pragma = mode === 'quick' ? 'PRAGMA quick_check' : 'PRAGMA integrity_check';
 		const result = db.query<Record<string, string>, []>(pragma).get();
-		db.close();
 
 		const durationMs = Math.round(performance.now() - startTime);
 		// PRAGMA quick_check returns column "quick_check", integrity_check returns "integrity_check"

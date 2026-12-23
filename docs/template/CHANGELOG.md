@@ -5,6 +5,13 @@ this release.
 
 ## [3.53.39] - 2026-12-23
 
+### Added
+
+- An encrypted or compressed backup can be restored without a running app or a sign-in.
+  `bun run db:backup:export` turns it into a plain database file, using the key in the app's config.
+  It checks the database first, never overwrites a file, and works in the Docker image with the
+  app stopped. The deployment guide has the steps.
+
 ### Security
 
 - With self-registration turned off, signing in through an OAuth provider no longer creates an

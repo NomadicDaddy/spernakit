@@ -20,8 +20,8 @@
  * 6. Key rotation re-encrypts in staging: no `.plain` or partial file appears beside the archive.
  * 7. A restore path inside `.staging/` is refused.
  * 4b and 8 to 13 are review fixes (Roger #70210 and #70289, Morticia #70221), described in
- * scripts/lib/backup-staging-recovery-cases.ts and backup-staging-boundary-cases.ts. Case 1 also
- * checks that the permissive parent was repaired.
+ * scripts/lib/backup-staging-recovery-cases.ts and backup-staging-boundary-cases.ts, 19 and 20 (the
+ * offline export) in backup-export-cases.ts. Case 1 also checks the permissive parent was repaired.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
