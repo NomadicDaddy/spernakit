@@ -26,14 +26,8 @@ import { unknownDeclineDetail } from './decline-probe.ts';
 import { departedFindings } from './delivery-check.ts';
 import { runByGit } from './dispatch.ts';
 import { skipDecision } from './eligibility.ts';
-import {
-	differingHookFinding,
-	hookReach,
-	readDispatch,
-	standingFinding,
-	standingOf,
-	unguardedFinding,
-} from './hook.ts';
+import { differingHookFinding } from './hook-claim.ts';
+import { hookReach, readDispatch, standingFinding, standingOf, unguardedFinding } from './hook.ts';
 import { lockFindings } from './lock-check.ts';
 import { keepsLock } from './lock.ts';
 import { type Membership, membershipReader } from './membership.ts';
@@ -102,6 +96,8 @@ export interface Finding {
 	gitignore?: { lines: string[]; paths: string[] }; // Set on a writable `unignored`: ignores.ts.
 	group: string;
 	kind: FindingKind;
+	/** The target-relative path of a hook the write refuses to touch (a foreign-hook). */
+	path?: string;
 	source?: string;
 	target: string;
 }
@@ -231,14 +227,14 @@ export function checkGroup(
 				continue;
 			}
 
-			// A hook that differs is not always drift: it may be another tool's, a chain kept by hand,
-			// or ours and matching nothing the owner ever shipped. hook.ts says which, and none of
-			// those three carries a destination.
-			if (name === group.hook) {
+			// A file git runs that differs is not always drift: it may be the target's own, a chain
+			// kept by hand, or ours matching nothing shipped. hook-claim.ts says which; none is
+			// writable.
+			if (runByGit(group, name)) {
 				const finding = differingHookFinding(
 					group,
 					file,
-					actual,
+					{ actual, expected },
 					target.directory,
 					ownerRoot,
 					generationsOf,

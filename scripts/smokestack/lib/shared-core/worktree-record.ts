@@ -179,10 +179,13 @@ export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
  * nor --group drops any target no hook group reaches now, so the recorded set is the delivered
  * set. A narrowed run keeps every target it did not look at. A write that fails passes null and
  * records none of it. `releases`, the release each lockless group now holds whole
- * (released-write.ts), go into that same write or nowhere.
+ * (released-write.ts), go into that same write or nowhere. A linked worktree is never recorded
+ * here, and what an older write recorded for one is dropped: the reconcile records its hooks as
+ * git runs them in the canonical checkout once its delivery settles (confirmed-dispatch.ts).
  *
  * A target whose installed hook copy cannot be read keeps its recorded dispatch and is returned in
- * `failed`, so the write fails after every other target is recorded.
+ * `failed`, so the write fails after every other target is recorded; a linked worktree keeps
+ * nothing, and still fails it.
  */
 export function settleRun(
 	ownerRoot: string,
@@ -216,7 +219,10 @@ export function settleRun(
 		);
 		const before = parts.dispatch[key];
 		const kept = [...dispatch.kept, ...unread];
-		const merged = mergedSection(before, reached.section, dispatch.narrowed, dropped, kept);
+		const all = mergedSection(before, reached.section, dispatch.narrowed, dropped, kept);
+		const merged = Object.fromEntries(
+			Object.entries(all).filter(([directory]) => !record.worktrees.has(directory)),
+		);
 		writeRecordParts(ownerRoot, {
 			...parts,
 			...withReleases(parts, releases, rootKey),

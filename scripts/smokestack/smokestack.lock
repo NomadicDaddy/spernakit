@@ -1,5 +1,5 @@
 {
-	"commit": "02940162d71f06d4e51c61c5d4ea0189f2317329",
+	"commit": "57acd23bff014585791f142c3df2b29baf021c96",
 	"groups": {
 		"cached-step-entries": {
 			"files": {
@@ -73,7 +73,7 @@
 			"files": {
 				"scripts/smokestack/hooks/commit-msg": {
 					"mode": "100755",
-					"sha256": "b755e72862bbedff5e6ea06b4a20b33568ddeb2b9b89a1231b28218356bd8018"
+					"sha256": "11652cda8665ed46d796323f937c2698f817e392587e36d1b5662cd04020de61"
 				},
 				"scripts/smokestack/hooks/hooks-outside-copy.ts": {
 					"mode": "100644",
@@ -85,15 +85,15 @@
 				},
 				"scripts/smokestack/hooks/leak-guard-decode.sh": {
 					"mode": "100644",
-					"sha256": "bf90530afd939fc48767fdf4ce9dbc5c9ff1e038705beedceb31a294aa5f9a37"
+					"sha256": "f539a4275a04305b7399b8c15df48fa1fd6eb0cb9b82ed624138f6ba9dbf80d4"
 				},
 				"scripts/smokestack/hooks/leak-guard-private.sh": {
 					"mode": "100644",
-					"sha256": "5f5e32e98a38358eff1f95c5cc5d4431bf8efe9647945a2605b6af67df42a49a"
+					"sha256": "b9ce65ff5c2dd568b7855936cf1f5b2c7cc8d1636275e0d14669c765efba45e4"
 				},
 				"scripts/smokestack/hooks/leak-guard-scan.sh": {
 					"mode": "100644",
-					"sha256": "9928190c6a45881e59c7ae7fd84b453bc4b9ba343d10763c3c85e3a4b64cfb95"
+					"sha256": "dc723a79d9bd577ba40570285f199c98d2fa01bed038189a7877960feee5655b"
 				},
 				"scripts/smokestack/hooks/leak-guard-setup.sh": {
 					"mode": "100644",
@@ -101,7 +101,7 @@
 				},
 				"scripts/smokestack/hooks/leak-guard.sh": {
 					"mode": "100644",
-					"sha256": "94d277bce2a69c275af5043137203fcefc5c25e6bcc52a6e4e5ffd6cbb740c84"
+					"sha256": "82d2a1076cd85e564a057dad67b91762d307eafe0202c13635f3b9c02cdbdf50"
 				},
 				"scripts/smokestack/hooks/post-checkout": {
 					"mode": "100755",
@@ -115,6 +115,10 @@
 					"mode": "100755",
 					"sha256": "190d11f6f28d5580acedcdbf00881ededd1451fc090b678978cd15bd65081aec"
 				},
+				"scripts/smokestack/hooks/pre-merge-commit": {
+					"mode": "100755",
+					"sha256": "c6b5db6ede7c525eb965d5ae4c490e38a4bfa397eabbbb19787c107081bff8d1"
+				},
 				"scripts/smokestack/hooks/reference-transaction": {
 					"mode": "100755",
 					"sha256": "fbd1d533fb3bf470d50ec4a069f7db8d55c97dc46d31348702cb53b73b7c881f"
@@ -125,7 +129,7 @@
 			"files": {
 				"scripts/smokestack/check-leak-guard-binary-cases.sh": {
 					"mode": "100644",
-					"sha256": "edd3ff981fb1158ab09adfbadfe493db8e51fd1d5cfd1bb91d7cfbaa702eb128"
+					"sha256": "5bdcdeceaae45f0175bf4ab8abc03e42a903ae1e5948ac30128a4e87a406057d"
 				},
 				"scripts/smokestack/check-leak-guard-cases.sh": {
 					"mode": "100644",
@@ -141,7 +145,7 @@
 				},
 				"scripts/smokestack/check-leak-guard.sh": {
 					"mode": "100644",
-					"sha256": "f209a60d4ca4d11b0f31c1ba0df2dca646b9880b7638110a874e85af3b83edb7"
+					"sha256": "34f913969693a2fbe70c4fd0b455764aed83986a571db629654d8d88c937399d"
 				}
 			}
 		},
@@ -397,15 +401,19 @@
 			"files": {
 				"scripts/smokestack/lib/shared-core/behind-lockless.ts": {
 					"mode": "100644",
-					"sha256": "3b3634e5efe29ba3e717f66e463c236dd9057c62818bbb5aea8eff9830e55d54"
+					"sha256": "cc0568551277dbe41b6960a325e1cf90e0a7001f23d4aea570a9447256f7521a"
 				},
 				"scripts/smokestack/lib/shared-core/behind.ts": {
 					"mode": "100644",
-					"sha256": "3a3b847b89b94ebe10c1b94308c88d65eb28bbc43474a77721022022e77d3f21"
+					"sha256": "02d9f8693e0b08fe51085e36cb75ad40e334160e27e79f1a963d331736ee1039"
 				},
 				"scripts/smokestack/lib/shared-core/check.ts": {
 					"mode": "100644",
-					"sha256": "a4e327435d713a9c9d81f05bec4dc61c1c80e0b8e1c3a1dc89d0d367a1886ad3"
+					"sha256": "a4009dfd00b3c7309c4d7edf9daa9df6a5e8deed29fc2c26fcc567060011ce8c"
+				},
+				"scripts/smokestack/lib/shared-core/committed-group.ts": {
+					"mode": "100644",
+					"sha256": "305afc5ef80f20e77b44c7e98c2e21e5a1c2fa268d7845b5126b26532dc17d4d"
 				},
 				"scripts/smokestack/lib/shared-core/decline-probe.ts": {
 					"mode": "100644",
@@ -421,7 +429,7 @@
 				},
 				"scripts/smokestack/lib/shared-core/delivery-shape.ts": {
 					"mode": "100644",
-					"sha256": "1fec0e48d226db710984cc88d73fecfc153809705669d1bbc6cab42c1166f0d8"
+					"sha256": "654bbea2e6e19ae15860971c59957f832580bce897eeb7094add01b7c098da75"
 				},
 				"scripts/smokestack/lib/shared-core/departed.ts": {
 					"mode": "100644",
@@ -429,11 +437,11 @@
 				},
 				"scripts/smokestack/lib/shared-core/dispatch-parts.ts": {
 					"mode": "100644",
-					"sha256": "afbb18f9e701f5c9ae5d778e78f028927f6281221838626c651cd62884974f10"
+					"sha256": "31ec0403881e416bb1213e92893c104068a0e00b9e6eedea84ef0ff32bde2685"
 				},
 				"scripts/smokestack/lib/shared-core/dispatch-record.ts": {
 					"mode": "100644",
-					"sha256": "542ba449275aa55e5111bff6073603e69b7db747b6c6e574052de4a54e18101d"
+					"sha256": "0832c97b5e3447bbaa939261f13330a42949ebd6980674586b1499e7af9c9d6c"
 				},
 				"scripts/smokestack/lib/shared-core/dispatch.ts": {
 					"mode": "100644",
@@ -441,7 +449,7 @@
 				},
 				"scripts/smokestack/lib/shared-core/dispatched.ts": {
 					"mode": "100644",
-					"sha256": "aafa5661a0f7cd4b93f79c1208c81a78c9e99f241173ac70f026ee62708a10c6"
+					"sha256": "74067f3b5b59db7abee3ce47d6e953fef7625c81b26c45a1b05134d1c8559817"
 				},
 				"scripts/smokestack/lib/shared-core/eligibility.ts": {
 					"mode": "100644",
@@ -449,11 +457,11 @@
 				},
 				"scripts/smokestack/lib/shared-core/expected.ts": {
 					"mode": "100644",
-					"sha256": "5e45f9cb02c4b2696178f58bea63f9884e02fdb326f0ff6f381cc9987c2c5946"
+					"sha256": "007b2b069de2d872e2ad2263a146a430739bc2d98c3c96feb88e33bdc9b13a93"
 				},
 				"scripts/smokestack/lib/shared-core/fatal.ts": {
 					"mode": "100644",
-					"sha256": "f52d87ab53307518a867d10f9fafb6660d23dbe35fff1bf59fe43567cabf31cc"
+					"sha256": "a7a5c3a407722a9105efbd34b6f53c79f7782f4c36900a3260b9506512674a74"
 				},
 				"scripts/smokestack/lib/shared-core/frozen.ts": {
 					"mode": "100644",
@@ -463,13 +471,17 @@
 					"mode": "100644",
 					"sha256": "6ca0fad5f1d5204c9286379767a4c65efb3c5aee9df9235bd846d70d1290d840"
 				},
+				"scripts/smokestack/lib/shared-core/hook-claim.ts": {
+					"mode": "100644",
+					"sha256": "5fcdd80a5840d03bc63912dc0dad770e1dbecb3ca9bfd834bd395a49cb62b790"
+				},
 				"scripts/smokestack/lib/shared-core/hook-defer.ts": {
 					"mode": "100644",
 					"sha256": "9f84c39a5706eaf140fbab59dea87c7050c70a14018b426ba946fea6e77f62d2"
 				},
 				"scripts/smokestack/lib/shared-core/hook.ts": {
 					"mode": "100644",
-					"sha256": "0ea0ad3e4281c7ad116c5322306ab0b092ca17e194c4baf246c780696e68bb40"
+					"sha256": "763324cbf2b0a496234e69e8a42d216f6e9cf6ed51152baaff3bacd0c7c7a283"
 				},
 				"scripts/smokestack/lib/shared-core/hooks-scope.ts": {
 					"mode": "100644",
@@ -489,7 +501,7 @@
 				},
 				"scripts/smokestack/lib/shared-core/lock-check.ts": {
 					"mode": "100644",
-					"sha256": "b245fd2925b9335bb9d64a9166d80afc036ca82060db985eaae2d63e154238a9"
+					"sha256": "c136c94289d301fb97b43edc199d03907fde7b7d26619f2ecf0eaf5352bc4d34"
 				},
 				"scripts/smokestack/lib/shared-core/lock-plan.ts": {
 					"mode": "100644",
@@ -505,7 +517,7 @@
 				},
 				"scripts/smokestack/lib/shared-core/lock.ts": {
 					"mode": "100644",
-					"sha256": "1f5f9918b3c25e99c8040b9c52f9bf9a14bada5d702a5c02f3cd8a50e35350c1"
+					"sha256": "57a0360b0c9c7cf591f6f861cfe3807469cd313d0f36ad003027fc6f60d162bc"
 				},
 				"scripts/smokestack/lib/shared-core/manifest-file.ts": {
 					"mode": "100644",
@@ -521,7 +533,7 @@
 				},
 				"scripts/smokestack/lib/shared-core/membership.ts": {
 					"mode": "100644",
-					"sha256": "70925d8a33236d15cd127effec86d774914f4f9abfc6fc0b0eea2de5015edea9"
+					"sha256": "4a539d36fac2823ba2ef021853e056d6ed0177c53e866f66ee1bb43e57e7618f"
 				},
 				"scripts/smokestack/lib/shared-core/move-home.ts": {
 					"mode": "100644",
@@ -541,7 +553,7 @@
 				},
 				"scripts/smokestack/lib/shared-core/origin.ts": {
 					"mode": "100644",
-					"sha256": "0ca0fbd157a6cb66efb5b4b2dc19d9434009d021bc4bc3074a768a2192ae2b12"
+					"sha256": "7ee1dfa743943c02d3c05f9473cf60dbb7925f5af336062d95bfa44c44957f3a"
 				},
 				"scripts/smokestack/lib/shared-core/outside-hooks.ts": {
 					"mode": "100644",
@@ -585,19 +597,19 @@
 				},
 				"scripts/smokestack/lib/shared-core/released-record.ts": {
 					"mode": "100644",
-					"sha256": "3994ed38b0721fda4fdaf53a501664da03f05f9938e5636d9f2709a946cc1867"
+					"sha256": "cc0c7d482aa2898ccf60d0f0bebd1e969a23927c407e99c210fb1f79a680eebf"
 				},
 				"scripts/smokestack/lib/shared-core/released-write.ts": {
 					"mode": "100644",
-					"sha256": "8e826a55d071ff19ba340d4da0bd2fc02c6b8cd3bfece9ba1ae87b90715b100c"
+					"sha256": "dda2aaa95649ad0f8c0cf7fa3d6276d7399545908052a318807ab6b023301b22"
 				},
 				"scripts/smokestack/lib/shared-core/report-write.ts": {
 					"mode": "100644",
-					"sha256": "e6408c9a27f13bc435fe82be2dc576c05cef33e58210fdc034920e245d1c0bea"
+					"sha256": "829dbc3e8d7a804edf11cf4a501a0405c4bb3cba4cbb84bac306c5463db366e1"
 				},
 				"scripts/smokestack/lib/shared-core/report.ts": {
 					"mode": "100644",
-					"sha256": "966057553be8359117f0d6c46872b124dcd1c3acf8dd402091a1f0d3ae9f0a59"
+					"sha256": "020a2513dd491b588083f8b27ca63ddb9b3592f74419a7af0b7f5899f506467c"
 				},
 				"scripts/smokestack/lib/shared-core/requires.ts": {
 					"mode": "100644",
@@ -621,7 +633,11 @@
 				},
 				"scripts/smokestack/lib/shared-core/self-record.ts": {
 					"mode": "100644",
-					"sha256": "2d0a8e2a33d7d2d0b5a2c2895d6f38e9c8a365578c52ef8379e4dcb8d6e163fd"
+					"sha256": "ee7553dc10360ddcd6605109fef989b33afb255efab4802c52477c1c76d8c4c7"
+				},
+				"scripts/smokestack/lib/shared-core/self-renew.ts": {
+					"mode": "100644",
+					"sha256": "8a4c819a52be84587b7b9777f225a955720c94a4c11b8fc8b055c9260ee76efa"
 				},
 				"scripts/smokestack/lib/shared-core/sync-args.ts": {
 					"mode": "100644",
@@ -649,7 +665,7 @@
 				},
 				"scripts/smokestack/lib/shared-core/worktree-record.ts": {
 					"mode": "100644",
-					"sha256": "698dc07d85fd4d7583beb4f26cea736938d1b74e5ce6b1bceed8892c909325fe"
+					"sha256": "ee9435fab680077606ed5fe38d9a0189102dab339670dac134a2b39a5edd5c84"
 				},
 				"scripts/smokestack/lib/shared-core/write-check.ts": {
 					"mode": "100644",
@@ -673,7 +689,7 @@
 				},
 				"scripts/smokestack/shared-core-manifest.json": {
 					"mode": "100644",
-					"sha256": "f9db9f83ec4c6e6c2980ab80661a176969cbd84387c1f1d4e974ba1acc463e33"
+					"sha256": "0921f6bb24252a4f0da4c7196b7932e790e260565b1d46d0fb91f1bd5a1e3e59"
 				},
 				"scripts/smokestack/sync-shared-core.ts": {
 					"mode": "100644",
@@ -684,5 +700,5 @@
 	},
 	"owner": "smokestack",
 	"self": "spernakit",
-	"version": "1.3.13"
+	"version": "1.3.14"
 }

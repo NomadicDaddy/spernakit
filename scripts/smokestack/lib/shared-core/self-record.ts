@@ -59,7 +59,7 @@ function git(root: string, args: string[]): { code: number; out: string } {
  * or a drive letter and /, on one line with no CR. Checked before the path is resolved, so a
  * relative one is never read against this process's directory (Roger #82249, Morticia #82251).
  */
-const RECORDED_DIRECTORY = /^(?:\/|[A-Za-z]:\/)[^\r\n]*$/u;
+export const RECORDED_DIRECTORY = /^(?:\/|[A-Za-z]:\/)[^\r\n]*$/u;
 
 /** The canonical spelling of an existing path, forward slashes; null when it does not resolve. */
 function canonical(path: string): null | string {
@@ -149,49 +149,12 @@ export function identities(
 	};
 }
 
-/** The own names a write verified, by target directory, and how many targets it could not. */
-export interface Selves {
-	names: Map<string, string>;
-	refused: number;
-}
-
-/**
- * Verifies, records and declares the own name of every target the leak-guard hooks' report reached,
- * with a lock or without one, except where a file of that group was refused: that tree is the
- * target's to settle first. A rehearsal verifies and writes nothing. Each refusal is printed as
- * NO SELF and counted; a lock this run writes takes its `self` from `names` (lock-write.ts).
- */
-export function recordSelves(
-	reports: { group: string; reached: string[] }[],
-	outcomes: Map<string, { blocked: { target: string }[] }>,
-	identify: (directory: string) => SelfIdentity,
-	dryRun: boolean,
-): Selves {
-	const selves: Selves = { names: new Map(), refused: 0 };
-	const report = reports.find((candidate) => candidate.group === SELF_GROUP);
-	if (report === undefined) return selves;
-	const blocked = new Set(outcomes.get(SELF_GROUP)?.blocked.map((finding) => finding.target));
-	for (const directory of report.reached) {
-		if (blocked.has(directory)) continue;
-		const identity = identify(directory);
-		const verdict = verifySelf(identity.checkout, identity.name);
-		if ('refusal' in verdict) {
-			console.error(`  NO SELF     ${directory}: ${verdict.refusal}; no own-name record`);
-			selves.refused += 1;
-			continue;
-		}
-		if (!dryRun) writeSelfRecord(identity.checkout, identity.path, verdict);
-		selves.names.set(directory, verdict.name);
-	}
-	return selves;
-}
-
 /**
  * Every value of a local config key exactly as git holds it, each ending in one newline, so an
  * empty second value counts and a CR stays; null when git fails for any reason but the key's
  * absence.
  */
-function localValues(root: string, key: string): null | string[] {
+export function localValues(root: string, key: string): null | string[] {
 	const read = gitRaw(root, ['config', '--local', '--get-all', key]);
 	if (read.code === 1) return [];
 	if (read.code !== 0) return null;

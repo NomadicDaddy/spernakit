@@ -6,8 +6,11 @@
  * is recorded for a target with no lock only when every file the group held at the delivered commit
  * is there, as one of that commit's variants (behind-lockless.ts wholeGroupAt). So a group whose
  * second file was refused or failed records nothing, and keeps whatever the record already said.
- * A linked worktree's release is held under its canonical checkout until a reconcile finds the
- * canonical checkout holding it (pending.ts holds a locked delivery the same way).
+ * Files on disk are not yet a delivery, though: one copied into a checkout can still be discarded
+ * before it is committed. So a canonical checkout's release is recorded at once only where its HEAD
+ * commit already holds the group (committed-group.ts); otherwise it is held under that checkout, as
+ * a linked worktree's release is held under its canonical checkout, until a reconcile finds the
+ * canonical checkout has committed it (pending.ts holds a locked delivery the same way).
  *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
@@ -20,8 +23,10 @@ import type { ReleaseWrite } from './released-record.ts';
 import type { Delivery } from './tag.ts';
 
 import { wholeGroupAt } from './behind-lockless.ts';
+import { committedGroupAt } from './committed-group.ts';
 import { rootKey } from './deliveries.ts';
 import { readLock } from './lock.ts';
+import { branchOf } from './pending.ts';
 
 /** Whether the checkout at `path` has no lock. An unreadable lock is not "none": it records nothing. */
 function lockless(path: string): boolean {
@@ -56,17 +61,29 @@ export function releaseWrites(
 				continue;
 			}
 			const canonical = worktrees.get(directory);
-			writes.push(
-				canonical === undefined
-					? { directory, fleetRootKey: rootKey(fleetRoot), group: group.name, release }
-					: {
-							directory: canonical.directory,
-							fleetRootKey: rootKey(canonical.fleetRoot),
-							group: group.name,
-							held: { branch: canonical.branch, checkout: path },
-							release,
-						},
+			if (canonical !== undefined) {
+				writes.push({
+					directory: canonical.directory,
+					fleetRootKey: rootKey(canonical.fleetRoot),
+					group: group.name,
+					held: { branch: canonical.branch, checkout: path },
+					release,
+				});
+				continue;
+			}
+			const committed = committedGroupAt(
+				group,
+				{ directory, path },
+				ownerRoot,
+				release.commit,
 			);
+			writes.push({
+				directory,
+				fleetRootKey: rootKey(fleetRoot),
+				group: group.name,
+				...(committed.held ? {} : { held: { branch: branchOf(path), checkout: path } }),
+				release,
+			});
 		}
 	}
 	return writes;

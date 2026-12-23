@@ -1,19 +1,23 @@
 /**
  * Which release the owner's write gave each group of a lockless target: `released`, and for a
- * write into a linked worktree, `releasing` until a reconcile finds its canonical checkout holding
- * it (a-release-tag-keeps-lockless-copies-behind, clause 3).
+ * write into a linked worktree, or into a canonical checkout that has not committed it,
+ * `releasing` until a reconcile finds the canonical checkout has committed it
+ * (a-release-tag-keeps-lockless-copies-behind, clause 3).
  *
  * A target with no lock says nothing about where its copies came from, so the owner records it.
  * The write sets `released` for a group only when every file the group held at the delivered
- * commit is there with the delivered bytes, in the same locked record write as `dispatch`, and a
- * write that fails records none. behind-lockless.ts then judges that group against this release
- * instead of its baseline. Kept apart from `roots`, as `dispatch` is (dispatch-record.ts): a
- * `roots` entry is lock-backed, and its presence changes the lost-delivery and departed verdicts.
+ * commit is there with the delivered bytes and the target's HEAD commit already holds them, in the
+ * same locked record write as `dispatch`, and a write that fails records none. behind-lockless.ts
+ * then judges that group against this release instead of its baseline. Kept apart from `roots`,
+ * as `dispatch` is (dispatch-record.ts): a `roots` entry is lock-backed, and its presence changes
+ * the lost-delivery and departed verdicts.
  *
- * A write into a linked worktree has not reached the canonical checkout yet, so it goes to
- * `releasing` against the canonical checkout, one entry per checkout written, as pending.ts holds
- * a locked delivery. The reconcile (lib/deliveries/reconcile-released.ts) promotes a group into
- * `released` once the canonical checkout holds every file of it at the delivered bytes.
+ * A write into a linked worktree has not reached the canonical checkout yet, and one into the
+ * canonical checkout has not been committed there until its HEAD holds it (committed-group.ts), so
+ * either goes to `releasing` against the canonical checkout, one entry per checkout written, as
+ * pending.ts holds a locked delivery. The reconcile (lib/deliveries/reconcile-released.ts) promotes
+ * a group into `released` once the canonical checkout has committed every file of it at the
+ * delivered bytes.
  *
  * Both are optional keys of deliveries.json, read and written with the rest of the record:
  * `released: { <root key>: { <directory>: { <group>: { "tag", "commit" } } } }`, and

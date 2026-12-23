@@ -79,19 +79,19 @@ export interface HashedFile {
 	sha256: string;
 }
 
-/** What a hook that is not the owner's says it is, in the classifier's own words (hook.ts). */
-export type HookClaim = 'foreign-hook' | 'local-chain';
-const CLAIMS: readonly string[] = ['foreign-hook', 'local-chain'];
+/** What a hook kept by hand says it is (hook-claim.ts). A foreign hook withholds the lock. */
+export type HookClaim = 'local-chain';
+const CLAIMS: readonly string[] = ['local-chain'];
 
 /**
- * The entry for a group's hook where the file there is another tool's or a chain kept by hand.
+ * The entry for a group's hook where the file there is a chain kept by hand.
  *
  * Such a hook is the repository's own and changes legitimately, so there is no hash and no mode to
  * hold it to. But recording NOTHING for it was a door: add the local-chain marker to a hook, gut
  * its body, delete its entry, and every check passed. So the hook's path always has an entry, and
- * when the hook is not the owner's the entry says which of the two it claimed to be at the last
- * write. Only the owner's write records one, from the file's content; both checks reclassify the
- * file and fail when the answer is no longer what is recorded.
+ * when the hook is a local chain the entry says so as of the last write. Only the owner's write
+ * records one, from the file's content; both checks reclassify the file and fail when the answer is
+ * no longer what is recorded.
  */
 export interface ClaimedHook {
 	claim: HookClaim;

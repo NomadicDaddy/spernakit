@@ -18,7 +18,7 @@ import { join } from 'node:path';
 import type { GroupReport } from './check.ts';
 import type { SharedCoreGroup } from './manifest.ts';
 
-import { dispatchedHash, hooksFolder } from './dispatched.ts';
+import { dispatchedHash, HookReadError, hooksFolder } from './dispatched.ts';
 import { readShared } from './owner.ts';
 
 /** The short name each gate script goes by in a parts label. */
@@ -43,11 +43,42 @@ export function variantParts(
 	return parts;
 }
 
-/** What the hook at `path` runs, and its raw sha256 shortened to 12, from `variantParts`. */
-export function hookParts(path: string, parts: Map<string, string>): string {
-	const hash = dispatchedHash(path);
-	if (hash === null) return 'none (no file there, or not executable)';
-	return `${parts.get(readShared(path)) ?? 'unknown'} (sha256 ${hash.slice(0, 12)})`;
+/**
+ * What `hook` in the hooks `folder` of `target` runs, and its raw sha256 shortened to 12, from
+ * `variantParts`. Its hash and its body are separate reads, and either can fail after the other
+ * worked: both throw a HookReadError naming the target and hook, never a `none` or an `unknown` it
+ * could not know (reconcile-readers-throw-instead-of-unreadable).
+ */
+export function hookParts(
+	target: string,
+	hooks: { folder: string; hook: string },
+	parts: Map<string, string>,
+): string {
+	const path = join(hooks.folder, hooks.hook);
+	try {
+		const hash = dispatchedHash(path);
+		if (hash === null) return 'none (no file there, or not executable)';
+		return `${parts.get(readShared(path)) ?? 'unknown'} (sha256 ${hash.slice(0, 12)})`;
+	} catch (err) {
+		throw new HookReadError(target, hooks.hook, err);
+	}
+}
+
+/** The DISPATCH line's account of `hook` in `directory`: what it runs, or why it cannot say. */
+function dispatchRuns(
+	fleetRoot: string,
+	directory: string,
+	hook: string,
+	parts: Map<string, string>,
+): string {
+	const folder = hooksFolder(join(fleetRoot, directory));
+	if (folder === null) return 'runs unknown (git could not name its hooks folder)';
+	try {
+		return `runs ${hookParts(directory, { folder, hook }, parts)}`;
+	} catch (err) {
+		if (!(err instanceof HookReadError)) throw err;
+		return `is UNREADABLE: ${err.reason}`;
+	}
 }
 
 /** The sweep's DISPATCH lines: each reached target's dispatched hook, for groups with variants. */
@@ -64,12 +95,8 @@ export function dispatchPartsLines(
 		if (group?.hook === undefined || parts === null || report.reached.length === 0) continue;
 		lines.push(`\n${group.name} — what git runs as ${group.hook} in each target:`);
 		for (const directory of [...report.reached].sort()) {
-			const folder = hooksFolder(join(fleetRoot, directory));
-			const runs =
-				folder === null
-					? 'unknown (git could not name its hooks folder)'
-					: hookParts(join(folder, group.hook), parts);
-			lines.push(`  ${'DISPATCH'.padEnd(19)} ${directory}: ${group.hook} runs ${runs}`);
+			const runs = dispatchRuns(fleetRoot, directory, group.hook, parts);
+			lines.push(`  ${'DISPATCH'.padEnd(19)} ${directory}: ${group.hook} ${runs}`);
 		}
 	}
 	return lines;

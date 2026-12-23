@@ -45,7 +45,7 @@ export function asTarget(raw: unknown, where: string): DeliveredTarget {
 		if (!Array.isArray(paths) || paths.some((path) => typeof path !== 'string')) {
 			return fail(`group '${name}' paths must be a list of paths.`);
 		}
-		if (claim !== undefined && claim !== 'foreign-hook' && claim !== 'local-chain') {
+		if (claim !== undefined && claim !== 'local-chain') {
 			return fail(`group '${name}' claim is not one a write records.`);
 		}
 		read[name] = { paths: paths as string[], ...(claim === undefined ? {} : { claim }) };

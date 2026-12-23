@@ -141,16 +141,35 @@ export function installedHash(path: string): null | string {
  * sha256 of the hook at `path` when git would run it, or null when it would not: no regular file
  * there, or one this user may not execute. git looks a hook up with access(X_OK), so a
  * byte-identical copy without its executable bit is ignored on POSIX (Roger #84767). On Windows
- * X_OK reads as existence, as it does for git there.
+ * X_OK reads as existence, as it does for git there. A folder or other non-file there is not a
+ * hook git runs, so it is null too.
+ *
+ * Only those answers are null. A stat, access or read refused for any other reason (EPERM, EACCES
+ * on the stat, ELOOP, EIO) throws a ReadError naming the path and its code, so a hook that cannot
+ * be read is never taken for no hook (reconcile-readers-throw-instead-of-unreadable). EACCES from
+ * access is the designed answer, not a failure, and ENOENT there means the file went between the
+ * two calls.
  */
 export function dispatchedHash(path: string): null | string {
-	if (statSync(path, { throwIfNoEntry: false })?.isFile() !== true) return null;
+	let stat;
+	try {
+		stat = statSync(path, { throwIfNoEntry: false });
+	} catch (err) {
+		throw failedRead(path, err);
+	}
+	if (stat?.isFile() !== true) return null;
 	try {
 		accessSync(path, constants.X_OK);
-	} catch {
-		return null;
+	} catch (err) {
+		const code = (err as NodeJS.ErrnoException).code;
+		if (code === 'EACCES' || code === 'ENOENT') return null;
+		throw failedRead(path, err);
 	}
-	return rawHash(path);
+	try {
+		return rawHash(path);
+	} catch (err) {
+		throw failedRead(path, err);
+	}
 }
 
 /** A variable's name as the platform matches it: without regard to case on Windows. */

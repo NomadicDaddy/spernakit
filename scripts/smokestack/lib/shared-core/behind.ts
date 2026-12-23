@@ -17,7 +17,7 @@ import type { Target } from './targets.ts';
 
 import { locklessBehind, type LocklessRecords } from './behind-lockless.ts';
 import { gitModes, type GroupState, lockDifferences } from './expected.ts';
-import { hookClaim } from './hook.ts';
+import { hookClaim } from './hook-claim.ts';
 import { hashShared, isClaim, readLock } from './lock.ts';
 import { syncedPathsAt, verifyOrigin } from './origin.ts';
 import { readShared } from './owner.ts';
@@ -87,7 +87,7 @@ export function classifyBehind(
 		if (isClaim(entry)) {
 			if (!group.hook || path !== posix.join(group.targetRoot, group.hook)) return findings;
 			const claim = hookClaim(group, readShared(join(target.path, path)));
-			if (claim === 'ours') return findings;
+			if (claim !== 'local-chain') return findings;
 			state[path] = { claim };
 		} else {
 			state[path] = {

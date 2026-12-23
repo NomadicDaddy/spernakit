@@ -5,9 +5,9 @@
  * Such a repository has no lock, so nothing in it says which release its copies came from. The
  * owner says so instead. Each group is judged against one release, its BASIS, chosen in order:
  *
- * 1. A PENDING DELIVERY: a write into a linked worktree of the repository, held in `releasing`
- *    (released-record.ts), once this checkout holds every file of it, as after the branch merges.
- *    Only the reconcile records it as delivered; until it qualifies here it is not the basis.
+ * 1. A PENDING DELIVERY: a write held in `releasing` (released-record.ts), into a linked worktree
+ *    or into this checkout before it committed it, once this checkout holds every file of it.
+ *    Only the reconcile records it, once committed; until it qualifies here it is not the basis.
  * 2. A RECORDED DELIVERY: the release the owner's write gave the group here, in `released`. When
  *    there is one, the baseline is not consulted.
  * 3. A reviewed BASELINE in baselines.json.
@@ -55,7 +55,7 @@ import type { SharedCoreGroup } from './manifest.ts';
 import type { Target } from './targets.ts';
 
 import { rootKey } from './deliveries.ts';
-import { hookClaim } from './hook.ts';
+import { hookClaim } from './hook-claim.ts';
 import { hashShared, LOCK_FILE, PREVIOUS_LOCK_FILE } from './lock.ts';
 import { deliveredAt, syncedPathsAt } from './origin.ts';
 import { readShared } from './owner.ts';
@@ -204,7 +204,7 @@ export function wholeGroupAt(
 	return paths.every((path) => {
 		const here = join(target.path, path);
 		if (!existsSync(here)) return false;
-		if (path === hook && hookClaim(group, readShared(here)) !== 'ours') return true;
+		if (path === hook && hookClaim(group, readShared(here)) === 'local-chain') return true;
 		return delivered.get(`${group.name}\n${path}`)?.has(hashShared(here)) === true;
 	});
 }

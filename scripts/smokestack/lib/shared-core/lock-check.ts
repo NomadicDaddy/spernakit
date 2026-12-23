@@ -54,7 +54,9 @@ import { layoutPrefix } from './move.ts';
 import { oldPathFindings } from './old-path.ts';
 import { syncedPathsAt, verifyOrigin } from './origin.ts';
 
-const UNSETTLED = new Set<FindingKind>(['diverged-hook', 'drift', 'uncovered']);
+// A foreign-hook is the target's own hook where a delivered one goes: until it moves, a lock would
+// vouch for bytes the owner never wrote, so it withholds the lock as drift does.
+const UNSETTLED = new Set<FindingKind>(['diverged-hook', 'drift', 'foreign-hook', 'uncovered']);
 
 /** True when a finding means the group's files in that target are not yet what the owner holds. */
 export function isUnsettled(finding: Finding): boolean {
@@ -206,13 +208,18 @@ export function lockFindings(
 	// Unsettled files leave the lock nothing to agree with yet; a lost delivery is reported anyway,
 	// and so is a current hook git will not run. That one waited for the group to settle, so one
 	// repository's five hooks at 100644 went unseen beside three drifted ones (Edgar #48251). A
-	// hook the write is about to replace is left out: the write makes it executable.
+	// hook the write is about to replace is left out: the write makes it executable. So is a
+	// foreign hook: it is the repository's own, and its mode is the repository's business.
 	if (lost.length > 0 || found.some(isUnsettled)) {
-		const replaced = new Set(
-			found.flatMap((f) => (f.destination === undefined ? [] : [resolve(f.destination)])),
+		const skipped = new Set(
+			found.flatMap((f) => {
+				if (f.destination !== undefined) return [resolve(f.destination)];
+				if (f.path !== undefined) return [resolve(target.path, f.path)];
+				return [];
+			}),
 		);
 		const unrunnable = hookModeDefects(group, groupState(group, target.path))
-			.filter(({ path }) => !replaced.has(resolve(target.path, path)))
+			.filter(({ path }) => !skipped.has(resolve(target.path, path)))
 			.map(({ path, problem }) => finding('stale-lock', `${path} ${problem}`));
 		return [...reported, ...lost, ...unrunnable];
 	}

@@ -3,20 +3,15 @@
  *
  * Split out of check.ts because it answers a question that file only consumes. check.ts compares a
  * target's copy of a file against its owner; this decides, before and after that comparison, whether
- * the file is one the comparison may speak for at all: whether anything dispatches it here, and
- * whose a differing hook is. Every answer that is not "compare it" comes back as a finding with no
- * destination, which is what keeps the writer from ever acting on it.
- *
- * Nothing here opens the owner except `divergedHook`, which has to: a hook that differs is told
- * apart from a stale copy of ours only by the variants and generations the owner holds.
+ * the file is one the comparison may speak for at all: whether anything dispatches it here. Whose a
+ * differing hook is lives in hook-claim.ts. Every answer that is not "compare it" comes back as a
+ * finding with no destination, which is what keeps the writer from ever acting on it.
  *
  * smokestack owns this file and delivers it with `bun run shared-core:write`. Change it in
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
-import { join } from 'node:path';
-
 import type { Finding } from './check.ts';
-import type { SharedCoreFile, SharedCoreGroup } from './manifest.ts';
+import type { SharedCoreGroup } from './manifest.ts';
 
 import {
 	chainedByHook,
@@ -27,7 +22,7 @@ import {
 	namesTargetRoot,
 } from './dispatch.ts';
 import { selectsOutsideCopy } from './outside-hooks.ts';
-import { carriedDependencies, readShared, sourcesOf } from './owner.ts';
+import { carriedDependencies } from './owner.ts';
 
 /**
  * What git dispatches in one target, read once per target.
@@ -167,100 +162,6 @@ export function standingFinding(
 			? `${name}: core.hooksPath does not resolve to ${group.targetRoot}; dispatch is not managed here`
 			: `${group.targetRoot}/${name} does not apply: ${group.hook} here is the target's own and does not run it`;
 	return { detail, group: group.name, kind: standing, target };
-}
-
-/**
- * Whose a hook is, by its content alone.
- *
- * Two ways a differing hook is NOT drift, both of which the existing installers already honor and
- * neither of which the write path may ever overwrite. A hook missing the group's marker belongs to
- * another tool; core.hooksPath holds one hook of each name, so replacing it disables whatever was
- * there. A hook carrying the local-chain marker is a repository that deliberately maintains its own
- * chain around the guard, which is a correct configuration — calling it drift is how a check
- * pressures someone into reverting working code.
- */
-export function hookClaim(
-	group: SharedCoreGroup,
-	actual: string,
-): 'foreign-hook' | 'local-chain' | 'ours' {
-	if (group.hookMarker !== undefined && !actual.includes(group.hookMarker)) return 'foreign-hook';
-	if (group.localChainMarker !== undefined && actual.includes(group.localChainMarker)) {
-		return 'local-chain';
-	}
-	return 'ours';
-}
-
-/**
- * True when a hook that is ours by marker matches no current variant and no generation the owner
- * once committed.
- *
- * Ours by marker, undeclared, and matching NO variant — which content cannot tell apart from a
- * hand-written chain whose author never added the marker. Both call the guard and both match
- * neither variant, so overwriting deletes real commit-time checks and leaving it lets a stale copy
- * read as covered.
- *
- * Fatal AND unwritable, which no other kind is. `install-leak-guard.ts` refuses this state
- * outright, and calling it plain `drift` would have the writer overwrite it; either reading picks a
- * loser: refuse and let a stale hook go unnoticed, or overwrite and delete someone's checks. This
- * picks neither. The gate stays red until a person decides, and the writer is given no destination
- * to decide it with.
- *
- * Matching ANOTHER variant is deliberately not this: that is a target whose package.json now
- * defines a different set of the scripts the variants require, and moving it to the matching
- * variant is exactly what `requiresScripts` is for. It is drift. Nor is matching a generation the
- * owner once committed: that is the stale copy drift was defined for, and the only way a fleet
- * ever takes a hook change (the first change to pre-push since aidd 3.0.0 read all sixty targets as
- * diverged).
- */
-function divergedHook(
-	group: SharedCoreGroup,
-	file: SharedCoreFile,
-	actual: string,
-	ownerRoot: string,
-	generationsOf: (source: string) => string[],
-): boolean {
-	const variants = sourcesOf(file).map((s) => readShared(join(ownerRoot, group.sourceRoot, s)));
-	if (variants.includes(actual)) return false;
-	return !sourcesOf(file).flatMap(generationsOf).includes(actual);
-}
-
-/**
- * The finding for a hook that is present and differs from the variant this target should hold, or
- * null when the difference is plain drift the writer replaces.
- */
-export function differingHookFinding(
-	group: SharedCoreGroup,
-	file: SharedCoreFile,
-	actual: string,
-	target: string,
-	ownerRoot: string,
-	generationsOf: (source: string) => string[],
-): Finding | null {
-	const name = file.target ?? file.source;
-	const claim = hookClaim(group, actual);
-	if (claim === 'foreign-hook') {
-		return {
-			detail: `${name} exists and is not ours (no '${group.hookMarker}'); refusing to claim it`,
-			group: group.name,
-			kind: 'foreign-hook',
-			target,
-		};
-	}
-	if (claim === 'local-chain') {
-		return {
-			detail: `${name} is a hand-maintained local chain; the guard it carries was verified, the hook body is the target's own`,
-			group: group.name,
-			kind: 'local-chain',
-			target,
-		};
-	}
-	if (!divergedHook(group, file, actual, ownerRoot, generationsOf)) return null;
-	return {
-		detail: `${name} calls the guard but matches no current variant and does not declare itself a local chain — either delete it and re-run to take the current variant, or add '${group.localChainMarker ?? 'the local-chain marker'}' to its header if its extra steps are deliberate`,
-		group: group.name,
-		kind: 'diverged-hook',
-		target,
-	};
 }
 
 /**

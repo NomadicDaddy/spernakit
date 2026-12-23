@@ -59,18 +59,18 @@ function git(root: string, args: string[], stdin?: string): Buffer | null {
 }
 
 /**
- * The text of each `<rev>:<path>` asked for, in one git process, or null where that revision has no
- * such file. One process because a lock records every file a repository takes, and a process per
- * file is what makes a gate slow enough to be skipped.
+ * The text of each `<rev>:<path>` in `root`, in one git process, or null where that revision has no
+ * such file; throws where git cannot. One process because a lock records every file a repository
+ * takes, and a process per file is what makes a gate slow enough to be skipped.
  */
-function showAll(ownerRoot: string, rev: string, paths: string[]): Map<string, null | string> {
+export function showAll(root: string, rev: string, paths: string[]): Map<string, null | string> {
 	const shown = new Map<string, null | string>();
 	const out = git(
-		ownerRoot,
+		root,
 		['cat-file', '--batch'],
 		paths.map((path) => `${rev}:${path}\n`).join(''),
 	);
-	if (out === null) throw new Error(`git could not read ${rev} in ${ownerRoot}.`);
+	if (out === null) throw new Error(`git could not read ${rev} in ${root}.`);
 
 	let at = 0;
 	for (const path of paths) {

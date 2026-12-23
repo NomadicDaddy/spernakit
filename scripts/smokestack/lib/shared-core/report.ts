@@ -26,7 +26,7 @@ function order(findings: Finding[]): Finding[] {
 		behind: 5,
 		'diverged-hook': 1,
 		drift: 0,
-		'foreign-hook': 2,
+		'foreign-hook': 1,
 		'hooks-not-run-on-branch': 3,
 		'hooks-outside-not-selected': 3,
 		'hooks-outside-source-missing': 4,
@@ -125,6 +125,14 @@ export function reportCheck(
 				`\n${diverged} of them are DIVERGED-HOOK, which --write deliberately will not touch: ` +
 					'each one is either a stale copy of ours or a hand-written local chain, and only a ' +
 					'person can tell which. Each finding names both ways out.',
+			);
+		}
+		const foreign = fatal.filter((f) => f.kind === 'foreign-hook').length;
+		if (foreign > 0) {
+			console.error(
+				`\n${foreign} of them are FOREIGN-HOOK, which --write will not overwrite: ` +
+					"the repository's own hook sits where a delivered one goes. " +
+					'Each finding names the way out.',
 			);
 		}
 		const lost = fatal.filter((f) => f.kind === 'lost-delivery').length;

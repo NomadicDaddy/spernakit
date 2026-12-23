@@ -33,7 +33,7 @@ import { join } from 'node:path';
 import type { SharedCoreFile, SharedCoreGroup } from './manifest.ts';
 
 import { runByGit } from './dispatch.ts';
-import { hookClaim } from './hook.ts';
+import { hookClaim } from './hook-claim.ts';
 import { hashText, installedPath, isClaim, type LockedFile, type LockedFiles } from './lock.ts';
 import { readShared } from './owner.ts';
 
@@ -147,7 +147,9 @@ export function groupState(
 		// The write sets the executable bit where it delivers a hook, and otherwise leaves the mode
 		// git holds; a file it creates is not executable (write.ts makeExecutable).
 		const mode = will?.executable === true ? EXECUTABLE : (modes.get(path) ?? NOT_EXECUTABLE);
-		state[path] = claim === 'ours' ? { mode, sha256: hashText(text) } : { claim };
+		// A foreign hook is hashed like any file: it withholds the lock (lock-check.ts
+		// UNSETTLED), so this state only ever compares it, against a lock the owner wrote.
+		state[path] = claim === 'local-chain' ? { claim } : { mode, sha256: hashText(text) };
 	}
 	return state;
 }

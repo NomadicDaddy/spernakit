@@ -18,7 +18,7 @@ import type { SharedCoreGroup } from './manifest.ts';
 import { chainedByHook } from './dispatch.ts';
 import { dispatchedHash, HookReadError, hooksFolder, installedHash } from './dispatched.ts';
 import { GIT_HOOKS } from './git-hooks.ts';
-import { reachedBy, readDispatch } from './hook.ts';
+import { type Dispatch, reachedBy, readDispatch } from './hook.ts';
 import { installedPath, lockFileIn } from './lock.ts';
 import { carriedDependencies } from './owner.ts';
 
@@ -64,17 +64,18 @@ export function deliveredHooks(group: SharedCoreGroup): Map<string, string> {
 }
 
 /**
- * What git would run in `targetPath` for each hook in `hooks` (name to installed path). An
- * installed copy that cannot be read throws a HookReadError naming the target and hook, never an
- * `identical` it could not know.
+ * What git would run in `targetPath` for each hook in `hooks` (name to installed path). A
+ * dispatched hook or an installed copy that cannot be read throws a HookReadError naming the target
+ * and hook, never a `hash` or an `identical` it could not know.
  */
 export function targetDispatch(targetPath: string, hooks: Map<string, string>): TargetDispatch {
 	const folder = hooksFolder(targetPath);
 	const read: Record<string, HookDispatch> = {};
 	for (const [name, installed] of hooks) {
-		const hash = folder === null ? null : dispatchedHash(join(folder, name));
+		let hash: null | string;
 		let delivered: null | string;
 		try {
+			hash = folder === null ? null : dispatchedHash(join(folder, name));
 			delivered = installedHash(join(targetPath, installed));
 		} catch (err) {
 			throw new HookReadError(targetPath, name, err);
@@ -140,6 +141,30 @@ export function retiredHooks(retired: Reach): Map<string, string[]> {
 }
 
 /**
+ * The hooks a write records for `group` in the target at `path`, by name to installed path, with
+ * the dispatch they were judged by where another tool runs them. A locked target takes every hook
+ * the group delivers. A target with no lock takes none where nothing dispatches the group, and
+ * only the group's own hook where another tool does. Reconcile's confirm and its coverage check
+ * ask this too, so the write and both hold one rule.
+ */
+export function takenHooks(
+	group: SharedCoreGroup,
+	path: string,
+): { foreign: Dispatch | null; hooks: Map<string, string> } {
+	const hooks = deliveredHooks(group);
+	if (hooks.size === 0 || group.hook === undefined || lockFileIn(path) !== null) {
+		return { foreign: null, hooks };
+	}
+	const dispatch = readDispatch(group, path);
+	if (dispatch.unguarded) return { foreign: null, hooks: new Map() };
+	if (dispatch.dispatches) return { foreign: null, hooks };
+	const installed = hooks.get(group.hook);
+	const own =
+		installed === undefined ? new Map<string, string>() : new Map([[group.hook, installed]]);
+	return { foreign: dispatch, hooks: own };
+}
+
+/**
  * The dispatch of every target the given hook groups reached, each target's hooks from every
  * group that reached it. A group that delivers no hook adds nothing. Nor does a group the write
  * stood down in a target with no lock (check.ts, clause 4): where nothing dispatches it, it
@@ -157,31 +182,22 @@ export function dispatchOf(
 	const hooksByTarget = new Map<string, Map<string, string>>();
 	const reachesByTarget = new Map<string, Map<string, string[]>>();
 	for (const { directories, group } of reached) {
-		const hooks = deliveredHooks(group);
-		if (hooks.size === 0) continue;
 		// What the owner's hook chains, read once per group and only where a foreign dispatcher needs it.
 		let chain: { chained: Set<string>; dependencies: Map<string, Set<string>> } | undefined;
 		for (const directory of directories) {
-			const path = join(fleetRoot, directory);
-			let taken = hooks;
-			if (group.hook !== undefined && lockFileIn(path) === null) {
-				const dispatch = readDispatch(group, path);
-				if (dispatch.unguarded) continue;
-				if (!dispatch.dispatches) {
-					const installed = hooks.get(group.hook);
-					if (installed === undefined) continue;
-					taken = new Map([[group.hook, installed]]);
-					chain ??= {
-						chained: chainedByHook(group, ownerRoot),
-						dependencies: carriedDependencies(group, ownerRoot),
-					};
-					const reaches = reachedBy(dispatch, chain.chained, chain.dependencies);
-					const byHook = reachesByTarget.get(directory) ?? new Map<string, string[]>();
-					reachesByTarget.set(directory, byHook.set(group.hook, [...reaches].sort()));
-				}
+			const taken = takenHooks(group, join(fleetRoot, directory));
+			if (taken.hooks.size === 0) continue;
+			if (taken.foreign !== null && group.hook !== undefined) {
+				chain ??= {
+					chained: chainedByHook(group, ownerRoot),
+					dependencies: carriedDependencies(group, ownerRoot),
+				};
+				const reaches = reachedBy(taken.foreign, chain.chained, chain.dependencies);
+				const byHook = reachesByTarget.get(directory) ?? new Map<string, string[]>();
+				reachesByTarget.set(directory, byHook.set(group.hook, [...reaches].sort()));
 			}
 			const known = hooksByTarget.get(directory) ?? new Map<string, string>();
-			for (const [name, installed] of taken) known.set(name, installed);
+			for (const [name, installed] of taken.hooks) known.set(name, installed);
 			hooksByTarget.set(directory, known);
 		}
 	}

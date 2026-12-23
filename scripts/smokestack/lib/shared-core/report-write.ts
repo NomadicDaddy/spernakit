@@ -29,7 +29,8 @@ import { applyMoves, holdBack, type MovePlan, planMoves } from './move.ts';
 import { untrackedSourcesRefusal } from './owner.ts';
 import { releaseWrites } from './released-write.ts';
 import { applyRetirements } from './retire.ts';
-import { identities, recordSelves } from './self-record.ts';
+import { identities } from './self-record.ts';
+import { recordSelves, renewals } from './self-renew.ts';
 import { type Delivery, tagStanding } from './tag.ts';
 import {
 	type PendingChange,
@@ -55,6 +56,10 @@ export interface Rehearsed {
 	/** Every target a group this checkout owns reaches, deferred ones included. */
 	reached: string[];
 	run: RunRecord;
+	/** Why the write would refuse each leak-guard target it cannot name (self-renew.ts), by directory. */
+	selfRefusals: ReadonlyMap<string, string>;
+	/** The own name the write would record for each leak-guard target, by directory. */
+	selves: ReadonlyMap<string, string>;
 	/** Why a write from here would be refused as it stands, such as an untagged HEAD; else null. */
 	standing: null | string;
 }
@@ -169,16 +174,26 @@ export function reportWrite(
 		}
 	}
 
-	const outcomes = new Map<string, WriteOutcome>();
-	for (const report of owned) {
-		const outcome = applyFindings(report.findings, fleetRoot, dryRun, delivery, root);
-		outcomes.set(report.group, outcome);
+	const applied = owned.map((report) => ({
+		outcome: applyFindings(report.findings, fleetRoot, dryRun, delivery, root),
+		report,
+	}));
+	const outcomes = new Map<string, WriteOutcome>(
+		applied.map(({ outcome, report }) => [report.group, outcome]),
+	);
+	// Each leak-guard target's own name, verified and recorded after its files and before its lock
+	// names it, and before the files are reported, so a target it renews is not reported unnamed.
+	// A record git cannot write throws from here, before any file of this run is listed: the
+	// files are written by then, and `git status` in each target shows which.
+	const selves = recordSelves(owned, outcomes, identities(run.worktrees, fleetRoot), dryRun);
+	for (const { outcome, report } of applied) {
 		// A stale lock is not the file writer's to settle and is not left alone either: the lock
 		// is rewritten below, and reported there. Nor is a lost delivery: the same absent file is
 		// also an `uncovered` finding, which is the one the writer acts on. Nor is an old layout: the
-		// moves below clear it.
+		// moves below clear it. Nor is an own name this write renews (self-renew.ts).
 		const settledElsewhere = new Set(['lost-delivery', 'stale-layout', 'stale-lock']);
-		const skipped = outcome.skipped.filter((f) => !settledElsewhere.has(f.kind));
+		const unsettled = outcome.skipped.filter((f) => !settledElsewhere.has(f.kind));
+		const { left: skipped, renewed } = renewals(unsettled, selves.names);
 
 		console.info(
 			`\n${report.group} (owner: ${report.owner}) — ${verb} ${outcome.written.length} ` +
@@ -188,9 +203,12 @@ export function reportWrite(
 			console.info(`  ${verb.toUpperCase()} ${f.target}: ${f.detail}`);
 		for (const f of outcome.blocked) console.info(`  REFUSED     ${f.target}: ${f.detail}`);
 		for (const f of skipped) console.info(`  LEFT ALONE  ${f.target}: ${f.kind} — ${f.detail}`);
+		const tense = dryRun ? 'will be' : 'is';
+		for (const [target, name] of renewed)
+			console.info(
+				`  RENEW SELF  ${target}: its own-name record ${tense} renewed to ${name}`,
+			);
 	}
-	// Each leak-guard target's own name, verified and recorded before its lock names it.
-	const selves = recordSelves(owned, outcomes, identities(run.worktrees, fleetRoot), dryRun);
 	const projected =
 		rehearsal === undefined || delivery === null
 			? undefined
@@ -232,6 +250,8 @@ export function reportWrite(
 			plan,
 			reached: [...new Set(ours.flatMap((report) => report.reached))].sort(),
 			run,
+			selfRefusals: selves.refusals,
+			selves: selves.names,
 			standing,
 		});
 	}
@@ -241,7 +261,7 @@ export function reportWrite(
 		locksWritten: locks.written.length,
 		outcomes,
 		refusedBeforeFiles,
-		unnamed: selves.refused,
+		unnamed: selves.refusals.size,
 	};
 	// What git runs in each target a hook group reached, recorded with the settled deliveries
 	// (dispatch-record.ts), and only by a write that succeeds. A retired group delivers nothing,
