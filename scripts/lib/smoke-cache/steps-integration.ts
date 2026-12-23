@@ -56,8 +56,12 @@ export const INTEGRATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	'test:wait-for-port': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
+			'scripts/lib/process/kill.ts',
 			'scripts/lib/process/pid-files.ts',
 			'scripts/lib/process/ports.ts',
+			'scripts/lib/process/process-start.ts',
+			'scripts/lib/process/stop-identity-checks.ts',
+			'scripts/lib/process/stop-service.ts',
 			'scripts/smoke.json',
 			'scripts/test-wait-for-port.ts',
 		],
