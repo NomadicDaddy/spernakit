@@ -1,6 +1,11 @@
 /** Stop one local service, including listeners missed by the OS port table. */
 import { killProcess } from './kill.ts';
-import { isProcessAlive, readPidFileOrCleanup, removePidFile } from './pid-files.ts';
+import {
+	isProcessAlive,
+	isRecordedProcess,
+	readPidFileOrCleanup,
+	removePidFile,
+} from './pid-files.ts';
 import { probeHttpPort } from './ports.ts';
 
 export interface StopServiceOptions {
@@ -31,15 +36,14 @@ export async function stopService(options: StopServiceOptions): Promise<StopServ
 
 	const filePid = readPidFileOrCleanup(logsDir, name);
 	if (filePid !== null) {
-		if (isProcessAlive(filePid)) {
+		if (isRecordedProcess(logsDir, name, filePid)) {
 			console.log(`   Found ${name} via PID file (PID: ${filePid})`);
 			killedViaPidFile = kill(filePid, `${name} port ${port}`);
 			result.killed = killedViaPidFile;
 			result.failed = !killedViaPidFile && isProcessAlive(filePid);
 		} else {
-			console.log(
-				`   ⚠ Stale PID file for ${name} (PID ${filePid} not running) — cleaning up`,
-			);
+			const why = isProcessAlive(filePid) ? 'has no matching start record' : 'not running';
+			console.log(`   ⚠ Stale PID file for ${name} (PID ${filePid} ${why}) — cleaning up`);
 			result.stalePid = true;
 		}
 		removePidFile(logsDir, name);

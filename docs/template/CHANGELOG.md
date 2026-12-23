@@ -30,6 +30,16 @@ this release.
   can't be read, and needs to be entered again. Saving over a damaged row logs a warning that
   names the settings stored without being chosen.
 
+### Fixed
+
+- `bun run stop` no longer ends a program that isn't part of the app. It trusted the process numbers
+  in `logs/backend.pid` and `logs/frontend.pid`, and after a crash or a reboot the system can give
+  those numbers to something else, which was then closed with everything under it. `start`, `dev` and
+  `dev:quick` run stop first, so they could do the same. The launcher now records when each server
+  started, in `logs/backend.start.pid` and `logs/frontend.start.pid`, and stop ends a process only if
+  its start matches. Otherwise it removes the old file and looks for the server by its port, as
+  before. A server started before this update is found by its port the first time.
+
 ### Changed
 
 - Dependencies are updated to the 12-20 fleet versions. In the app: the Radix UI primitives

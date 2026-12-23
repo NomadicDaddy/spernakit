@@ -9,6 +9,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { processStart } from './process-start.ts';
+
 /**
  * Check if a process with a given PID is alive.
  */
@@ -22,12 +24,33 @@ export function isProcessAlive(pid: number): boolean {
 	}
 }
 
+/** Where a service's start is recorded. It ends in .pid so clear-logs removes it with the rest. */
+function startPath(logsDir: string, name: string): string {
+	return path.join(logsDir, `${name}.start.pid`);
+}
+
 /**
- * Write a PID file for later process management.
+ * Write a PID file for later process management, and beside it when that process started. The PID
+ * file itself holds only the number, because other tools read it as one.
  */
 export function writePidFile(logsDir: string, name: string, pid: number): void {
-	const pidPath = path.join(logsDir, `${name}.pid`);
-	fs.writeFileSync(pidPath, String(pid), 'utf8');
+	const start = processStart(pid);
+	fs.writeFileSync(startPath(logsDir, name), start === null ? '' : `${pid} ${start}`, 'utf8');
+	fs.writeFileSync(path.join(logsDir, `${name}.pid`), String(pid), 'utf8');
+}
+
+/**
+ * Is the process now running as `pid` the one recorded for this service? A PID file left by a
+ * crash or a reboot can name any later process, so without a matching start it is never ours.
+ */
+export function isRecordedProcess(logsDir: string, name: string, pid: number): boolean {
+	const start = processStart(pid);
+	if (start === null) return false;
+	try {
+		return fs.readFileSync(startPath(logsDir, name), 'utf8') === `${pid} ${start}`;
+	} catch {
+		return false;
+	}
 }
 
 /**
@@ -42,16 +65,15 @@ export function readPidFile(logsDir: string, name: string): null | number {
 }
 
 /**
- * Remove a PID file.
+ * Remove a PID file and the start recorded beside it.
  */
 export function removePidFile(logsDir: string, name: string): void {
-	const pidPath = path.join(logsDir, `${name}.pid`);
-	try {
-		if (fs.existsSync(pidPath)) {
-			fs.unlinkSync(pidPath);
+	for (const file of [path.join(logsDir, `${name}.pid`), startPath(logsDir, name)]) {
+		try {
+			fs.rmSync(file, { force: true });
+		} catch {
+			// Ignore cleanup errors
 		}
-	} catch {
-		// Ignore cleanup errors
 	}
 }
 
@@ -88,11 +110,10 @@ export function killProcessByPidFile(logsDir: string, name: string): void {
 	const pid = readPidFile(logsDir, name);
 	if (pid) {
 		try {
-			process.kill(pid, 'SIGTERM');
+			if (isRecordedProcess(logsDir, name, pid)) process.kill(pid, 'SIGTERM');
 		} catch {
 			// Process already dead
 		}
-		const pidPath = path.join(logsDir, `${name}.pid`);
-		fs.unlinkSync(pidPath);
+		removePidFile(logsDir, name);
 	}
 }

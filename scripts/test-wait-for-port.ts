@@ -11,7 +11,8 @@
  *  3. a live process that never listens is reported as `timeout`, and not before the deadline;
  *  4. a missed port-table row does not hide an answering HTTP listener; stop kills it when the
  *     PID becomes available and refuses to claim success when it stays unresolved;
- *  5. the launcher's deadline is not shorter than the smoke runbook's own readiness wait, so the
+ *  5. stop ends the process a PID file was written for, never a later one given its number;
+ *  6. the launcher's deadline is not shorter than the smoke runbook's own readiness wait, so the
  *     runbook's 30 s allowance is never cut short by `bun run start` itself.
  */
 import { spawnSync } from 'node:child_process';
@@ -29,6 +30,7 @@ import {
 	PORT_CHECK_TIMEOUT_MS,
 	waitForPort,
 } from './lib/process/ports.ts';
+import { checkStopIdentity } from './lib/process/stop-identity-checks.ts';
 import { stopService } from './lib/process/stop-service.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -238,11 +240,14 @@ async function run(): Promise<void> {
 			port: await freePort(),
 		});
 		assert(stillAlive.failed, 'a failed kill of a live process must fail stop');
+
+		// --- 5. a PID file never leads stop to a process it was not written for ---
+		await checkStopIdentity({ assert, logsDir, port: await freePort() });
 	} finally {
 		rmSync(logsDir, { force: true, recursive: true });
 	}
 
-	// --- 5. the launcher never cuts the runbook's own readiness wait short ---
+	// --- 6. the launcher never cuts the runbook's own readiness wait short ---
 	const smoke = readFileSync(join(repoRoot, 'scripts', 'smoke.json'), 'utf8');
 	const waits = [
 		...smoke.matchAll(
