@@ -67,6 +67,11 @@ this release.
   65.9.0, globals 17.15.0, knip 6.57.0, prettier 3.10.3, prettier-plugin-sort-json 4.3.0 and the
   CodeQL upload action 4.39.7.
 
+### Known issues
+
+- The template's code audits were last run on 2026-12-09 and are out of date for this release. The
+  3.53.38 notes said they would be rerun after that release, and they haven't been yet.
+
 ## [3.53.38] - 2026-12-09
 
 ### Fixed
