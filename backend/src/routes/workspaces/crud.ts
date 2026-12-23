@@ -26,10 +26,12 @@ import {
 import { dataResponse, paginatedResponse, successResponse } from '../../utils/apiResponse.ts';
 import {
 	conflictError,
+	type ErrorResponse,
 	isUniqueConstraintError,
 	notFoundError,
 	RESOURCE_ERROR_CODES,
 } from '../../utils/errorResponse.ts';
+import { resolveFileWithAccess } from '../files/file-helpers.ts';
 import {
 	createWorkspaceDocs,
 	deleteWorkspaceDocs,
@@ -74,6 +76,28 @@ interface DeleteWorkspaceContext {
 	user: AuthPayload | null;
 }
 
+function logoIdOf(settings: null | undefined | WorkspaceSettingsInput): number | undefined {
+	return settings?.branding?.logoFileId;
+}
+
+/**
+ * Refuse a new logo the caller may not choose. Saving a file as the logo shows it to every member,
+ * so it must be a file of this workspace that the caller may read. An unchanged id passes, because
+ * every settings tab sends it back.
+ */
+function refuseNewLogo(
+	body: UpdateWorkspaceBody,
+	before: NonNullable<ReturnType<typeof getById>>,
+	set: SetWithStatus,
+	user: AuthPayload,
+): ErrorResponse | undefined {
+	const fileId = logoIdOf(body.settings);
+	if (fileId === undefined || fileId === logoIdOf(before.settings)) return undefined;
+
+	const logo = resolveFileWithAccess({ fileId, set, user, workspaceId: before.id });
+	return logo.error ? logo.response : undefined;
+}
+
 function handleUpdateWorkspace({ body, params, set, user }: UpdateWorkspaceContext) {
 	const authUser = assertUser(user);
 	const id = params.id;
@@ -81,6 +105,9 @@ function handleUpdateWorkspace({ body, params, set, user }: UpdateWorkspaceConte
 	// Fetch current workspace to compute settings diff
 	const before = getById(id);
 	const beforeSettings = before?.settings ?? null;
+
+	const refusedLogo = before && refuseNewLogo(body, before, set, authUser);
+	if (refusedLogo) return refusedLogo;
 
 	const result = update(id, {
 		description: body.description,

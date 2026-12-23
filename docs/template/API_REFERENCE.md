@@ -1543,6 +1543,18 @@ Soft-deletes a workspace (marks as deleted, preserves data).
 
 ---
 
+### Get Workspace Logo
+
+**GET** `/workspaces/:id/branding/logo`
+
+**Required Role:** Workspace member (any workspace role) or SYSOP
+
+Returns the PNG, JPEG, GIF or WebP image saved as the workspace's logo. No `X-Workspace-ID` header
+is needed. Returns 404 when no logo is saved, or when the saved file was deleted, belongs to another
+workspace or has any other format, SVG included.
+
+---
+
 ### Get Workspace Members
 
 **GET** `/workspaces/:id/members`

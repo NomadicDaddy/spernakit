@@ -40,6 +40,13 @@ this release.
   the process a PID file names only if its start matches. Otherwise it removes the old file and looks
   for the server by its port, as before, so whatever listens on the app's own port is still ended. A
   server started before this update is found by its port the first time.
+- The sidebar shows a workspace's logo to every member of the workspace. Before, everyone but a
+  SYSOP saw a broken image. If the logo can't be loaded, the sidebar shows the app name instead.
+  The image comes from a new read-only address, `GET /workspaces/:id/branding/logo`, which serves
+  only the logo saved for that workspace.
+- A logo uploaded on a workspace's Branding tab is stored in that workspace, even when a different
+  one is active. A new logo must be a file the workspace admin can read. A logo stored in another
+  workspace before this change no longer shows, so upload it again.
 
 ### Changed
 

@@ -34,6 +34,11 @@ interface SubResource {
 function subResources(world: World): SubResource[] {
 	const target = world.targetUserId;
 	return [
+		{
+			label: 'GET logo',
+			method: 'GET',
+			path: (id) => `/workspaces/${String(id)}/branding/logo`,
+		},
 		{ label: 'GET members', method: 'GET', path: (id) => `/workspaces/${String(id)}/members` },
 		{
 			body: { role: 'VIEWER', userId: target },

@@ -27,7 +27,7 @@ const DEFAULT_ACCENT = '#6366f1';
 const LOGO_LABEL_ID = 'ws-settings-logo-label';
 
 function WorkspaceBrandingTab() {
-	const { isPending, save, settings } = useWorkspaceSettings();
+	const { isPending, save, settings, workspaceId } = useWorkspaceSettings();
 	const storedAccent = settings?.branding?.accentColor ?? DEFAULT_ACCENT;
 	const storedLogoFileId = settings?.branding?.logoFileId ?? null;
 	const [accentColor, setAccentColor] = useState(storedAccent);
@@ -45,7 +45,8 @@ function WorkspaceBrandingTab() {
 	const isDirty = accentColor !== storedAccent || logoFileId !== storedLogoFileId;
 
 	const uploadMutation = useMutation({
-		mutationFn: (file: File) => uploadFile(file),
+		// The logo has to belong to the workspace being edited, which may not be the active one.
+		mutationFn: (file: File) => uploadFile(file, workspaceId),
 		onError: () => {
 			toast.error('Failed to upload logo', {
 				description:

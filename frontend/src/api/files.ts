@@ -34,12 +34,16 @@ function listFiles(params?: ListFilesParams): Promise<PaginatedResponse<FileReco
 /**
  * Upload a file via multipart/form-data.
  *
+ * @param file - The file to upload
+ * @param workspaceId - The workspace to store it in, when that is not the active one
  * @returns Uploaded file metadata (id, originalName, mimeType, size, thumbnailKey, uploadedBy)
  */
-function uploadFile(file: File): Promise<DataResponse<FileRecord>> {
+function uploadFile(file: File, workspaceId?: number): Promise<DataResponse<FileRecord>> {
 	const formData = new FormData();
 	formData.append('file', file);
-	return apiClient.upload<DataResponse<FileRecord>>('/files/upload', formData);
+	return apiClient.upload<DataResponse<FileRecord>>('/files/upload', formData, {
+		...(workspaceId ? { headers: { 'X-Workspace-ID': String(workspaceId) } } : {}),
+	});
 }
 
 /**

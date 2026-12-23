@@ -7,12 +7,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { WorkspaceSwitcher } from '@/components/workspace/WorkspaceSwitcher';
 import { useAppFeatures } from '@/hooks/useAppFeatures';
 import { useAuthorization } from '@/hooks/useAuthorization';
-import { useWorkspace } from '@/hooks/useWorkspace';
 import { cn } from '@/lib/utils';
 import { preloadRoute } from '@/routes';
 import { useSidebarStore } from '@/stores/sidebarStore';
 
 import { getVisibleNavItems, navItems } from './navConfig';
+import { SidebarBrand } from './SidebarBrand';
 
 /**
  * Collapsible sidebar navigation rendered on `md+` viewports.
@@ -26,9 +26,6 @@ function Sidebar() {
 	const toggle = useSidebarStore((s) => s.toggle);
 	const { hasMinRole } = useAuthorization();
 	const { features: appFeatures } = useAppFeatures();
-	const { activeWorkspace } = useWorkspace();
-
-	const brandingLogoFileId = activeWorkspace?.settings?.branding?.logoFileId;
 
 	// Fail-closed: show only non-feature-gated items when features are unavailable
 	const visibleNavItems = appFeatures
@@ -49,29 +46,7 @@ function Sidebar() {
 		<div className="flex h-full w-full flex-col overflow-hidden border-r bg-background">
 			{/* Logo / App Name */}
 			<div className="flex h-14 items-center border-b px-4">
-				{brandingLogoFileId ? (
-					<img
-						alt={`${activeWorkspace?.name ?? 'Workspace'} logo`}
-						className={cn('h-8 object-contain', collapsed ? 'mx-auto' : '')}
-						height={32}
-						src={`/api/v1/files/${brandingLogoFileId}`}
-						width={32}
-					/>
-				) : !collapsed ? (
-					<span
-						className="bg-clip-text font-display text-xl font-semibold tracking-tight text-transparent"
-						style={{ backgroundImage: 'var(--brand-gradient)' }}
-						translate="no">
-						{__APP_NAME__}
-					</span>
-				) : (
-					<span
-						className="mx-auto bg-clip-text font-display text-xl font-bold text-transparent"
-						style={{ backgroundImage: 'var(--brand-gradient)' }}
-						translate="no">
-						{__APP_NAME__[0]}
-					</span>
-				)}
+				<SidebarBrand collapsed={collapsed} />
 			</div>
 
 			{/* Workspace Switcher */}
