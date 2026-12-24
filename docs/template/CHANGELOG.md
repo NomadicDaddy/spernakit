@@ -36,6 +36,9 @@ this release.
   setting takes its default. Either way, a stricter value an administrator had set is lost if it
   can't be read, and needs to be entered again. Saving over a damaged row logs a warning that
   names the settings stored without being chosen.
+- es-toolkit, which the charts use, is updated from 1.50.0 to 1.53.1. The old version could run code
+  hidden in a crafted string template (CVE-2026-144776). Spernakit never uses that function, so
+  no known path reached it.
 
 ### Fixed
 
