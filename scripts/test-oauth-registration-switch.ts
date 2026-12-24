@@ -37,6 +37,7 @@ import {
 	type Logged,
 	loggedLines,
 	OWNER_ID,
+	pageUrl,
 	rows,
 	signIn,
 } from './lib/oauth-registration-world.ts';
@@ -123,7 +124,7 @@ async function checkLinkedStillSignsIn(): Promise<void> {
 		`Linked: the callback must succeed, got status ${String(result.status)}`,
 	);
 	check(
-		result.location === '/auth/callback',
+		result.location === pageUrl('/auth/callback'),
 		`Linked: must redirect to the page that signs the browser in, got ${String(result.location)}`,
 	);
 	check(
@@ -160,14 +161,17 @@ async function checkOtherDestinations(): Promise<void> {
 		.returning()
 		.get();
 	const change = await signIn(profile);
-	check(change.location === '/auth/callback', `Password change: got ${String(change.location)}`);
+	check(
+		change.location === pageUrl('/auth/callback'),
+		`Password change: got ${String(change.location)}`,
+	);
 
 	const now = new Date();
 	const mfa = { createdAt: now, isEnabled: true, secretEncrypted: 'x', updatedAt: now, userId };
 	db.insert(mfaSettings).values(mfa).run();
 	const { cookies, location } = await signIn(profile);
 	check(
-		location?.startsWith('/mfa-verify#mfaToken=') === true && cookies.length === 0,
+		location?.startsWith(pageUrl('/mfa-verify#mfaToken=')) === true && cookies.length === 0,
 		`MFA: must redirect to the code page without cookies, got ${String(location)}`,
 	);
 }
@@ -243,7 +247,7 @@ async function checkSwitchOn(): Promise<void> {
 	const before = rows();
 	const result = await signIn({ email: 'welcome@example.com', id: 'g-welcome' });
 	check(
-		result.location === '/auth/callback' && result.status === 302,
+		result.location === pageUrl('/auth/callback') && result.status === 302,
 		'Switch on: a new profile must sign in',
 	);
 	const after = rows();

@@ -602,6 +602,12 @@ A non-empty `clientSecretRef` wins over `clientSecret` and must resolve at start
 File (split pattern)"). DB-stored provider settings from the admin UI still take precedence over
 either file-based value.
 
+`callbackUrl` is the address people open the app at, followed by
+`/api/v1/auth/oauth/<provider>/callback`. In development that is
+`http://localhost:3330/api/v1/auth/oauth/github/callback` for GitHub. Register exactly the same address
+with the provider. After sign-in the browser returns to `server.frontendUrl`, so that must be the
+app's address too.
+
 ### Roles Configuration (`roles`)
 
 ```json

@@ -27,6 +27,11 @@ const CALLBACK_URL = 'http://localhost/api/auth/oauth/google/callback';
 /** The owner who seeds the world and changes its settings. */
 export const OWNER_ID = 1;
 
+/** The configured site address, which every page the callback opens must start with. */
+export function pageUrl(path: string): string {
+	return `${getConfig().server.frontendUrl}${path}`;
+}
+
 export interface Profile {
 	email: string;
 	id: string;

@@ -40,6 +40,7 @@ import {
 	type Logged,
 	loggedLines,
 	OWNER_ID,
+	pageUrl,
 	rows,
 	signIn,
 } from './lib/oauth-registration-world.ts';
@@ -207,7 +208,7 @@ async function checkAbsentRow(): Promise<void> {
 	const signedIn = await signIn({ email: 'absent-row@example.com', id: 'g-absent-row' });
 	const after = rows();
 	check(
-		signedIn.location === '/auth/callback' && signedIn.status === 302,
+		signedIn.location === pageUrl('/auth/callback') && signedIn.status === 302,
 		`absent row: OAuth first sign-in must succeed, got status ${String(signedIn.status)}`,
 	);
 	check(

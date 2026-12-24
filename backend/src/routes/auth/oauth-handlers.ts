@@ -1,5 +1,6 @@
 import type { OAuthProvider } from 'spernakit-shared';
 
+import { getConfig } from '../../config/configLoader.ts';
 import { HTTP_STATUS } from '../../constants/httpStatus.ts';
 import { publishResolvedUser } from '../../plugins/authRequest.ts';
 import { isRateLimitBypassed } from '../../plugins/rateLimit/index.ts';
@@ -45,6 +46,11 @@ function redirectTo(set: ResponseSet, location: string): void {
 	set.headers['location'] = location;
 }
 
+/** A page's full address: the provider may call back on the server's own port, which has no pages. */
+function pageUrl(path: string): string {
+	return `${getConfig().server.frontendUrl}${path}`;
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Extracted handler: OAuth callback                                         */
 /* -------------------------------------------------------------------------- */
@@ -83,7 +89,7 @@ async function processOAuthCallbackResult(
 
 		// Pass the challenge token in the URL FRAGMENT — fragments are never sent
 		// to servers, so the token stays out of access logs and history sync.
-		redirectTo(set, `/mfa-verify#mfaToken=${encodeURIComponent(mfaToken)}`);
+		redirectTo(set, pageUrl(`/mfa-verify#mfaToken=${encodeURIComponent(mfaToken)}`));
 		return undefined;
 	}
 
@@ -109,7 +115,7 @@ async function processOAuthCallbackResult(
 	// The browser's own sign-in state is set only by this page, which reads the new cookies, loads
 	// the user and opens the dashboard. Any other page would send the user back to the login form.
 	// An account that must change its password is taken there from the dashboard.
-	redirectTo(set, '/auth/callback');
+	redirectTo(set, pageUrl('/auth/callback'));
 	return undefined;
 }
 
