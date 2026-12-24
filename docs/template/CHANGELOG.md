@@ -3,6 +3,22 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [3.53.40] - 2026-12-24
+
+### Security
+
+- Pending email changes are cancelled after a password change or a completed password reset, and when
+  an administrator sets a password, sends a reset link or edits the email.
+- Only the newest email-change link works. A second request cancels the first.
+- A password-reset link stops working once the password or the account's email has changed.
+
+### Fixed
+
+- Signing in with an OAuth provider now works. The server's redirects were never sent, so a provider
+  button opened a page of raw JSON and never reached the provider. A sign-in now ends on the
+  dashboard, or on the change-password page if the account must change its password. An account with
+  MFA is asked for its code first.
+
 ## [3.53.39] - 2026-12-23
 
 ### Added
