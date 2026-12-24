@@ -51,6 +51,7 @@ import {
 	type Releases,
 	type ReleaseWrite,
 	type ReleasingSection,
+	setOwn,
 	withReleases,
 } from './released-record.ts';
 
@@ -128,13 +129,14 @@ export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
 	const pendingHeld = new Map<string, string>();
 	const written = new Set<string>();
 	if (section !== null) {
-		for (const [directory, list] of Object.entries(pending[rootKey(fleetRoot)] ?? {})) {
+		for (const [directory, list] of Object.entries(ownValue(pending, key) ?? {})) {
 			const checkout = join(fleetRoot, directory);
 			const own = ownPending(list, checkout);
 			if (own === undefined) continue;
 			written.add(directory);
 			if (!lockNames(checkout, own)) continue;
-			read[directory] = { commit: own.commit, groups: own.groups, version: own.version };
+			const { commit, groups, version } = own;
+			setOwn(read, directory, { commit, groups, version });
 			pendingHeld.set(directory, own.version);
 		}
 	}
@@ -151,15 +153,15 @@ export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
 			continue;
 		}
 		const own = ownPending(
-			pending[rootKey(canonical.fleetRoot)]?.[canonical.directory],
+			ownValue(ownValue(pending, rootKey(canonical.fleetRoot)) ?? {}, canonical.directory),
 			join(fleetRoot, directory),
 		);
 		const entry =
 			own === undefined
-				? confirmed[canonical.directory]
+				? ownValue(confirmed, canonical.directory)
 				: { commit: own.commit, groups: own.groups, version: own.version };
 		if (entry === undefined) delete read[directory];
-		else read[directory] = entry;
+		else setOwn(read, directory, entry);
 	}
 	// A root that also holds an ordinary repository still needs its own section for it.
 	const deliveries = section === null && plainRepositories > 0 ? null : read;
@@ -217,7 +219,7 @@ export function settleRun(
 		const dropped = new Map(
 			[...retiredHooks(dispatch.retired)].filter(([directory]) => !unread.has(directory)),
 		);
-		const before = parts.dispatch[key];
+		const before = ownValue(parts.dispatch, key);
 		const kept = [...dispatch.kept, ...unread];
 		const all = mergedSection(before, reached.section, dispatch.narrowed, dropped, kept);
 		const merged = Object.fromEntries(
@@ -262,7 +264,7 @@ export function pendingChanges(
 		const entries = settledEntries(ownerRoot, fleetRoot, record.section, ordinary);
 		for (const [directory, entry] of entries) {
 			const checkout = join(fleetRoot, directory);
-			const delivery = sameDelivery(confirmed[directory], entry)
+			const delivery = sameDelivery(ownValue(confirmed, directory), entry)
 				? null
 				: { ...entry, branch: branchOf(checkout), checkout };
 			const label = `${directory} (pending until its commit is reconciled)`;

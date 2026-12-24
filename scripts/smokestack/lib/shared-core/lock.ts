@@ -30,6 +30,7 @@ import type { SharedCoreFile, SharedCoreGroup } from './manifest.ts';
 
 import { ReadError, readUnlessMissing } from './dispatched.ts';
 import { readShared } from './owner.ts';
+import { ownValue, setOwn, sortedKeys } from './released-record.ts';
 
 export const LOCK_FILE = 'scripts/smokestack/smokestack.lock';
 export const LOCK_OWNER = 'smokestack';
@@ -167,7 +168,7 @@ function asFiles(raw: unknown, path: string, group: string): LockedFiles {
 			if (typeof claim !== 'string' || !CLAIMS.includes(claim)) {
 				fail(path, `${where} claim must be one of: ${CLAIMS.join(', ')}.`);
 			}
-			files[installed] = { claim: claim as HookClaim };
+			setOwn(files, installed, { claim: claim as HookClaim });
 			continue;
 		}
 		onlyKeys(entry, ['mode', 'sha256'], path, where);
@@ -177,7 +178,7 @@ function asFiles(raw: unknown, path: string, group: string): LockedFiles {
 		if (typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/u.test(sha256)) {
 			fail(path, `${where} sha256 must be 64 hex characters.`);
 		}
-		files[installed] = { mode, sha256 };
+		setOwn(files, installed, { mode, sha256 });
 	}
 	return files;
 }
@@ -212,13 +213,13 @@ function asLock(parsed: unknown, path: string): Lock {
 		if (!isRecord(raw)) fail(path, `group '${name}' must be an object.`);
 		onlyKeys(raw, ['files'], path, `group '${name}'`);
 		if (raw['files'] === undefined) {
-			groups[name] = null;
+			setOwn(groups, name, null);
 			continue;
 		}
 		// Files with no version would be a delivery nobody can trace to a tag.
 		if (version === undefined)
 			fail(path, `group '${name}' records files but the lock no version.`);
-		groups[name] = asFiles(raw['files'], path, name);
+		setOwn(groups, name, asFiles(raw['files'], path, name));
 	}
 	return {
 		groups,
@@ -252,19 +253,15 @@ export function parseLock(text: string, path: string): Lock {
 export function serializeLock(lock: Lock): string {
 	const groups: Record<string, { files?: LockedFiles }> = {};
 	for (const name of Object.keys(lock.groups).sort()) {
-		const files = lock.groups[name];
+		const files = ownValue(lock.groups, name);
 		if (files === null || files === undefined) {
-			groups[name] = {};
+			setOwn(groups, name, {});
 			continue;
 		}
-		const sorted: LockedFiles = {};
-		for (const installed of Object.keys(files).sort()) {
-			const entry = files[installed] as LockedFile;
-			sorted[installed] = isClaim(entry)
-				? { claim: entry.claim }
-				: { mode: entry.mode, sha256: entry.sha256 };
-		}
-		groups[name] = { files: sorted };
+		const sorted = sortedKeys(files, (entry): LockedFile =>
+			isClaim(entry) ? { claim: entry.claim } : { mode: entry.mode, sha256: entry.sha256 },
+		);
+		setOwn(groups, name, { files: sorted });
 	}
 	const body = {
 		...(lock.commit === undefined ? {} : { commit: lock.commit }),

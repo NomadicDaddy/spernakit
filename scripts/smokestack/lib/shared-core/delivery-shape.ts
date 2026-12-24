@@ -11,6 +11,8 @@
 import type { DeliveredGroup, DeliveredTarget } from './deliveries.ts';
 import type { DispatchSection, HookDispatch } from './dispatch-record.ts';
 
+import { ownValue, setOwn, sortedKeys } from './released-record.ts';
+
 /** One delivery into a linked worktree: the confirmed shape plus the checkout and branch written. */
 export interface PendingDelivery extends DeliveredTarget {
 	branch: string;
@@ -48,7 +50,10 @@ export function asTarget(raw: unknown, where: string): DeliveredTarget {
 		if (claim !== undefined && claim !== 'local-chain') {
 			return fail(`group '${name}' claim is not one a write records.`);
 		}
-		read[name] = { paths: paths as string[], ...(claim === undefined ? {} : { claim }) };
+		setOwn(read, name, {
+			paths: paths as string[],
+			...(claim === undefined ? {} : { claim }),
+		});
 	}
 	return { commit, groups: read, version };
 }
@@ -75,25 +80,19 @@ export function readPendingMap(raw: unknown, path: string): PendingRecord {
 		for (const [directory, list] of Object.entries(section)) {
 			const where = `${path}: pending ${directory} under ${root}`;
 			if (!Array.isArray(list)) throw new Error(`${where} must be a list.`);
-			directories[directory] = list.map((entry, i) =>
-				asPending(entry, `${where} [${String(i)}]`),
-			);
+			const held = list.map((entry, i) => asPending(entry, `${where} [${String(i)}]`));
+			setOwn(directories, directory, held);
 		}
-		read[root] = directories;
+		setOwn(read, root, directories);
 	}
 	return read;
 }
 
 function writtenGroups(groups: Record<string, DeliveredGroup>): Record<string, unknown> {
-	return Object.fromEntries(
-		Object.keys(groups)
-			.sort()
-			.map((name) => {
-				const group = groups[name] ?? { paths: [] };
-				const claim = group.claim === undefined ? {} : { claim: group.claim };
-				return [name, { ...claim, paths: [...group.paths].sort() }];
-			}),
-	);
+	return sortedKeys(groups, (group) => ({
+		...(group.claim === undefined ? {} : { claim: group.claim }),
+		paths: [...group.paths].sort(),
+	}));
 }
 
 /** The written form of `pending`: keys sorted, lists by checkout, empty sections dropped. */
@@ -101,20 +100,22 @@ export function writtenPending(record: PendingRecord): Record<string, unknown> {
 	const out: Record<string, unknown> = {};
 	for (const root of Object.keys(record).sort()) {
 		const section: Record<string, unknown> = {};
-		for (const directory of Object.keys(record[root] ?? {}).sort()) {
-			const list = [...(record[root]?.[directory] ?? [])].sort((a, b) =>
+		const held = ownValue(record, root) ?? {};
+		for (const directory of Object.keys(held).sort()) {
+			const list = [...(ownValue(held, directory) ?? [])].sort((a, b) =>
 				a.checkout.localeCompare(b.checkout),
 			);
 			if (list.length === 0) continue;
-			section[directory] = list.map((entry) => ({
+			const written = list.map((entry) => ({
 				branch: entry.branch,
 				checkout: entry.checkout,
 				commit: entry.commit,
 				groups: writtenGroups(entry.groups),
 				version: entry.version,
 			}));
+			setOwn(section, directory, written);
 		}
-		if (Object.keys(section).length > 0) out[root] = section;
+		if (Object.keys(section).length > 0) setOwn(out, root, section);
 	}
 	return out;
 }
@@ -152,9 +153,9 @@ export function asDispatchSection(raw: unknown, where: string): DispatchSection 
 		}
 		const hooks: Record<string, HookDispatch> = {};
 		for (const [name, hook] of Object.entries(target['hooks'])) {
-			hooks[name] = asHook(hook, `${at}, hook ${name}`);
+			setOwn(hooks, name, asHook(hook, `${at}, hook ${name}`));
 		}
-		section[directory] = { folder, hooks };
+		setOwn(section, directory, { folder, hooks });
 	}
 	return section;
 }

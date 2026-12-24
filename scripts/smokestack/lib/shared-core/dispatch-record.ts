@@ -21,6 +21,7 @@ import { GIT_HOOKS } from './git-hooks.ts';
 import { type Dispatch, reachedBy, readDispatch } from './hook.ts';
 import { installedPath, lockFileIn } from './lock.ts';
 import { carriedDependencies } from './owner.ts';
+import { ownValue, setOwn } from './released-record.ts';
 
 /** One delivered hook as git would dispatch it. */
 export interface HookDispatch {
@@ -80,7 +81,7 @@ export function targetDispatch(targetPath: string, hooks: Map<string, string>): 
 		} catch (err) {
 			throw new HookReadError(targetPath, name, err);
 		}
-		read[name] = { hash, identical: hash !== null && hash === delivered };
+		setOwn(read, name, { hash, identical: hash !== null && hash === delivered });
 	}
 	return { folder, hooks: read };
 }
@@ -213,10 +214,10 @@ export function dispatchOf(
 			continue;
 		}
 		for (const [hook, reaches] of reachesByTarget.get(directory) ?? []) {
-			const read = target.hooks[hook];
-			if (read !== undefined) target.hooks[hook] = { ...read, reaches };
+			const read = ownValue(target.hooks, hook);
+			if (read !== undefined) setOwn(target.hooks, hook, { ...read, reaches });
 		}
-		section[directory] = target;
+		setOwn(section, directory, target);
 	}
 	return { failed, section };
 }
@@ -251,7 +252,7 @@ export function mergedSection(
 			Object.hasOwn(before, directory) &&
 			!Object.hasOwn(reached, directory)
 		) {
-			merged[directory] = before[directory] as DispatchSection[string];
+			setOwn(merged, directory, before[directory] as DispatchSection[string]);
 		}
 	}
 	if (narrowed) {
@@ -260,10 +261,10 @@ export function mergedSection(
 				before !== undefined && Object.hasOwn(before, directory)
 					? before[directory]
 					: undefined;
-			merged[directory] = {
+			setOwn(merged, directory, {
 				folder: target.folder,
 				hooks: { ...kept?.hooks, ...target.hooks },
-			};
+			});
 		}
 	}
 	for (const [directory, hooks] of dropped) {
@@ -277,7 +278,7 @@ export function mergedSection(
 			),
 		);
 		if (Object.keys(left).length === 0) delete merged[directory];
-		else merged[directory] = { folder: target.folder, hooks: left };
+		else setOwn(merged, directory, { folder: target.folder, hooks: left });
 	}
 	return merged;
 }

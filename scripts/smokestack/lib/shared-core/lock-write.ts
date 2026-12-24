@@ -29,6 +29,7 @@ import { unrecordedClaims } from './delivery-check.ts';
 import { groupState, type GroupState, hookModeDefects } from './expected.ts';
 import { isUnsettled } from './lock-check.ts';
 import { type Lock, LOCK_FILE, type LockedFiles, serializeLock } from './lock.ts';
+import { ownValue, setOwn } from './released-record.ts';
 import { SELF_GROUP } from './self-record.ts';
 
 export interface LockOutcome {
@@ -77,7 +78,8 @@ export function writeLocks(
 		}
 		// Asked before the rehearsal's shortcut below, so it refuses where the write would.
 		const delivering = selected.filter((group) => taken.includes(group.name));
-		const claims = unrecordedClaims(delivering, directory, path, deliveries[directory]);
+		const recorded = ownValue(deliveries, directory);
+		const claims = unrecordedClaims(delivering, directory, path, recorded);
 		if (claims.length > 0) {
 			result.withheld.push(`${directory}: ${claims.join('; ')}`);
 			continue;
@@ -95,21 +97,21 @@ export function writeLocks(
 
 		const groups: Lock['groups'] = {};
 		const compared: Lock['groups'] = {};
-		for (const name of carried) groups[name] = lock.groups[name] ?? null;
+		for (const name of carried) setOwn(groups, name, ownValue(lock.groups, name) ?? null);
 		const unfit: string[] = [];
 		for (const group of delivering) {
 			const state = projected?.(group, directory, path) ?? groupState(group, path);
 			const files: LockedFiles = {};
 			for (const [installed, entry] of Object.entries(state)) {
 				if (entry === null) unfit.push(`${installed} is not there`);
-				else files[installed] = entry;
+				else setOwn(files, installed, entry);
 			}
 			// A lock is not written over a hook git will not execute: it would record the defect
 			// as the delivered state, and the target's own gate would then fail on a fresh lock.
 			for (const mode of hookModeDefects(group, state))
 				unfit.push(`${mode.path} ${mode.problem}`);
-			groups[group.name] = files;
-			compared[group.name] = files;
+			setOwn(groups, group.name, files);
+			setOwn(compared, group.name, files);
 		}
 		if (unfit.length > 0) {
 			result.withheld.push(`${directory}: ${unfit.join('; ')}`);

@@ -36,6 +36,7 @@ import { runByGit } from './dispatch.ts';
 import { hookClaim } from './hook-claim.ts';
 import { hashText, installedPath, isClaim, type LockedFile, type LockedFiles } from './lock.ts';
 import { readShared } from './owner.ts';
+import { ownValue, setOwn } from './released-record.ts';
 
 /** The only mode git will execute a hook from on Linux or macOS. */
 const EXECUTABLE = '100755';
@@ -138,7 +139,7 @@ export function groupState(
 	for (const path of paths) {
 		const will = written.get(path);
 		if (!present.includes(path) && will === undefined) {
-			state[path] = null;
+			setOwn(state, path, null);
 			continue;
 		}
 		const text =
@@ -149,7 +150,7 @@ export function groupState(
 		const mode = will?.executable === true ? EXECUTABLE : (modes.get(path) ?? NOT_EXECUTABLE);
 		// A foreign hook is hashed like any file: it withholds the lock (lock-check.ts
 		// UNSETTLED), so this state only ever compares it, against a lock the owner wrote.
-		state[path] = claim === 'local-chain' ? { claim } : { mode, sha256: hashText(text) };
+		setOwn(state, path, claim === 'local-chain' ? { claim } : { mode, sha256: hashText(text) });
 	}
 	return state;
 }
@@ -171,7 +172,7 @@ export function groupState(
  */
 export function hookModeDefects(group: SharedCoreGroup, state: GroupState): Difference[] {
 	return syncedPaths(group).flatMap(({ file, path }) => {
-		const entry = state[path];
+		const entry = ownValue(state, path);
 		if (!runByGit(group, file.target ?? file.source)) return [];
 		if (entry === undefined || entry === null || isClaim(entry)) return [];
 		if (entry.mode === EXECUTABLE) return [];
@@ -209,11 +210,11 @@ export function lockDifferences(
 ): Difference[] {
 	const differences: Difference[] = [];
 	for (const path of [...new Set([...Object.keys(recorded), ...Object.keys(state)])].sort()) {
-		const is = state[path];
+		const is = ownValue(state, path);
 		const problem =
 			is === undefined
 				? `is recorded under '${group.name}', which does not deliver it`
-				: compare(recorded[path], is);
+				: compare(ownValue(recorded, path), is);
 		if (problem !== null) differences.push({ path, problem });
 	}
 	return [...differences, ...hookModeDefects(group, state)];

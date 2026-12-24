@@ -29,6 +29,7 @@ import { hooksPath, namesTargetRoot } from './dispatch.ts';
 import { deliveredHooks, unchainedHooks } from './git-hooks.ts';
 import { hooksConfigFlag, isLinkedWorktree } from './hooks-scope.ts';
 import { installedPath, isClaim, type Lock, LOCK_FILE, PREVIOUS_LOCK_FILE } from './lock.ts';
+import { ownValue } from './released-record.ts';
 
 const RUNNER_GROUP = 'runner';
 const PREVIOUS_CONFIG_FILE = 'smokestack.json';
@@ -146,7 +147,7 @@ function ownHooksRunningMoved(
 ): string[] {
 	const refusals: string[] = [];
 	for (const group of groups) {
-		const recorded = lock.groups[group.name];
+		const recorded = ownValue(lock.groups, group.name);
 		if (recorded === undefined || recorded === null) continue;
 		const installed = new Set(group.files.map((file) => installedPath(group, file)));
 		for (const [path, entry] of Object.entries(recorded)) {

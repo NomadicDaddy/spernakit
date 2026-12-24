@@ -43,6 +43,7 @@ import { applyHome, type HomeMove, leavingMove, planHome } from './move-home.ts'
 import { applyScriptEdits, planScriptEdits, type ScriptEdit } from './move-scripts.ts';
 import { readShared, resolveSource } from './owner.ts';
 import { type Reference, referenceLines, referencesTo, unreadFiles } from './references.ts';
+import { ownValue } from './released-record.ts';
 import { readScripts } from './targets.ts';
 
 export interface Move {
@@ -126,19 +127,19 @@ function movesIn(
 	const moves: Move[] = [];
 	const scripts = readScripts(root);
 	for (const group of groups) {
-		const recorded = lock.groups[group.name];
+		const recorded = ownValue(lock.groups, group.name);
 		if (recorded === undefined || recorded === null) continue;
 		const prefix = layoutPrefix(group, recorded);
 		if (prefix === null) continue;
 		for (const file of group.files) {
 			const to = installedPath(group, file);
 			const from = `${prefix}${file.source}`;
-			if (from === to || to in recorded) continue;
+			if (from === to || Object.hasOwn(recorded, to)) continue;
 			// A hook that is the repository's own stays put: the delivered hook runs it from there.
-			const entry = recorded[from];
+			const entry = ownValue(recorded, from);
 			if (entry !== undefined && isClaim(entry)) continue;
 			const seeded = file.disposition === 'seeded';
-			if (seeded ? existsSync(join(root, from)) : from in recorded) {
+			if (seeded ? existsSync(join(root, from)) : entry !== undefined) {
 				const source = join(ownerRoot, group.sourceRoot, resolveSource(file, scripts));
 				moves.push({ directory, from, group: group.name, seeded, source, to });
 			}
@@ -211,7 +212,7 @@ export function planMoves(
 		}
 		if (moves.length === 0) continue;
 		for (const move of moves) {
-			const entry = lock.groups[move.group]?.[move.from];
+			const entry = ownValue(ownValue(lock.groups, move.group) ?? {}, move.from);
 			const from = join(root, move.from);
 			if (entry !== undefined && !isClaim(entry) && existsSync(from)) {
 				if (hashShared(from) !== entry.sha256) {

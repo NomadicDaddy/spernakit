@@ -23,6 +23,7 @@ import { basename, dirname } from 'node:path';
 import type { PendingDelivery, PendingRecord } from './delivery-shape.ts';
 
 import { type Deliveries, readRecordParts, rootKey, writeRecordParts } from './deliveries.ts';
+import { ownValue, setOwn } from './released-record.ts';
 
 /** Where a linked worktree's canonical checkout is, as git names it. */
 export interface Canonical {
@@ -123,10 +124,11 @@ function replacePending(
 ): boolean {
 	const record = readPending(ownerRoot);
 	const key = rootKey(canonicalFleetRoot);
-	const section = record[key] ?? {};
-	const others = (section[directory] ?? []).filter(
+	const section = ownValue(record, key) ?? {};
+	const others = (ownValue(section, directory) ?? []).filter(
 		(entry) => rootKey(entry.checkout) !== rootKey(checkout),
 	);
-	record[key] = { ...section, [directory]: delivery === null ? others : [...others, delivery] };
+	const list = delivery === null ? others : [...others, delivery];
+	setOwn(record, key, { ...section, [directory]: list });
 	return writePending(ownerRoot, record);
 }

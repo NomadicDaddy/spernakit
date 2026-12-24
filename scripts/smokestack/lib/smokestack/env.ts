@@ -85,6 +85,23 @@ export function parseEnv(raw: unknown): EnvPolicy | null {
 	return { pass };
 }
 
+/** The full path of the index a commit is made from, set by the delivered pre-commit hooks. */
+const COMMIT_INDEX = 'SMOKESTACK_COMMIT_INDEX';
+
+/**
+ * Refuses a run from a pre-commit hook whose list would drop the commit's index. A step cannot tell
+ * a value it was not handed from one never set, so it would check the default index and could pass
+ * a commit made from another one.
+ */
+export function requireCommitIndex(policy: EnvPolicy | null): void {
+	if (policy === null || process.env[COMMIT_INDEX] === undefined) return;
+	if (policy.pass.includes(COMMIT_INDEX)) return;
+	fail(
+		`env.pass must name '${COMMIT_INDEX}': the pre-commit hook set it for this commit, and no ` +
+			'step would be handed it.',
+	);
+}
+
 /** `git rev-parse --local-env-vars` as of Git 2.5x, for when git cannot be asked. */
 const GIT_LOCAL_ENV = [
 	'GIT_ALTERNATE_OBJECT_DIRECTORIES',

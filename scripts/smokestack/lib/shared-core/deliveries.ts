@@ -40,7 +40,14 @@ import {
 	writtenPending,
 } from './delivery-shape.ts';
 import { type HookClaim, isClaim, type Lock } from './lock.ts';
-import { readReleasedParts, type ReleasedParts, writtenReleasedParts } from './released-record.ts';
+import {
+	ownValue,
+	readReleasedParts,
+	type ReleasedParts,
+	setOwn,
+	sortedKeys,
+	writtenReleasedParts,
+} from './released-record.ts';
 import { configRoot } from './roots.ts';
 
 export const DELIVERIES_FILE = 'deliveries.json';
@@ -132,16 +139,16 @@ export function readRecordParts(ownerRoot: string): RecordParts {
 	}
 	const dispatched: Record<string, DispatchSection> = {};
 	for (const [root, section] of Object.entries(dispatch ?? {})) {
-		dispatched[root] = asDispatchSection(section, `${path}: root ${root}`);
+		setOwn(dispatched, root, asDispatchSection(section, `${path}: root ${root}`));
 	}
 	const all: Record<string, Deliveries> = {};
 	for (const [root, section] of Object.entries(parsed['roots'])) {
 		if (!isRecord(section)) throw new Error(`${path}: root ${root} must be an object.`);
 		const read: Deliveries = {};
 		for (const [directory, target] of Object.entries(section)) {
-			read[directory] = asTarget(target, `${path}: ${directory} under ${root}`);
+			setOwn(read, directory, asTarget(target, `${path}: ${directory} under ${root}`));
 		}
-		all[root] = read;
+		setOwn(all, root, read);
 	}
 	return {
 		dispatch: dispatched,
@@ -156,16 +163,7 @@ export function readRecordParts(ownerRoot: string): RecordParts {
  * cannot vouch for: a record that cannot be read is not an empty one.
  */
 export function readDeliveries(ownerRoot: string, fleetRoot: string): Deliveries | null {
-	return readRecordParts(ownerRoot).roots[rootKey(fleetRoot)] ?? null;
-}
-
-function sorted<T>(
-	record: Record<string, T>,
-	each: (value: T) => unknown,
-): Record<string, unknown> {
-	const out: Record<string, unknown> = {};
-	for (const key of Object.keys(record).sort()) out[key] = each(record[key] as T);
-	return out;
+	return ownValue(readRecordParts(ownerRoot).roots, rootKey(fleetRoot)) ?? null;
 }
 
 /**
@@ -174,10 +172,10 @@ function sorted<T>(
  * confirms what is already recorded touches nothing.
  */
 export function writeRecordParts(ownerRoot: string, parts: RecordParts): boolean {
-	const roots = sorted(parts.roots, (deliveries) =>
-		sorted(deliveries, (target) => ({
+	const roots = sortedKeys(parts.roots, (deliveries) =>
+		sortedKeys(deliveries, (target) => ({
 			commit: target.commit,
-			groups: sorted(target.groups, (group) => ({
+			groups: sortedKeys(target.groups, (group) => ({
 				...(group.claim === undefined ? {} : { claim: group.claim }),
 				paths: [...group.paths].sort(),
 			})),
@@ -192,10 +190,10 @@ export function writeRecordParts(ownerRoot: string, parts: RecordParts): boolean
 		sections.length === 0
 			? {}
 			: {
-					dispatch: sorted(Object.fromEntries(sections), (section) =>
-						sorted(section, (target) => ({
+					dispatch: sortedKeys(Object.fromEntries(sections), (section) =>
+						sortedKeys(section, (target) => ({
 							folder: target.folder,
-							hooks: sorted(target.hooks, (hook) => ({
+							hooks: sortedKeys(target.hooks, (hook) => ({
 								hash: hook.hash,
 								identical: hook.identical,
 								...(hook.reaches === undefined ? {} : { reaches: hook.reaches }),
@@ -223,10 +221,10 @@ export function deliveredBy(lock: Lock): DeliveredTarget | null {
 	for (const [name, files] of Object.entries(lock.groups)) {
 		if (files === null) continue;
 		const claim = claimIn(files);
-		groups[name] = {
+		setOwn(groups, name, {
 			paths: Object.keys(files).sort(),
 			...(claim === undefined ? {} : { claim }),
-		};
+		});
 	}
 	return { commit: lock.commit, groups, version: lock.version };
 }
@@ -262,18 +260,20 @@ export function settledEntries(
 	for (const [directory, lock] of settled) {
 		const delivered = deliveredBy(lock);
 		if (delivered === null) continue;
-		const started = deliveries[directory];
-		const before = section[directory];
+		const started = ownValue(deliveries, directory);
+		const before = ownValue(section, directory);
 		if (started !== undefined && before === undefined) continue;
 		const forgotten = Object.keys(started?.groups ?? {}).filter(
-			(name) => before?.groups[name] === undefined,
+			(name) => !Object.hasOwn(before?.groups ?? {}, name),
 		);
 		const groups = Object.fromEntries(
 			Object.entries(delivered.groups).filter(([name]) => !forgotten.includes(name)),
 		);
 		if (Object.keys(groups).length === 0) continue;
 		const entry: DeliveredTarget = { ...delivered, groups };
-		const kept = Object.keys(before?.groups ?? {}).some((name) => !(name in entry.groups));
+		const kept = Object.keys(before?.groups ?? {}).some(
+			(name) => !Object.hasOwn(entry.groups, name),
+		);
 		if (kept && (before?.version !== entry.version || before.commit !== entry.commit)) {
 			continue;
 		}
@@ -290,7 +290,7 @@ export function sameDelivery(a: DeliveredTarget | undefined, b: DeliveredTarget)
 function entryText(entry: DeliveredTarget): string {
 	return JSON.stringify({
 		commit: entry.commit,
-		groups: sorted(entry.groups, (group) => ({
+		groups: sortedKeys(entry.groups, (group) => ({
 			...(group.claim === undefined ? {} : { claim: group.claim }),
 			paths: [...group.paths].sort(),
 		})),

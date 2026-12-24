@@ -29,6 +29,7 @@ import { join } from 'node:path';
 import type { DeliveredTarget } from './deliveries.ts';
 
 import { hashShared, isClaim, type Lock, LOCK_FILE, type LockedFile } from './lock.ts';
+import { ownValue } from './released-record.ts';
 import { hasUncommittedChanges } from './write.ts';
 
 /**
@@ -122,7 +123,7 @@ export function planRetirements(
 			plan.unreached.push(group);
 			continue;
 		}
-		if (entry?.groups[group] !== undefined) {
+		if (Object.hasOwn(entry?.groups ?? {}, group)) {
 			plan.refusals.push(
 				`${directory}: --retire ${group} needs the departure acknowledged first, and the ` +
 					`record still holds it there: bun run deliveries:forget ${directory} --group ${group}`,
@@ -131,7 +132,7 @@ export function planRetirements(
 		}
 		const unfit: string[] = [];
 		const files: string[] = [];
-		for (const [installed, locked] of Object.entries(lock.groups[group] ?? {})) {
+		for (const [installed, locked] of Object.entries(ownValue(lock.groups, group) ?? {})) {
 			if (installs.has(installed)) continue;
 			if (!isClaim(locked) && !existsSync(join(path, installed))) continue;
 			const blocker = removalBlocker(path, installed, locked);
@@ -170,7 +171,7 @@ export function planDropped(
 	for (const group of reaching) {
 		const unfit: string[] = [];
 		const files: string[] = [];
-		for (const [installed, locked] of Object.entries(lock.groups[group] ?? {})) {
+		for (const [installed, locked] of Object.entries(ownValue(lock.groups, group) ?? {})) {
 			if (installs.has(installed) || moving.has(installed)) continue;
 			if (!isClaim(locked) && !existsSync(join(path, installed))) continue;
 			const blocker = removalBlocker(path, installed, locked);

@@ -41,6 +41,7 @@ import {
 	childEnv,
 	describeEnv,
 	gitHookEnvPresent,
+	requireCommitIndex,
 	RESTART_MARK,
 	withoutNames,
 } from './lib/smokestack/env.ts';
@@ -147,7 +148,10 @@ export async function runSmokestack(
 	try {
 		config = readConfig(root, readScripts(root));
 		steps = selectSteps(config, mode);
-		if (!options.list) cache = cacheFor(config, root, options.force);
+		if (!options.list) {
+			requireCommitIndex(config.env);
+			cache = cacheFor(config, root, options.force);
+		}
 	} catch (err) {
 		if (!(err instanceof ConfigError)) throw err;
 		console.error(`[FAIL] ${err.message}`);

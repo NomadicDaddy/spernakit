@@ -23,6 +23,7 @@ import type { Delivery } from './tag.ts';
 import { installedPath, type Lock, LOCK_FILE, lockFileIn, readLock } from './lock.ts';
 import { layoutPrefix } from './move.ts';
 import { reachingGroups } from './reaching.ts';
+import { ownValue } from './released-record.ts';
 import { describeUnmet, unmetRequirements } from './requires.ts';
 import { idleRetirements, planDropped, planRetirements, type Retirement } from './retire.ts';
 import { hasUncommittedChanges } from './write.ts';
@@ -115,8 +116,9 @@ export function planLocks(
 				.filter((group) => reaching.includes(group.name))
 				.flatMap((group) => group.files.map((file) => installedPath(group, file))),
 		);
+		const entry = ownValue(deliveries, directory);
 		const leaving = planRetirements(
-			{ declared, directory, entry: deliveries[directory], installs, lock, path },
+			{ declared, directory, entry, installs, lock, path },
 			retiring,
 		);
 		const unreached =
@@ -136,7 +138,7 @@ export function planLocks(
 			all
 				.filter((group) => reaching.includes(group.name))
 				.flatMap((group) => {
-					const recorded = lock.groups[group.name];
+					const recorded = ownValue(lock.groups, group.name);
 					const prefix = recorded ? layoutPrefix(group, recorded) : null;
 					return prefix === null
 						? []
@@ -145,7 +147,7 @@ export function planLocks(
 		);
 		// Only a group this run delivers: a group it was narrowed away from keeps its lock entry.
 		const dropped = planDropped(
-			{ declared, directory, entry: deliveries[directory], installs, lock, path },
+			{ declared, directory, entry, installs, lock, path },
 			reaching.filter((name) => chosen.has(name)),
 			moving,
 		);

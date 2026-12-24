@@ -118,7 +118,7 @@ export function ownValue<T>(map: Record<string, T>, name: string): T | undefined
 }
 
 /** Stores `value` as `map`'s own key, even for a name such as `__proto__` that assignment would not. */
-export function setOwn<T>(map: Record<string, T>, name: string, value: T): void {
+export function setOwn<T>(map: Record<string, T>, name: string, value: NoInfer<T>): void {
 	Object.defineProperty(map, name, {
 		configurable: true,
 		enumerable: true,
@@ -127,7 +127,11 @@ export function setOwn<T>(map: Record<string, T>, name: string, value: T): void 
 	});
 }
 
-function sortedKeys<T, U>(record: Record<string, T>, each: (value: T) => U): Record<string, U> {
+/** `record` with its own keys sorted and each value put in its written form. */
+export function sortedKeys<T, U>(
+	record: Record<string, T>,
+	each: (value: T) => U,
+): Record<string, U> {
 	return Object.fromEntries(
 		Object.keys(record)
 			.sort()

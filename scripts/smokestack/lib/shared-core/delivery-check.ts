@@ -32,6 +32,7 @@ import type { Target } from './targets.ts';
 import { claimIn, type DeliveredTarget, type Deliveries } from './deliveries.ts';
 import { groupState } from './expected.ts';
 import { isClaim, type Lock, LOCK_FILE } from './lock.ts';
+import { ownValue } from './released-record.ts';
 
 /** What a finding tells a person to run when the departure it reports is meant. */
 function forget(target: string, group: string): string {
@@ -63,7 +64,7 @@ function unrecordedClaim(
 	path: string,
 	entry: DeliveredTarget | undefined,
 ): null | string {
-	const recorded = entry?.groups[group.name];
+	const recorded = ownValue(entry?.groups ?? {}, group.name);
 	if (recorded === undefined) return null;
 	const held = Object.values(groupState(group, path)).find(
 		(file) => file !== null && isClaim(file),
@@ -123,13 +124,13 @@ export function heldToRecord(
 		}
 		return held;
 	}
-	const recorded = entry.groups[group.name];
+	const recorded = ownValue(entry.groups, group.name);
 	if (recorded === undefined) {
 		// The same other direction, for one group: the repository is in the record and this group
 		// of it is not, as after the group was forgotten there, while its lock still records a
 		// delivery of it. Until a write records the group again the record has no say over it, so
 		// the sweep says so and stays red, as it does for a whole repository the record lost.
-		const inLock = lock?.groups[group.name];
+		const inLock = ownValue(lock?.groups ?? {}, group.name);
 		if (lock?.version !== undefined && inLock !== undefined && inLock !== null) {
 			add(
 				'stale-lock',
@@ -161,7 +162,7 @@ export function heldToRecord(
 				'The next write from a tagged version settles it.',
 		);
 	}
-	const inLock = lock.groups[group.name];
+	const inLock = ownValue(lock.groups, group.name);
 	if (inLock === undefined || inLock === null) {
 		// With files also gone, each lost file already says this; said here only when none is.
 		if (held.lost.length === 0) {
@@ -213,7 +214,7 @@ export function departedFindings(
 ): Finding[] {
 	const findings: Finding[] = [];
 	for (const [directory, entry] of Object.entries(deliveries)) {
-		if (entry.groups[group.name] === undefined || reached.includes(directory)) continue;
+		if (!Object.hasOwn(entry.groups, group.name) || reached.includes(directory)) continue;
 		if (only !== undefined && !only.has(directory)) continue;
 		if (stateUnknown?.(directory) === true) continue;
 

@@ -53,6 +53,7 @@ import {
 import { layoutPrefix } from './move.ts';
 import { oldPathFindings } from './old-path.ts';
 import { syncedPathsAt, verifyOrigin } from './origin.ts';
+import { ownValue } from './released-record.ts';
 
 // A foreign-hook is the target's own hook where a delivered one goes: until it moves, a lock would
 // vouch for bytes the owner never wrote, so it withholds the lock as drift does.
@@ -161,7 +162,7 @@ export function lockFindings(
 		}
 	}
 
-	const recorded = lock.groups[group.name];
+	const recorded = ownValue(lock.groups, group.name);
 	// A file lost by the record's account and by the lock's own is one lost file, reported once.
 	const inferred = lostPaths(group, target, ownerRoot, lock, recorded);
 	const lost = [...new Set([...inferred, ...held.lost])]

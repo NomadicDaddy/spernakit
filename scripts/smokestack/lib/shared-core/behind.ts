@@ -21,6 +21,7 @@ import { hookClaim } from './hook-claim.ts';
 import { hashShared, isClaim, readLock } from './lock.ts';
 import { syncedPathsAt, verifyOrigin } from './origin.ts';
 import { readShared } from './owner.ts';
+import { ownValue, setOwn } from './released-record.ts';
 import { runCache } from './run-cache.ts';
 
 const ancestors = runCache<string, boolean>();
@@ -69,31 +70,31 @@ export function classifyBehind(
 			: locklessBehind(group, target, ownerRoot, findings, lockless);
 	}
 	if (!lock.version || !lock.commit) return findings;
-	const recorded = lock.groups[group.name];
+	const recorded = ownValue(lock.groups, group.name);
 	if (!recorded || verifyOrigin(ownerRoot, lock).state !== 'verified') return findings;
 	if (!precedesOwner(ownerRoot, lock.commit)) return findings;
 	const paths = syncedPathsAt(ownerRoot, lock.commit)?.get(group.name);
 	if (!paths || paths.length !== Object.keys(recorded).length) return findings;
 	if (
-		paths.some((path) => recorded[path] === undefined || !existsSync(join(target.path, path)))
+		paths.some((path) => !Object.hasOwn(recorded, path) || !existsSync(join(target.path, path)))
 	) {
 		return findings;
 	}
 	const modes = gitModes(target.path, paths);
 	const state: GroupState = {};
 	for (const path of paths) {
-		const entry = recorded[path];
+		const entry = ownValue(recorded, path);
 		if (entry === undefined) return findings;
 		if (isClaim(entry)) {
 			if (!group.hook || path !== posix.join(group.targetRoot, group.hook)) return findings;
 			const claim = hookClaim(group, readShared(join(target.path, path)));
 			if (claim !== 'local-chain') return findings;
-			state[path] = { claim };
+			setOwn(state, path, { claim });
 		} else {
-			state[path] = {
+			setOwn(state, path, {
 				mode: modes.get(path) ?? '',
 				sha256: hashShared(join(target.path, path)),
-			};
+			});
 		}
 	}
 	if (lockDifferences(group, recorded, state).length > 0) return findings;
