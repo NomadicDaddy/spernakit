@@ -653,7 +653,8 @@ curl -sf http://127.0.0.1:3330/api/v1/health
 The command checks the database's integrity before it writes it. It never overwrites a file, and if
 the key is wrong or the backup is damaged it says so and writes nothing. The new file is **not
 encrypted**. Outside a container, run `bun run db:backup:export <backup file name> <new file>` from
-the app's folder.
+the app's folder. On Windows the new file takes the permissions of the folder you put it in, so choose
+one only you can open. On Linux, and in the container, only the file's owner can read it.
 
 Unlike a restore through the app, this doesn't sign anyone out: sign-ins saved in the backup that
 haven't expired work again. The raw copy above does the same.

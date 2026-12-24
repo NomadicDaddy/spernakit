@@ -71,6 +71,9 @@ this release.
 
 - The template's code audits were last run on 2026-12-09 and are out of date for this release. The
   3.53.38 notes said they would be rerun after that release, and they haven't been yet.
+- On Windows, a database written by `db:backup:export` takes the permissions of the folder it is put
+  in, and it isn't encrypted. Write it to a folder only you can open. On Linux, and in the Docker
+  image, only the file's owner can read it.
 
 ## [3.53.38] - 2026-12-09
 
