@@ -10,7 +10,6 @@ import {
 } from '../../services/authService.ts';
 import { getAuthorizationUrl, handleCallback } from '../../services/oauthService.ts';
 import { validateUserRole } from '../../types/roles.ts';
-import { dataResponse } from '../../utils/apiResponse.ts';
 import { getClientIp } from '../../utils/clientIp.ts';
 import {
 	AUTH_ERROR_CODES,
@@ -35,6 +34,17 @@ import {
 } from './oauth-helpers.ts';
 import { startSignIn } from './session-helpers.ts';
 
+interface ResponseSet {
+	headers: Record<string, number | string>;
+	status?: number | string;
+}
+
+/** Send the browser to `location`. Elysia ignores `set.redirect`, so the response is built here. */
+function redirectTo(set: ResponseSet, location: string): void {
+	set.status = HTTP_STATUS.FOUND;
+	set.headers['location'] = location;
+}
+
 /* -------------------------------------------------------------------------- */
 /*  Extracted handler: OAuth callback                                         */
 /* -------------------------------------------------------------------------- */
@@ -45,7 +55,7 @@ async function processOAuthCallbackResult(
 	code: string,
 	state: string,
 	request: Request,
-	set: { headers: Record<string, number | string>; redirect?: string; status?: number | string },
+	set: ResponseSet,
 ): Promise<ErrorResponse | undefined> {
 	const result = await handleCallback(provider, code, state);
 
@@ -56,7 +66,6 @@ async function processOAuthCallbackResult(
 		return accountResult.error.body;
 	}
 
-	const dbUser = accountResult.user;
 	const mfaStatus = getMfaStatus(result.user.id);
 	if (mfaStatus?.isEnabled) {
 		const mfaToken = issueMfaChallengeToken(result.user.id);
@@ -74,7 +83,7 @@ async function processOAuthCallbackResult(
 
 		// Pass the challenge token in the URL FRAGMENT — fragments are never sent
 		// to servers, so the token stays out of access logs and history sync.
-		set.redirect = `/mfa-verify#mfaToken=${encodeURIComponent(mfaToken)}`;
+		redirectTo(set, `/mfa-verify#mfaToken=${encodeURIComponent(mfaToken)}`);
 		return undefined;
 	}
 
@@ -97,8 +106,10 @@ async function processOAuthCallbackResult(
 		csrfToken,
 	);
 
-	// Redirect to password change if required
-	set.redirect = dbUser.requiresPasswordChange ? '/profile?tab=password' : '/dashboard';
+	// The browser's own sign-in state is set only by this page, which reads the new cookies, loads
+	// the user and opens the dashboard. Any other page would send the user back to the login form.
+	// An account that must change its password is taken there from the dashboard.
+	redirectTo(set, '/auth/callback');
 	return undefined;
 }
 
@@ -112,7 +123,7 @@ async function handleOAuthCallback({
 	params: { provider: OAuthProvider };
 	query: { code?: string; error?: string; state?: string };
 	request: Request;
-	set: { headers: Record<string, number | string>; redirect?: string; status?: number | string };
+	set: ResponseSet;
 }) {
 	const provider = params.provider;
 
@@ -172,7 +183,7 @@ async function handleOAuthRedirect({
 	set,
 }: {
 	params: { provider: OAuthProvider };
-	set: { headers: Record<string, number | string>; redirect?: string; status?: number | string };
+	set: ResponseSet;
 }) {
 	const result = await getAuthorizationUrl(params.provider);
 
@@ -182,8 +193,8 @@ async function handleOAuthRedirect({
 	}
 
 	set.headers['set-cookie'] = buildOAuthBindCookie(result.state);
-	set.redirect = result.url;
-	return dataResponse({ url: result.url });
+	redirectTo(set, result.url);
+	return undefined;
 }
 
 export { handleOAuthCallback, handleOAuthRedirect };

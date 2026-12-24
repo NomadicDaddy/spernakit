@@ -9,20 +9,22 @@
  * got in while registration was off. Its email-collision refusal also told the user to link the
  * provider from account settings, a feature Spernakit doesn't have.
  *
- * Runs through the real redirect and callback handlers, in the world
+ * Runs through the real redirect and callback routes and reads their HTTP responses, in the world
  * scripts/lib/oauth-registration-world.ts builds: a temp-file SQLite database, Google configured with
  * synthetic credentials, and its endpoints answered in-process, so no request leaves the process.
  * It checks:
  *  1. switch off, new profile: no user, OAuth row or membership is written, the response is the
  *     usual 400 AUTH_OAUTH_FAILED, and the log records AUTH_REGISTRATION_DISABLED;
- *  2. switch off, linked account: the user signs in (session cookies, dashboard redirect) and the
- *     stored tokens are replaced;
+ *  2. switch off, linked account: the user signs in (session cookies, redirect to the callback
+ *     page) and the stored tokens are replaced; MFA is asked for first, before any cookie;
  *  3. switch off, soft-deleted link whose user changed email: refused as a new account;
  *  4. switch on, new profile: one VIEWER user, one OAuth row and a default-workspace membership;
  *  5. email collision: refused with nothing written, and the message promises no linking feature.
  * Every refusal's log line carries the code and provider only: no email, token or error object.
  */
+import { getConfig } from '../backend/src/config/configLoader.ts';
 import { eq, getDb } from '../backend/src/db/index.ts';
+import { mfaSettings } from '../backend/src/db/schema/mfaSettings.ts';
 import { oauthAccounts } from '../backend/src/db/schema/oauthAccounts.ts';
 import { users } from '../backend/src/db/schema/users.ts';
 import { updateAuthSettings } from '../backend/src/services/auth/authSecurityService.ts';
@@ -77,8 +79,8 @@ async function checkSwitchOff(): Promise<void> {
 	const before = rows();
 	const result = await signIn({ email: 'newcomer@example.com', id: 'g-new' });
 	check(
-		result.set.status === 400,
-		`Switch off: a new profile must get 400, got ${String(result.set.status)}`,
+		result.status === 400,
+		`Switch off: a new profile must get 400, got ${String(result.status)}`,
 	);
 	check(
 		errorCode(result.body) === 'AUTH_OAUTH_FAILED',
@@ -117,16 +119,17 @@ async function checkLinkedStillSignsIn(): Promise<void> {
 	const before = rows();
 	const result = await signIn({ email: 'member@example.com', id: 'g-member' });
 	check(
-		result.set.status === undefined,
-		`Linked: the callback must succeed, got status ${String(result.set.status)}`,
+		result.status === 302,
+		`Linked: the callback must succeed, got status ${String(result.status)}`,
 	);
 	check(
-		result.set.redirect === '/dashboard',
-		`Linked: must redirect to the dashboard, got ${String(result.set.redirect)}`,
+		result.location === '/auth/callback',
+		`Linked: must redirect to the page that signs the browser in, got ${String(result.location)}`,
 	);
-	const cookies = result.set.headers['set-cookie'] as unknown;
 	check(
-		Array.isArray(cookies) && cookies.length > 0,
+		result.cookies.some((cookie) =>
+			cookie.startsWith(`${getConfig().security.authCookieName}=`),
+		),
 		'Linked: a session must be issued as login cookies',
 	);
 	// Membership is not compared: sign-in already joins a linked user to the default workspace if absent.
@@ -143,6 +146,29 @@ async function checkLinkedStillSignsIn(): Promise<void> {
 	check(
 		(await decrypt(link?.accessTokenEncrypted ?? '')) === lastAccessToken(),
 		'Linked: the stored access token must be replaced',
+	);
+}
+
+/** A required password change also starts at the callback page; MFA comes before any session. */
+async function checkOtherDestinations(): Promise<void> {
+	const db = getDb();
+	const profile = { email: 'member@example.com', id: 'g-member' };
+	const { id: userId } = db
+		.update(users)
+		.set({ requiresPasswordChange: true })
+		.where(eq(users.email, profile.email))
+		.returning()
+		.get();
+	const change = await signIn(profile);
+	check(change.location === '/auth/callback', `Password change: got ${String(change.location)}`);
+
+	const now = new Date();
+	const mfa = { createdAt: now, isEnabled: true, secretEncrypted: 'x', updatedAt: now, userId };
+	db.insert(mfaSettings).values(mfa).run();
+	const { cookies, location } = await signIn(profile);
+	check(
+		location?.startsWith('/mfa-verify#mfaToken=') === true && cookies.length === 0,
+		`MFA: must redirect to the code page without cookies, got ${String(location)}`,
 	);
 }
 
@@ -172,7 +198,7 @@ async function checkDeletedLinkIsNew(): Promise<void> {
 
 	const before = rows();
 	const result = await signIn({ email: 'moved-then@example.com', id: 'g-moved' });
-	check(result.set.status === 400, 'Deleted link: the profile must be refused as a new account');
+	check(result.status === 400, 'Deleted link: the profile must be refused as a new account');
 	check(
 		JSON.stringify(rows()) === JSON.stringify(before),
 		'Deleted link: nothing must be written',
@@ -183,7 +209,7 @@ async function checkDeletedLinkIsNew(): Promise<void> {
 async function checkCollisionWording(): Promise<void> {
 	const before = rows();
 	const result = await signIn({ email: 'member@example.com', id: 'g-other' });
-	check(result.set.status === 400, 'Collision: an existing email must be refused');
+	check(result.status === 400, 'Collision: an existing email must be refused');
 	check(JSON.stringify(rows()) === JSON.stringify(before), 'Collision: nothing must be written');
 	checkRefusalLog(result.logs, 'AUTH_OAUTH_FAILED', 'Collision');
 
@@ -217,7 +243,7 @@ async function checkSwitchOn(): Promise<void> {
 	const before = rows();
 	const result = await signIn({ email: 'welcome@example.com', id: 'g-welcome' });
 	check(
-		result.set.redirect !== undefined && result.set.status === undefined,
+		result.location === '/auth/callback' && result.status === 302,
 		'Switch on: a new profile must sign in',
 	);
 	const after = rows();
@@ -244,6 +270,7 @@ async function run(): Promise<void> {
 	await inWorld(async () => {
 		await checkSwitchOff();
 		await checkLinkedStillSignsIn();
+		await checkOtherDestinations();
 		await checkDeletedLinkIsNew();
 		await checkCollisionWording();
 		await checkSwitchOn();

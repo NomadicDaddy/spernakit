@@ -16,10 +16,7 @@ import { closeDatabase, getDb, initializeDatabase } from '../../backend/src/db/i
 import { oauthAccounts } from '../../backend/src/db/schema/oauthAccounts.ts';
 import { users } from '../../backend/src/db/schema/users.ts';
 import { workspaceMembers, workspaces } from '../../backend/src/db/schema/workspaces.ts';
-import {
-	handleOAuthCallback,
-	handleOAuthRedirect,
-} from '../../backend/src/routes/auth/oauth-handlers.ts';
+import { authOAuthRoutes } from '../../backend/src/routes/auth/oauth.ts';
 import { updateOAuthProviderSettings } from '../../backend/src/services/oauth/oauthProviderSettingsService.ts';
 import { logger } from '../../backend/src/utils/logger.ts';
 import { applyEphemeralAuthKeys } from './test-auth-keys.ts';
@@ -41,16 +38,13 @@ export interface Logged {
 	message: string;
 }
 
-export interface SetBag {
-	headers: Record<string, number | string>;
-	redirect?: string;
-	status?: number | string;
-}
-
+/** The callback's real HTTP response: a handler can ask for a redirect that is never sent. */
 export interface SignInResult {
 	body: unknown;
+	cookies: string[];
+	location: null | string;
 	logs: Logged[];
-	set: SetBag;
+	status: number;
 }
 
 let profile: Profile = { email: '', id: '' };
@@ -100,23 +94,34 @@ export function rows(): { links: number; members: number; users: number } {
 	};
 }
 
-/** One sign-in through the real redirect and callback handlers, as a browser would make it. */
+/** One sign-in through the real redirect and callback routes, as a browser would make it. */
 export async function signIn(as: Profile): Promise<SignInResult> {
 	profile = as;
-	const redirectSet: SetBag = { headers: {} };
-	await handleOAuthRedirect({ params: { provider: 'google' }, set: redirectSet });
-	const state = new URL(String(redirectSet.redirect)).searchParams.get('state') ?? '';
-	const bind = String(redirectSet.headers['set-cookie']).split(';')[0] ?? '';
+	const start = await authOAuthRoutes.handle(new Request('http://localhost/auth/oauth/google'));
+	const providerUrl = start.headers.get('location');
+	if (start.status !== 302 || !providerUrl?.startsWith('https://accounts.google.com/')) {
+		throw new Error(
+			`Starting a sign-in must redirect to Google, got ${String(start.status)} ${String(providerUrl)}`,
+		);
+	}
+	const state = new URL(providerUrl).searchParams.get('state') ?? '';
+	const bind = start.headers.getSetCookie()[0]?.split(';')[0] ?? '';
 
 	const from = logged.length;
-	const set: SetBag = { headers: {} };
-	const body = await handleOAuthCallback({
-		params: { provider: 'google' },
-		query: { code: 'synthetic-code', state },
-		request: new Request(CALLBACK_URL, { headers: { cookie: bind } }),
-		set,
-	});
-	return { body, logs: logged.slice(from), set };
+	const query = new URLSearchParams({ code: 'synthetic-code', state });
+	const response = await authOAuthRoutes.handle(
+		new Request(`http://localhost/auth/oauth/google/callback?${query.toString()}`, {
+			headers: { cookie: bind },
+		}),
+	);
+	const text = await response.text();
+	return {
+		body: text ? (JSON.parse(text) as unknown) : undefined,
+		cookies: response.headers.getSetCookie(),
+		location: response.headers.get('location'),
+		logs: logged.slice(from),
+		status: response.status,
+	};
 }
 
 /** Open the world, run the checks in it, and always take it down again. */

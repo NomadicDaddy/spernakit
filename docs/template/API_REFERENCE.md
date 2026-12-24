@@ -1203,18 +1203,9 @@ Returns the list of OAuth providers enabled in the server configuration.
 
 - `provider` (string): OAuth provider name (e.g., `github`, `google`)
 
-**Response (200):**
+**Response (302):** a redirect to the provider's authorization page, for example `https://github.com/login/oauth/authorize?client_id=abc&state=xyz`. The response also sets a short-lived cookie that ties the sign-in to this browser.
 
-```json
-{
-	"data": {
-		"url": "https://github.com/login/oauth/authorize?client_id=abc&state=xyz"
-	},
-	"success": true
-}
-```
-
-Returns the OAuth authorization URL for the specified provider. Returns 404 if the provider is not enabled.
+Returns 404 if the provider is not enabled.
 
 ---
 
@@ -1230,7 +1221,7 @@ Returns the OAuth authorization URL for the specified provider. Returns 404 if t
 - `error` (string, optional): Error message from OAuth provider
 - `state` (string, optional): State parameter for CSRF protection
 
-Handles the OAuth callback after the user authorizes with an external provider. Exchanges the authorization code for tokens, and signs in the account that provider profile created earlier or creates a new one. Normally it sets auth cookies and redirects to `/dashboard`. An account that must change its password goes to `/profile?tab=password` instead, and one with MFA goes to `/mfa-verify` first, without auth cookies. An existing account is never linked to a provider. Returns 400 with `AUTH_OAUTH_FAILED` if the code is missing, the exchange fails, the profile's email already has an account, or the profile is new while self-registration is off.
+Handles the OAuth callback after the user authorizes with an external provider. Exchanges the authorization code for tokens, and signs in the account that provider profile created earlier or creates a new one. Normally it sets auth cookies and redirects to `/auth/callback`, a page that loads the signed-in user and opens the dashboard, or the change-password page if the account must change its password. An account with MFA goes to `/mfa-verify` first, without auth cookies. An existing account is never linked to a provider. Returns 400 with `AUTH_OAUTH_FAILED` if the code is missing, the exchange fails, the profile's email already has an account, or the profile is new while self-registration is off.
 
 ---
 

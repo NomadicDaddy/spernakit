@@ -11,6 +11,8 @@ export const HTTP_STATUS = {
 	CREATED: 201,
 	/** Authenticated but not authorized for this action */
 	FORBIDDEN: 403,
+	/** Resource is at another address for now; the Location header names it */
+	FOUND: 302,
 	/** Unexpected server error */
 	INTERNAL_SERVER_ERROR: 500,
 	/** Request successful, no content to return */

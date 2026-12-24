@@ -122,7 +122,7 @@ async function checkClosed(label: string, reason: RegExp): Promise<void> {
 	const before = rows();
 	const slug = label.replaceAll(' ', '-');
 	const signedIn = await signIn({ email: `${slug}@example.com`, id: `g-${slug}` });
-	check(signedIn.set.status === 400, `${label}: OAuth first sign-in must be refused`);
+	check(signedIn.status === 400, `${label}: OAuth first sign-in must be refused`);
 	check(
 		JSON.stringify(rows()) === JSON.stringify(before),
 		`${label}: OAuth first sign-in must write no user, link or membership`,
@@ -207,8 +207,8 @@ async function checkAbsentRow(): Promise<void> {
 	const signedIn = await signIn({ email: 'absent-row@example.com', id: 'g-absent-row' });
 	const after = rows();
 	check(
-		signedIn.set.redirect !== undefined && signedIn.set.status === undefined,
-		`absent row: OAuth first sign-in must succeed, got status ${String(signedIn.set.status)}`,
+		signedIn.location === '/auth/callback' && signedIn.status === 302,
+		`absent row: OAuth first sign-in must succeed, got status ${String(signedIn.status)}`,
 	);
 	check(
 		after.users === before.users + 1 &&

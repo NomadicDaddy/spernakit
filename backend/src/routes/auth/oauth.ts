@@ -53,18 +53,7 @@ const authOAuthRoutes = new Elysia({ detail: { tags: ['Auth'] }, prefix: '/auth'
 				'provider authorization URL. Supported providers depend on the server config. ' +
 				'Returns 404 if the provider is not enabled or does not exist.',
 			responses: {
-				'200': {
-					content: {
-						'application/json': {
-							examples: {
-								success: dataExample('GitHub OAuth URL', {
-									url: 'https://github.com/login/oauth/authorize?client_id=abc&state=xyz',
-								}),
-							},
-						},
-					},
-					description: 'Authorization URL (also sets 302 redirect).',
-				},
+				'302': { description: 'Redirect to the provider authorization URL.' },
 				'404': notFoundExample('OAuth provider'),
 			},
 			summary: 'Redirect to OAuth provider',
@@ -75,25 +64,12 @@ const authOAuthRoutes = new Elysia({ detail: { tags: ['Auth'] }, prefix: '/auth'
 		detail: {
 			description:
 				'Handles the OAuth callback after the user authorizes with an external ' +
-				'provider. Exchanges the authorization code for tokens, creates or links ' +
-				'the user account, sets auth cookies, and redirects to /dashboard. ' +
+				'provider. Exchanges the authorization code for tokens, signs in the linked ' +
+				'account or creates a new one, sets auth cookies, and redirects to ' +
+				'/auth/callback. An account with MFA is redirected to /mfa-verify without cookies. ' +
 				'Returns 400 with AUTH_OAUTH_FAILED if the code is missing or the exchange fails.',
 			responses: {
-				'200': {
-					content: {
-						'application/json': {
-							examples: {
-								success: dataExample('OAuth user profile', {
-									email: 'octocat@github.com',
-									id: 5,
-									role: 'VIEWER',
-									username: 'octocat',
-								}),
-							},
-						},
-					},
-					description: 'OAuth login successful - cookies set, redirecting.',
-				},
+				'302': { description: 'Signed in: cookies set, redirecting.' },
 				'400': badRequestExample('Missing authorization code', 'AUTH_OAUTH_FAILED'),
 				'429': RATE_LIMITED_EXAMPLE,
 			},

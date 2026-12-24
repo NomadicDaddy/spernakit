@@ -41,13 +41,13 @@ Each scenario records: Steps executed / Expected behavior / Result (PASS | FAIL 
 
 ### 2. Callback success
 
-| Field      | Value                                                                                                                                                                   |
-| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Steps      | With an account that has no MFA and no required password change, complete GitHub consent; observe callback to `/api/v1/auth/oauth/github/callback?code=X&state=<valid>` |
-| Expected   | 302 to `/dashboard`; session cookie set; `users` row created, or the one from an earlier OAuth sign-in used; audit log entry written                                    |
-| Result     | _pending_                                                                                                                                                               |
-| Screenshot | `screenshots/tester/oauth-02-callback-success.png`                                                                                                                      |
-| Notes      | _pending_                                                                                                                                                               |
+| Field      | Value                                                                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Steps      | With an account that has no MFA and no required password change, complete GitHub consent; observe callback to `/api/v1/auth/oauth/github/callback?code=X&state=<valid>`                    |
+| Expected   | 302 to `/auth/callback`, which opens `/dashboard` with the user signed in; session cookie set; `users` row created, or the one from an earlier OAuth sign-in used; audit log entry written |
+| Result     | _pending_                                                                                                                                                                                  |
+| Screenshot | `screenshots/tester/oauth-02-callback-success.png`                                                                                                                                         |
+| Notes      | _pending_                                                                                                                                                                                  |
 
 ### 3. Callback state mismatch
 
