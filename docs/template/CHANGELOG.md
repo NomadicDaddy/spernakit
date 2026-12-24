@@ -19,6 +19,12 @@ this release.
   dashboard, or on the change-password page if the account must change its password. An account with
   MFA is asked for its code first.
 
+### Known issues
+
+- The security and logic audits were rerun on 2026-12-24, and this release fixes the two High
+  findings from them. The other 37 code audits were last run on 2026-12-09 or earlier and are still
+  out of date.
+
 ## [3.53.39] - 2026-12-23
 
 ### Added
