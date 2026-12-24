@@ -516,6 +516,8 @@ App-owned steps (scripts/smokestack/smokestack.json):
     - With self-registration off, an OAuth sign-in for a new profile creates no account and logs AUTH_REGISTRATION_DISABLED, while a linked account still signs in; the email-collision refusal promises no linking feature.
 2. `bun run test:auth-settings-unreadable`
     - An authentication settings row that doesn't parse, isn't an object or holds a rejected field reads with self-registration closed for POST /auth/register and OAuth first sign-in, keeps its valid fields, and logs one error per cache load.
+3. `bun run test:credential-change-cancels-links`
+    - Changing an account's password or email cancels the email-change and password-reset links issued before it.
 
 ### 5. Docker Prod
 
