@@ -36,7 +36,8 @@ authoritative and update this README.
 ### Authentication and Security
 
 - JWT authentication with HTTP-only cookies and automatic token refresh
-- OAuth/SSO integration for Google, GitHub, and Microsoft with account linking
+- OAuth/SSO sign-in with Google, GitHub, and Microsoft, creating a new account at first sign-in while
+  self-registration is on
 - 5-tier RBAC hierarchy: SYSOP, ADMIN, MANAGER, OPERATOR, VIEWER
 - API key authentication with scoped permissions and request signing support
 - Multi-factor authentication (TOTP) with an enrollment wizard and regenerable recovery codes

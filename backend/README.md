@@ -72,7 +72,7 @@ backend/src/
 │   ├── health/            # Health checks, alerts, config
 │   ├── metrics/           # System and business metrics
 │   ├── notification/      # Notification CRUD, preferences
-│   ├── oauth/             # OAuth providers, account linking
+│   ├── oauth/             # OAuth providers, sign-in, new accounts
 │   ├── scheduler/         # Task scheduling, lifecycle
 │   ├── user/              # User CRUD, batch ops, validation
 │   ├── websocket/         # WebSocket broadcast, helpers

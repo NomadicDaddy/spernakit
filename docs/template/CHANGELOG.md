@@ -57,6 +57,13 @@ this release.
 - A logo uploaded on a workspace's Branding tab is stored in that workspace, even when a different
   one is active. A new logo must be a file the workspace admin can read. A logo stored in another
   workspace before this change no longer shows, so upload it again.
+- The README, the API reference and the OAuth test plan no longer say that an OAuth sign-in can be
+  linked to an existing account. Spernakit doesn't do that: it refuses an email that already has
+  an account.
+- The deployment guide's restore drill checks the restored data. It used to rely on
+  `bun run smoke:qc`, which never opens the restored database.
+- The API docs say who can update a workspace: its own ADMIN, or a SYSOP who is signed in. They also
+  named every global ADMIN, but the server refuses one who isn't also an ADMIN of that workspace.
 
 ### Changed
 

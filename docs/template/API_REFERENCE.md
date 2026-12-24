@@ -1230,7 +1230,7 @@ Returns the OAuth authorization URL for the specified provider. Returns 404 if t
 - `error` (string, optional): Error message from OAuth provider
 - `state` (string, optional): State parameter for CSRF protection
 
-Handles the OAuth callback after the user authorizes with an external provider. Exchanges the authorization code for tokens, creates or links the user account, sets auth cookies, and redirects to `/dashboard`. Returns 400 with `AUTH_OAUTH_FAILED` if the code is missing or the exchange fails.
+Handles the OAuth callback after the user authorizes with an external provider. Exchanges the authorization code for tokens, and signs in the account that provider profile created earlier or creates a new one. Normally it sets auth cookies and redirects to `/dashboard`. An account that must change its password goes to `/profile?tab=password` instead, and one with MFA goes to `/mfa-verify` first, without auth cookies. An existing account is never linked to a provider. Returns 400 with `AUTH_OAUTH_FAILED` if the code is missing, the exchange fails, the profile's email already has an account, or the profile is new while self-registration is off.
 
 ---
 
@@ -1518,7 +1518,7 @@ Returns all workspaces the authenticated user is a member of. SYSOP users see al
 
 **PUT** `/workspaces/:id`
 
-**Required Role:** Workspace ADMIN or Global ADMIN+
+**Required Role:** Workspace ADMIN, or a signed-in SYSOP session (a SYSOP's API key does not count as one)
 
 **Request Body:**
 
@@ -1530,6 +1530,9 @@ Returns all workspaces the authenticated user is a member of. SYSOP users see al
 ```
 
 Slug cannot be changed via this endpoint.
+
+A new `settings.branding.logoFileId` must name a file of this workspace that the caller may read.
+Returns 403 if they may not read it, and 404 if this workspace has no such file.
 
 ---
 

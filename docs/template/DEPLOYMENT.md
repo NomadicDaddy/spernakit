@@ -684,8 +684,8 @@ Run a **quarterly restore drill** against staging to prove the runbook works bef
 
 1. Take a fresh production backup.
 2. Restore it into a staging instance by the same path you would use in an incident (§2): the admin UI or REST call, and also the export command, which is the way back when nobody can sign in. The staging instance needs the production `security.backupEncryptionKey` to read an encrypted backup.
-3. Run `bun run smoke:qc` against the restored staging.
-4. Record the drill date and outcome in `.aidd/CHANGELOG.md`.
+3. Check the restored staging itself: its health check answers at the staging URL, you can sign in with an account you expect to be there, and a record you chose from the snapshot is present. `bun run smoke:qc` tests the source tree with its own temporary database, so it proves nothing about the restored data.
+4. Record the drill date, staging URL, image version, backup filename, the record you checked and the outcome in `.aidd/CHANGELOG.md`.
 
 ---
 

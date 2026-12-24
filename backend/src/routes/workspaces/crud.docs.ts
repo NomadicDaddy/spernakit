@@ -110,10 +110,10 @@ const createWorkspaceDocs = {
 
 const updateWorkspaceDocs = {
 	description:
-		"Updates a workspace's name, description, and/or settings. Only workspace-level ADMIN " +
-		'members or global ADMIN+ users can update. A new settings.branding.logoFileId must name a ' +
-		'file of this workspace that the caller may read: 403 if they may not, 404 if there is no ' +
-		'such file. Returns 404 if the workspace is not found.',
+		"Updates a workspace's name, description, and/or settings. Requires workspace ADMIN role " +
+		"or a signed-in SYSOP session; a SYSOP's API key does not count as one. A new " +
+		'settings.branding.logoFileId must name a file of this workspace that the caller may read: ' +
+		'403 if they may not, 404 if there is no such file. Returns 404 if the workspace is not found.',
 	responses: {
 		'200': {
 			content: {

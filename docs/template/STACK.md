@@ -324,7 +324,7 @@ Key files:
 - **Workspace**: Multi-tenant workspace isolation with member roles (workspaces + workspace_members)
 - **Dashboard**: Custom user dashboards with configurable widgets (dashboard_configs + dashboard_widgets)
 - **FileUpload**: File upload metadata with ownership tracking
-- **OAuthAccount**: OAuth provider account linking (GitHub, Google, Microsoft)
+- **OAuthAccount**: The provider identity (GitHub, Google, Microsoft) of an account created through OAuth sign-in
 - **ScheduledTaskExecution**: Interval-based scheduled task execution history with results
 - **HealthCheck**: Health check results and alert history (health_check_logs + health_check_alerts)
 - **BusinessEvent**: Business event tracking for analytics

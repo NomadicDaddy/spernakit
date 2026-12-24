@@ -41,13 +41,13 @@ Each scenario records: Steps executed / Expected behavior / Result (PASS | FAIL 
 
 ### 2. Callback success
 
-| Field      | Value                                                                                                  |
-| ---------- | ------------------------------------------------------------------------------------------------------ |
-| Steps      | Complete GitHub consent; observe callback to `/api/v1/auth/oauth/github/callback?code=X&state=<valid>` |
-| Expected   | 302 to `/dashboard`; session cookie set; `user` row created or linked; audit log entry written         |
-| Result     | _pending_                                                                                              |
-| Screenshot | `screenshots/tester/oauth-02-callback-success.png`                                                     |
-| Notes      | _pending_                                                                                              |
+| Field      | Value                                                                                                                                                                   |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Steps      | With an account that has no MFA and no required password change, complete GitHub consent; observe callback to `/api/v1/auth/oauth/github/callback?code=X&state=<valid>` |
+| Expected   | 302 to `/dashboard`; session cookie set; `users` row created, or the one from an earlier OAuth sign-in used; audit log entry written                                    |
+| Result     | _pending_                                                                                                                                                               |
+| Screenshot | `screenshots/tester/oauth-02-callback-success.png`                                                                                                                      |
+| Notes      | _pending_                                                                                                                                                               |
 
 ### 3. Callback state mismatch
 
@@ -69,25 +69,25 @@ Each scenario records: Steps executed / Expected behavior / Result (PASS | FAIL 
 | Screenshot | `screenshots/tester/oauth-04-expired-code.png`                                                                |
 | Notes      | _pending_                                                                                                     |
 
-### 5. Account linking (existing user)
+### 5. Email that already has an account
 
-| Field      | Value                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------ |
-| Steps      | Pre-create a user with email `X` via normal signup; log out; sign in via GitHub returning the same email `X` |
-| Expected   | No duplicate user row; `oauthAccounts` row linked to existing user; existing role preserved                  |
-| Result     | _pending_                                                                                                    |
-| Screenshot | `screenshots/tester/oauth-05-link-existing.png`                                                              |
-| Notes      | _pending_                                                                                                    |
+| Field      | Value                                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Steps      | Pre-create a user with email `X` via normal signup; log out; sign in via GitHub returning the same email `X`                                                                       |
+| Expected   | 400 with `AUTH_OAUTH_FAILED`; no session; no new or changed `users` or `oauthAccounts` row; the log records the sign-in as refused; the user can still sign in with their password |
+| Result     | _pending_                                                                                                                                                                          |
+| Screenshot | `screenshots/tester/oauth-05-existing-email.png`                                                                                                                                   |
+| Notes      | _pending_                                                                                                                                                                          |
 
 ### 6. New user creation
 
-| Field      | Value                                                                                  |
-| ---------- | -------------------------------------------------------------------------------------- |
-| Steps      | Sign in via GitHub with email `Y` not in `users` table                                 |
-| Expected   | `users` row created with default role `VIEWER`; `oauthAccounts` row linked to new user |
-| Result     | _pending_                                                                              |
-| Screenshot | `screenshots/tester/oauth-06-new-user.png`                                             |
-| Notes      | _pending_                                                                              |
+| Field      | Value                                                                                                                                                                               |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Steps      | With self-registration on, sign in via GitHub with email `Y` not in `users` table; then turn it off and sign in with another new email `Z`                                          |
+| Expected   | For `Y`, a `users` row with default role `VIEWER` and its `oauthAccounts` row; for `Z`, 400 with `AUTH_OAUTH_FAILED` and no new row, and the log names `AUTH_REGISTRATION_DISABLED` |
+| Result     | _pending_                                                                                                                                                                           |
+| Screenshot | `screenshots/tester/oauth-06-new-user.png`                                                                                                                                          |
+| Notes      | _pending_                                                                                                                                                                           |
 
 ### 7. MFA interaction
 
