@@ -10,6 +10,7 @@ import {
 	ResourceProtectedError,
 	UniqueConstraintError,
 } from '../../utils/errorResponse.ts';
+import { cancelPendingEmailChanges } from '../auth/pendingCredentialTokens.ts';
 import { hashPassword } from '../authService.ts';
 import { bulkDeleteUsers, bulkUpdateUserRoles } from './userBatchService.ts';
 import {
@@ -112,12 +113,17 @@ function updateUser(id: number, input: UpdateInput): null | UserPublic {
 
 	let updated: undefined | UserPublic;
 	try {
-		[updated] = db
-			.update(users)
-			.set(updateData)
-			.where(eq(users.id, id))
-			.returning(userPublicFields)
-			.all();
+		updated = db.transaction((tx) => {
+			if (input.email !== undefined && input.email !== existing.email) {
+				cancelPendingEmailChanges(id, tx);
+			}
+			return tx
+				.update(users)
+				.set(updateData)
+				.where(eq(users.id, id))
+				.returning(userPublicFields)
+				.all()[0];
+		});
 	} catch (err: unknown) {
 		rethrowUserUniqueViolation(err);
 	}

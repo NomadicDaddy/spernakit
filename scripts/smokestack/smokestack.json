@@ -3611,6 +3611,30 @@
 			},
 			{
 				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-credential-change-cancels-links.ts"
+					]
+				},
+				"description": "Changing an account's password or email cancels the email-change and password-reset links issued before it",
+				"name": "test:credential-change-cancels-links",
+				"run": ["bun", "run", "test:credential-change-cancels-links"]
+			},
+			{
+				"cache": {
 					"inputs": [
 						"scripts/smokestack/check-script-targets.ts",
 						"scripts/lib/gate-scripts.ts",

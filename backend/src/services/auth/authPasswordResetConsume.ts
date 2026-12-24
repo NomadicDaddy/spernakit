@@ -5,15 +5,16 @@ import { users } from '../../db/schema/users.ts';
 import { endAllRefreshSessions } from '../../utils/auth/refreshSessions.ts';
 import { logAuth } from '../../utils/logger.ts';
 import { recordPasswordHistory } from './authCore.ts';
+import { cancelPendingEmailChanges } from './pendingCredentialTokens.ts';
 
 /** Sentinel thrown inside the consumption transaction when the token claim loses its race. */
 const RESET_TOKEN_CONSUMED = 'RESET_TOKEN_CONSUMED';
 
 /**
  * Run the consumption transaction: history row, the token-re-asserting UPDATE (WHERE id
- * AND resetToken = tokenHash - the 2026-10-20 SECURITY audit High fix, v3.47.6) and
- * refresh-session revocation, atomically. Throws RESET_TOKEN_CONSUMED on a lost claim so
- * the transaction rolls back with the history row.
+ * AND resetToken = tokenHash - the 2026-10-20 SECURITY audit High fix, v3.47.6), cancellation of
+ * pending email changes and refresh-session revocation, atomically. Throws RESET_TOKEN_CONSUMED
+ * on a lost claim so the transaction rolls back with the history row.
  *
  * The UPDATE also re-checks, in the same statement, everything resetPassword checked before
  * its awaited history check and hashing: the token has not expired, the account is not
@@ -63,6 +64,7 @@ function runConsumptionTransaction(
 			// Throwing rolls the transaction back; the catch maps it to invalid-token.
 			throw new Error(RESET_TOKEN_CONSUMED);
 		}
+		cancelPendingEmailChanges(user.id, tx);
 		endAllRefreshSessions(user.id, tx);
 		onClaimed();
 	});

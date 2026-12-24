@@ -9,6 +9,7 @@ import { validatePasswordStrength } from '../../utils/auth/passwordValidation.ts
 import { endAllRefreshSessions } from '../../utils/auth/refreshSessions.ts';
 import { invalidatePasswordChangeCache } from '../../utils/passwordChangeCache.ts';
 import { getAuthSettings, meetsMinPasswordAge } from './authSecurityService.ts';
+import { cancelPendingEmailChanges } from './pendingCredentialTokens.ts';
 
 /**
  * Hash a plaintext password using Bun.password (bcrypt algorithm).
@@ -171,7 +172,7 @@ async function changeUserPassword(
 
 	const newHash = await hashPassword(newPassword);
 
-	// Wrap password update + history recording in a transaction for atomicity
+	// One transaction, so the links issued under the old password end with it.
 	db.transaction((tx) => {
 		recordPasswordHistory(userId, user.passwordHash, tx);
 		tx.update(users)
@@ -180,10 +181,13 @@ async function changeUserPassword(
 				passwordChangedAt: new Date(),
 				passwordHash: newHash,
 				requiresPasswordChange: false,
+				resetToken: null,
+				resetTokenExpiresAt: null,
 				updatedAt: new Date(),
 			})
 			.where(eq(users.id, userId))
 			.run();
+		cancelPendingEmailChanges(userId, tx);
 		endAllRefreshSessions(userId, tx);
 	});
 

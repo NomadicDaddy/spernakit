@@ -13,6 +13,7 @@ import { isRawUniqueViolation } from '../../utils/errorResponse.ts';
 import { logAuth } from '../../utils/logger.ts';
 import { invalidateUserProfileCache } from '../user/userCrudHelpers.ts';
 import { verifyPassword } from './authCore.ts';
+import { cancelPendingEmailChanges } from './pendingCredentialTokens.ts';
 
 function generateSecurityToken(expiryMs: number): {
 	expiresAt: Date;
@@ -39,6 +40,7 @@ type RequestEmailChangeResult =
  * Initiate an email change for an authenticated user.
  * Verifies the current password (step-up), checks the new address is not in use,
  * and creates a one-time confirmation token delivered out-of-band to the NEW address.
+ * A new request replaces any earlier one, so only the newest link works.
  * The `users.email` column is NOT changed until the token is confirmed.
  *
  * @param userId - Authenticated user requesting the change
@@ -85,14 +87,24 @@ async function requestEmailChange(
 		config.security.emailChangeTokenExpiryMs,
 	);
 
-	db.insert(emailChangeTokens)
-		.values({
-			expiresAt,
-			newEmail: normalizedNewEmail,
-			tokenHash,
-			userId,
-		})
-		.run();
+	const requested = db.transaction((tx) => {
+		// Verifying the password was awaited. If it changed meanwhile, the caller proved the old one.
+		const current = tx
+			.select({ passwordHash: users.passwordHash })
+			.from(users)
+			.where(eq(users.id, userId))
+			.get();
+		if (current?.passwordHash !== user.passwordHash) return false;
+		cancelPendingEmailChanges(userId, tx);
+		tx.insert(emailChangeTokens)
+			.values({ expiresAt, newEmail: normalizedNewEmail, tokenHash, userId })
+			.run();
+		return true;
+	});
+	if (!requested) {
+		logAuth('warn', 'Email change denied: password changed during the request', { userId });
+		return { reason: SERVICE_ERRORS.INVALID_PASSWORD, success: false };
+	}
 
 	logAuth('info', 'Email change requested', { userId });
 	return {
@@ -113,7 +125,8 @@ type ConfirmEmailChangeResult =
 /**
  * Confirm a pending email change using the one-time token delivered to the new address.
  * On success, updates `users.email`, sets `emailVerified = true` (address is proven reachable),
- * consumes the token, and revokes all user sessions.
+ * consumes the token, cancels any password-reset link sent to the old address, and revokes all
+ * user sessions.
  *
  * @param token - Plaintext confirmation token from the email link
  * @returns Result describing success (with userId) or reason for rejection
@@ -175,14 +188,13 @@ function confirmEmailChange(token: string): ConfirmEmailChangeResult {
 					csrfToken: null,
 					email: record.newEmail,
 					emailVerified: true,
+					resetToken: null,
+					resetTokenExpiresAt: null,
 					updatedAt: new Date(),
 				})
 				.where(eq(users.id, record.userId))
 				.run();
-			tx.update(emailChangeTokens)
-				.set({ consumedAt: new Date() })
-				.where(eq(emailChangeTokens.id, record.id))
-				.run();
+			cancelPendingEmailChanges(record.userId, tx);
 			// Revoking access tokens alone leaves every refresh family live, and the refresh route
 			// checks only its own session row, so each browser would simply refresh back in.
 			endAllRefreshSessions(record.userId, tx);

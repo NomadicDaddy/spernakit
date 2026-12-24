@@ -53,6 +53,17 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: ['scripts/crawltest-*.ts', 'scripts/test-crawltest-empty-crawl.ts'],
 	},
+	// Issues email-change and reset links, changes the password or email, then uses the links.
+	'test:credential-change-cancels-links': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'scripts/lib/temp-db-app.ts',
+			'scripts/lib/test-auth-keys.ts',
+			'scripts/test-credential-change-cancels-links.ts',
+		],
+	},
 	'test:critical-path-budget': {
 		// The classifier is an input because the test also pins the budget file's drift/init
 		// classification, not just the budget evaluator's behavior.

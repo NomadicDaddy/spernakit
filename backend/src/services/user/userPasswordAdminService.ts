@@ -7,6 +7,7 @@ import { getDb } from '../../db/index.ts';
 import { users } from '../../db/schema/users.ts';
 import { validatePasswordStrength } from '../../utils/auth/passwordValidation.ts';
 import { endAllRefreshSessions } from '../../utils/auth/refreshSessions.ts';
+import { cancelPendingEmailChanges } from '../auth/pendingCredentialTokens.ts';
 import {
 	getAuthSettings,
 	hashPassword,
@@ -90,6 +91,8 @@ async function adminResetUserPassword(
 					passwordChangedAt: new Date(),
 					passwordHash: newHash,
 					...(isSelfReset ? {} : { requiresPasswordChange: true }),
+					resetToken: null,
+					resetTokenExpiresAt: null,
 					updatedAt: new Date(),
 				})
 				.where(
@@ -103,6 +106,7 @@ async function adminResetUserPassword(
 				.all();
 			if (updated.length !== 1) return false;
 			recordPasswordHistory(targetUserId, targetUser.passwordHash, tx);
+			cancelPendingEmailChanges(targetUserId, tx);
 			endAllRefreshSessions(targetUserId, tx);
 			return true;
 		});
@@ -151,12 +155,16 @@ async function adminResetUserPassword(
 		};
 	}
 
-	if (!isSelfReset) {
-		db.update(users)
+	db.transaction((tx) => {
+		// Otherwise a pending change could move the account, and end the link just sent, before
+		// the user gets to it.
+		cancelPendingEmailChanges(targetUserId, tx);
+		if (isSelfReset) return;
+		tx.update(users)
 			.set({ requiresPasswordChange: true, updatedAt: new Date() })
 			.where(eq(users.id, targetUserId))
 			.run();
-	}
+	});
 
 	invalidateUserProfileCache(targetUserId);
 	return { success: true };

@@ -266,6 +266,7 @@
 		"test:page-size-options": "bun scripts/test-page-size-options.ts",
 		"test:password-policy": "bun scripts/test-password-policy.ts",
 		"test:password-reset-consumption": "bun scripts/test-password-reset-consumption.ts",
+		"test:credential-change-cancels-links": "bun scripts/test-credential-change-cancels-links.ts",
 		"test:prettier-cache": "bun scripts/test-prettier-cache.ts",
 		"test:public-route-surface": "bun scripts/test-public-route-surface.ts",
 		"test:refresh-sessions": "bun scripts/test-refresh-sessions.ts",

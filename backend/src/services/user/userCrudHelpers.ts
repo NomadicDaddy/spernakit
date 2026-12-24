@@ -85,7 +85,8 @@ function enforceUserUniqueness(
 }
 
 /**
- * Build the partial user update payload and clear email verification on email changes.
+ * Build the partial user update payload. A new email clears email verification and any
+ * password-reset link sent to the old address.
  *
  * @param input - Requested user field changes.
  * @param existing - Current persisted user fields needed for side-effect decisions.
@@ -106,6 +107,8 @@ function buildUpdateUserPayload(
 			updateData.emailVerified = false;
 			updateData.emailVerificationToken = null;
 			updateData.emailVerificationExpiresAt = null;
+			updateData.resetToken = null;
+			updateData.resetTokenExpiresAt = null;
 		}
 	}
 	if (input.role !== undefined) updateData.role = input.role;
