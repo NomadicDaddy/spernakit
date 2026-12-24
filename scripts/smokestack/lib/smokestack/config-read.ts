@@ -7,10 +7,25 @@
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
 
-/** The file's name. Where it is read from is config.ts's to say. */
-export const CONFIG_FILE = 'smokestack.json';
+/** The file's name. `configPath` says where it is read from. */
+const CONFIG_FILE = 'smokestack.json';
+
+/** The folder the runner is installed in: two above this file, beside smokestack.ts. */
+const RUNNER_DIR = join(import.meta.dir, '..', '..');
+
+/**
+ * Where the config of the repository at `root` is. A repository that takes the runner keeps it in
+ * smokestack's folder, scripts/smokestack/, which is where the runner is installed, so it holds
+ * nothing of smokestack's at its root. smokestack runs its own runner from scripts/, where it is the
+ * source, and keeps its config at its root. Told apart by where this file is, not by any name a
+ * repository could take.
+ */
+export function configPath(root: string): string {
+	const home = join(root, 'scripts', 'smokestack');
+	return join(relative(home, RUNNER_DIR) === '' ? home : root, CONFIG_FILE);
+}
 
 /** package.json's name at `root`, or null when there is no file, no name, or no valid JSON. */
 export function readPackageName(root: string): null | string {
@@ -59,9 +74,9 @@ export function asTextList(raw: unknown, where: string): string[] {
 	return raw.map((item, index) => asText(item, `${where}[${index}]`));
 }
 
-/** A boolean. Absent is false. */
-export function asFlag(raw: unknown, where: string): boolean {
-	if (raw === undefined) return false;
+/** A boolean. Absent is `absent`. */
+export function asSwitch(raw: unknown, where: string, absent: boolean): boolean {
+	if (raw === undefined) return absent;
 	if (typeof raw !== 'boolean') fail(`${where} must be true or false.`);
 	return raw;
 }

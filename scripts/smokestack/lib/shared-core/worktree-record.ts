@@ -160,7 +160,7 @@ export function runRecord(ownerRoot: string, fleetRoot: string): RunRecord {
 			own === undefined
 				? ownValue(confirmed, canonical.directory)
 				: { commit: own.commit, groups: own.groups, version: own.version };
-		if (entry === undefined) delete read[directory];
+		if (entry === undefined) Reflect.deleteProperty(read, directory);
 		else setOwn(read, directory, entry);
 	}
 	// A root that also holds an ordinary repository still needs its own section for it.

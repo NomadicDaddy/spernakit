@@ -69,9 +69,11 @@ function unrecordedClaim(
 	const held = Object.values(groupState(group, path)).find(
 		(file) => file !== null && isClaim(file),
 	);
-	const now = held !== null && held !== undefined && isClaim(held) ? held.claim : undefined;
-	if (now === undefined || now === recorded.claim) return null;
-	const was = recorded.claim === undefined ? "the owner's" : `a ${recorded.claim}`;
+	// As text: with one claim defined so far, the types would call the comparisons below settled.
+	const now: string | undefined = held?.claim;
+	const before: string | undefined = recorded.claim;
+	if (now === undefined || now === before) return null;
+	const was = before === undefined ? "the owner's" : `a ${before}`;
 	return (
 		`the hook of '${group.name}' was recorded as ${was} and now claims to be a ${now}, which ` +
 		`no write decides. ${forget(directory, group.name)}, then write again`

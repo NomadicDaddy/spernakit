@@ -57,7 +57,9 @@ function ask(root: string, args: string[]): Asked {
 			windowsHide: true,
 		});
 		const said = run.stderr.toString().trim().split('\n')[0] ?? '';
-		return { code: run.exitCode ?? -1, out: run.stdout.toString().trim(), said };
+		// Bun's type leaves out the null a git ended by a signal gives.
+		const ended: { exitCode: null | number } = run;
+		return { code: ended.exitCode ?? -1, out: run.stdout.toString().trim(), said };
 	} catch (err) {
 		return { failed: err instanceof Error ? err.message : String(err) };
 	}

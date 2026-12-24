@@ -29,7 +29,7 @@
  * smokestack; every repository that takes it holds a byte-identical copy.
  */
 import { readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
+import { dirname } from 'node:path';
 
 import {
 	assertCacheCoverage,
@@ -38,12 +38,12 @@ import {
 	type StepCache,
 } from './cache-config.ts';
 import {
-	asFlag,
 	asObject,
 	asOnSkip,
 	asRun,
+	asSwitch,
 	asText,
-	CONFIG_FILE,
+	configPath,
 	fail,
 	readPackageName,
 } from './config-read.ts';
@@ -53,21 +53,6 @@ import { type HeavyConfig, parseHeavy } from './heavy-config.ts';
 import { parseOmits } from './omits.ts';
 import { parseWarnProjected } from './projection.ts';
 import { parseStepLog } from './step-log.ts';
-
-/** The folder the runner is installed in: two above this file, beside smokestack.ts. */
-const RUNNER_DIR = join(import.meta.dir, '..', '..');
-
-/**
- * Where the config of the repository at `root` is. A repository that takes the runner keeps it in
- * smokestack's folder, scripts/smokestack/, which is where the runner is installed, so it holds
- * nothing of smokestack's at its root. smokestack runs its own runner from scripts/, where it is the
- * source, and keeps its config at its root. Told apart by where this file is, not by any name a
- * repository could take.
- */
-function configPath(root: string): string {
-	const home = join(root, 'scripts', 'smokestack');
-	return join(relative(home, RUNNER_DIR) === '' ? home : root, CONFIG_FILE);
-}
 
 /** The runner's entry, delivered at scripts/smokestack.ts or deeper under scripts/. */
 const RUNNER_ENTRY = /\bscripts\/(?:[\w.-]+\/)*smokestack\.ts\b/u;
@@ -113,6 +98,10 @@ export interface Config {
 	/** package.json's name, which each step's `onlyIn` is matched against. Null: none. */
 	packageName: null | string;
 	qc: Step[];
+	/** False: no result file, nor anything beside it, is written (result-run.ts). */
+	resultFile: boolean;
+	/** True: the full gate stops at its first failed step, as the fast gate always does. */
+	stopAtFirstFailure: boolean;
 	warnProjectedSeconds: null | number;
 }
 
@@ -158,7 +147,17 @@ function assertScriptExists(
 }
 
 const STEP_KEYS = ['cache', 'description', 'heavy', 'log', 'name', 'onlyIn', 'onSkip', 'run'];
-const TOP_KEYS = ['env', 'fast', 'heavy', 'omits', 'qc', 'version', 'warnProjectedSeconds'];
+const TOP_KEYS = [
+	'env',
+	'fast',
+	'heavy',
+	'omits',
+	'qc',
+	'resultFile',
+	'stopAtFirstFailure',
+	'version',
+	'warnProjectedSeconds',
+];
 
 function asSteps(
 	raw: unknown,
@@ -175,7 +174,7 @@ function asSteps(
 		const step: Step = {
 			cache: object['cache'] === undefined ? null : parseStepCache(object['cache'], where),
 			description: asText(object['description'], `${where}.description`),
-			heavy: asFlag(object['heavy'], `${where}.heavy`),
+			heavy: asSwitch(object['heavy'], `${where}.heavy`, false),
 			log: parseStepLog(object['log'], where),
 			name: asText(object['name'], `${where}.name`),
 			onlyIn:
@@ -270,6 +269,8 @@ function parseConfig(
 		omits: parseOmits(root['omits']),
 		packageName,
 		qc,
+		resultFile: asSwitch(root['resultFile'], 'resultFile', true),
+		stopAtFirstFailure: asSwitch(root['stopAtFirstFailure'], 'stopAtFirstFailure', false),
 		warnProjectedSeconds: parseWarnProjected(root['warnProjectedSeconds']),
 	};
 }

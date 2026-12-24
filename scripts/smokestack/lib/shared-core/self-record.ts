@@ -45,7 +45,9 @@ function gitRaw(root: string, args: string[]): { code: number; raw: string } {
 		stdout: 'pipe',
 		windowsHide: true,
 	});
-	return { code: result.exitCode ?? -1, raw: result.stdout.toString() };
+	// Bun's type leaves out the null a git ended by a signal gives.
+	const ended: { exitCode: null | number } = result;
+	return { code: ended.exitCode ?? -1, raw: result.stdout.toString() };
 }
 
 /** git's exit code and its stdout trimmed, for paths git resolves itself. */

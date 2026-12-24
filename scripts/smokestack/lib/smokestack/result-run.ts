@@ -38,7 +38,8 @@ export interface ResultRun {
 	finish: (result: GateResult, exitCode: number) => void;
 }
 
-const NOTHING: ResultRun = { finish: () => undefined };
+/** A run that keeps no result: outside a work tree, or where the config turns the file off. */
+export const NO_RESULT: ResultRun = { finish: () => undefined };
 
 function warn(err: unknown): void {
 	const reason = err instanceof Error ? err.message : String(err);
@@ -139,7 +140,7 @@ function finisher(root: string, who: Identity, started: Entry): ResultRun {
 export function startResult(root: string, mode: Mode, version: string, names: string[]): ResultRun {
 	try {
 		const start = pointNow(root);
-		if (start === null) return NOTHING;
+		if (start === null) return NO_RESULT;
 		const who = ownIdentity();
 		const runId = randomUUID();
 		const resultMode = mode === 'fast' ? 'fast' : 'full';
@@ -167,10 +168,10 @@ export function startResult(root: string, mode: Mode, version: string, names: st
 			}),
 		);
 		// A start that failed to publish writes no end.
-		if (written === null) return NOTHING;
+		if (written === null) return NO_RESULT;
 		return finisher(root, who, written.entry);
 	} catch (err) {
 		warn(err);
-		return NOTHING;
+		return NO_RESULT;
 	}
 }

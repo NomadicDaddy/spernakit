@@ -21,7 +21,9 @@ function gitConfig(root: string, args: string[]): { code: number; out: string } 
 		stdout: 'pipe',
 		windowsHide: true,
 	});
-	return { code: result.exitCode ?? -1, out: result.stdout.toString().trim() };
+	// Bun's type leaves out the null a git ended by a signal gives.
+	const ended: { exitCode: null | number } = result;
+	return { code: ended.exitCode ?? -1, out: result.stdout.toString().trim() };
 }
 
 /** The scope that keeps `core.hooksPath` to `root` alone where git allows it. */

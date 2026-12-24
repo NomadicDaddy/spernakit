@@ -52,7 +52,7 @@ import { printListing, printListingJson } from './lib/smokestack/list.ts';
 import { standing } from './lib/smokestack/preflight.ts';
 import { warnIfSlow } from './lib/smokestack/projection.ts';
 import { resultIgnoreRefusal } from './lib/smokestack/result-file.ts';
-import { startResult } from './lib/smokestack/result-run.ts';
+import { NO_RESULT, startResult } from './lib/smokestack/result-run.ts';
 import { relayInterrupts } from './lib/smokestack/spawn.ts';
 
 const USAGE = 'Usage: bun run smoke:qc -- [--fast] [--list [--json] | --cache-status] [--force]';
@@ -179,7 +179,7 @@ export async function runSmokestack(
 		console.error(`[FAIL] smokestack will not start: ${stand.reason}.`);
 		return EXIT_CANNOT_START;
 	}
-	const unignored = resultIgnoreRefusal(root);
+	const unignored = config.resultFile ? resultIgnoreRefusal(root) : null;
 	if (unignored !== null) {
 		// No closing full stop: the message may end with a .gitignore line to copy.
 		console.error(`[FAIL] smokestack will not start: ${unignored}`);
@@ -208,13 +208,13 @@ export async function runSmokestack(
 	// After the mark is set: a step's environment is built with it (env.ts).
 	const env = childEnv(config.env);
 	const { preflight } = stand;
-	const { packageName } = config;
+	const { packageName, stopAtFirstFailure } = config;
 	const names = [...(preflight === null ? [] : [preflight.name]), ...steps.map((s) => s.name)];
 	// Before the started entry replaces the mode's last one, which the projection reads.
 	const runnable = steps.filter((step) => skipReason(step, packageName) === null);
-	const warnSeconds = config.warnProjectedSeconds;
+	const warnSeconds = config.resultFile ? config.warnProjectedSeconds : null;
 	await warnIfSlow({ cache, mode, root, steps: runnable, warnSeconds });
-	const record = startResult(root, mode, stand.version, names);
+	const record = config.resultFile ? startResult(root, mode, stand.version, names) : NO_RESULT;
 	const result = await runGate({
 		cache,
 		env,
@@ -225,6 +225,7 @@ export async function runSmokestack(
 		root,
 		signal,
 		steps,
+		stopAtFirstFailure,
 	});
 	summarise(result, mode, config.qc.length, Date.now() - started);
 	const code = exitCodeFor(result);

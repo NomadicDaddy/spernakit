@@ -150,10 +150,10 @@ function asGroup(raw: unknown, index: number, past: boolean): PastGroup {
 		fail(`${where} owner must be one of: ${[...OWNERS].join(', ')}.`);
 	}
 	for (const key of ['sourceRoot', 'targetRoot'] as const) {
-		if (typeof group[key] !== 'string' || (group[key] as string).length === 0) {
+		if (typeof group[key] !== 'string' || group[key].length === 0) {
 			fail(`${where} needs a non-empty ${key}.`);
 		}
-		assertLockablePath(group[key] as string, `${where} ${key}`);
+		assertLockablePath(group[key], `${where} ${key}`);
 	}
 	const rawFiles = group['files'];
 	if (!Array.isArray(rawFiles) || rawFiles.length === 0) {

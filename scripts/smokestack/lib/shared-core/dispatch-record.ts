@@ -277,7 +277,7 @@ export function mergedSection(
 					!hooks.includes(name) || (read !== undefined && Object.hasOwn(read, name)),
 			),
 		);
-		if (Object.keys(left).length === 0) delete merged[directory];
+		if (Object.keys(left).length === 0) Reflect.deleteProperty(merged, directory);
 		else setOwn(merged, directory, { folder: target.folder, hooks: left });
 	}
 	return merged;

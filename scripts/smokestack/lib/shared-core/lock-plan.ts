@@ -85,11 +85,11 @@ export function planLocks(
 		}
 		if (lock === null) continue;
 		// Records refusals; a write stops at the first, a rehearsal asks on to name every blocker.
-		let refused = false;
+		const before = plan.refusals.length;
+		const isRefused = (): boolean => plan.refusals.length > before;
 		const refuse = (reasons: string[]): boolean => {
 			plan.refusals.push(...reasons);
-			refused ||= reasons.length > 0;
-			return refused && !rehearsal;
+			return isRefused() && !rehearsal;
 		};
 
 		// Before the first file, not after: found afterwards, a lock with work in it kept its old
@@ -153,7 +153,7 @@ export function planLocks(
 		);
 		if (refuse(dropped.refusals)) continue;
 		const removals = [...leaving.retired, ...dropped.retired];
-		if (!refused) matched.push(...removals);
+		if (!isRefused()) matched.push(...removals);
 		// A group delivered without what it requires is a tool that cannot do its first job.
 		const unmet = unmetRequirements(all, reaching);
 		const unmetRefusal =
@@ -172,7 +172,7 @@ export function planLocks(
 			'name one version for files from two. Write every group it takes instead: ' +
 			`bun run shared-core:write --only ${directory}`;
 		if (refuse(carried.length > 0 && !current ? [narrowed] : [])) continue;
-		if (refused) {
+		if (isRefused()) {
 			plan.rehearsed.push(directory);
 			continue;
 		}

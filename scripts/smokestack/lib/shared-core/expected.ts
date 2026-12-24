@@ -189,8 +189,11 @@ function compare(was: LockedFile | undefined, is: LockedFile | null): null | str
 	if (was === undefined) return 'has no entry';
 	if (isClaim(was)) {
 		if (!isClaim(is)) return `is recorded as ${was.claim} and its content no longer says so`;
-		if (is.claim === was.claim) return null;
-		return `is recorded as ${was.claim} and its content now says ${is.claim}`;
+		// As text: with one claim defined so far, the types would call them always equal.
+		const recorded: string = was.claim;
+		const found: string = is.claim;
+		if (found === recorded) return null;
+		return `is recorded as ${recorded} and its content now says ${found}`;
 	}
 	if (isClaim(is)) return `is recorded as the owner's and its content now says ${is.claim}`;
 	if (was.sha256 !== is.sha256) return 'differs from the hash recorded for it';

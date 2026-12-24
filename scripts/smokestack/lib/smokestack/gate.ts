@@ -75,6 +75,8 @@ export interface GateOptions {
 	root: string;
 	signal: AbortSignal;
 	steps: Step[];
+	/** The full gate stops at its first failed step too, as the fast gate always does (config.ts). */
+	stopAtFirstFailure?: boolean;
 }
 
 /**
@@ -130,7 +132,7 @@ async function runHolding(
 	try {
 		return await runProcess(step.run, root, undefined, signal, record, log);
 	} finally {
-		for (const name of Object.keys(extra)) delete process.env[name];
+		for (const name of Object.keys(extra)) Reflect.deleteProperty(process.env, name);
 	}
 }
 
@@ -210,6 +212,7 @@ async function runOne(
 /** Runs the gate and prints each step. The summary is printed by `summarise`. */
 export async function runGate(options: GateOptions): Promise<GateResult> {
 	const { mode, preflight, steps } = options;
+	const stopsAtFailure = mode === 'fast' || options.stopAtFirstFailure === true;
 	const result: GateResult = {
 		failures: [],
 		interrupted: false,
@@ -229,7 +232,7 @@ export async function runGate(options: GateOptions): Promise<GateResult> {
 	};
 	try {
 		for (const [index, step] of steps.entries()) {
-			const stop = options.signal.aborted || (mode === 'fast' && result.failures.length > 0);
+			const stop = options.signal.aborted || (stopsAtFailure && result.failures.length > 0);
 			if (stop) {
 				result.interrupted ||= options.signal.aborted;
 				notRunFrom(index);
