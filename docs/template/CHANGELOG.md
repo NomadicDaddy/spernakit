@@ -28,7 +28,8 @@ this release.
 - On Profile, the email change button is no longer greyed out: it says what is wrong.
 - A wrong MFA code at sign-in shows an error and lets you try again. It used to send you back to the
   password page.
-- The messages for a wrong MFA code, a wrong recovery code and too many tries say what to do next.
+- The messages for a wrong MFA code, a wrong recovery code and too many tries say what to do next. On
+  Profile > Security a refused code is cleared, and the cursor is there for the next one.
 - On Profile > Security, a wrong code is sent once. It was sent twice with a session refresh in between, and
   the setup dialog said that your session had expired.
 - In the Data Viewer, a half-edited cell no longer carries over to another table, where it could have

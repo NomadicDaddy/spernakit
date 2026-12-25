@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { getSafeErrorMessage } from '@/api/errorHandling';
@@ -48,6 +48,7 @@ function MfaSetupDialogInner({ isOpen, onClose, onEnabled }: MfaSetupDialogProps
 	const [step, setStep] = useState<Step>('password');
 	const [currentPassword, setCurrentPassword] = useState('');
 	const [code, setCode] = useState('');
+	const codeRef = useRef<HTMLInputElement>(null);
 	const [qrDataUrl, setQrDataUrl] = useState<null | string>(null);
 	const [backupCodes, setBackupCodes] = useState<string[]>([]);
 	const [acknowledgedCodes, setAcknowledgedCodes] = useState(false);
@@ -69,6 +70,11 @@ function MfaSetupDialogInner({ isOpen, onClose, onEnabled }: MfaSetupDialogProps
 
 	const verify = useMutation({
 		mutationFn: (totpCode: string) => verifyMfaSetup(totpCode),
+		// Handled here, so the message shows once, under the field, and not in a toast as well.
+		onError: () => {
+			setCode('');
+			codeRef.current?.focus();
+		},
 		onSuccess: (result) => {
 			setBackupCodes(result.backupCodes);
 			setStep('backup-codes');
@@ -164,6 +170,7 @@ function MfaSetupDialogInner({ isOpen, onClose, onEnabled }: MfaSetupDialogProps
 								onChange={(e) => setCode(e.target.value)}
 								pattern="[0-9]{6}"
 								placeholder="123456"
+								ref={codeRef}
 								value={code}
 							/>
 						</div>

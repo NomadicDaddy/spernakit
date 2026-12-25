@@ -49,7 +49,7 @@ function SecurityTab() {
 		void queryClient.invalidateQueries({ queryKey: MFA_STATUS_KEY });
 	};
 
-	const handleDisable = async () => {
+	const handleDisable = async (): Promise<boolean> => {
 		setDisabling(true);
 		try {
 			await disableMfa(disableCode);
@@ -57,22 +57,26 @@ function SecurityTab() {
 			setDisableCode('');
 			setNewRecoveryCodes(null);
 			refresh();
+			return true;
 		} catch (err) {
 			toast.error(getSafeErrorMessage(err, 'Failed to disable MFA'));
+			return false;
 		} finally {
 			setDisabling(false);
 		}
 	};
 
-	const handleRegenerate = async () => {
+	const handleRegenerate = async (): Promise<boolean> => {
 		setRegenerating(true);
 		try {
 			const result = await regenerateRecoveryCodes(regenCode);
 			setNewRecoveryCodes(result);
 			setRegenCode('');
 			toast.success('New recovery codes generated. Save them now.');
+			return true;
 		} catch (err) {
 			toast.error(getSafeErrorMessage(err, 'Failed to regenerate recovery codes'));
+			return false;
 		} finally {
 			setRegenerating(false);
 		}
@@ -175,7 +179,7 @@ function SecurityTab() {
 							id="disable-mfa-code"
 							isPending={disabling}
 							onCodeChange={setDisableCode}
-							onConfirm={() => void handleDisable()}
+							onConfirm={handleDisable}
 						/>
 					</CardContent>
 				</Card>
@@ -203,7 +207,7 @@ function SecurityTab() {
 							id="regen-mfa-code"
 							isPending={regenerating}
 							onCodeChange={setRegenCode}
-							onConfirm={() => void handleRegenerate()}
+							onConfirm={handleRegenerate}
 						/>
 						{newRecoveryCodes && (
 							<div className="space-y-1">

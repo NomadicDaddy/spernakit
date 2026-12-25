@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { type RefObject, useRef, useState } from 'react';
 
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import { Spinner } from '@/components/shared/Spinner';
@@ -15,14 +15,18 @@ interface MfaCodeActionProps {
 	id: string;
 	isPending: boolean;
 	onCodeChange: (code: string) => void;
-	onConfirm: () => void;
+	/** Sends the code. Resolves to false when it was refused. */
+	onConfirm: () => Promise<boolean>;
 }
 
 function MfaCodeField({
 	code,
 	id,
+	inputRef,
 	onCodeChange,
-}: Pick<MfaCodeActionProps, 'code' | 'id' | 'onCodeChange'>) {
+}: {
+	inputRef: RefObject<HTMLInputElement | null>;
+} & Pick<MfaCodeActionProps, 'code' | 'id' | 'onCodeChange'>) {
 	return (
 		<div className="flex-1 space-y-1">
 			<Label htmlFor={id}>Authenticator code</Label>
@@ -35,6 +39,7 @@ function MfaCodeField({
 				onChange={(e) => onCodeChange(e.target.value)}
 				pattern="[0-9]{6}"
 				placeholder="123456"
+				ref={inputRef}
 				value={code}
 			/>
 		</div>
@@ -56,10 +61,18 @@ function MfaCodeAction({
 	onConfirm,
 }: MfaCodeActionProps) {
 	const [confirming, setConfirming] = useState(false);
+	const inputRef = useRef<HTMLInputElement>(null);
+
+	async function send(): Promise<void> {
+		if (await onConfirm()) return;
+		// A refused code is no use again, and at its full length it blocks typing the next one.
+		onCodeChange('');
+		inputRef.current?.focus();
+	}
 
 	return (
 		<div className="flex max-w-xs items-end gap-2">
-			<MfaCodeField code={code} id={id} onCodeChange={onCodeChange} />
+			<MfaCodeField code={code} id={id} inputRef={inputRef} onCodeChange={onCodeChange} />
 			<Button
 				disabled={code.length !== 6 || isPending}
 				onClick={() => setConfirming(true)}
@@ -72,7 +85,7 @@ function MfaCodeAction({
 				confirmText={confirm.text}
 				description={confirm.description}
 				isOpen={confirming}
-				onConfirm={onConfirm}
+				onConfirm={() => void send()}
 				onOpenChange={setConfirming}
 				title={confirm.title}
 				variant="destructive"
