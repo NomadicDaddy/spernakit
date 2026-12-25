@@ -189,9 +189,11 @@ export function BackupTab() {
 				isOpen={restoreTarget !== null}
 				isPending={restoreMutation.isPending}
 				onCloseAutoFocus={(event) => {
-					// A quick failure is on the page before the dialog has gone. Giving focus back to
-					// the row would scroll the alert away again.
-					if (restoreAlertRef.current) event.preventDefault();
+					// After a quick failure the alert has taken focus before the dialog is gone. Giving
+					// it back to the row would scroll the alert away again.
+					if (restoreAlertRef.current?.contains(document.activeElement)) {
+						event.preventDefault();
+					}
 				}}
 				onConfirm={() => {
 					if (restoreTarget) {
