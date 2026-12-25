@@ -28,6 +28,8 @@ this release.
 - Two backups taken in the same second no longer share a name, so the second one can't replace the first.
 - The Backup tab's "Latest backup" shows the newest backup in its list. After a failed attempt, it used to
   show the time of that attempt.
+- `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It
+  used to report an applied migration as failed and skip the ones after it.
 
 ## [3.53.40] - 2026-12-24
 

@@ -3882,6 +3882,7 @@
 					"inputs": [
 						"backend/src/**",
 						"scripts/lib/migrate/**/*.ts",
+						"scripts/lib/migration-history-cases.ts",
 						"scripts/lib/migration-retention-cases.ts",
 						"scripts/lib/migration-safety-fixtures.ts",
 						"scripts/lib/migration-startup-cases.ts",

@@ -57,9 +57,23 @@ function pruneMigrationHistory(history: MigrationHistoryEntry[]): MigrationHisto
 	return pruned;
 }
 
-/** Append a migration history entry to the JSON file */
+/**
+ * Append a migration history entry to the JSON file. The file is a log for people: the ledger table
+ * decides what has been applied. So a failed write only warns, and never changes how the migration
+ * itself ends or hides its error.
+ */
 function appendMigrationHistory(entry: MigrationHistoryEntry): void {
 	const historyPath = getMigrationHistoryPath();
+	try {
+		writeMigrationHistory(historyPath, entry);
+	} catch (err) {
+		const reason = err instanceof Error ? err.message : String(err);
+		console.warn(`    ⚠ Could not record ${entry.migrationTag} in ${historyPath}: ${reason}`);
+	}
+}
+
+/** Add the entry to the history file, creating its directory when needed */
+function writeMigrationHistory(historyPath: string, entry: MigrationHistoryEntry): void {
 	const history = readMigrationHistory();
 	history.push(entry);
 	const trimmed = pruneMigrationHistory(history);

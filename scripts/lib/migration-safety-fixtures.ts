@@ -110,8 +110,7 @@ export function count(dbPath: string, sql: string): number {
 	}
 }
 
-export async function loadCliCopy(): Promise<ApplyModule> {
-	const root = tempRoot('cli');
+export async function loadCliCopy(root = tempRoot('cli')): Promise<ApplyModule> {
 	cpSync(join(repoRoot, 'scripts', 'lib', 'migrate'), join(root, 'scripts', 'lib', 'migrate'), {
 		recursive: true,
 	});

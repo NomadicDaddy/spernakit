@@ -17,6 +17,8 @@
  *     leaves the startup runner's fixed-name backup and unrelated files alone.
  * 12. Retention keeps the backup the run just took even when its timestamp is the oldest, and a
  *     directory it cannot list makes it warn and delete nothing rather than throw.
+ * 21-22. A history file that cannot be written only warns: a valid batch still applies in full, and
+ *     a failing migration still rolls back with its own error (lib/migration-history-cases.ts).
  * Startup runner (backend/src/db/migrate/execution.ts assertPostMigrationIntegrity):
  *  7. A failed post-check with no backup refuses startup instead of returning.
  *  8. A failed restore says the restore failed, never that the database was restored.
@@ -31,6 +33,7 @@ import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
 
 import { assertPostMigrationIntegrity } from '../backend/src/db/migrate/execution.ts';
+import { historyCases } from './lib/migration-history-cases.ts';
 import { retentionCase, retentionGuardsCase } from './lib/migration-retention-cases.ts';
 import {
 	ADD_SQL,
@@ -211,6 +214,7 @@ try {
 	cliCases(cli);
 	retentionCase(cli, assert);
 	retentionGuardsCase(assert);
+	await historyCases(assert);
 	startupCases();
 	startupRunnerCases(assert);
 } finally {
@@ -222,4 +226,4 @@ if (failures.length > 0) {
 	for (const failure of failures) console.error(`  - ${failure}`);
 	process.exit(1);
 }
-console.log('migration runner safety: all 21 checks passed');
+console.log('migration runner safety: all 23 checks passed');
