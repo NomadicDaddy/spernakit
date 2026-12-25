@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from './EmptyState';
 
 interface LoadFailedProps {
-	/** `h3` inside a section that has a heading of its own. */
-	headingLevel?: 'h2' | 'h3';
+	/** One below the heading this is under. */
+	headingLevel?: 'h2' | 'h3' | 'h4';
 	onRetry: () => void;
 	/** What is missing, as it reads after "Couldn't load": "your notifications". */
 	what: string;

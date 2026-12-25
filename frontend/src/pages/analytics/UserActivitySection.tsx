@@ -3,9 +3,9 @@ import { Activity, UserSearch } from 'lucide-react';
 import { useState } from 'react';
 
 import { getUserActivity, type UserActivityData } from '@/api/businessMetrics';
-import { listUsers } from '@/api/users';
 import { StatCard } from '@/components/shared/charts/StatCard';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { SectionHeader } from '@/components/shared/SectionHeader';
 import { ContentListSkeleton } from '@/components/shared/skeletons/ContentListSkeleton';
 import { Badge } from '@/components/ui/badge';
@@ -17,15 +17,9 @@ import {
 	CardHeader,
 	CardTitle,
 } from '@/components/ui/card';
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from '@/components/ui/select';
 import { useFormatters } from '@/hooks/useFormatters';
 
+import { ActivityUserPicker, type PickedUser } from './ActivityUserPicker';
 import { RankedRow } from './RankedRow';
 import { getRangeLabel } from './timeRange';
 
@@ -34,32 +28,19 @@ interface UserActivitySectionProps {
 }
 
 export function UserActivitySection({ days }: UserActivitySectionProps) {
-	const [selectedUserId, setSelectedUserId] = useState<null | number>(null);
+	const [selected, setSelected] = useState<null | PickedUser>(null);
+	const selectedId = selected?.id ?? 0;
 
-	const { data: usersData } = useQuery({
+	const { data, isLoading, refetch } = useQuery<UserActivityData, Error>({
+		enabled: selected !== null,
+		meta: { showsOwnError: true },
 		queryFn: async () => {
-			const res = await listUsers({ limit: '100' });
+			const res = await getUserActivity(selectedId, days);
 			return res.data;
 		},
-		queryKey: ['users-for-activity'],
+		queryKey: ['business-metrics-user-activity', selectedId, days],
+		throwOnError: false,
 	});
-
-	const { data: activityData, isLoading: activityLoading } = useQuery<UserActivityData, Error>({
-		enabled: selectedUserId !== null,
-		queryFn: async () => {
-			const res = await getUserActivity(selectedUserId!, days);
-			return res.data;
-		},
-		queryKey: ['business-metrics-user-activity', selectedUserId, days],
-	});
-
-	/*
-	 * Raw API order — viewer, sysop, admin, manager, operator — is neither alphabetical nor by id,
-	 * and every label carried the row id as a bare "(#5)". In a picker meant to be scanned, an
-	 * arbitrary order plus an unexplained numeric suffix costs more than it gives; the email is the
-	 * disambiguator when two accounts share a display name.
-	 */
-	const users = [...(usersData ?? [])].sort((a, b) => a.username.localeCompare(b.username));
 
 	return (
 		/*
@@ -78,26 +59,11 @@ export function UserActivitySection({ days }: UserActivitySectionProps) {
 						Their event totals and recent activity appear below.
 					</CardDescription>
 					<CardAction>
-						<Select
-							onValueChange={(value) => {
-								setSelectedUserId(value ? Number(value) : null);
-							}}
-							value={selectedUserId !== null ? String(selectedUserId) : ''}>
-							<SelectTrigger aria-label="Select user" className="w-[220px]">
-								<SelectValue placeholder="Select a user…" />
-							</SelectTrigger>
-							<SelectContent>
-								{users.map((u) => (
-									<SelectItem key={u.id} value={String(u.id)}>
-										{u.username}
-									</SelectItem>
-								))}
-							</SelectContent>
-						</Select>
+						<ActivityUserPicker onSelect={setSelected} selected={selected} />
 					</CardAction>
 				</CardHeader>
 				<CardContent>
-					{selectedUserId === null ? (
+					{selected === null ? (
 						<EmptyState
 							description="Pick a user from the list to see their event totals, category breakdown and recent activity."
 							headingLevel="h4"
@@ -105,12 +71,16 @@ export function UserActivitySection({ days }: UserActivitySectionProps) {
 							title="No user selected"
 							variant="compact"
 						/>
-					) : activityLoading ? (
+					) : isLoading ? (
 						<ContentListSkeleton />
+					) : data ? (
+						<UserActivityDetail activityData={data} days={days} />
 					) : (
-						activityData && (
-							<UserActivityDetail activityData={activityData} days={days} />
-						)
+						<LoadFailed
+							headingLevel="h4"
+							onRetry={() => void refetch()}
+							what="this user's activity"
+						/>
 					)}
 				</CardContent>
 			</Card>

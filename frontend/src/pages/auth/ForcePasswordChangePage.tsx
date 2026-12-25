@@ -52,7 +52,8 @@ function ForcePasswordChangePage() {
 	// (e.g., headless browser quirk), fetch a fresh token via /auth/me.
 	useEffect(() => {
 		if (isAuthenticated && !csrfToken) {
-			void getMe();
+			// Best effort: without a token the form's own request is refused and says so.
+			getMe().catch(() => undefined);
 		}
 	}, [isAuthenticated, csrfToken]);
 

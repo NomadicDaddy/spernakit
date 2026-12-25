@@ -52,7 +52,7 @@ function Sidebar() {
 
 			{/* Workspace Switcher, which renders nothing for a member of one workspace */}
 			<div className="border-b p-2 empty:hidden">
-				<WorkspaceSwitcher />
+				<WorkspaceSwitcher presentation={collapsed ? 'icon' : 'full'} />
 			</div>
 
 			{/* Navigation */}

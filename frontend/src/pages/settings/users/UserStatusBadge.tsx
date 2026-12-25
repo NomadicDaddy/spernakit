@@ -19,7 +19,7 @@ export function UserStatusBadge({ failedLoginAttempts, lockedUntil }: UserStatus
 			<TooltipProvider>
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Badge className="gap-1" variant="destructive">
+						<Badge className="gap-1" tabIndex={0} variant="destructive">
 							<Lock aria-hidden="true" className="size-3" />
 							Locked
 						</Badge>
@@ -37,7 +37,7 @@ export function UserStatusBadge({ failedLoginAttempts, lockedUntil }: UserStatus
 			<TooltipProvider>
 				<Tooltip>
 					<TooltipTrigger asChild>
-						<Badge className="gap-1" variant="secondary">
+						<Badge className="gap-1" tabIndex={0} variant="secondary">
 							<AlertTriangle aria-hidden="true" className="size-3" />
 							{failedLoginAttempts} failed attempts
 						</Badge>

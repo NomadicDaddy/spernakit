@@ -1,15 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router';
 
 import type { UserRole } from '@/types/roles';
 
 import { Skeleton } from '@/components/ui/skeleton';
-import { useAuth } from '@/hooks/useAuth';
 import { useAuthorization } from '@/hooks/useAuthorization';
+import { useSessionCheck } from '@/hooks/useSessionCheck';
 import { lazyToast } from '@/lib/lazyToast';
-import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 import { useAuthStore } from '@/stores/authStore';
+
+import { SessionCheckFailed } from './SessionCheckFailed';
 
 interface ProtectedRouteProps {
 	/**
@@ -31,18 +31,10 @@ interface ProtectedRouteProps {
  */
 function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
 	const location = useLocation();
-	const { checkSession } = useAuth();
 	const { hasMinRole, isAuthenticated, roleLabel } = useAuthorization();
 	const requiresPasswordChange = useAuthStore((s) => s.user?.requiresPasswordChange);
 
-	const { data: isValid, isLoading } = useQuery({
-		enabled: isAuthenticated,
-		queryFn: () => checkSession(),
-		queryKey: ['session-check'],
-		retry: false,
-		staleTime: STALE_TIME_SHORT,
-		throwOnError: false,
-	});
+	const { hasFailed, isLoading, isValid, retry } = useSessionCheck();
 
 	/*
 	 * A refusal has to be visible. The role check below works and exposes nothing, but it used to
@@ -90,6 +82,8 @@ function ProtectedRoute({ requiredRole }: ProtectedRouteProps) {
 			</div>
 		);
 	}
+
+	if (isAuthenticated && hasFailed) return <SessionCheckFailed onRetry={retry} />;
 
 	// Not authenticated - redirect to login
 	if (!isAuthenticated || !isValid) {

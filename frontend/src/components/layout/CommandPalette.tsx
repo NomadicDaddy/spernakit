@@ -1,10 +1,12 @@
+import type { AppFeaturesDefaults } from 'spernakit-shared';
+
 import { Moon, PanelLeftClose, PanelLeftOpen, Sun } from 'lucide-react';
 import { cloneElement, isValidElement, startTransition } from 'react';
 
 import type { UserRole } from '@/types/roles';
 
 import { updateUserUiSettings } from '@/api/userSettings';
-import { navItems } from '@/components/layout/navConfig';
+import { getPalettePages } from '@/components/layout/commandPalettePages';
 import {
 	CommandDialog,
 	CommandEmpty,
@@ -14,7 +16,6 @@ import {
 	CommandList,
 	CommandSeparator,
 } from '@/components/ui/command';
-import { commandPaletteRoutes } from '@/routes/commandPaletteRoutes';
 import { useCommandStore } from '@/stores/commandStore';
 import { useSidebarStore } from '@/stores/sidebarStore';
 import { useThemeStore } from '@/stores/themeStore';
@@ -52,6 +53,7 @@ function CommandGroupSection({ heading, options }: { heading: string; options: C
  * Props for CommandPalette component.
  */
 interface CommandPaletteProps {
+	appFeatures: AppFeaturesDefaults | undefined;
 	canAccess: (requiredRole: undefined | UserRole) => boolean;
 	onNavigate: (path: string) => void;
 }
@@ -62,11 +64,9 @@ interface CommandPaletteProps {
  * Built on top of cmdk dialog. Provides searchable lists of
  * application pages and quick actions (theme toggle, sidebar toggle).
  *
- * Page routes are sourced from the centralized navConfig to avoid
- * duplication. Sub-routes (settings tabs, profile tabs) are maintained
- * separately as they are unique to the command palette.
+ * The pages come from `getPalettePages`.
  */
-function CommandPalette({ canAccess, onNavigate }: CommandPaletteProps) {
+function CommandPalette({ appFeatures, canAccess, onNavigate }: CommandPaletteProps) {
 	const isOpen = useCommandStore((s) => s.isOpen);
 	const close = useCommandStore((s) => s.close);
 	const toggleSidebar = useSidebarStore((s) => s.toggle);
@@ -100,23 +100,11 @@ function CommandPalette({ canAccess, onNavigate }: CommandPaletteProps) {
 		});
 	}
 
-	const navPages: CommandOption[] = navItems
-		.filter((item) => canAccess(item.minRole))
-		.map((item) => ({
-			icon: resizeIcon(item.icon),
-			label: item.label,
-			onSelect: () => navigateTo(item.to),
-		}));
-
-	const subPages: CommandOption[] = commandPaletteRoutes
-		.filter((route) => canAccess(route.minRole))
-		.map((route) => ({
-			icon: route.icon,
-			label: route.label,
-			onSelect: () => navigateTo(route.path),
-		}));
-
-	const pages = [...navPages, ...subPages];
+	const pages: CommandOption[] = getPalettePages(appFeatures, canAccess).map((page) => ({
+		icon: resizeIcon(page.icon),
+		label: page.label,
+		onSelect: () => navigateTo(page.path),
+	}));
 
 	const actions: CommandOption[] = [
 		{

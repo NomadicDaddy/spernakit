@@ -20,16 +20,26 @@
  *
  * The rules run in process against `queryErrorPolicy.ts`. The messages run through the application's
  * own query client with its toasts recorded: a refused read names the filters only when the address
- * has some, and a change that fails always says so, once.
+ * has some, and a change that fails always says so, once. `signed-in-cases.ts` and
+ * `session-cases.ts` add what a signed-in user sees when the session, a count or a list cannot be
+ * read, or a setting is still being saved.
  */
 import {
 	type FailedResponse,
 	shouldRetryFailedQuery,
 	shouldThrowFailedQuery,
 } from '../frontend/src/lib/queryErrorPolicy.ts';
-import { createChecks, loadFromFrontend, seedBrowserGlobals } from './lib/frontend-render.ts';
+import {
+	createChecks,
+	loadFromFrontend,
+	loadFrontendApp,
+	seedBrowserGlobals,
+} from './lib/frontend-render.ts';
+import { sessionCases } from './lib/session-cases.ts';
+import { signedInPages } from './lib/signed-in-cases.ts';
 
-const { assert, finish, says } = createChecks('bad-request-recovery');
+const checks = createChecks('bad-request-recovery');
+const { assert, finish, says } = checks;
 
 type ApiErrorClass = new (message: string, status: number, code?: string) => Error;
 
@@ -178,6 +188,9 @@ async function run(): Promise<void> {
 		'./src/api/apiError.ts',
 	);
 	await everyFailureSaysSo(ApiError);
+	const app = await loadFrontendApp();
+	await signedInPages(app, ApiError, checks);
+	await sessionCases(app, ApiError, checks);
 	finish();
 }
 

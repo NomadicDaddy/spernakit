@@ -1,20 +1,22 @@
-import { useQuery } from '@tanstack/react-query';
+import type { AppFeaturesDefaults } from 'spernakit-shared';
+
 import { type ReactNode, useEffect } from 'react';
 import { lazy, Suspense } from 'react';
 import { Navigate, Outlet, useNavigate } from 'react-router';
 
+import { SessionCheckFailed } from '@/components/auth/SessionCheckFailed';
 import { SkipLink } from '@/components/layout/SkipLink';
 import { Spinner } from '@/components/shared/Spinner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useAppShellShortcuts } from '@/hooks/layout/useAppShellShortcuts';
 import { useLayoutEffects } from '@/hooks/layout/useLayoutEffects';
 import { useAppFeatures } from '@/hooks/useAppFeatures';
-import { useAuth } from '@/hooks/useAuth';
 import { useCrudSocket } from '@/hooks/useCrudSocket';
 import { useKeyboardShortcuts } from '@/hooks/useKeyboardShortcuts';
 import { useNotificationSocket } from '@/hooks/useNotificationSocket';
+import { useSessionCheck } from '@/hooks/useSessionCheck';
+import { useUserUiSettings } from '@/hooks/useUserUiSettings';
 import { useWebSocket } from '@/hooks/useWebSocket';
-import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
 import { useCommandStore } from '@/stores/commandStore';
@@ -119,12 +121,13 @@ function resolveLayout(config: LayoutConfig, mainClasses: string): ReactNode {
 // ---------------------------------------------------------------------------
 
 interface AppShellFrameProps {
+	appFeatures: AppFeaturesDefaults | undefined;
 	canAccess: (requiredRole: undefined | UserRole) => boolean;
 	children: ReactNode;
 	onNavigate: (path: string) => void;
 }
 
-function AppShellFrame({ canAccess, children, onNavigate }: AppShellFrameProps) {
+function AppShellFrame({ appFeatures, canAccess, children, onNavigate }: AppShellFrameProps) {
 	const commandPaletteOpen = useCommandStore((s) => s.isOpen);
 	return (
 		<TooltipProvider>
@@ -138,7 +141,11 @@ function AppShellFrame({ canAccess, children, onNavigate }: AppShellFrameProps) 
 			{children}
 			{commandPaletteOpen && (
 				<Suspense fallback={null}>
-					<LazyCommandPalette canAccess={canAccess} onNavigate={onNavigate} />
+					<LazyCommandPalette
+						appFeatures={appFeatures}
+						canAccess={canAccess}
+						onNavigate={onNavigate}
+					/>
 				</Suspense>
 			)}
 			<Suspense fallback={null}>
@@ -163,15 +170,16 @@ function AppShellContent() {
 	const userRole = useAuthStore((s) => s.user?.role ?? null);
 	const layoutMode = useLayoutStore((s) => s.layoutMode);
 	const containerWidth = useLayoutStore((s) => s.containerWidth);
-	const layoutOverridden = useLayoutStore((s) => s.layoutOverridden);
-	const { features: appFeatures, isAvailable: appFeaturesAvailable } = useAppFeatures();
+	const isLayoutKnown = useLayoutStore((s) => s.isLayoutKnown);
+	const { failureCount } = useUserUiSettings();
+	const { features: appFeatures } = useAppFeatures();
 
 	useKeyboardShortcuts();
 	useWebSocket();
 	useNotificationSocket();
 	useCrudSocket();
 	useAppShellShortcuts();
-	useLayoutEffects(appFeatures);
+	useLayoutEffects();
 
 	useEffect(() => {
 		const removeRechartsMeasurementSpan = () => {
@@ -195,12 +203,9 @@ function AppShellContent() {
 		return hasMinimumRole(userRole, requiredRole);
 	};
 
-	// Defer layout render until we know the correct mode to prevent flash
-	// (sidebar → topbar) on first visit when the admin default differs.
-	// Also wait for features to be available from the settings table (fail-closed).
-	if (!layoutOverridden && !appFeaturesAvailable) {
-		return null;
-	}
+	// On the first visit in this browser, wait for the user's own layout, so that the page doesn't
+	// switch from sidebar to top bar. If the settings can't be read, the built-in layout has to do.
+	if (!isLayoutKnown && failureCount === 0) return null;
 
 	const mainClasses = cn(
 		'flex-1 overflow-y-auto',
@@ -210,7 +215,7 @@ function AppShellContent() {
 	const layout = resolveLayout({ layoutMode }, mainClasses);
 
 	return (
-		<AppShellFrame canAccess={canAccess} onNavigate={handleNavigate}>
+		<AppShellFrame appFeatures={appFeatures} canAccess={canAccess} onNavigate={handleNavigate}>
 			{layout}
 		</AppShellFrame>
 	);
@@ -223,18 +228,9 @@ function AppShellContent() {
  * the layout shell (sidebar or topbar) otherwise.
  */
 function AppShell() {
-	const { checkSession } = useAuth();
+	const { hasFailed, isLoading, isValid, retry } = useSessionCheck();
 	const isAuthenticated = useAuthStore((s) => s.isAuthenticated);
 	const requiresPasswordChange = useAuthStore((s) => s.user?.requiresPasswordChange);
-
-	const { data: isValid, isLoading } = useQuery({
-		enabled: isAuthenticated,
-		queryFn: () => checkSession(),
-		queryKey: ['session-check'],
-		retry: false,
-		staleTime: STALE_TIME_SHORT,
-		throwOnError: false,
-	});
 
 	if (!isAuthenticated) {
 		return <Navigate replace to="/login" />;
@@ -247,6 +243,8 @@ function AppShell() {
 			</div>
 		);
 	}
+
+	if (hasFailed) return <SessionCheckFailed onRetry={retry} />;
 
 	if (!isValid) {
 		return <Navigate replace to="/login" />;

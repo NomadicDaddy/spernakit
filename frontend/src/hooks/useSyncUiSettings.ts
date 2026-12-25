@@ -1,11 +1,11 @@
-import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 
+import type { UserUiSettings } from '@/api/userSettings';
 import type { AppTheme } from '@/lib/themes';
 import type { ContainerWidth, Density, LayoutMode } from '@/stores/layoutStore';
 import type { ThemeMode } from '@/stores/themeStore';
 
-import { getUserUiSettings, type UserUiSettings } from '@/api/userSettings';
+import { useUserUiSettings } from '@/hooks/useUserUiSettings';
 import { useAuthStore } from '@/stores/authStore';
 import { useLayoutStore } from '@/stores/layoutStore';
 import { useSidebarStore } from '@/stores/sidebarStore';
@@ -21,15 +21,7 @@ interface UiSettingsSetters {
 	setThemeMode: (mode: ThemeMode) => void;
 }
 
-/**
- * Apply UI settings from the backend to the corresponding frontend stores.
- *
- * @param userOverridden - When true, marks layout mode as user-overridden
- *   (uses `setLayoutMode`). When false, applies layout mode without marking it
- *   as overridden (uses `setLayoutModeFromSync`). PreferencesTab passes true
- *   because the user is explicitly choosing a layout; the boot-time sync passes
- *   false so that the admin default layout mode can still take effect later.
- */
+/** Apply UI settings from the backend to the corresponding frontend stores. */
 function syncUiSettingsToStores(settings: UserUiSettings, setters: UiSettingsSetters): void {
 	if (settings.theme !== undefined) setters.setThemeMode(settings.theme);
 	if (settings.appTheme !== undefined) setters.setAppTheme(settings.appTheme as AppTheme);
@@ -51,22 +43,12 @@ function useSyncUiSettings() {
 	const setThemeMode = useThemeStore((s) => s.setMode);
 	const setAppTheme = useThemeStore((s) => s.setAppTheme);
 	const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed);
-	const setLayoutMode = useLayoutStore((s) => s.setLayoutModeFromSync);
+	const setLayoutMode = useLayoutStore((s) => s.setLayoutMode);
 	const setContainerWidth = useLayoutStore((s) => s.setContainerWidth);
 	const setDensity = useLayoutStore((s) => s.setDensity);
 	const setItemsPerPage = useLayoutStore((s) => s.setItemsPerPage);
 
-	const {
-		data: uiSettings,
-		dataUpdatedAt,
-		isLoading,
-	} = useQuery({
-		enabled: isAuthenticated,
-		queryFn: getUserUiSettings,
-		queryKey: ['user-ui-settings'],
-		select: (response) => response.data,
-		throwOnError: false,
-	});
+	const { data: uiSettings, dataUpdatedAt } = useUserUiSettings();
 
 	useEffect(() => {
 		if (isAuthenticated && uiSettings) {
@@ -84,8 +66,6 @@ function useSyncUiSettings() {
 		// re-running when refetch returns structurally identical data.
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [isAuthenticated, dataUpdatedAt]);
-
-	return { isLoading };
 }
 
 export { syncUiSettingsToStores, useSyncUiSettings };

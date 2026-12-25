@@ -10,41 +10,35 @@ type Density = 'comfortable' | 'compact' | 'relaxed';
 type LayoutMode = 'sidebar' | 'topbar';
 
 interface LayoutState {
-	applyDefaultLayoutMode: (mode: LayoutMode) => void;
 	containerWidth: ContainerWidth;
 	density: Density;
+	/** The layout is the user's own, as the server gave it or they just set it. */
+	isLayoutKnown: boolean;
 	itemsPerPage: number;
 	layoutMode: LayoutMode;
-	layoutOverridden: boolean;
 	reset: () => void;
 	setContainerWidth: (width: ContainerWidth) => void;
 	setDensity: (density: Density) => void;
 	setItemsPerPage: (count: number) => void;
 	setLayoutMode: (mode: LayoutMode) => void;
-	setLayoutModeFromSync: (mode: LayoutMode) => void;
 }
 
 /** Initial layout values — restored on logout via {@link LayoutState.reset}. */
 const LAYOUT_DEFAULTS: Pick<
 	LayoutState,
-	'containerWidth' | 'density' | 'itemsPerPage' | 'layoutMode' | 'layoutOverridden'
+	'containerWidth' | 'density' | 'isLayoutKnown' | 'itemsPerPage' | 'layoutMode'
 > = {
 	containerWidth: 'centered',
 	density: 'comfortable',
+	isLayoutKnown: false,
 	itemsPerPage: DEFAULT_ITEMS_PER_PAGE,
 	layoutMode: 'sidebar',
-	layoutOverridden: false,
 };
 
 /** Layout mode, container width, density, and rows-per-page state store. */
 const useLayoutStore = create<LayoutState>()(
 	persist(
-		(set, get) => ({
-			applyDefaultLayoutMode: (mode: LayoutMode) => {
-				if (!get().layoutOverridden) {
-					set({ layoutMode: mode });
-				}
-			},
+		(set) => ({
 			...LAYOUT_DEFAULTS,
 			reset: () => {
 				set(LAYOUT_DEFAULTS);
@@ -59,10 +53,7 @@ const useLayoutStore = create<LayoutState>()(
 				set({ itemsPerPage });
 			},
 			setLayoutMode: (layoutMode: LayoutMode) => {
-				set({ layoutMode, layoutOverridden: true });
-			},
-			setLayoutModeFromSync: (layoutMode: LayoutMode) => {
-				set({ layoutMode });
+				set({ isLayoutKnown: true, layoutMode });
 			},
 		}),
 		{
@@ -78,17 +69,20 @@ const useLayoutStore = create<LayoutState>()(
 				if (version < 3) {
 					state.itemsPerPage = state.itemsPerPage ?? DEFAULT_ITEMS_PER_PAGE;
 				}
+				if (version < 4) {
+					state.isLayoutKnown = state.layoutOverridden;
+				}
 				return {
 					containerWidth: (state.containerWidth as ContainerWidth) ?? 'centered',
 					density: (state.density as Density) ?? 'comfortable',
+					isLayoutKnown: (state.isLayoutKnown as boolean) ?? false,
 					itemsPerPage: (state.itemsPerPage as number) ?? DEFAULT_ITEMS_PER_PAGE,
 					layoutMode: (state.layoutMode as LayoutMode) ?? 'sidebar',
-					layoutOverridden: (state.layoutOverridden as boolean) ?? false,
 				};
 			},
 			name: STORAGE_KEYS.layout,
 			storage: debouncedLocalStorage(),
-			version: 3,
+			version: 4,
 		},
 	),
 );

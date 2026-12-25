@@ -3,6 +3,7 @@ import { BarChart3, TrendingUp, Users } from 'lucide-react';
 
 import { type DashboardStats, getDashboardStats } from '@/api/businessMetrics';
 import { StatCard } from '@/components/shared/charts/StatCard';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { SectionHeader } from '@/components/shared/SectionHeader';
 import { ContentListSkeleton } from '@/components/shared/skeletons/ContentListSkeleton';
 import { StatCardSkeleton } from '@/components/shared/skeletons/StatCardSkeleton';
@@ -16,12 +17,18 @@ interface DashboardStatsSectionProps {
 }
 
 export function DashboardStatsSection({ days }: DashboardStatsSectionProps) {
-	const { data: dashboardData, isLoading } = useQuery<DashboardStats, Error>({
+	const {
+		data: dashboardData,
+		isLoading,
+		refetch,
+	} = useQuery<DashboardStats, Error>({
+		meta: { showsOwnError: true },
 		queryFn: async () => {
 			const res = await getDashboardStats(days);
 			return res.data;
 		},
 		queryKey: ['business-metrics-dashboard', days],
+		throwOnError: false,
 	});
 
 	if (isLoading) {
@@ -38,7 +45,11 @@ export function DashboardStatsSection({ days }: DashboardStatsSectionProps) {
 		);
 	}
 
-	const topFeatures = (dashboardData?.topFeatures ?? []).slice(0, 10);
+	// Without an answer there are no counts, and a zero would be one.
+	if (!dashboardData) return <LoadFailed onRetry={() => void refetch()} what="the metrics" />;
+
+	const { conversionRates } = dashboardData;
+	const topFeatures = dashboardData.topFeatures.slice(0, 10);
 	const maxCount = topFeatures[0]?.count ?? 0;
 	const rangeLabel = getRangeLabel(days);
 
@@ -65,14 +76,14 @@ export function DashboardStatsSection({ days }: DashboardStatsSectionProps) {
 					index={0}
 					subtitle="Today"
 					title="Daily Active Users"
-					value={dashboardData?.dailyActiveUsers ?? 0}
+					value={dashboardData.dailyActiveUsers}
 				/>
 				<StatCard
 					icon={<Users aria-hidden="true" className="size-5 text-muted-foreground" />}
 					index={1}
 					subtitle="Rolling 30 days"
 					title="Monthly Active Users"
-					value={dashboardData?.monthlyActiveUsers ?? 0}
+					value={dashboardData.monthlyActiveUsers}
 				/>
 				<StatCard
 					icon={
@@ -81,7 +92,7 @@ export function DashboardStatsSection({ days }: DashboardStatsSectionProps) {
 					index={2}
 					subtitle={rangeLabel}
 					title="Total Events"
-					value={dashboardData?.totalEvents ?? 0}
+					value={dashboardData.totalEvents}
 				/>
 				<StatCard
 					icon={<BarChart3 aria-hidden="true" className="size-5 text-muted-foreground" />}
@@ -89,11 +100,9 @@ export function DashboardStatsSection({ days }: DashboardStatsSectionProps) {
 					subtitle={rangeLabel}
 					title="Conversions"
 					value={
-						dashboardData
-							? dashboardData.conversionRates.fileUploads +
-								dashboardData.conversionRates.registrations +
-								dashboardData.conversionRates.workspaceCreations
-							: 0
+						conversionRates.fileUploads +
+						conversionRates.registrations +
+						conversionRates.workspaceCreations
 					}
 				/>
 			</div>

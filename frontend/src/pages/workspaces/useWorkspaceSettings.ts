@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'react-router';
 import { toast } from 'sonner';
 
@@ -23,6 +23,8 @@ type WorkspaceSettingsChanges = {
 	[K in keyof WorkspaceSettings]?: null | WorkspaceSettings[K];
 };
 
+type WorkspaceList = Awaited<ReturnType<typeof listWorkspaces>>;
+
 /**
  * The workspace whose settings are being edited, plus a save that merges one tab's fields into
  * the whole settings object.
@@ -46,16 +48,30 @@ function useWorkspaceSettings() {
 	const workspace = workspacesData?.data?.find((w) => w.id === workspaceId);
 	const settings = workspace?.settings;
 
+	// The tabs save the same object, so none of them may save while another one's save is under way.
+	const mutationKey = ['workspace-settings', workspaceId];
+	const isPending = useIsMutating({ mutationKey }) > 0;
 	const updateMutation = useMutation({
 		mutationFn: (newSettings: WorkspaceSettings) =>
 			updateWorkspace(workspaceId, { settings: newSettings }),
+		mutationKey,
 		onError: () => {
 			toast.error('Failed to save settings', {
 				description:
 					'Check your network connection and try again. If the problem persists, contact your administrator.',
 			});
 		},
-		onSuccess: () => {
+		onSuccess: async ({ data: saved }) => {
+			// The next save builds on this entry, so it has the new values before anyone can press Save.
+			await queryClient.cancelQueries({ queryKey: ['workspaces'] });
+			queryClient.setQueryData<WorkspaceList>(
+				['workspaces'],
+				(list) =>
+					list && {
+						...list,
+						data: list.data.map((w) => (w.id === saved.id ? { ...w, ...saved } : w)),
+					},
+			);
 			void queryClient.invalidateQueries({ queryKey: ['workspaces'] });
 			toast.success('Settings saved successfully');
 		},
@@ -81,7 +97,7 @@ function useWorkspaceSettings() {
 	return {
 		canManage: can('MANAGER') && (workspace?.ownerId !== undefined || can('ADMIN')),
 		isLoaded: workspacesData !== undefined,
-		isPending: updateMutation.isPending,
+		isPending,
 		save,
 		settings,
 		workspace,

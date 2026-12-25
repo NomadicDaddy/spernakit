@@ -9,12 +9,17 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { cn } from '@/lib/utils';
-import { useSidebarStore } from '@/stores/sidebarStore';
+
+interface WorkspaceSwitcherProps {
+	/** `icon` leaves out the workspace's name, for a place too narrow to show it. */
+	presentation: 'full' | 'icon';
+}
 
 /** Dropdown for switching between the user's available workspaces. */
-function WorkspaceSwitcher() {
+function WorkspaceSwitcher({ presentation }: WorkspaceSwitcherProps) {
 	const { activeWorkspace, activeWorkspaceId, switchWorkspace, workspaces } = useWorkspace();
-	const collapsed = useSidebarStore((s) => s.collapsed);
+	const name = activeWorkspace?.name ?? 'Select workspace';
+	const isIcon = presentation === 'icon';
 
 	if (workspaces.length <= 1) return null;
 
@@ -22,15 +27,14 @@ function WorkspaceSwitcher() {
 		<DropdownMenu>
 			<DropdownMenuTrigger asChild>
 				<Button
-					className={cn('w-full justify-start gap-2', collapsed && 'justify-center px-2')}
+					aria-label={isIcon ? `Workspace: ${name}` : undefined}
+					className={cn('w-full justify-start gap-2', isIcon && 'justify-center px-2')}
 					size="sm"
 					variant="outline">
 					<Building2 aria-hidden="true" className="size-4 shrink-0" />
-					{!collapsed && (
+					{!isIcon && (
 						<>
-							<span className="min-w-0 truncate">
-								{activeWorkspace?.name ?? 'Select workspace'}
-							</span>
+							<span className="min-w-0 truncate">{name}</span>
 							<ChevronsUpDown
 								aria-hidden="true"
 								className="ml-auto size-4 shrink-0 opacity-50"

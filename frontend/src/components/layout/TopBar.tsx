@@ -77,7 +77,7 @@ function TopBar() {
 
 				{/* Right: workspace, bug report, notifications, user */}
 				<div className="flex shrink-0 items-center gap-2">
-					<WorkspaceSwitcher />
+					<WorkspaceSwitcher presentation="full" />
 					<HeaderBarActions layoutActions={layoutActions} />
 				</div>
 			</div>

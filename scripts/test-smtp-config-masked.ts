@@ -34,8 +34,12 @@ import { getDb } from '../backend/src/db/index.ts';
 import { users } from '../backend/src/db/schema/users.ts';
 import { signAccessToken } from '../backend/src/plugins/auth.ts';
 import { generateAndStoreCsrfToken } from '../backend/src/plugins/csrf.ts';
-import { getByKeyRaw } from '../backend/src/services/settingsService.ts';
+import { getByKeyRaw, seedDefault } from '../backend/src/services/settingsService.ts';
 import { SMTP_CONFIG_KEY } from '../backend/src/services/smtp/smtpConfigService.ts';
+import {
+	getUserUiSettings,
+	updateUserUiSettings,
+} from '../backend/src/services/user/userSettingsService.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './lib/test-auth-keys.ts';
 
@@ -209,6 +213,13 @@ async function settingValueCases(send: Send): Promise<void> {
 		const wanted = expected === 200 ? value : before;
 		assert(stored === wanted, `${settingKey}=${value} left ${String(stored)} stored`);
 	}
+	// The default is now "topbar". It reaches whoever has no layout of their own.
+	const layoutOf = (userId: number): string => getUserUiSettings(userId).layoutMode;
+	assert(layoutOf(901) === 'topbar', `a new account starts with ${layoutOf(901)}`);
+	seedDefault('user_settings_902', { theme: 'dark' }, 'Without a layout');
+	assert(layoutOf(902) === 'topbar', `an account without a layout gets ${layoutOf(902)}`);
+	updateUserUiSettings(903, { layoutMode: 'sidebar' }, SYSOP_ID);
+	assert(layoutOf(903) === 'sidebar', `a saved layout became ${layoutOf(903)}`);
 }
 
 /**

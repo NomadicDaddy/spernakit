@@ -103,12 +103,10 @@ async function getMe(): Promise<null | UserData> {
 		const body = await apiClient.get<DataResponse<UserData>>('/auth/me');
 		return body.data;
 	} catch (err) {
-		// Rethrow non-auth errors (429, 500, network) so callers can distinguish
-		// transient failures from genuine auth failures (401/403)
-		if (err instanceof ApiError && err.status !== 401 && err.status !== 403) {
-			throw err;
-		}
-		return null;
+		// Only a 401 or 403 says that there is no session. Anything else, no answer included, says
+		// nothing about it, so the caller has to know.
+		if (err instanceof ApiError && (err.status === 401 || err.status === 403)) return null;
+		throw err;
 	}
 }
 
