@@ -180,7 +180,7 @@ The helper never rewrites an existing config. If one written by an older helper 
 
 #### Upgrading
 
-First take a backup and keep it: in **Settings → Backups**, click **Create Backup** (or
+First take a backup and keep it: in **Settings → Backup**, click **Create Backup** (or
 `POST /api/v1/system/backup/trigger` as a SYSOP). The app checks the snapshot's integrity before
 it publishes the archive. Confirm the new archive is listed, then copy it off the host. Note
 which version made it. If the new version applies a migration, this backup, restored by the
@@ -584,7 +584,7 @@ Use when the database is corrupted, accidentally wiped, or a migration cannot be
 **Preferred - admin UI:**
 
 1. Log in as a SYSOP user.
-2. Navigate to **Settings → Backups**.
+2. Navigate to **Settings → Backup**.
 3. Select the target backup, click **Restore**, confirm.
 4. The service checks the backup's integrity, keeps an emergency copy of the current database, puts the restored SQLite file in place, reopens it and checks it again, then tries to sign every user out; if that fails, the restore still succeeds and reports a warning to restart the server so everyone re-authenticates. It doesn't restart the backend or run migrations, so restore a backup with a version that can open it (see [Rolling back past a migration](#rolling-back-past-a-migration)).
 
