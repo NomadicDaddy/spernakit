@@ -1421,13 +1421,12 @@ Spernakit includes an audit framework for code quality, security, and architectu
 
 **Purpose**: Systematic, repeatable evaluations of code quality, architecture, security, and compliance.
 
-**Audit Location**: `.aidd/audits/` - All audit definitions are located here.
+**Audit Location**: the definitions belong to [aidd](https://beazley.org/projects/aidd/), in `audits/` of its checkout. They aren't part of this repository.
 
-**Available Audits**:
+**Commonly used audits** (aidd's `audits/` folder has the full list):
 
 | Domain                  | Audit File                   | Focus Area                                                               |
 | ----------------------- | ---------------------------- | ------------------------------------------------------------------------ |
-| API Design              | `API_DESIGN.md`              | RESTful principles, HTTP status codes, validation                        |
 | Architecture            | `ARCHITECTURE.md`            | Component relationships, layering, separation of concerns                |
 | Code Quality            | `CODE_QUALITY.md`            | Maintainability, readability, naming, duplication                        |
 | Security                | `SECURITY.md`                | Vulnerabilities, authentication, authorization                           |
@@ -1435,7 +1434,7 @@ Spernakit includes an audit framework for code quality, security, and architectu
 | Documentation           | `DOCUMENTATION.md`           | README completeness, code comments, API docs                             |
 | Frontend                | `FRONTEND.md`                | React best practices, component architecture                             |
 | Database                | `DATABASE.md`                | Query performance, indexes, schema consistency                           |
-| Monitoring              | `MONITORING.md`              | Metrics, logging, alerting, observability                                |
+| Logic                   | `LOGIC.md`                   | Wrong results, race conditions, state that goes out of date              |
 | Feature Integration     | `FEATURE_INTEGRATION.md`     | Reachability verification, cathedral detection, integration completeness |
 | Severity Classification | `SEVERITY_CLASSIFICATION.md` | Issue prioritization (Critical/High/Medium/Low)                          |
 
@@ -1461,39 +1460,40 @@ Spernakit includes an audit framework for code quality, security, and architectu
 **Periodic Health Checks**:
 
 - Weekly: Code quality and logic audits
-- Monthly: Security, API design, frontend audits
+- Monthly: Security, frontend audits
 - Quarterly: Full audit suite
 
 **Incident Response**:
 
 - Security incidents: Run security audit on affected areas
-- Performance issues: Run performance and monitoring audits
+- Performance issues: Run the performance audit
 - Data problems: Run database and data architecture audits
 
 ### Running an Audit
 
 **Step-by-Step Process**:
 
-1. **Prepare Environment**:
+1. **Commit your work.** An audit reads a separate checkout of the last commit, so it doesn't see
+   uncommitted changes.
+
+2. **Start the audit** from your aidd checkout:
 
     ```bash
-    bun install
-    bun run smoke:qc  # Establish quality baseline
+    bun run start -- --project-dir <checkout> --audit DOCUMENTATION
     ```
 
-2. **Select and Read Audit**:
+    `<checkout>` is the path of this repository. The name is an audit file without `.md`, and several
+    names are separated by commas.
 
-    ```bash
-    cd .aidd/audits
-    cat API_DESIGN.md  # Or any other audit file
-    ```
+3. **Read the result.** The audit only reads the source. aidd then saves the report under
+   `.aidd/audit-reports/` and each accepted finding as a record under `.aidd/features/audit-*`, so don't
+   create those records by hand. The run's outcome is in the command's summary and in aidd's control
+   panel (`bun run start:web`).
 
-3. **Execute Audit Checklist**:
-   Work through audit checklist systematically
-   Document all findings with file/line, severity, and recommendations
+**Manual checklist review**: you can also read an audit file and work through its checklist yourself.
+That isn't an audit run, and aidd saves nothing from it. Report what you find in the review or as an issue.
 
-4. **Create Feature Files**:
-   For actionable findings, create `.aidd/features/{audit-type}-{timestamp}-{issue-id}/feature.json`
+For the other options, see the README and `docs/quickstart.md` in aidd.
 
 ### Interpreting Audit Results
 
@@ -1595,8 +1595,8 @@ grep -r '"auditSeverity":' .aidd/features/*/feature.json | sort | uniq -c
 
 ### Getting Help
 
-- **Severity Classification**: See `.aidd/audits/SEVERITY_CLASSIFICATION.md`
-- **Individual Audits**: See `.aidd/audits/*.md`
+- **Severity Classification**: See `audits/SEVERITY_CLASSIFICATION.md` in aidd
+- **Individual Audits**: See `audits/*.md` in aidd
 - **Feature Status**: See `.aidd/features/*/feature.json`
 
 ---

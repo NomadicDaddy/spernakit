@@ -68,6 +68,9 @@ this release.
   in the `Dockerfile` together.** Without the `COPY` lines, the image build fails.
 - The registration, new password, MFA code and OAuth return pages no longer wait for the code for pop-up
   messages, about 9 KB compressed, before they appear.
+- Guides that didn't match the app are corrected: the login example in the API reference, the config file
+  names in the configuration guide, production seeding in Getting Started, the secrets file in the
+  deployment guide, what `config:validate` checks, running an audit, adding a page, and starting the backend.
 - `test:openapi-health-examples` passes in an app that has other routes ending in `/health`.
 - `test:gate-skip-reports` passes in an app whose `configUtils.ts` imports a file of its own.
 

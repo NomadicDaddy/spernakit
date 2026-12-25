@@ -261,24 +261,29 @@ export function MyPage() {
 }
 ```
 
-2. Add lazy import in `routes.tsx`:
+2. Add its lazy import to `routes/lazyPages.ts`:
 
 ```typescript
-const MyPage = lazy(() => import('./pages/my-feature/MyPage').then((m) => ({ default: m.MyPage })));
+export const MyPage = lazyNamed(() => import('@/pages/my-feature/MyPage'), 'MyPage');
 ```
 
-3. Add route configuration:
+3. Import `MyPage` in `routes/routeGroups.tsx` and add its route to `protectedAppRoutes`. Those routes
+   need a signed-in user and render inside the app shell. `LazyPage` shows the loading state:
 
 ```typescript
 {
+	element: <LazyPage Component={MyPage} />,
 	path: '/my-feature',
-	element: (
-		<Suspense fallback={<PageSkeleton />}>
-			<MyPage />
-		</Suspense>
-	),
-}
+},
 ```
+
+For a page that needs a role, wrap the route in `<ProtectedRoute requiredRole="…" />`, as `/files` does.
+Other pages go in the group that already exists for them:
+
+- **Public pages:** `publicRoutes` in the same file, with the path added to `routes/publicPaths.ts`.
+- **Settings pages:** `settingsRoutes` in `routes/settingsRoutes.tsx`.
+
+`routes.tsx` only puts the groups together, so a new page doesn't change it.
 
 ### Adding API Endpoints
 

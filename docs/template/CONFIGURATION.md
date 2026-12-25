@@ -79,13 +79,17 @@ bun run generate-keys
 
 ```bash
 # Copy defaults
-cp backend/src/config/defaults.json config/myapp.json
+cp backend/src/config/defaults.json config/spernakit.json
 
 # Generate secure keys
 bun run generate-keys
 
-# Edit config/myapp.json
+# Edit config/spernakit.json
 ```
+
+The app reads only `config/<slug>.json`, where `<slug>` is `app.slug` in
+`backend/src/config/defaults.json`. In a fresh template checkout that is `spernakit`. In a derived app,
+use its own slug in every command in this guide that names `config/spernakit.json`.
 
 ### Configuration File Structure
 
@@ -361,7 +365,7 @@ current/previous migration window so database ciphertext remains readable throug
 
 ```bash
 # 1. Backup current config
-cp config/myapp.json config/myapp.json.backup
+cp config/spernakit.json config/spernakit.json.backup
 
 # 2. Put the old security.encryptionKey in security.encryptionKeyPrevious
 
@@ -878,7 +882,7 @@ ls -la config/
 bun run setup
 
 # Verify config is valid
-cat config/myapp.json | jq .
+cat config/spernakit.json | jq .
 ```
 
 ### Invalid Configuration
@@ -889,7 +893,7 @@ cat config/myapp.json | jq .
 
 ```bash
 # Validate JSON syntax
-cat config/myapp.json | jq .
+cat config/spernakit.json | jq .
 
 # Check for required fields
 bun run generate-keys  # Regenerates with validation
@@ -906,7 +910,7 @@ bun run generate-keys  # Regenerates with validation
 bun run generate-keys
 
 # Verify keys are present
-cat config/myapp.json | jq '.security'
+cat config/spernakit.json | jq '.security'
 ```
 
 ### Port Conflicts

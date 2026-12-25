@@ -205,7 +205,37 @@ The pre-authored config is preserved across version bumps; only the image tag ch
 
 #### Secrets file (optional)
 
-Apps that need additional production secrets beyond what the helper generates (third-party API keys, OAuth credentials, SMTP passwords) can write a sibling `config/<slug>.secrets.json`. The schema mirrors the main config; values there override the main config at load time. Inject via env vars or a secrets manager rather than committing to the deploy host directly.
+Third-party credentials, such as OAuth client secrets and API keys, can live in a sibling file,
+`config/<slug>.secrets.json`, mounted beside the instance config. Its values are **kept apart** from the
+main config and never override it. A setting uses one only when it names it in a `*Ref` field. For GitHub
+sign-in, the instance config points at the secret:
+
+```json
+{
+	"oauth": {
+		"github": {
+			"clientId": "...",
+			"clientSecretRef": "oauth.github.clientSecret",
+			"enabled": true
+		}
+	}
+}
+```
+
+and the secrets file holds it:
+
+```json
+{
+	"oauth": {
+		"github": { "clientSecret": "..." }
+	}
+}
+```
+
+The app doesn't start when a reference names a secret that isn't there. The SMTP password isn't read from
+this file: it is stored in the database and set in the app's email settings. The environment variables
+that start with the app's slug are a separate mechanism, and those do override the main config. See
+[Secrets File](CONFIGURATION.md#secrets-file-split-pattern) for the full rules.
 
 ### Key Principles
 

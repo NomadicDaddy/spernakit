@@ -84,10 +84,14 @@ Sessions authenticate with an HTTP-only cookie set at login. Its name is `securi
 (template default `spernakit_auth`). A bearer token does not establish a session.
 
 ```bash
-curl -c cookies.txt -H 'Content-Type: application/json' \
+curl -c cookies.txt -H 'Content-Type: application/json' -H 'Origin: http://localhost:3330' \
 	-d '{"username":"...","password":"..."}' http://localhost:3331/api/v1/auth/login
 curl -b cookies.txt http://localhost:3331/api/v1/auth/me
 ```
+
+`Origin` is the frontend's address, `http://localhost:3330` by default. If your `server.frontendUrl`
+differs, send that one. Without an accepted `Origin` or `Referer`, login answers HTTP 403 with
+`AUTH_CSRF_ORIGIN_REJECTED`, even when the password is right.
 
 Programmatic API-key access is also supported: an `X-API-Key` header **plus a mandatory
 HMAC-SHA256 request signature** (`X-API-Signature`, `X-API-Timestamp`, `X-API-Nonce`,

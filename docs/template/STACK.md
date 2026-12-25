@@ -540,7 +540,14 @@ Config files support a `$schema` property for VS Code intellisense:
 }
 ```
 
-The `config:validate` command runs the full config pipeline (load defaults, deep-merge with user config, apply env-var secret injection, TypeBox schema validation, security checks) and reports categorized errors/warnings with a summary. The `config:schema` command generates `config/config-schema.json` from the backend TypeBox schemas - regenerate it after modifying config schemas.
+The `config:validate` command checks three files without starting the app, and reports errors and warnings by category:
+
+- `backend/src/config/defaults.json` and `config/example.json`, each against the TypeBox schema as a complete config on its own.
+- The instance file, `config/<slug>.json`: merged with the defaults and the env-var secrets, then checked against the schema and the security rules. A missing instance file is reported as skipped, not as an error.
+
+It doesn't read `config/<slug>.secrets.json`. Startup loads that file separately and stops when a non-empty `*Ref` field names a secret that isn't in it, so a config that passes `config:validate` can still fail to start. See [Secrets File](CONFIGURATION.md#secrets-file-split-pattern).
+
+The `config:schema` command generates `config/config-schema.json` from the backend TypeBox schemas - regenerate it after modifying config schemas.
 
 **defaults.json ↔ TypeBox schema consistency**: `backend/src/config/defaults.json` must contain every config section registered in `backend/src/config/configSchema.ts`. When a TypeBox schema is wrapped with `withEmptyDefault()` and the corresponding section is missing from `defaults.json`, the section relies entirely on schema defaults at runtime - invisible to anyone reading the JSON file. Every section in `configSchema.ts` must have a matching entry in `defaults.json` with all default values explicitly stated, and there must be no sections in `defaults.json` that lack a corresponding TypeBox schema.
 

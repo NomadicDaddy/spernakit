@@ -200,10 +200,14 @@ A development seed creates these accounts, each with the password `{username}123
 | operator | operator123 | OPERATOR | Standard operator         |
 | viewer   | viewer123   | VIEWER   | Read-only access          |
 
-**Important**: these are development passwords. A seed run with `NODE_ENV=production` creates the
-same five accounts with generated 24-character passwords instead, printed once and unrecoverable
-afterwards, and requires a password change on first login. Remove these accounts or change every
-password before deploying to production.
+**Important**: these are development passwords. For production, set `server.nodeEnv` to `production` in
+`config/{slug}.json` before you seed a fresh database. A `NODE_ENV` shell variable doesn't select it. The
+seed then creates the same five accounts with generated 24-character passwords. It shows them once, only
+in an interactive terminal, and they can't be recovered afterwards.
+
+The seeded accounts must change their password at first login only when **Require Password Change on
+First Login** is on in Settings > Authentication. It is off by default. Remove these accounts or change
+every password before deploying to production.
 
 ---
 
