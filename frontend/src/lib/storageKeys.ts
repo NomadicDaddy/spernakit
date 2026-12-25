@@ -18,6 +18,7 @@ const STORAGE_PREFIX = __APP_SLUG__;
 const STORAGE_KEYS = {
 	auth: `${STORAGE_PREFIX}-auth:v${STORAGE_VERSION}`,
 	layout: `${STORAGE_PREFIX}-layout:v${STORAGE_VERSION}`,
+	shortcuts: `${STORAGE_PREFIX}-shortcuts:v${STORAGE_VERSION}`,
 	sidebar: `${STORAGE_PREFIX}-sidebar:v${STORAGE_VERSION}`,
 	theme: `${STORAGE_PREFIX}-theme:v${STORAGE_VERSION}`,
 	workspace: `${STORAGE_PREFIX}-workspace:v${STORAGE_VERSION}`,

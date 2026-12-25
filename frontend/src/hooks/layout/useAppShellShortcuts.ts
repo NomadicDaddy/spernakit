@@ -15,6 +15,7 @@ function useAppShellShortcuts(): void {
 	const toggleCommandPalette = useCommandStore((s) => s.toggle);
 
 	useEffect(() => {
+		const openHelp = () => window.dispatchEvent(new Event('shortcuts-help:open'));
 		const cleanups = [
 			registerShortcut({
 				description: 'Open command palette',
@@ -24,9 +25,15 @@ function useAppShellShortcuts(): void {
 			}),
 			registerShortcut({
 				description: 'Show keyboard shortcuts',
-				handler: () => window.dispatchEvent(new Event('shortcuts-help:open')),
+				handler: openHelp,
 				key: '?',
 				label: '?',
+			}),
+			registerShortcut({
+				description: 'Show keyboard shortcuts',
+				handler: openHelp,
+				key: 'mod+/',
+				label: 'Ctrl+/',
 			}),
 			...NAV_SHORTCUTS.map((s) =>
 				registerShortcut({

@@ -2,6 +2,8 @@ import type React from 'react';
 
 import { useEffect, useRef } from 'react';
 
+import { useShortcutStore } from '@/stores/shortcutStore';
+
 /**
  * Keyboard shortcut configuration.
  */
@@ -185,6 +187,10 @@ function useKeyboardShortcuts(): void {
 		const handleKeyDown = (e: KeyboardEvent) => {
 			if (tryModifierShortcut(e)) return;
 			if (isInputFocused()) return;
+			if (e.key.length === 1 && !useShortcutStore.getState().characterKeys) {
+				pendingKey.current = null;
+				return;
+			}
 			if (trySequenceShortcut(e, pendingKey, pendingTimer)) return;
 			tryStartSequenceOrSingleKey(e, pendingKey, pendingTimer);
 		};
