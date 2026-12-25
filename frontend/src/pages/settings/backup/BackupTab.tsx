@@ -1,30 +1,21 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, CircleAlert, Clock, Database, HardDrive, Plus } from 'lucide-react';
-import { useState } from 'react';
+import { Archive, Clock, Database, HardDrive, Plus } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-import { ApiError } from '@/api/apiError';
 import { type BackupFile, getBackupStatus, restoreBackup, triggerBackup } from '@/api/backup';
-import { getSafeErrorMessage } from '@/api/errorHandling';
 import { StatCard } from '@/components/shared/charts/StatCard';
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import { DataTable } from '@/components/shared/data-table/DataTable';
 import { SectionHeader } from '@/components/shared/SectionHeader';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useAuthorization } from '@/hooks/useAuthorization';
 import { useFormatters } from '@/hooks/useFormatters';
 import { formatBytes } from '@/lib/formatters';
 
+import { describeRestoreError, type RestoreError } from './restoreError';
+import { RestoreErrorAlert } from './RestoreErrorAlert';
 import { useBackupColumns } from './useBackupColumns';
-
-function describeRestoreError(err: unknown): string {
-	const fallback =
-		err instanceof ApiError
-			? 'The server refused the restore.'
-			: "The server didn't answer, so the restore may still be running. Check the app's log before you try again.";
-	return getSafeErrorMessage(err, fallback);
-}
 
 export function BackupTab() {
 	const { can } = useAuthorization();
@@ -33,7 +24,8 @@ export function BackupTab() {
 	const queryClient = useQueryClient();
 	const { formatDateTime, formatTimestamp } = useFormatters();
 	const [restoreTarget, setRestoreTarget] = useState<BackupFile | null>(null);
-	const [restoreError, setRestoreError] = useState<null | string>(null);
+	const [restoreError, setRestoreError] = useState<null | RestoreError>(null);
+	const restoreAlertRef = useRef<HTMLDivElement>(null);
 
 	const { data } = useQuery({
 		enabled: canManageBackups,
@@ -107,13 +99,7 @@ export function BackupTab() {
 			/>
 
 			{restoreError !== null && (
-				<Alert variant="destructive">
-					<CircleAlert aria-hidden="true" className="size-4" />
-					<AlertTitle>Restore failed</AlertTitle>
-					<AlertDescription>
-						<p className="wrap-anywhere">{restoreError}</p>
-					</AlertDescription>
-				</Alert>
+				<RestoreErrorAlert alertRef={restoreAlertRef} error={restoreError} />
 			)}
 
 			{/*
@@ -202,6 +188,11 @@ export function BackupTab() {
 				}
 				isOpen={restoreTarget !== null}
 				isPending={restoreMutation.isPending}
+				onCloseAutoFocus={(event) => {
+					// A quick failure is on the page before the dialog has gone. Giving focus back to
+					// the row would scroll the alert away again.
+					if (restoreAlertRef.current) event.preventDefault();
+				}}
 				onConfirm={() => {
 					if (restoreTarget) {
 						restoreMutation.mutate(restoreTarget.filename);

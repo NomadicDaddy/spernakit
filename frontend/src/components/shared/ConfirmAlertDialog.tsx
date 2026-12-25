@@ -17,6 +17,8 @@ export interface ConfirmAlertDialogProps {
 	description: ReactNode;
 	isOpen: boolean;
 	isPending?: boolean;
+	/** Prevent the default to keep focus from going back to what opened the dialog. */
+	onCloseAutoFocus?: (event: Event) => void;
 	onConfirm: () => void;
 	onOpenChange: (open: boolean) => void;
 	title: string;
@@ -34,6 +36,7 @@ export function ConfirmAlertDialog({
 	description,
 	isOpen,
 	isPending,
+	onCloseAutoFocus,
 	onConfirm,
 	onOpenChange,
 	title,
@@ -48,7 +51,7 @@ export function ConfirmAlertDialog({
 
 	return (
 		<AlertDialog onOpenChange={onOpenChange} open={isOpen}>
-			<AlertDialogContent>
+			<AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
 				<AlertDialogHeader>
 					<AlertDialogTitle>{title}</AlertDialogTitle>
 					{isPlainDescription ? (
