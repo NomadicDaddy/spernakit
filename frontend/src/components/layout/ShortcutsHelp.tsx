@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
-import { getShortcuts } from '@/hooks/useKeyboardShortcuts';
+import { getShortcuts, type Shortcut } from '@/hooks/useKeyboardShortcuts';
 import { useShortcutStore } from '@/stores/shortcutStore';
 
 /** Turns the plain-key shortcuts off for someone whose keyboard or speech input presses them by accident. */
@@ -32,6 +32,23 @@ function CharacterKeysSwitch() {
 				id="character-key-shortcuts"
 				onCheckedChange={setCharacterKeys}
 			/>
+		</div>
+	);
+}
+
+/** One shortcut with its key, or "Off" for a plain key while those are turned off. */
+function ShortcutRow({ shortcut }: { shortcut: Shortcut }) {
+	const characterKeys = useShortcutStore((s) => s.characterKeys);
+	const responds = characterKeys || shortcut.key.startsWith('mod+');
+
+	return (
+		<div className="flex items-center justify-between py-2">
+			<span className="text-sm">{shortcut.description}</span>
+			{responds ? (
+				<kbd className="rounded bg-muted px-2 py-1 font-mono text-xs">{shortcut.label}</kbd>
+			) : (
+				<span className="px-2 py-1 text-xs text-muted-foreground">Off</span>
+			)}
 		</div>
 	);
 }
@@ -65,12 +82,7 @@ function ShortcutsHelp() {
 				<CharacterKeysSwitch />
 				<div className="space-y-1">
 					{items.map((shortcut) => (
-						<div className="flex items-center justify-between py-2" key={shortcut.key}>
-							<span className="text-sm">{shortcut.description}</span>
-							<kbd className="rounded bg-muted px-2 py-1 font-mono text-xs">
-								{shortcut.label}
-							</kbd>
-						</div>
+						<ShortcutRow key={shortcut.key} shortcut={shortcut} />
 					))}
 					{items.length === 0 && (
 						<p className="text-sm text-muted-foreground">No shortcuts registered.</p>

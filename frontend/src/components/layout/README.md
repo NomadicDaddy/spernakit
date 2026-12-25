@@ -14,6 +14,7 @@ Registered keyboard shortcuts:
 | -------- | --------------------- |
 | `Ctrl+K` | Open command palette  |
 | `?`      | Open shortcuts help   |
+| `Ctrl+/` | Open shortcuts help   |
 | `g d`    | Navigate to dashboard |
 | `g s`    | Navigate to settings  |
 | `g a`    | Navigate to account   |
@@ -36,7 +37,7 @@ Top-level bar component rendered above the main content area.
 
 ### ShortcutsHelp
 
-Dialog listing all registered keyboard shortcuts. Triggered by the `?` key.
+Dialog listing all registered keyboard shortcuts. Opened with `?` or `Ctrl+/`, or from the user menu. Its switch turns off the shortcuts made of plain characters (`?`, `g d`) for this browser; those with Ctrl or Cmd always work.
 
 ### BugReportButton
 
@@ -99,5 +100,5 @@ AppShell
 - `@/hooks/useWebSocket` - real-time connection
 - `@/hooks/useKeyboardShortcuts` - global hotkeys
 - `@/components/layout/CommandPalette` - Ctrl+K palette
-- `@/components/layout/ShortcutsHelp` - ? help dialog
+- `@/components/layout/ShortcutsHelp` - shortcuts help dialog
 - `@/components/workspace/WorkspaceSwitcher` - workspace dropdown
