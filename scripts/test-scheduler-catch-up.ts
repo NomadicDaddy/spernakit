@@ -16,17 +16,26 @@
  * 5. A task whose two newest runs were both interrupted doesn't run at startup, so one that ends the
  *    process can't do so at every restart. It waits one interval from the second interruption, and a
  *    later restart doesn't start that wait again.
+ * Then the cases of lib/scheduler-lifecycle-cases.ts: the saved request count and the shutdown.
  */
 import { resolve } from 'node:path';
 
 import { getDb } from '../backend/src/db/index.ts';
 import { scheduledTaskExecutions } from '../backend/src/db/schema/scheduledTasks.ts';
+import { initializeMetricsService } from '../backend/src/services/metricsService.ts';
 import {
 	initializeScheduler,
 	INTERRUPTED_ERROR,
 	stopScheduler,
 } from '../backend/src/services/scheduler/schedulerLifecycle.ts';
-import { registerTask } from '../backend/src/services/scheduler/schedulerRegistry.ts';
+import { metricsCollectionTask } from '../backend/src/services/scheduler/schedulerMetricsExecutor.ts';
+import { registerTask, tasks } from '../backend/src/services/scheduler/schedulerRegistry.ts';
+import {
+	registerShutdownTasks,
+	requestCountCases,
+	saveRequestCount,
+	shutdownCases,
+} from './lib/scheduler-lifecycle-cases.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
 const HOUR = 3_600_000;
@@ -195,13 +204,32 @@ async function nextTickCases(timers: HeldTimers): Promise<void> {
 	);
 }
 
-const database = startTempDatabase(resolve(import.meta.dir, '..'), 'spernakit-scheduler-catch-up-');
+const REPO_ROOT = resolve(import.meta.dir, '..');
+const database = startTempDatabase(REPO_ROOT, 'spernakit-scheduler-catch-up-');
 const timers = holdLongTimers();
 try {
 	for (const [name, history] of Object.entries(HISTORIES)) registerWithHistory(name, history);
 	await initializeScheduler();
 	startupCases(timers);
 	await nextTickCases(timers);
+	stopScheduler();
+
+	tasks.clear();
+	timers.armed.splice(0);
+	saveRequestCount();
+	registerTask({
+		cronExpression: '24h',
+		enabled: true,
+		handler: metricsCollectionTask,
+		name: 'metrics-collection',
+	});
+	registerShutdownTasks();
+	initializeMetricsService();
+	await initializeScheduler();
+	requestCountCases(assert, REPO_ROOT);
+	timers.jump(24 * HOUR + SLACK_MS);
+	for (const { callback } of timers.armed.splice(0).slice(1)) callback();
+	await shutdownCases(assert, () => timers.armed.length);
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
 } finally {

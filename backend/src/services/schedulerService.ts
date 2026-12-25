@@ -15,6 +15,7 @@ export {
 	initializeScheduler,
 	rescheduleTask,
 	stopScheduler,
+	waitForRunningTasks,
 } from './scheduler/schedulerLifecycle.ts';
 export { getTaskList, parseInterval, updateTaskConfig } from './scheduler/schedulerRegistry.ts';
 export { registerBuiltInTasks } from './scheduler/schedulerTaskDefinitions.ts';

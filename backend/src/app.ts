@@ -25,6 +25,7 @@ import {
 	initializeScheduler,
 	registerBuiltInTasks,
 	stopScheduler,
+	waitForRunningTasks,
 } from './services/schedulerService.ts';
 import { closeAllConnections } from './services/websocketService.ts';
 import {
@@ -122,6 +123,10 @@ async function createApp(
 		}
 	}
 
+	// Load the saved request count before the first request can add to it, and before an overdue
+	// metrics run at startup can write it back.
+	initializeMetricsService();
+
 	// Create API routes with /api/v1 prefix (versioned API). Swagger docs are served in
 	// development only, and swaggerDocs.ts is imported dynamically so production never loads
 	// swagger or the zod it carries (swagger-dev-only-loading).
@@ -189,7 +194,6 @@ async function createApp(
 	// Initialize scheduled tasks and event loop latency measurement
 	registerBuiltInTasks();
 	await initializeScheduler();
-	initializeMetricsService();
 	measureEventLoopLatency();
 
 	return elysiaApp;
@@ -221,9 +225,12 @@ const SHUTDOWN_TIMEOUT_MS = 15_000;
 // Drain budget for in-flight HTTP requests — leaves headroom within the overall
 // shutdown timeout for WebSocket/scheduler/database cleanup afterwards.
 const SERVER_DRAIN_TIMEOUT_MS = 10_000;
+// Kept back from the wait for running tasks, to close the database and flush the log.
+const FINAL_CLEANUP_MS = 2_000;
 
 async function handleShutdown(): Promise<void> {
 	logger.info('Received shutdown signal, starting graceful shutdown...');
+	const taskDeadline = performance.now() + SHUTDOWN_TIMEOUT_MS - FINAL_CLEANUP_MS;
 
 	// Hard exit after timeout to prevent hanging
 	const forceExit = setTimeout(() => {
@@ -234,6 +241,9 @@ async function handleShutdown(): Promise<void> {
 	forceExit.unref();
 
 	try {
+		// No task starts from here on; the ones already running go on until step 3.
+		stopScheduler();
+
 		// 1. Stop accepting new HTTP connections and drain in-flight requests.
 		// Bun's stop() resolves once active requests complete — race against the
 		// drain budget so a stuck request can't starve the remaining cleanup.
@@ -249,8 +259,11 @@ async function handleShutdown(): Promise<void> {
 		closeAllConnections();
 		logger.info('WebSocket connections closed');
 
-		// 3. Stop scheduled tasks
-		stopScheduler();
+		// 3. Let running tasks record their outcome, while the database is still open
+		const unfinished = await waitForRunningTasks(taskDeadline - performance.now());
+		if (unfinished.length > 0) {
+			logger.warn({ tasks: unfinished }, 'Tasks still running at shutdown were cut off');
+		}
 		logger.info('Scheduler stopped');
 
 		// 4. Stop rate limit cleanup and event loop latency timer

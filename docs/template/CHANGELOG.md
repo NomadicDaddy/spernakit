@@ -78,6 +78,9 @@ this release.
 - Restarting no longer postpones scheduled tasks. A daily backup due in an hour still runs in an hour,
   where a restart used to put it off for another 24.
 - Two backups taken in the same second no longer share a name, so the second one can't replace the first.
+- Stopping the app waits up to 13 seconds for scheduled tasks that are running, such as a backup, and starts
+  no new ones. They used to be cut off, and counted as interrupted at the next start.
+- The total request count no longer goes back to zero when the metrics task is overdue at startup.
 - The Backup tab's "Latest backup" shows the newest backup in its list. After a failed attempt, it used to
   show the time of that attempt.
 - `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It

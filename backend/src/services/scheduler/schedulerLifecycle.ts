@@ -12,7 +12,30 @@ import { armAfter, type TimerHandle } from './schedulerTimer.ts';
 const INTERRUPTED_ERROR = 'Orphaned by process crash - marked failed on restart';
 
 const timeouts = new Map<string, TimerHandle>();
-const runningTasks = new Set<string>();
+/** The runs in progress, by task name; each settles once the run's outcome is recorded. */
+const runningTasks = new Map<string, Promise<void>>();
+/** Set while the app shuts down: from then on no timer is armed. */
+let stopped = false;
+
+/**
+ * Run a task and keep track of it until its outcome is recorded.
+ *
+ * @param name - Task name
+ * @param failureMessage - What to log when the run itself could not be recorded
+ * @returns A promise that settles with the run and never rejects
+ */
+function startRun(name: string, failureMessage: string): Promise<void> {
+	const run = executeTask(name)
+		.then(() => undefined)
+		.catch((err: unknown) => {
+			logScheduler('error', failureMessage, { error: err, name });
+		})
+		.finally(() => {
+			runningTasks.delete(name);
+		});
+	runningTasks.set(name, run);
+	return run;
+}
 
 /**
  * Schedule a single task tick for `delayMs` from now, re-armed for `intervalMs` after each execution
@@ -25,6 +48,7 @@ const runningTasks = new Set<string>();
  * @param delayMs - The first wait, when it is shorter than the interval
  */
 function scheduleNextTick(name: string, intervalMs: number, delayMs = intervalMs): void {
+	if (stopped) return;
 	const onArm = (handle: TimerHandle): void => {
 		timeouts.set(name, handle);
 	};
@@ -36,15 +60,9 @@ function scheduleNextTick(name: string, intervalMs: number, delayMs = intervalMs
 				scheduleNextTick(name, intervalMs);
 				return;
 			}
-			runningTasks.add(name);
-			executeTask(name)
-				.catch((err: unknown) => {
-					logScheduler('error', 'Scheduled task execution error', { error: err, name });
-				})
-				.finally(() => {
-					runningTasks.delete(name);
-					scheduleNextTick(name, intervalMs);
-				});
+			void startRun(name, 'Scheduled task execution error').then(() => {
+				scheduleNextTick(name, intervalMs);
+			});
 		},
 		onArm,
 	);
@@ -160,7 +178,7 @@ function msUntilDue(name: string, intervalMs: number): number {
  */
 async function runMissedTasks(): Promise<Set<string>> {
 	const ran = new Set<string>();
-	const pending: Promise<unknown>[] = [];
+	const pending: Promise<void>[] = [];
 
 	for (const [name, task] of tasks) {
 		if (!task.enabled) continue;
@@ -169,19 +187,10 @@ async function runMissedTasks(): Promise<Set<string>> {
 
 		logScheduler('info', 'Running missed task after restart', { intervalMs, name });
 		ran.add(name);
-		runningTasks.add(name);
-		pending.push(
-			executeTask(name)
-				.catch((err: unknown) => {
-					logScheduler('error', 'Missed task execution error', { error: err, name });
-				})
-				.finally(() => {
-					runningTasks.delete(name);
-				}),
-		);
+		pending.push(startRun(name, 'Missed task execution error'));
 	}
 
-	await Promise.allSettled(pending);
+	await Promise.all(pending);
 	return ran;
 }
 
@@ -191,6 +200,7 @@ async function runMissedTasks(): Promise<Set<string>> {
  * current one, so a restart doesn't postpone it.
  */
 async function initializeScheduler(): Promise<void> {
+	stopped = false;
 	applyConfigOverrides(loadConfigOverrides());
 	cleanupOrphanedExecutions();
 	const ran = await runMissedTasks();
@@ -207,14 +217,27 @@ async function initializeScheduler(): Promise<void> {
 }
 
 /**
- * Stop the scheduler, clearing all active timeouts.
+ * Stop the scheduler: clear every timer and arm no new one. Runs in progress go on;
+ * waitForRunningTasks waits for them.
  */
 function stopScheduler(): void {
+	stopped = true;
 	for (const [name, handle] of timeouts) {
 		clearTimeout(handle);
 		logScheduler('info', 'Stopped scheduled task', { name });
 	}
 	timeouts.clear();
+}
+
+/**
+ * Wait until the runs in progress have recorded their outcome, within a budget.
+ *
+ * @param budgetMs - The longest wait in milliseconds
+ * @returns The names of the tasks still running when the budget ran out
+ */
+async function waitForRunningTasks(budgetMs: number): Promise<string[]> {
+	await Promise.race([Promise.all(runningTasks.values()), Bun.sleep(Math.max(budgetMs, 0))]);
+	return [...runningTasks.keys()];
 }
 
 /**
@@ -248,4 +271,10 @@ function rescheduleTask(name: string): void {
 	logScheduler('info', 'Rescheduled task', { intervalMs, name });
 }
 
-export { initializeScheduler, INTERRUPTED_ERROR, rescheduleTask, stopScheduler };
+export {
+	initializeScheduler,
+	INTERRUPTED_ERROR,
+	rescheduleTask,
+	stopScheduler,
+	waitForRunningTasks,
+};
