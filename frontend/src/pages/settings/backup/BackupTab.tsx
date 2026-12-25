@@ -82,7 +82,8 @@ export function BackupTab() {
 
 	const backups = data?.backups ?? [];
 	const totalBytes = backups.reduce((sum, backup) => sum + backup.sizeBytes, 0);
-	const latest = data?.lastBackup;
+	// Newest first. `lastBackup` is the last attempt, which may have failed and left no archive.
+	const latest = backups[0];
 
 	return (
 		/*
