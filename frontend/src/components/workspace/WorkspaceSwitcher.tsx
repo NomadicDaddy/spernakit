@@ -11,8 +11,11 @@ import { useWorkspace } from '@/hooks/useWorkspace';
 import { cn } from '@/lib/utils';
 
 interface WorkspaceSwitcherProps {
-	/** `icon` leaves out the workspace's name, for a place too narrow to show it. */
-	presentation: 'full' | 'icon';
+	/**
+	 * `full` fills the width it is given. `bar` takes only what the name needs, up to a limit, because
+	 * it shares a row. `icon` leaves out the name, for a place too narrow to show it.
+	 */
+	presentation: 'bar' | 'full' | 'icon';
 }
 
 /** Dropdown for switching between the user's available workspaces. */
@@ -28,7 +31,11 @@ function WorkspaceSwitcher({ presentation }: WorkspaceSwitcherProps) {
 			<DropdownMenuTrigger asChild>
 				<Button
 					aria-label={isIcon ? `Workspace: ${name}` : undefined}
-					className={cn('w-full justify-start gap-2', isIcon && 'justify-center px-2')}
+					className={cn(
+						'w-full justify-start gap-2',
+						isIcon && 'justify-center px-2',
+						presentation === 'bar' && 'w-auto max-w-40',
+					)}
 					size="sm"
 					variant="outline">
 					<Building2 aria-hidden="true" className="size-4 shrink-0" />

@@ -188,7 +188,8 @@ this release.
 - In a new browser, the navigation follows the layout you saved. The application's default could replace it.
   A new default applies to accounts that sign in for the first time after the change.
 - With the top bar, the workspace switcher shows the workspace's name also when the sidebar was last
-  collapsed. In the collapsed sidebar, screen readers now hear that name.
+  collapsed, and no longer pushes into the menu beside it. In the collapsed sidebar, screen readers now hear
+  that name.
 - The command palette no longer offers pages whose feature is switched off.
 - Analytics can show the activity of any user: the list has a search and pages. It used to end after 100.
 - Analytics says when it couldn't load its metrics. A refused request used to look like zeros.

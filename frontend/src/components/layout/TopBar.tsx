@@ -48,7 +48,7 @@ function TopBar() {
 				<div className="flex min-w-0 items-center gap-1">
 					<LazyMobileNav />
 					<span
-						className="hidden text-lg font-semibold tracking-tight md:inline"
+						className="hidden text-lg font-semibold tracking-tight text-nowrap md:inline"
 						translate="no">
 						{__APP_NAME__}
 					</span>
@@ -77,7 +77,7 @@ function TopBar() {
 
 				{/* Right: workspace, bug report, notifications, user */}
 				<div className="flex shrink-0 items-center gap-2">
-					<WorkspaceSwitcher presentation="full" />
+					<WorkspaceSwitcher presentation="bar" />
 					<HeaderBarActions layoutActions={layoutActions} />
 				</div>
 			</div>
