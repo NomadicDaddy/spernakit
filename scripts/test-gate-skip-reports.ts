@@ -12,19 +12,12 @@
  * the app withholds those gates, and its drift-only copies of their files are never refreshed.
  */
 import { strict as assert } from 'node:assert';
-import {
-	cpSync,
-	existsSync,
-	mkdirSync,
-	mkdtempSync,
-	readFileSync,
-	rmSync,
-	writeFileSync,
-} from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { env } from 'node:process';
 
+import { fillFixture, gateFiles } from './lib/gate-fixture.ts';
 import { expectSelfTestsDropReport } from './lib/skip-report-self-tests.ts';
 import { skipReportWriter } from './lib/skip-report.ts';
 import { templateOnlyGuard } from './lib/smoke/template-only.ts';
@@ -51,19 +44,11 @@ interface Gate {
 	script: string;
 }
 
-/** A fresh folder holding `files` (relative path to content) and copies of `copies` from the repo. */
-function fixture(files: Record<string, string> = {}, copies: string[] = []): string {
+/** A fresh folder holding `files` (relative path to content) and copies of `copies` from `from`. */
+function fixture(files: Record<string, string> = {}, copies: string[] = [], from = REPO): string {
 	count += 1;
 	const root = join(parent, `case-${String(count)}`);
-	mkdirSync(root, { recursive: true });
-	for (const [path, text] of Object.entries(files)) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		writeFileSync(join(root, path), text);
-	}
-	for (const path of copies) {
-		mkdirSync(dirname(join(root, path)), { recursive: true });
-		cpSync(join(REPO, path), join(root, path));
-	}
+	fillFixture(root, files, copies, from);
 	return root;
 }
 
@@ -171,7 +156,6 @@ try {
 	}
 
 	// check-deps and check-secrets-shape find their files beside the script, so each runs a copy.
-	const depsCopies = ['scripts/check-deps.ts', 'scripts/lib/skip-report.ts'];
 	const noDeps = JSON.stringify({ name: 'x' });
 	const deps = fixture(
 		{
@@ -180,7 +164,7 @@ try {
 			'package.json': noDeps,
 			'shared/package.json': noDeps,
 		},
-		depsCopies,
+		gateFiles('scripts/check-deps.ts', REPO),
 	);
 	expectSkip(
 		'check-deps',
@@ -195,21 +179,33 @@ try {
 		0,
 	);
 
-	const secretsCopies = [
-		'backend/src/config/configUtils.ts',
-		'scripts/check-secrets-shape.ts',
-		'scripts/lib/skip-report.ts',
-	];
-	const secrets = (files: Record<string, string>): Gate => {
-		const root = fixture(files, secretsCopies);
-		return { cwd: root, script: join(root, 'scripts', 'check-secrets-shape.ts') };
+	const secretsGate = 'scripts/check-secrets-shape.ts';
+	const secretsFiles = gateFiles(secretsGate, REPO);
+	const secrets = (files: Record<string, string>, copies = secretsFiles, from = REPO): Gate => {
+		const root = fixture(files, copies, from);
+		return { cwd: root, script: join(root, secretsGate) };
 	};
+	const noSecrets =
+		'No config/*.secrets.json files — this repository does not use the split-secrets pattern, so there is no pair to compare.';
+	expectSkip('check:secrets-shape with no secrets files', secrets({}), noSecrets, 'skip');
+
+	// An app's configUtils.ts may import a module of its own. The gate loads only with that module.
+	const appRepo = fixture({ 'backend/src/config/appModule.ts': 'export {};\n' }, secretsFiles);
+	const configUtils = join(appRepo, 'backend', 'src', 'config', 'configUtils.ts');
+	const appConfig = `import './appModule.ts';\n${readFileSync(configUtils, 'utf8')}`;
+	writeFileSync(configUtils, appConfig);
 	expectSkip(
-		'check:secrets-shape with no secrets files',
-		secrets({}),
-		'No config/*.secrets.json files — this repository does not use the split-secrets pattern, so there is no pair to compare.',
+		'check:secrets-shape where configUtils.ts imports an app module',
+		secrets({}, gateFiles(secretsGate, appRepo), appRepo),
+		noSecrets,
 		'skip',
 	);
+	expectNoReport(
+		'check:secrets-shape without the imported app module',
+		secrets({}, secretsFiles, appRepo),
+		1,
+	);
+
 	expectSkip(
 		'check:secrets-shape with half a pair',
 		secrets({ 'config/app.secrets.json.example': '{"a":""}' }),

@@ -7,12 +7,14 @@
  * (its openapi-response-docs-accuracy audit) and could not keep its fix, because the file is
  * security-infrastructure drift. This extracts the live spec in process (no server) through the
  * extractor the api-types gate uses, with config created from defaults in a disposable directory.
- * 1. The spec extracts, and it has exactly one /health path with a GET.
+ * 1. The spec extracts, and it has /api/v1/health with a GET. The path is matched exactly, because
+ *    a derived app may have routes of its own that end in /health.
  * 2. Both 200 examples, degraded and healthy, hold an ISO `lastChecked` beside a known `status`,
  *    and no other key.
  * 3. The operation's description names `lastChecked`.
  * 4. Negative controls: the stale `{ status }` shape, a non-ISO `lastChecked` and an extra key are
- *    each refused by the same shape rule.
+ *    each refused by the same shape rule, and a spec without the exact path has no operation to
+ *    check, whatever else ends in /health.
  *
  * Run: bun scripts/test-openapi-health-examples.ts
  */
@@ -22,6 +24,7 @@ import { join } from 'node:path';
 
 import { extractOpenAPISpec, type OpenAPISpec } from './lib/api-types/spec-extract.ts';
 
+const HEALTH_PATH = '/api/v1/health';
 const HEALTH_STATUSES: readonly string[] = ['healthy', 'degraded', 'unhealthy'];
 
 let failures = 0;
@@ -72,14 +75,13 @@ function operationDescription(operation: Record<string, unknown>): string {
 	return typeof description === 'string' ? description : '';
 }
 
+function healthOperation(paths: OpenAPISpec['paths']): Record<string, unknown> | undefined {
+	return paths[HEALTH_PATH]?.['get'] as Record<string, unknown> | undefined;
+}
+
 function checkLiveSpec(spec: OpenAPISpec): void {
-	const healthPaths = Object.keys(spec.paths).filter((path) => path.endsWith('/health'));
-	expect(healthPaths.length === 1, `exactly one /health path (found: ${healthPaths.join(', ')})`);
-	const path = healthPaths[0];
-	const operation = path
-		? (spec.paths[path]?.['get'] as Record<string, unknown> | undefined)
-		: undefined;
-	expect(operation !== undefined, '/health exposes GET');
+	const operation = healthOperation(spec.paths);
+	expect(operation !== undefined, `${HEALTH_PATH} exposes GET`);
 	if (!operation) return;
 
 	const responses = operation['responses'] as Record<string, ResponseEntry> | undefined;
@@ -103,7 +105,15 @@ const configDir = mkdtempSync(join(tmpdir(), 'openapi-health-'));
 try {
 	const extracted = await extractOpenAPISpec(configDir);
 	expect(extracted !== null, 'the OpenAPI spec extracts in-process');
-	if (extracted) checkLiveSpec(extracted.spec);
+	if (extracted) {
+		const { [HEALTH_PATH]: health, ...others } = extracted.spec.paths;
+		const domain = { '/api/v1/groups/{groupId}/health': { get: { description: 'Domain' } } };
+		checkLiveSpec({ ...extracted.spec, paths: { ...domain, ...extracted.spec.paths } });
+		expect(
+			health !== undefined && healthOperation({ ...others, ...domain }) === undefined,
+			`without ${HEALTH_PATH}, no other path ending in /health stands in for it`,
+		);
+	}
 } finally {
 	rmSync(configDir, { force: true, recursive: true });
 }
