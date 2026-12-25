@@ -143,11 +143,6 @@ async function run(): Promise<void> {
 	const auditOn = auditLogCleanupTask();
 	const notifOn = notificationsCleanupTask();
 	const metricsOn = systemMetricsCleanupTask();
-	healthCheckCleanupTask();
-	assert(
-		runStatuses() === 'pending running',
-		`only finished task runs are purged, left ${runStatuses()}`,
-	);
 	assert(
 		auditOn.cleaned === SEED_ROWS,
 		`auditLogsDays=30 must purge seeded rows, got ${String(auditOn.cleaned)}`,
@@ -163,6 +158,13 @@ async function run(): Promise<void> {
 	assert(rowCount(auditLogs) === 0, 'audit_logs rows purged with a positive window');
 	assert(rowCount(notifications) === 0, 'notifications rows purged with a positive window');
 	assert(metricCount('system') === 0, 'system metric rows purged with a positive window');
+
+	// Last, because it writes an audit record of its own.
+	healthCheckCleanupTask();
+	assert(
+		runStatuses() === 'pending running',
+		`only finished task runs are purged, left ${runStatuses()}`,
+	);
 
 	await dispose();
 
