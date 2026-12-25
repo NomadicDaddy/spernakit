@@ -6,6 +6,7 @@
  */
 
 import { stripCssFallbacksPlugin } from '../frontend/vite-plugins/stripCssFallbacks.ts';
+import { evaluateBaseStyles } from './lib/base-style-output.ts';
 
 type CssBundle = Record<string, { source: string; type: 'asset' }>;
 type BundleHook = (this: unknown, options: unknown, bundle: CssBundle) => void;
@@ -102,6 +103,38 @@ expectOutput(
 	'same selector earlier in the block, another rule between',
 	'.x{color:red}.y{color:blue}@supports (display:grid){.x{color:green}}',
 	'.x{color:red}.y{color:blue}.x{color:green}',
+);
+
+// A fallback that also sets something the inner rule leaves alone stays whole
+// (remediation-20261224-uncoloured-borders-take-the-text-colour). This is the minifier's own output
+// for the base `*` rule: dropping it lost the default border colour on every element.
+const RING_50 = 'outline-color:color-mix(in oklab, var(--ring) 50%, transparent)';
+const BASE_RULE = '*{border-color:var(--border);outline-color:var(--ring)}';
+expectOutput(
+	'fallback with a declaration of its own',
+	`@layer base{${BASE_RULE}${SUPPORTS}{*{${RING_50}}}*{--x:0}}`,
+	`@layer base{${BASE_RULE}*{${RING_50}}*{--x:0}}`,
+);
+expectOutput(
+	'placeholder fallback that also sets the opacity',
+	`::placeholder{opacity:1;color:currentColor}${SUPPORTS}{::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}}`,
+	'::placeholder{opacity:1;color:currentColor}::placeholder{color:color-mix(in oklab, currentcolor 50%, transparent)}',
+);
+expectOutput(
+	'fallback whose every declaration is overridden',
+	`.x{color:red;fill:red}${SUPPORTS}{.x{fill:blue;color:blue}}`,
+	'.x{fill:blue;color:blue}',
+);
+
+// The check on the built stylesheet accepts that output and refuses what 3.53.40 shipped.
+assert(
+	evaluateBaseStyles(['.a{color:red}', `@layer base{${BASE_RULE}*{${RING_50}}}`]).ok,
+	'a stylesheet with the default border colour must pass',
+);
+assert(
+	!evaluateBaseStyles([`@layer base{*{${RING_50}}}.border-border{border-color:var(--border)}`])
+		.ok,
+	'a stylesheet without the default border colour must fail',
 );
 
 // Nested @supports blocks are unwrapped.

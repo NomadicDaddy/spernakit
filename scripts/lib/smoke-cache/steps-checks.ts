@@ -71,6 +71,8 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'frontend/dist/**/*',
 			'scripts/check-critical-path.ts',
 			'scripts/critical-path-budget.json',
+			'scripts/lib/base-style-output.ts',
+			'scripts/lib/compiler-output.ts',
 			'scripts/lib/critical-path-budget.ts',
 		],
 		outputs: ['frontend/dist'],

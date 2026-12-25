@@ -11,7 +11,7 @@ import type { Plugin } from 'vite';
  * Removes:
  * 1. `@layer properties{@supports ... {...}}` — old browser fallback for `@property`
  * 2. `@supports (color:color-mix(...))` — unwraps content inline, removes preceding
- *    fallback declarations that the color-mix version overrides
+ *    fallback rule when the color-mix version overrides every declaration in it
  * 3. `@supports (not ((-webkit-appearance:...))) or (...)` — placeholder color fallback
  * 4. Unused `@property` declarations — properties registered but never referenced
  * 5. Empty `@layer components;` declaration
@@ -121,6 +121,10 @@ function collectSupportsBlocks(css: string): { end: number; inner: string; start
  * it still need its declarations. An earlier rule with the same selector is never the fallback:
  * removing it, for example an unlayered rule ahead of an `@layer` block, changes the cascade.
  *
+ * It must also set nothing that the inner rule leaves alone. The base `*` rule sets the default border
+ * colour beside the outline colour, and only the outline colour has a `color-mix()` version. Such a
+ * rule stays whole, and the inner rule after it still wins for what both set.
+ *
  * Returns the range to remove, or null if no fallback found.
  */
 function findPrecedingFallback(
@@ -146,7 +150,20 @@ function findPrecedingFallback(
 	while (start < open && /\s/.test(css.charAt(start))) start++;
 	if (css.substring(start, open).trim() !== selector) return null;
 
+	const overridden = declaredProperties(
+		inner.substring(inner.indexOf('{') + 1, inner.indexOf('}')),
+	);
+	for (const property of declaredProperties(css.substring(open + 1, end))) {
+		if (!overridden.has(property)) return null;
+	}
+
 	return { end: end + 1, start };
+}
+
+/** The property names a rule body declares. */
+function declaredProperties(body: string): Set<string> {
+	const declarations = body.split(';').filter((declaration) => declaration.trim() !== '');
+	return new Set(declarations.map((declaration) => declaration.split(':', 1).join('').trim()));
 }
 
 /**

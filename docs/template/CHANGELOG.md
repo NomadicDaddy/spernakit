@@ -12,6 +12,10 @@ this release.
 - A member of one workspace no longer sees an empty strip under the logo.
 - With the sidebar collapsed, the menu icons are centred, the current page is highlighted, and hover
   and keyboard focus show again.
+- Lines and borders without a colour of their own use the theme's border colour again. The build dropped
+  that default, so they were drawn in the text colour: nearly white in dark themes and nearly black in
+  light ones. Placeholder text gets back its full-opacity rule, which was lost the same way.
+- `check:critical-path` fails when the built stylesheet has lost the default border colour.
 
 ## [3.53.40] - 2026-12-24
 

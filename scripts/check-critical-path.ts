@@ -11,7 +11,7 @@
  * bytes are distributed: a release that moved the React runtime out of the preloaded
  * `react-core` chunk and into the lazy `grid-layout` chunk changed the total by zero
  * bytes while adding a serialized round trip to every page load. Total-size budgets
- * cannot see that. These three checks can:
+ * cannot see that. These checks can:
  *
  *   1. BUDGET    — brotli bytes of everything the browser must fetch before first
  *                  render stay under budget, and blocking JS stays at or below the
@@ -25,6 +25,7 @@
  *                  the browser cannot know it needs the chunk until it parses the entry.
  *   4. COMPILER  — React Compiler output appears outside the React runtime chunk, so a
  *                  compiler that silently stopped running fails here instead of nowhere.
+ *   5. BASE      — the stylesheet kept the default border colour (lib/base-style-output.ts).
  *
  * Regenerate the budget after intentional growth:
  *   bun scripts/check-critical-path.ts --update-budget
@@ -36,6 +37,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { gzipSync } from 'node:zlib';
 
+import { evaluateBaseStyles, readStylesheets } from './lib/base-style-output.ts';
 import { evaluateCompilerOutput, type JsChunk, readJsChunks } from './lib/compiler-output.ts';
 import {
 	evaluateCriticalPathBudget,
@@ -261,9 +263,10 @@ export function runCriticalPath(updateBudget = false): number {
 
 	// --- Check 4: React Compiler actually compiled the app (see scripts/lib/compiler-output.ts) ---
 	const compiler = evaluateCompilerOutput(chunks, reactChunk);
-	for (const line of compiler.lines) log(line.text, line.color);
+	const base = evaluateBaseStyles(readStylesheets(ASSETS_DIR, criticalNames));
+	for (const line of [...compiler.lines, ...base.lines]) log(line.text, line.color);
 
-	if (!budgetOk || !runtimeOk || !waterfallOk || !compiler.ok) {
+	if (!budgetOk || !runtimeOk || !waterfallOk || !compiler.ok || !base.ok) {
 		log('\n[FAIL] Critical-path verification failed\n', 'red');
 		return 1;
 	}

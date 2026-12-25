@@ -70,6 +70,7 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			'scripts/critical-path-budget.json',
+			'scripts/lib/compiler-output.ts',
 			'scripts/lib/critical-path-budget.ts',
 			'scripts/lib/template/classify.ts',
 			'scripts/test-critical-path-budget.ts',

@@ -53,6 +53,7 @@
 				"cache": {
 					"inputs": [
 						"frontend/vite-plugins/stripCssFallbacks.ts",
+						"scripts/lib/base-style-output.ts",
 						"scripts/test-strip-css-fallbacks.ts",
 						"package.json"
 					]
@@ -3111,6 +3112,8 @@
 						"frontend/dist/**/*",
 						"scripts/check-critical-path.ts",
 						"scripts/critical-path-budget.json",
+						"scripts/lib/base-style-output.ts",
+						"scripts/lib/compiler-output.ts",
 						"scripts/lib/critical-path-budget.ts"
 					]
 				},
@@ -3337,6 +3340,7 @@
 					],
 					"inputs": [
 						"scripts/critical-path-budget.json",
+						"scripts/lib/compiler-output.ts",
 						"scripts/lib/critical-path-budget.ts",
 						"scripts/lib/template/classify.ts",
 						"scripts/test-critical-path-budget.ts"
