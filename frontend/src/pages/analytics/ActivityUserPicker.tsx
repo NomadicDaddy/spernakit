@@ -54,15 +54,21 @@ function ActivityUserPicker({ onSelect, selected }: ActivityUserPickerProps) {
 	);
 }
 
-function UserOption({ isSelected, user }: { isSelected: boolean; user: User }) {
+interface UserOptionProps {
+	isSelected: boolean;
+	onPick: (user: User) => void;
+	user: User;
+}
+
+function UserOption({ isSelected, onPick, user }: UserOptionProps) {
 	return (
-		<>
+		<CommandItem onSelect={() => onPick(user)} value={String(user.id)}>
 			<Check aria-hidden="true" className={cn('size-4', !isSelected && 'opacity-0')} />
 			<span className="flex min-w-0 flex-col">
 				<span className="truncate font-medium">{user.username}</span>
 				<span className="truncate text-xs text-muted-foreground">{user.email}</span>
 			</span>
-		</>
+		</CommandItem>
 	);
 }
 
@@ -108,14 +114,36 @@ interface UserListProps {
 	selectedId: null | number;
 }
 
-function UserList({ onSelect, selectedId }: UserListProps) {
-	const list = useUserSearch();
-	const [highlighted, setHighlighted] = useHighlightedUser(list.users);
+interface UserOptionsProps extends UserListProps {
+	list: ReturnType<typeof useUserSearch>;
+}
 
+function UserOptions({ list, onSelect, selectedId }: UserOptionsProps) {
 	const pick = ({ id, username }: User): void => {
 		// Enter right after typing would take a user of the list before.
 		if (!list.isOutdated) onSelect({ id, username });
 	};
+
+	return (
+		<CommandList>
+			<CommandEmpty>{list.isFetching ? 'Loading…' : 'No matching users'}</CommandEmpty>
+			<CommandGroup>
+				{list.users.map((user) => (
+					<UserOption
+						isSelected={user.id === selectedId}
+						key={user.id}
+						onPick={pick}
+						user={user}
+					/>
+				))}
+			</CommandGroup>
+		</CommandList>
+	);
+}
+
+function UserList({ onSelect, selectedId }: UserListProps) {
+	const list = useUserSearch();
+	const [highlighted, setHighlighted] = useHighlightedUser(list.users);
 
 	// Command takes every Enter inside it for the highlighted user, so the buttons are outside.
 	return (
@@ -132,21 +160,7 @@ function UserList({ onSelect, selectedId }: UserListProps) {
 					value={list.search}
 				/>
 				{!list.hasFailed && (
-					<CommandList>
-						<CommandEmpty>
-							{list.isFetching ? 'Loading…' : 'No matching users'}
-						</CommandEmpty>
-						<CommandGroup>
-							{list.users.map((user) => (
-								<CommandItem
-									key={user.id}
-									onSelect={() => pick(user)}
-									value={String(user.id)}>
-									<UserOption isSelected={user.id === selectedId} user={user} />
-								</CommandItem>
-							))}
-						</CommandGroup>
-					</CommandList>
+					<UserOptions list={list} onSelect={onSelect} selectedId={selectedId} />
 				)}
 			</Command>
 			{list.hasFailed && (

@@ -18,6 +18,12 @@ interface WorkspaceSwitcherProps {
 	presentation: 'bar' | 'full' | 'icon';
 }
 
+const TRIGGER_CLASSES = {
+	bar: 'max-w-40',
+	full: 'w-full',
+	icon: 'w-full justify-center px-2',
+};
+
 /** Dropdown for switching between the user's available workspaces. */
 function WorkspaceSwitcher({ presentation }: WorkspaceSwitcherProps) {
 	const { activeWorkspace, activeWorkspaceId, switchWorkspace, workspaces } = useWorkspace();
@@ -31,11 +37,7 @@ function WorkspaceSwitcher({ presentation }: WorkspaceSwitcherProps) {
 			<DropdownMenuTrigger asChild>
 				<Button
 					aria-label={isIcon ? `Workspace: ${name}` : undefined}
-					className={cn(
-						'w-full justify-start gap-2',
-						isIcon && 'justify-center px-2',
-						presentation === 'bar' && 'w-auto max-w-40',
-					)}
+					className={cn('justify-start gap-2', TRIGGER_CLASSES[presentation])}
 					size="sm"
 					variant="outline">
 					<Building2 aria-hidden="true" className="size-4 shrink-0" />
