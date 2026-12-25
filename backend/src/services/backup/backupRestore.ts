@@ -106,14 +106,9 @@ async function attemptRollbackToEmergency(
  *
  * @param rawPath - The prepared raw SQLite file in the staging folder
  * @param dbPath - The live database file
- * @param hasEmergency - Whether a pre-restore copy exists to roll back to
  * @throws Error when the restored database fails its integrity check
  */
-async function swapInRestoredDatabase(
-	rawPath: string,
-	dbPath: string,
-	hasEmergency: boolean,
-): Promise<void> {
+async function swapInRestoredDatabase(rawPath: string, dbPath: string): Promise<void> {
 	// Close ALL database connections before overwriting the file to avoid corruption
 	await closeDatabase();
 	closeReadOnlyClient();
@@ -125,15 +120,11 @@ async function swapInRestoredDatabase(
 	const restoredIntegrity = verifyDatabaseIntegrity(dbPath, 'full');
 	if (!restoredIntegrity.healthy) {
 		logger.error(
-			{ integrityMessage: restoredIntegrity.message, rolledBack: hasEmergency },
+			{ integrityMessage: restoredIntegrity.message },
 			'Restored database integrity check failed',
 		);
 		// Rollback (with proper connection close/reopen) happens in the caller's catch
-		throw new Error(
-			hasEmergency
-				? 'Restored database integrity check failed, rolled back'
-				: 'Restored database integrity check failed',
-		);
+		throw new Error('Restored database integrity check failed');
 	}
 }
 
@@ -178,7 +169,7 @@ async function restoreThroughStaging(
 	const copy = recovery.copy;
 
 	try {
-		await swapInRestoredDatabase(preparation.rawPath, dbPath, copy !== null);
+		await swapInRestoredDatabase(preparation.rawPath, dbPath);
 
 		invalidateHealthCache();
 		const warnings = invalidateAllUserSessions();
@@ -200,7 +191,7 @@ async function restoreThroughStaging(
 		if (!copy) return buildRestoreFailure(startTime, backupPath, errorMessage);
 		const rolledBack = await attemptRollbackToEmergency(dbPath, copy.rawPath);
 		const outcome = rolledBack
-			? errorMessage
+			? `${errorMessage}; the database was rolled back to how it was before the restore`
 			: `${errorMessage}; the rollback also failed, so restore the recovery copy ${copy.name} from the backup list`;
 		return buildRestoreFailure(startTime, backupPath, outcome, copy.name);
 	}

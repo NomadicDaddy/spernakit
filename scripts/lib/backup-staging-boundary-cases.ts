@@ -30,6 +30,7 @@ import {
 	type RecoveryContext,
 	unkeepableRecovery,
 } from './backup-staging-recovery-cases.ts';
+import { rollbackWording } from './backup-staging-rollback-cases.ts';
 
 interface BoundaryContext extends RecoveryContext {
 	dbPath: string;
@@ -108,7 +109,7 @@ function missingRollbackSource(ctx: BoundaryContext): void {
 	ctx.assert(readFileSync(ctx.dbPath).equals(before), '13: the live file is unchanged');
 }
 
-/** Every review-fix case after the main cases, in order: 8 to 24. */
+/** Every review-fix case after the main cases, in order: 8 to 26. */
 export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await linkRefusal(ctx);
 	await unkeepableRecovery(ctx);
@@ -118,6 +119,7 @@ export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await exportCases(ctx, archive);
 	await walSnapshotRefusal(ctx, join(ctx.backupDir, archive));
 	missingRollbackSource(ctx);
+	await rollbackWording(ctx, join(ctx.backupDir, archive));
 	await accessCases(ctx);
 	await pathCases(ctx);
 	await nameCases(ctx);
