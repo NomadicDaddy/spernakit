@@ -7,8 +7,8 @@ this release.
 
 ### Fixed
 
-- A wide workspace logo is readable in the sidebar. It is drawn at the header's logo height and its own
-  proportions, where it was squeezed into a 32-pixel square.
+- With the sidebar open, a wide workspace logo keeps its proportions and uses the width the header has,
+  up to 32 pixels high. It was squeezed into a 32-pixel square before.
 - A member of one workspace no longer sees an empty strip under the logo.
 - With the sidebar collapsed, the menu icons are centred, the current page is highlighted, and hover
   and keyboard focus show again.
