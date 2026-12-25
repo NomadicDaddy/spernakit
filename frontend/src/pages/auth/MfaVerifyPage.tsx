@@ -22,7 +22,8 @@ type VerifyState = { error: null | string };
 /** Why the sign-in was refused: too many tries, a recovery code, or what the error itself says. */
 function refusalMessage(err: unknown, usedRecovery: boolean): string {
 	if (err instanceof ApiError) {
-		if (err.status === 429) return 'Too many tries. Wait five minutes, then try again.';
+		// Two limits answer 429 here, with different waits, and the challenge may run out meanwhile.
+		if (err.status === 429) return 'Too many tries. Please wait a while, then sign in again.';
 		if (usedRecovery && err.code === 'AUTH_MFA_INVALID_CODE') {
 			return "That recovery code didn't work.";
 		}
