@@ -1,13 +1,15 @@
 /**
  * The cached-sample case of scripts/test-alert-cooldown.ts: an aggregate measured before a newer
  * single check never opens, resolves or records anything. Each half primes the aggregate cache that
- * read-only callers share, then changes what the disk check reads within the cache's lifetime.
+ * read-only callers share, then changes what the disk check reads within the cache's lifetime. The
+ * last case switches the disk check off (alert-test-disabled-check.ts).
  */
 import {
 	invalidateHealthCache,
 	runAllChecks,
 	runAndStoreChecks,
 } from '../../backend/src/services/health/healthChecks.ts';
+import { disabledCheck } from './alert-test-disabled-check.ts';
 import { moveDisk, onlyOpenIs, openDisk, resetDisk, runDisk, setDisk } from './alert-test-disk.ts';
 
 type Assert = (condition: boolean, message: string) => void;
@@ -45,5 +47,6 @@ export function cachedSamples(assert: Assert): void {
 	const failing = runAndStoreChecks();
 	assert(diskStatus(failing) === 'degraded', 'P: a recorded run keeps the current failure');
 	assert(onlyOpenIs('warn'), 'P: an older healthy result does not resolve the open alert');
+	disabledCheck(assert);
 	resetDisk();
 }

@@ -204,6 +204,16 @@ function openAlert(check: HealthCheckInput, severity: AlertSeverity, replacesId?
 }
 
 /**
+ * Resolve a check type's open alerts, because it is healthy again or no longer runs.
+ *
+ * @param checkType - The health check type
+ */
+function closeCheckAlerts(checkType: string): void {
+	forgetDelivery(checkType);
+	resolveAlerts(unresolvedAlertsFor(checkType).map((alert) => alert.id));
+}
+
+/**
  * Bring a check type's alert in line with its latest result. Both health-check consumers call this
  * for every result, healthy ones included.
  *
@@ -219,8 +229,7 @@ function openAlert(check: HealthCheckInput, severity: AlertSeverity, replacesId?
  */
 function syncCheckAlert(check: HealthCheckInput): void {
 	if (check.status === 'healthy') {
-		forgetDelivery(check.checkType);
-		resolveAlerts(unresolvedAlertsFor(check.checkType).map((alert) => alert.id));
+		closeCheckAlerts(check.checkType);
 		return;
 	}
 	if (!getHealthConfig().alertsEnabled) {
@@ -266,4 +275,4 @@ function syncFailingCheck(check: HealthCheckInput): void {
 	remindIfDue(current);
 }
 
-export { syncCheckAlert };
+export { closeCheckAlerts, syncCheckAlert };

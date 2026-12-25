@@ -23,6 +23,8 @@
  *  3. An administrator reset on that same account, which stamps `passwordChangedAt` while handing
  *     the holder a password they did not choose. The step reopens on `requiresPasswordChange`,
  *     which is the half of the predicate a timestamp check on its own cannot cover.
+ *
+ * One more case covers the Add team members step (lib/onboarding-team-members.ts).
  */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -43,6 +45,7 @@ import {
 } from '../backend/src/services/onboardingService.ts';
 import { adminResetUserPassword } from '../backend/src/services/userService.ts';
 import { getSeedUsersWithPasswords } from '../backend/src/utils/auth/passwordGenerator.ts';
+import { teamMembers } from './lib/onboarding-team-members.ts';
 import { firstRoutePath, passwordStepLinkFailures } from './lib/password-form-route.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './lib/test-auth-keys.ts';
@@ -261,6 +264,10 @@ async function run(): Promise<void> {
 	config.audit.enabled = false;
 
 	await defaultInstall();
+	const { dispose } = startTempDatabase(repoRoot, TEMP_PREFIX);
+	await seedAccounts();
+	teamMembers(requireSysop().id, assert);
+	await dispose();
 	await toggleOn();
 
 	if (failures.length === 0) {

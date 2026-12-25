@@ -30,8 +30,8 @@ function useAuth() {
 		if (result.kind === 'success') {
 			// Drop any cached data from a previous session before the new user's UI mounts.
 			queryClient.clear();
+			// The server records this login itself; only one finished with an MFA code is sent from here.
 			setUser(result.user);
-			trackEvent({ eventCategory: 'user_action', eventName: 'login' }).catch(() => {});
 		}
 		return result;
 	};

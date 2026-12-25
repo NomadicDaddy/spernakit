@@ -6,7 +6,7 @@ import { getConfig } from '../../config/configLoader.ts';
 import { getDb } from '../../db/index.ts';
 import { healthCheckLogs } from '../../db/schema/healthChecks.ts';
 import { logger } from '../../utils/logger.ts';
-import { syncCheckAlert } from './healthAlertCreationService.ts';
+import { closeCheckAlerts, syncCheckAlert } from './healthAlertCreationService.ts';
 import {
 	checkDatabase,
 	checkDiskSpace,
@@ -116,6 +116,18 @@ function runAllChecks(maxCacheAgeMs?: number): HealthCheckResult {
 	return result;
 }
 
+/** Close the open alerts of checks that are switched off: nothing measures them any more. */
+function closeAlertsOfDisabledChecks(): void {
+	for (const [checkType, isEnabled] of Object.entries(getHealthConfig().enabled)) {
+		if (isEnabled) continue;
+		try {
+			closeCheckAlerts(checkType);
+		} catch (err) {
+			logger.error({ checkType, err }, 'Failed to close the alerts of a disabled check');
+		}
+	}
+}
+
 /**
  * Run all checks, store results in database, create alerts, and send notifications.
  * Always measures afresh: a cached result can be older than a single check recorded since, and
@@ -127,6 +139,7 @@ export function runAndStoreChecks(): HealthCheckResult {
 	invalidateHealthCache();
 	const result = runAllChecks();
 	storeCheckResults(result.checks);
+	closeAlertsOfDisabledChecks();
 
 	// Every result, healthy included: a healthy one resolves its check's open alert.
 	for (const check of result.checks) {

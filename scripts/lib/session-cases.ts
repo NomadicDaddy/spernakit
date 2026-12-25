@@ -1,8 +1,8 @@
 /**
  * session-cases.ts
  *
- * A session nobody could check, and a workspace setting that is still being saved, for
- * `test-bad-request-recovery.ts`.
+ * A session nobody could check, a workspace setting that is still being saved, and what a login
+ * reports, for `test-bad-request-recovery.ts`.
  */
 import {
 	type createChecks,
@@ -135,6 +135,30 @@ async function workspaceTabs(app: FrontendApp, { assert }: Checks): Promise<void
 	await Bun.sleep(5);
 }
 
+/** The server records a login with a password itself; the app reports only one finished by MFA. */
+async function loginEvents(app: FrontendApp, { assert }: Checks): Promise<void> {
+	interface Auth {
+		completeMfaLogin: (user: object) => void;
+		login: (data: { password: string; username: string }) => Promise<{ kind: string }>;
+	}
+	const useAuth = await load<() => Auth>('hooks/useAuth.ts', 'useAuth');
+	const user = { email: 'ann@example.com', id: 7, role: 'OPERATOR', username: 'ann' };
+	const asked: string[] = [];
+	stubFetch((url) => {
+		asked.push(url);
+		return Promise.resolve(Response.json({ data: user }));
+	});
+	const reports = (): number => asked.filter((url) => url.endsWith('/track')).length;
+	const { completeMfaLogin, login } = app.runHook(app.makeClient(), useAuth);
+	const { kind } = await login({ password: 'a password', username: 'ann' });
+	await Bun.sleep(5);
+	assert(kind === 'success' && asked.length > 0, `the login ended as ${kind}`);
+	assert(reports() === 0, 'a login with a password was reported a second time');
+	completeMfaLogin(user);
+	await Bun.sleep(5);
+	assert(reports() === 1, `a login with MFA was reported ${String(reports())} times`);
+}
+
 /**
  * Run every case. They stub `document`, which a page drawn afterwards would take for a browser's.
  *
@@ -150,4 +174,5 @@ export async function sessionCases(
 	app.signInAs('OPERATOR');
 	await uncheckedSession(app, ApiError, checks);
 	await workspaceTabs(app, checks);
+	await loginEvents(app, checks);
 }

@@ -50,14 +50,16 @@ function countNonSeedUsers(afterDate?: Date): number {
 			.get();
 		return (result?.value ?? 0) > 0 ? 1 : 0;
 	}
+	// `createdBy` is set on every account an administrator adds, and on no seeded one. Accounts from
+	// registration or OAuth have none either, so those show in the total: the first SEED_USER_COUNT
+	// are the seeded ones.
 	const result = db
-		.select({ value: count() })
+		.select({ added: count(users.createdBy), total: count() })
 		.from(users)
 		.where(eq(users.isDeleted, false))
 		.get();
-	// The first SEED_USER_COUNT users are seed accounts; any additional means an admin created one.
-	// SEED_USER_COUNT is derived from the actual seed user definitions, not a magic number.
-	return (result?.value ?? 0) > SEED_USER_COUNT ? 1 : 0;
+	if (!result) return 0;
+	return result.added > 0 || result.total > SEED_USER_COUNT ? 1 : 0;
 }
 
 /**
