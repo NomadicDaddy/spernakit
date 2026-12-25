@@ -390,7 +390,9 @@ Key files:
 #### Module Export Standards
 
 - **Named exports only**: All modules use named exports exclusively (no `export default`)
-- **Barrel files**: Use `index.ts` barrels to re-export in subdirectories (e.g., `routes/auth/index.ts`). Exception: `components/ui/` uses direct file imports (`@/components/ui/button`) - no barrel file. Top-level `hooks/` and `services/` do not have barrel files; consumers import directly
+- **Route aggregators**: A route subdirectory has an `index.ts` that joins its route files into one plugin (e.g., `routes/auth/index.ts`)
+- **Services**: A service subdirectory has no `index.ts`. Its files import each other directly by filename, and everything outside it imports from the facade at the services root (e.g., `services/userService.ts` for `services/user/`). See "No new `index.ts` barrels in service subdirectories" in [DEVELOPMENT.md](DEVELOPMENT.md)
+- **Direct imports**: `components/ui/` (`@/components/ui/button`) and the top-level `hooks/` have no barrel file either
 - **Lazy loading**: For `React.lazy()`, adapt named exports with `.then()`:
     ```typescript
     const Component = lazy(() => import('./Component').then((m) => ({ default: m.Component })));
@@ -439,7 +441,11 @@ viewer: VIEWER; // Read-only access
 
 All application configuration is JSON-based via `config/{app-slug}.json`. Environment variables are **not used** for general configuration - Bun is configured with `env = false` in `bunfig.toml`, so `.env` files are not auto-loaded.
 
-**Approved exception - secret injection:** In production/Docker deployments, security secrets (JWT key pairs, cookie secret, encryption key, API key) may be injected via environment variables derived from the app slug (e.g., `SPERNAKIT_JWT_PRIVATE_KEY` for slug `spernakit`). This is handled by `configLoader.ts` via the `SECRET_CONFIG_KEYS` mapping, which is the only approved use of `process.env` in the application.
+Vite reads `.env` files by itself, whatever `bunfig.toml` says, so `frontend/vite.config.ts` turns that off with `envDir: false`, for the dev server, `vite preview` and the build. A `VITE_*` value in such a file therefore never reaches the bundle. The build takes two switches from the environment, and only as real environment variables: `ANALYZE=true` writes `dist/bundle-analysis.html`, and `SOURCEMAP=true` writes source maps for debugging a production build locally.
+
+**Approved exception - secret injection:** In production/Docker deployments, security secrets (JWT key pairs, cookie secret, encryption key, API key) may be injected via environment variables derived from the app slug (e.g., `SPERNAKIT_JWT_PRIVATE_KEY` for slug `spernakit`). `configLoader.ts` hands this to `replaceSecretsWithEnvVars` in `backend/src/config/configSecrets.ts`. Its `SECRET_CONFIG_KEYS` mapping lists the `security.*` keys, and `NESTED_SECRET_KEYS` lists the others, such as `database.url` and the OAuth client secrets. To make another secret overridable, add it to the mapping it belongs in.
+
+Only one other file reads `process.env`: `backend/src/config/configLogger.ts` reads `NODE_ENV`, because its logger starts before the configuration is loaded. `scripts/check-process-env.ts` holds the list of these two files and fails the gate for any other.
 
 **Secrets file pattern (inline vs split):** Two patterns exist; pick by category:
 

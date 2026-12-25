@@ -492,7 +492,8 @@ services/
 
 Two deliberate, commented direct imports are the only exceptions: `backend/src/create-api-app.ts`
 imports `services/health/healthChecks.ts`, and `backend/src/routes/ws/rate-limit.ts` imports
-`services/websocket/wsBroadcast.ts`.
+`getConnectionCountsByIp` and `getConnectionCountsByUser` from
+`services/websocket/wsConnections.ts`.
 
 ```typescript
 // services/userService.ts (facade)

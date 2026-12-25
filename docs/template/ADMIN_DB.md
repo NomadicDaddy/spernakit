@@ -1,6 +1,6 @@
 ## Feature: Integrated Database Administration Suite (Spernakit v3)
 
-**Objective:** Give SYSOP and ADMIN users a database management interface inside the Spernakit Settings area. It covers schema visualization, data browsing and editing, and read-only ad-hoc queries - without external tools like Drizzle Studio or the sqlite3 CLI.
+**Objective:** Give SYSOP users a database management interface inside the Spernakit Settings area. It covers schema visualization, data browsing and editing, and read-only ad-hoc queries - without external tools like Drizzle Studio or the sqlite3 CLI.
 
 **Target Stack:** Elysia + Drizzle + bun:sqlite (backend), React 19 + TanStack Query + shadcn/ui (frontend)
 
@@ -25,22 +25,25 @@
 
 ### 2. API Routes (Backend)
 
-- **Route file:** `backend/src/routes/database-admin/index.ts`
+- **Route files:** `backend/src/routes/database-admin/crud.ts` holds the endpoints; `index.ts` beside it exports them
 - **Route prefix:** `/database-admin`
 - **Registration:** Import `databaseAdminRoutes` in `backend/src/routes/domain.ts` and add `.use(databaseAdminRoutes)` to the `domainRoutes` chain, which `create-api-app.ts` mounts
 
-| Method | Path                                     | Guard                       | Description                                        |
-| ------ | ---------------------------------------- | --------------------------- | -------------------------------------------------- |
-| GET    | `/database-admin/schema`                 | `requireRoleFresh('ADMIN')` | List all tables with column/row counts             |
-| GET    | `/database-admin/schema/:tableName`      | `requireRoleFresh('ADMIN')` | Detailed table metadata (columns/FKs/ix)           |
-| GET    | `/database-admin/schema/relationships`   | `requireRoleFresh('ADMIN')` | All FK relationships for ERD rendering             |
-| GET    | `/database-admin/data/:tableName`        | `requireRoleFresh('ADMIN')` | Paginated table rows (page, limit, includeDeleted) |
-| POST   | `/database-admin/data/:tableName`        | `requireRoleFresh('SYSOP')` | Insert new row (safe mode enforced)                |
-| PUT    | `/database-admin/data/:tableName/:rowId` | `requireRoleFresh('SYSOP')` | Update row by PK (safe mode enforced)              |
-| DELETE | `/database-admin/data/:tableName/:rowId` | `requireRoleFresh('SYSOP')` | Soft/hard delete row (safe mode enforced)          |
-| POST   | `/database-admin/query`                  | `requireRoleFresh('ADMIN')` | Execute read-only SELECT query                     |
-| GET    | `/database-admin/safe-mode`              | `requireRoleFresh('ADMIN')` | Get current safe mode state                        |
-| PUT    | `/database-admin/safe-mode`              | `requireRoleFresh('SYSOP')` | Toggle safe mode                                   |
+Every endpoint is SYSOP only, reads included. The guard is the `requireRole: 'SYSOP'` route option, which
+checks the role stored in the database rather than the one in the token.
+
+| Method | Path                                     | Guard                  | Description                                        |
+| ------ | ---------------------------------------- | ---------------------- | -------------------------------------------------- |
+| GET    | `/database-admin/schema`                 | `requireRole: 'SYSOP'` | List all tables with column/row counts             |
+| GET    | `/database-admin/schema/:tableName`      | `requireRole: 'SYSOP'` | Detailed table metadata (columns/FKs/ix)           |
+| GET    | `/database-admin/schema/relationships`   | `requireRole: 'SYSOP'` | All FK relationships for ERD rendering             |
+| GET    | `/database-admin/data/:tableName`        | `requireRole: 'SYSOP'` | Paginated table rows (page, limit, includeDeleted) |
+| POST   | `/database-admin/data/:tableName`        | `requireRole: 'SYSOP'` | Insert new row (safe mode enforced)                |
+| PUT    | `/database-admin/data/:tableName/:rowId` | `requireRole: 'SYSOP'` | Update row by PK (safe mode enforced)              |
+| DELETE | `/database-admin/data/:tableName/:rowId` | `requireRole: 'SYSOP'` | Soft/hard delete row (safe mode enforced)          |
+| POST   | `/database-admin/query`                  | `requireRole: 'SYSOP'` | Execute read-only SELECT query                     |
+| GET    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Get current safe mode state                        |
+| PUT    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Toggle safe mode                                   |
 
 - **TypeBox validation:** `:tableName` as `t.String({ minLength: 1, pattern: '^[a-z_]+$' })`, `:rowId` as `t.Numeric()`, query body as `t.Object({ sql: t.String({ minLength: 1, maxLength: 4096 }) })`, data body as `t.Record(t.String(), t.Unknown())`
 - **Safe mode enforcement:** When enabled, POST/PUT/DELETE on `/data/` return 403 with clear message. SYSOP must explicitly disable safe mode before mutations.
@@ -57,7 +60,7 @@
 - **API module:** `frontend/src/api/databaseAdmin.ts` with typed functions for all endpoints, using `apiClient`
 - **API types:** Independently defined in `frontend/src/api/types/` (no backend imports): `TableMetadata`, `ColumnInfo`, `ForeignKeyInfo`, `IndexInfo`, `SafeModeState`, `QueryResult`
 - **TanStack Query keys:** `['database-admin', 'schema']`, `['database-admin', 'table', tableName]`, `['database-admin', 'data', tableName, page]`
-- **Role-gating:** `useAuthorization()` hook - `isAdmin()` to view tab, `isSysop()` for mutation controls
+- **Role-gating:** `useAuthorization()` hook - `isSysop()` to view the tab and for mutation controls
 - **Lazy loading:** `React.lazy()` with `.then((m) => ({ default: m.DatabaseTab }))` pattern in `frontend/src/routes/lazyPages.ts` (route in `frontend/src/routes/settingsRoutes.tsx`)
 - **Route:** `{ path: 'database', element: <LazyPage Component={DatabaseTab} /> }` under `/settings` children
 
@@ -71,7 +74,7 @@
     - DATETIME/timestamp columns → date picker
     - BOOLEAN/integer 0/1 → checkbox
 - **Soft-delete toggle:** Switch component controls `includeDeleted` query parameter
-- **Safe mode indicator:** Badge showing current state; toggle Button visible only to SYSOP via `isSysop()`
+- **Safe mode indicator:** Badge showing current state; toggle Button beside it
 - **CRUD operations:**
     - Create: Dialog with dynamic form based on column metadata, non-nullable columns required
     - Edit: Inline cell editing with save on blur/enter
@@ -94,9 +97,8 @@
 ### 6. Security Model
 
 - **RBAC enforcement:**
-    - ADMIN (tier 4)+ can view all schema and data (read-only endpoints)
-    - SYSOP (tier 5) required for any mutations and safe mode toggle
-    - All guards use `requireRoleFresh()` (re-queries DB, prevents stale-role escalation)
+    - SYSOP (tier 5) is required for everything: schema, data, queries, mutations and the safe mode toggle
+    - Every route sets `requireRole: 'SYSOP'`, which reads the role back from the database, so a role that was just taken away no longer works
 - **Safe mode:** Enabled by default on server start. SYSOP must explicitly disable to perform mutations. Resets to enabled on server restart (safe default).
 - **SQL injection prevention:**
     - Table names validated against `sqlite_master` allowlist before interpolation

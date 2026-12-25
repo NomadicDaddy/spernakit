@@ -162,7 +162,7 @@ The helper:
 3. Writes `compose.vars`, copies `docker-compose.production.yml` into the deploy dir as `docker-compose.yml`.
 4. Generates `config/<slug>.json` from `defaults.json` + EC P-256 JWT keypairs, AES-256-GCM encryption + backup-encryption keys, MFA keypair, cookie secret, application API key.
 5. Sets `server.nodeEnv=production`, `security.cookieSecure=true`, `server.trustProxy=true`, `server.trustedProxies=[Docker subnet ranges]`, `cors.allowedOrigins` to the values you supplied.
-6. Refuses to overwrite an existing config (use `--rotate-secrets` for a destructive secret rotation).
+6. Keeps an existing config as it is (use `--rotate-secrets` for a destructive secret rotation). The backend port in `compose.vars` then comes from its `server.backendPort`, and a `--backend-port` that differs is refused.
 
 Then:
 
@@ -795,7 +795,7 @@ server {
         proxy_http_version 1.1;
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header X-Forwarded-Host  $host;
     }
@@ -808,12 +808,26 @@ server {
         proxy_set_header Connection        "upgrade";
         proxy_set_header Host              $host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_read_timeout 3600s;
     }
 }
 ```
+
+**`X-Forwarded-For` is replaced, not extended.** The edge is the first proxy a visitor reaches, so what it sees (`$remote_addr`) is the visitor's address. With `$proxy_add_x_forwarded_for` a visitor could send this header with an address of their choice, and rate limits and the audit log could take that one. If a load balancer stands in front of the edge, first let nginx take the real address from it with `set_real_ip_from <its address>` and `real_ip_header X-Forwarded-For`. `$remote_addr` is then the visitor's address again.
+
+**Narrow `server.trustedProxies` to your own proxies.** `deploy:local-prod` trusts the whole private range (`10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`), because it can't know where your proxy is. In that setting, the app takes every private address in `X-Forwarded-For` for a proxy and skips it. If a proxy extends the header instead of replacing it, somebody on your own network can put another address before theirs, and the app uses that one. With the edge on the same host as the container, this is enough:
+
+```json
+{
+	"server": {
+		"trustedProxies": ["127.0.0.0/8", "::1/128", "172.16.0.0/12"]
+	}
+}
+```
+
+`172.16.0.0/12` covers Docker's default bridge networks. Add the address of each other proxy, such as `192.168.1.10/32`, and not its whole network.
 
 After reloading nginx, verify end-to-end:
 
@@ -997,7 +1011,7 @@ your-domain.com {
 
 Traefik integrates well with Docker and provides automatic certificate management:
 
-See `docker/examples/traefik/docker-compose.yml` (Traefik v3.4, `--api.insecure=false`).
+See `docker/examples/traefik/docker-compose.yml` (Traefik v3.8, `--api.insecure=false`). Traefik supports only its newest minor versions; before you deploy, compare the tag with [its table of supported releases](https://doc.traefik.io/traefik/deprecation/releases/).
 
 **Option 3: Nginx Proxy Manager**
 

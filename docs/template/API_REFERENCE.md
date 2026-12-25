@@ -112,29 +112,52 @@ The API implements a 5-tier role system:
 
 ## Response Format
 
-All API responses follow a consistent format:
+The HTTP status says whether a request succeeded; there is no `success` field around an answer. The types
+are in `shared/src/apiTypes.ts`. The two public health endpoints (`/health` and `/health/ready`) and file
+downloads answer without this envelope.
 
-### Success Response
-
-```json
-{
-	"data": {
-		// Response data here
-	},
-	"message": "Operation completed successfully",
-	"success": true
-}
-```
-
-### Error Response
+### One Item, or a List Without Pages (`DataResponse`)
 
 ```json
 {
-	"error": "Error category",
-	"message": "Detailed error message",
-	"success": false
+	"data": { "id": 1, "name": "Engineering" }
 }
 ```
+
+### Paginated List (`PaginatedResponse`)
+
+```json
+{
+	"data": [{ "id": 1, "name": "Engineering" }],
+	"limit": 20,
+	"page": 1,
+	"total": 1
+}
+```
+
+### Change Without a Result (`SuccessResponse`)
+
+```json
+{
+	"data": null
+}
+```
+
+### Error Response (`ErrorResponse`)
+
+```json
+{
+	"code": "VALIDATION_FAILED",
+	"error": "Validation failed",
+	"message": "Email is required",
+	"requestId": "442d7ba6-1f4e-469c-ac35-0e430c06bacc"
+}
+```
+
+- `code` is one of the codes in `shared/src/errorCodes.ts`. Use it, not the text, to tell errors apart.
+- `error` is a short title and `message` the details.
+- `requestId` (optional) finds the request in the server log.
+- `details` (optional) is an object with more about the error, such as when to try again.
 
 ---
 
@@ -148,7 +171,7 @@ Authenticate user and receive JWT token.
 
 ```json
 {
-	"password": "password123",
+	"password": "Example-Passw0rd",
 	"username": "user@example.com"
 }
 ```
@@ -214,22 +237,16 @@ Register a new user account (public endpoint).
 ```json
 {
 	"data": {
-		"user": {
-			"email": "newuser@example.com",
-			"id": 6,
-			"role": "VIEWER",
-			"username": "newuser"
-		}
-	},
-	"message": "Registration successful",
-	"success": true
+		"message": "Registration successful. Please check your email."
+	}
 }
 ```
 
 **Errors:**
 
 - `400` - Validation failed (weak password, missing fields)
-- `409` - Email or username already exists
+
+An email or username that is already taken gets the same `201` answer, so that nobody can find out which accounts exist. No account is created then.
 
 ### POST /api/v1/auth/logout
 
@@ -275,7 +292,7 @@ Refresh access token using refresh cookie. Rotates the refresh token within its 
 
 ```json
 {
-	"success": true
+	"data": null
 }
 ```
 
@@ -297,7 +314,7 @@ Request a password reset email.
 
 ```json
 {
-	"success": true
+	"data": null
 }
 ```
 
@@ -309,7 +326,7 @@ Reset password with token.
 
 ```json
 {
-	"password": "newpassword123",
+	"password": "New-Example-Passw0rd",
 	"token": "reset-token-string"
 }
 ```
@@ -318,7 +335,7 @@ Reset password with token.
 
 ```json
 {
-	"success": true
+	"data": null
 }
 ```
 
@@ -343,26 +360,22 @@ List all users with pagination and filtering.
 
 ```json
 {
-	"data": {
-		"pagination": {
-			"limit": 20,
-			"page": 1,
-			"pages": 1,
-			"total": 1
-		},
-		"users": [
-			{
-				"createdAt": "2024-01-01T00:00:00.000Z",
-				"email": "admin@example.com",
-				"id": 1,
-				"role": "ADMIN",
-				"updatedAt": "2024-01-01T00:00:00.000Z",
-				"username": "admin"
-			}
-		]
-	},
-	"message": "Users retrieved successfully",
-	"success": true
+	"data": [
+		{
+			"createdAt": "2026-01-10T08:00:00.000Z",
+			"email": "admin@example.com",
+			"failedLoginAttempts": 0,
+			"id": 1,
+			"lastLoginAt": "2026-01-15T14:30:00.000Z",
+			"lockedUntil": null,
+			"role": "ADMIN",
+			"updatedAt": "2026-01-15T14:30:00.000Z",
+			"username": "admin"
+		}
+	],
+	"limit": 20,
+	"page": 1,
+	"total": 1
 }
 ```
 
@@ -377,17 +390,16 @@ Get user by ID.
 ```json
 {
 	"data": {
-		"user": {
-			"createdAt": "2024-01-01T00:00:00.000Z",
-			"email": "admin@example.com",
-			"id": 1,
-			"role": "ADMIN",
-			"updatedAt": "2024-01-01T00:00:00.000Z",
-			"username": "admin"
-		}
-	},
-	"message": "User retrieved successfully",
-	"success": true
+		"createdAt": "2026-01-10T08:00:00.000Z",
+		"email": "admin@example.com",
+		"failedLoginAttempts": 0,
+		"id": 1,
+		"lastLoginAt": "2026-01-15T14:30:00.000Z",
+		"lockedUntil": null,
+		"role": "ADMIN",
+		"updatedAt": "2026-01-15T14:30:00.000Z",
+		"username": "admin"
+	}
 }
 ```
 
@@ -402,7 +414,7 @@ Create a new user.
 ```json
 {
 	"email": "newuser@example.com",
-	"password": "password123",
+	"password": "Example-Passw0rd",
 	"role": "OPERATOR",
 	"username": "newuser"
 }
@@ -413,17 +425,16 @@ Create a new user.
 ```json
 {
 	"data": {
-		"user": {
-			"createdAt": "2024-01-01T00:00:00.000Z",
-			"email": "newuser@example.com",
-			"id": 2,
-			"role": "OPERATOR",
-			"updatedAt": "2024-01-01T00:00:00.000Z",
-			"username": "newuser"
-		}
-	},
-	"message": "User created successfully",
-	"success": true
+		"createdAt": "2026-01-10T08:00:00.000Z",
+		"email": "newuser@example.com",
+		"failedLoginAttempts": 0,
+		"id": 2,
+		"lastLoginAt": null,
+		"lockedUntil": null,
+		"role": "OPERATOR",
+		"updatedAt": "2026-01-15T14:30:00.000Z",
+		"username": "newuser"
+	}
 }
 ```
 
@@ -448,17 +459,16 @@ Update user information.
 ```json
 {
 	"data": {
-		"user": {
-			"createdAt": "2024-01-01T00:00:00.000Z",
-			"email": "updated@example.com",
-			"id": 2,
-			"role": "VIEWER",
-			"updatedAt": "2024-01-01T01:00:00.000Z",
-			"username": "updateduser"
-		}
-	},
-	"message": "User updated successfully",
-	"success": true
+		"createdAt": "2026-01-10T08:00:00.000Z",
+		"email": "updated@example.com",
+		"failedLoginAttempts": 0,
+		"id": 2,
+		"lastLoginAt": null,
+		"lockedUntil": null,
+		"role": "VIEWER",
+		"updatedAt": "2026-01-15T14:30:00.000Z",
+		"username": "updateduser"
+	}
 }
 ```
 
@@ -472,8 +482,7 @@ Delete user (soft delete).
 
 ```json
 {
-	"message": "User deleted successfully",
-	"success": true
+	"data": null
 }
 ```
 
@@ -502,24 +511,26 @@ List audit logs with filtering and pagination.
 
 ```json
 {
-	"data": {
-		"data": [
-			{
-				"action": "user.login",
-				"createdAt": "2026-01-15T14:30:00Z",
-				"details": null,
-				"id": 150,
-				"ip": "192.168.1.10",
-				"userId": 1,
-				"username": "admin",
-				"workspaceId": 1
-			}
-		],
-		"limit": 20,
-		"page": 1,
-		"total": 150
-	},
-	"success": true
+	"data": [
+		{
+			"action": "user.login",
+			"createdAt": "2026-01-15T14:30:00.000Z",
+			"details": null,
+			"id": 150,
+			"impersonatedBy": null,
+			"impersonatorUsername": null,
+			"ipAddress": "192.168.1.10",
+			"resource": "users",
+			"resourceId": "1",
+			"status": 200,
+			"submittedUsername": null,
+			"userId": 1,
+			"username": "admin"
+		}
+	],
+	"limit": 20,
+	"page": 1,
+	"total": 150
 }
 ```
 
@@ -590,16 +601,18 @@ Get dashboard statistics.
 
 ```json
 {
-	"auditEvents": 150,
-	"metrics": {
-		"activeConnections": 2,
-		"cpuUsage": 23.1,
-		"memoryUsage": 45.2,
-		"requestCount": 500
-	},
-	"systemHealth": "ok",
-	"totalUsers": 5,
-	"unreadNotifications": 3
+	"data": {
+		"auditEvents": 150,
+		"metrics": {
+			"activeConnections": 2,
+			"cpuUsage": 23.1,
+			"memoryUsage": 45.2,
+			"requestCount": 500
+		},
+		"systemHealth": "healthy",
+		"totalUsers": 5,
+		"unreadNotifications": 3
+	}
 }
 ```
 
@@ -621,17 +634,35 @@ Get system metrics with history.
 
 ```json
 {
-	"current": {
-		"activeConnections": 2,
-		"cpuUsage": 23.1,
-		"memoryFree": 8192,
-		"memoryTotal": 16384,
-		"memoryUsage": 45.2,
-		"requestCount": 500,
-		"timestamp": "2024-01-01T00:00:00.000Z"
-	},
-	"history": [],
-	"latest": {}
+	"data": {
+		"current": {
+			"activeConnections": 2,
+			"cpuUsage": 23.1,
+			"memoryFree": 8589934592,
+			"memoryTotal": 17179869184,
+			"memoryUsage": 50,
+			"requestCount": 500,
+			"timestamp": "2026-01-15T14:30:00.000Z"
+		},
+		"history": [
+			{
+				"cpuUsage": 21.4,
+				"heapTotal": 19137536,
+				"heapUsed": 28028211,
+				"memoryUsage": 49.8,
+				"rss": 169156608,
+				"timestamp": "2026-01-15T14:25:00.000Z"
+			}
+		],
+		"latest": {
+			"cpuUsage": 21.4,
+			"heapTotal": 19137536,
+			"heapUsed": 28028211,
+			"memoryUsage": 49.8,
+			"rss": 169156608,
+			"timestamp": "2026-01-15T14:25:00.000Z"
+		}
+	}
 }
 ```
 
@@ -691,32 +722,26 @@ List notifications with filtering and pagination.
 
 ```json
 {
-	"data": {
-		"notifications": [
-			{
-				"createdAt": "2024-01-01T00:00:00.000Z",
-				"id": 1,
-				"isRead": false,
-				"message": "Your account has been created successfully",
-				"title": "Welcome!",
-				"type": "SUCCESS",
-				"user": {
-					"email": "admin@example.com",
-					"id": 1,
-					"username": "admin"
-				},
-				"userId": 1
-			}
-		],
-		"pagination": {
-			"limit": 20,
-			"page": 1,
-			"pages": 1,
-			"total": 1
+	"data": [
+		{
+			"createdAt": "2026-01-15T14:30:00.000Z",
+			"createdBy": null,
+			"deletedAt": null,
+			"deletedBy": null,
+			"id": 1,
+			"isDeleted": false,
+			"message": "Your account has been created successfully",
+			"metadata": null,
+			"readAt": null,
+			"title": "Welcome!",
+			"type": "success",
+			"userId": 1,
+			"workspaceId": 1
 		}
-	},
-	"message": "Notifications retrieved successfully",
-	"success": true
+	],
+	"limit": 20,
+	"page": 1,
+	"total": 1
 }
 ```
 
@@ -744,9 +769,7 @@ Get notification statistics.
 		"read": 7,
 		"total": 10,
 		"unread": 3
-	},
-	"message": "Notification statistics retrieved successfully",
-	"success": true
+	}
 }
 ```
 
@@ -762,9 +785,7 @@ Get unread notification count.
 {
 	"data": {
 		"count": 3
-	},
-	"message": "Unread count retrieved successfully",
-	"success": true
+	}
 }
 ```
 
@@ -779,18 +800,20 @@ Get notification by ID.
 ```json
 {
 	"data": {
-		"notification": {
-			"createdAt": "2024-01-01T00:00:00.000Z",
-			"id": 1,
-			"isRead": false,
-			"message": "Your account has been created successfully",
-			"title": "Welcome!",
-			"type": "SUCCESS",
-			"userId": 1
-		}
-	},
-	"message": "Notification retrieved successfully",
-	"success": true
+		"createdAt": "2026-01-15T14:30:00.000Z",
+		"createdBy": null,
+		"deletedAt": null,
+		"deletedBy": null,
+		"id": 1,
+		"isDeleted": false,
+		"message": "Your account has been created successfully",
+		"metadata": null,
+		"readAt": null,
+		"title": "Welcome!",
+		"type": "success",
+		"userId": 1,
+		"workspaceId": 1
+	}
 }
 ```
 
@@ -806,7 +829,7 @@ Create a new notification.
 {
 	"message": "The system will be updated tonight at 2 AM",
 	"title": "System Update",
-	"type": "INFO",
+	"type": "info",
 	"userId": 1
 }
 ```
@@ -816,18 +839,20 @@ Create a new notification.
 ```json
 {
 	"data": {
-		"notification": {
-			"createdAt": "2024-01-01T00:00:00.000Z",
-			"id": 2,
-			"isRead": false,
-			"message": "The system will be updated tonight at 2 AM",
-			"title": "System Update",
-			"type": "INFO",
-			"userId": 1
-		}
-	},
-	"message": "Notification created successfully",
-	"success": true
+		"createdAt": "2026-01-15T14:30:00.000Z",
+		"createdBy": null,
+		"deletedAt": null,
+		"deletedBy": null,
+		"id": 2,
+		"isDeleted": false,
+		"message": "The system will be updated tonight at 2 AM",
+		"metadata": null,
+		"readAt": null,
+		"title": "System Update",
+		"type": "info",
+		"userId": 1,
+		"workspaceId": 1
+	}
 }
 ```
 
@@ -844,7 +869,7 @@ Broadcast notification to all users or specific role.
 	"message": "System maintenance scheduled",
 	"roleFilter": "OPERATOR",
 	"title": "Maintenance Notice",
-	"type": "WARNING"
+	"type": "warning"
 }
 ```
 
@@ -854,9 +879,7 @@ Broadcast notification to all users or specific role.
 {
 	"data": {
 		"count": 3
-	},
-	"message": "Notification broadcast successfully",
-	"success": true
+	}
 }
 ```
 
@@ -870,8 +893,7 @@ Mark notification as read.
 
 ```json
 {
-	"message": "Notification marked as read",
-	"success": true
+	"data": null
 }
 ```
 
@@ -887,9 +909,7 @@ Mark all unread notifications as read for the authenticated user.
 {
 	"data": {
 		"count": 5
-	},
-	"message": "Notifications marked as read",
-	"success": true
+	}
 }
 ```
 
@@ -903,8 +923,7 @@ Delete notification.
 
 ```json
 {
-	"message": "Notification deleted successfully",
-	"success": true
+	"data": null
 }
 ```
 
@@ -928,9 +947,7 @@ Bulk delete notifications (POST for reliable body handling).
 {
 	"data": {
 		"count": 3
-	},
-	"message": "Notifications deleted successfully",
-	"success": true
+	}
 }
 ```
 
@@ -950,15 +967,20 @@ List all system settings.
 {
 	"data": [
 		{
-			"description": "Display name for application",
-			"key": "app.name",
-			"updatedAt": "2026-01-10T08:00:00Z",
+			"createdAt": "2026-01-10T08:00:00.000Z",
+			"createdBy": null,
+			"deletedAt": null,
+			"deletedBy": null,
+			"description": "Show Workspaces in navigation",
+			"id": 9,
+			"isDeleted": false,
+			"isEncrypted": false,
+			"key": "app.workspaces_enabled",
+			"updatedAt": "2026-01-15T14:30:00.000Z",
 			"updatedBy": 1,
-			"value": "My Application"
+			"value": "true"
 		}
-	],
-	"message": "OK",
-	"success": true
+	]
 }
 ```
 
@@ -973,14 +995,19 @@ Get specific setting by key.
 ```json
 {
 	"data": {
-		"description": "Display name for application",
-		"key": "app.name",
-		"updatedAt": "2026-01-10T08:00:00Z",
+		"createdAt": "2026-01-10T08:00:00.000Z",
+		"createdBy": null,
+		"deletedAt": null,
+		"deletedBy": null,
+		"description": "Show Workspaces in navigation",
+		"id": 9,
+		"isDeleted": false,
+		"isEncrypted": false,
+		"key": "app.workspaces_enabled",
+		"updatedAt": "2026-01-15T14:30:00.000Z",
 		"updatedBy": 1,
-		"value": "My Application"
-	},
-	"message": "OK",
-	"success": true
+		"value": "true"
+	}
 }
 ```
 
@@ -1008,14 +1035,19 @@ as it was.
 ```json
 {
 	"data": {
+		"createdAt": "2026-01-10T08:00:00.000Z",
+		"createdBy": null,
+		"deletedAt": null,
+		"deletedBy": null,
 		"description": "Show Workspaces in navigation",
+		"id": 9,
+		"isDeleted": false,
+		"isEncrypted": false,
 		"key": "app.workspaces_enabled",
-		"updatedAt": "2026-01-15T14:30:00Z",
+		"updatedAt": "2026-01-15T14:30:00.000Z",
 		"updatedBy": 1,
 		"value": "true"
-	},
-	"message": "OK",
-	"success": true
+	}
 }
 ```
 
@@ -1034,15 +1066,14 @@ Get user UI settings.
 		"containerWidth": "centered",
 		"dateFormat": "MM/DD/YYYY",
 		"density": "comfortable",
+		"itemsPerPage": 25,
 		"language": "en",
 		"layoutMode": "sidebar",
 		"sidebarCollapsed": false,
 		"theme": "system",
 		"timeFormat": "HH:mm",
 		"timezone": "America/New_York"
-	},
-	"message": "OK",
-	"success": true
+	}
 }
 ```
 
@@ -1072,15 +1103,14 @@ Update user UI settings (partial updates supported).
 		"containerWidth": "full-width",
 		"dateFormat": "MM/DD/YYYY",
 		"density": "compact",
+		"itemsPerPage": 25,
 		"language": "en",
 		"layoutMode": "sidebar",
 		"sidebarCollapsed": false,
 		"theme": "dark",
 		"timeFormat": "HH:mm",
 		"timezone": "America/New_York"
-	},
-	"message": "OK",
-	"success": true
+	}
 }
 ```
 
@@ -1165,17 +1195,11 @@ Update own profile (cannot change role).
 ```json
 {
 	"data": {
-		"user": {
-			"createdAt": "2024-01-01T00:00:00.000Z",
-			"email": "my@example.com",
-			"id": 1,
-			"role": "ADMIN",
-			"updatedAt": "2024-01-01T01:00:00.000Z",
-			"username": "myusername"
-		}
-	},
-	"message": "Profile updated successfully",
-	"success": true
+		"email": "my@example.com",
+		"id": 1,
+		"role": "ADMIN",
+		"username": "myusername"
+	}
 }
 ```
 
@@ -1195,8 +1219,7 @@ Update own profile (cannot change role).
 {
 	"data": {
 		"providers": ["github", "google"]
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1254,17 +1277,16 @@ Handles the OAuth callback after the user authorizes with an external provider. 
 {
 	"data": [
 		{
-			"createdAt": "2026-02-04T00:00:00Z",
+			"createdAt": "2026-02-04T00:00:00.000Z",
 			"createdBy": 1,
 			"expiresAt": null,
 			"id": 1,
 			"isActive": true,
 			"keyName": "Production API Key",
 			"keyScope": "read",
-			"lastUsedAt": "2026-02-04T00:00:00Z"
+			"lastUsedAt": "2026-02-04T00:00:00.000Z"
 		}
-	],
-	"success": true
+	]
 }
 ```
 
@@ -1306,13 +1328,16 @@ Returns all API keys for a user (without the actual key or hash).
 		"apiKey": "a1b2c3d4e5f6...",
 		"apiKeySecret": "x9y8z7w6v5u4t3s2...",
 		"keyData": {
+			"createdAt": "2026-02-04T00:00:00.000Z",
+			"createdBy": 1,
+			"expiresAt": "2027-01-01T00:00:00.000Z",
 			"id": 1,
 			"isActive": true,
 			"keyName": "My API Key",
-			"keyScope": "read"
+			"keyScope": "read",
+			"lastUsedAt": null
 		}
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1335,7 +1360,7 @@ The API key and secret are returned **only once** -- store them securely. Cannot
 
 ```json
 {
-	"success": true
+	"data": null
 }
 ```
 
@@ -1379,8 +1404,7 @@ Soft-deactivates an API key. The key no longer authenticates requests.
 		],
 		"succeeded": 1,
 		"total": 2
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1421,8 +1445,7 @@ Each user is processed individually with same authorization checks as single DEL
 		],
 		"succeeded": 1,
 		"total": 2
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1448,14 +1471,21 @@ Returns all workspaces the authenticated user is a member of. SYSOP users see al
 {
 	"data": [
 		{
+			"createdAt": "2026-01-10T08:00:00.000Z",
 			"description": "Engineering team workspace",
 			"id": 1,
+			"isDefault": false,
 			"name": "Engineering",
 			"ownerId": 1,
-			"slug": "engineering"
+			"ownerUsername": "admin",
+			"settings": null,
+			"slug": "engineering",
+			"updatedAt": "2026-01-10T08:00:00.000Z"
 		}
 	],
-	"success": true
+	"limit": 20,
+	"page": 1,
+	"total": 1
 }
 ```
 
@@ -1479,12 +1509,14 @@ Returns all workspaces the authenticated user is a member of. SYSOP users see al
 		"createdAt": "2026-01-10T08:00:00.000Z",
 		"description": "Engineering team workspace",
 		"id": 1,
+		"isDefault": false,
 		"name": "Engineering",
 		"ownerId": 1,
+		"ownerUsername": "admin",
+		"settings": null,
 		"slug": "engineering",
 		"updatedAt": "2026-01-10T08:00:00.000Z"
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1573,12 +1605,13 @@ workspace or has any other format, SVG included.
 	"data": [
 		{
 			"email": "admin@example.com",
+			"joinedAt": "2026-01-10T08:00:00.000Z",
 			"role": "ADMIN",
 			"userId": 1,
-			"username": "admin"
+			"username": "admin",
+			"workspaceId": 1
 		}
-	],
-	"success": true
+	]
 }
 ```
 
@@ -1663,8 +1696,7 @@ workspace or has any other format, SVG included.
 		],
 		"succeeded": 1,
 		"total": 2
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1729,8 +1761,7 @@ Returns a dashboard with all its widget configurations.
 				"width": 3
 			}
 		]
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1828,8 +1859,7 @@ Deletes a dashboard and all its widgets.
 	"data": {
 		"shareExpiresAt": "2026-03-05T10:00:00.000Z",
 		"shareToken": "abc123..."
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1923,14 +1953,15 @@ All file endpoints use the `X-Workspace-ID` header to scope file operations to a
 {
 	"data": {
 		"createdAt": "2026-02-01T12:00:00.000Z",
+		"filename": "bb1c1d3d-cbc7-4d5d-a257-e00ed965602e.pdf",
 		"id": 7,
 		"mimeType": "application/pdf",
 		"originalName": "report.pdf",
 		"size": 245760,
+		"thumbnailKey": null,
 		"uploadedBy": 1,
 		"workspaceId": 1
-	},
-	"success": true
+	}
 }
 ```
 
@@ -1967,26 +1998,28 @@ Returns metadata without downloading the file content.
 | Parameter | Type   | Required | Description    |
 | --------- | ------ | -------- | -------------- |
 | `limit`   | number | No       | Max 100, min 1 |
-| `offset`  | number | No       | Min 0          |
+| `page`    | number | No       | Min 1          |
 
 **Response (200):**
 
 ```json
 {
-	"data": {
-		"files": [
-			{
-				"createdAt": "2026-02-01T12:00:00.000Z",
-				"id": 7,
-				"mimeType": "application/pdf",
-				"originalName": "report.pdf",
-				"size": 245760,
-				"uploadedBy": 1
-			}
-		],
-		"total": 15
-	},
-	"success": true
+	"data": [
+		{
+			"createdAt": "2026-02-01T12:00:00.000Z",
+			"filename": "bb1c1d3d-cbc7-4d5d-a257-e00ed965602e.pdf",
+			"id": 7,
+			"mimeType": "application/pdf",
+			"originalName": "report.pdf",
+			"size": 245760,
+			"thumbnailKey": null,
+			"uploadedBy": 1,
+			"workspaceId": 1
+		}
+	],
+	"limit": 20,
+	"page": 1,
+	"total": 15
 }
 ```
 
@@ -2086,8 +2119,7 @@ Runs a scheduled task now, outside its interval, and answers when the run has en
 			{ "count": 42, "eventName": "file_uploaded" }
 		],
 		"totalEvents": 1250
-	},
-	"success": true
+	}
 }
 ```
 
@@ -2163,14 +2195,22 @@ Runs all health checks (database, memory, filesystem) and returns detailed resul
 		"checks": [
 			{
 				"checkType": "database",
+				"details": {
+					"logCount": 4
+				},
 				"durationMs": 12,
-				"message": "Database connection OK",
 				"status": "healthy"
 			}
 		],
-		"overall": "healthy"
-	},
-	"success": true
+		"databaseIntegrity": {
+			"healthy": true,
+			"lastCheckAt": "2026-01-15T14:30:00.000Z",
+			"message": "ok",
+			"mode": "quick"
+		},
+		"status": "healthy",
+		"timestamp": "2026-01-15T14:30:00.000Z"
+	}
 }
 ```
 
@@ -2281,7 +2321,7 @@ All fields are optional. Threshold values are applied immediately without servic
 
 **GET** `/system/backup/status`
 
-**Required Role:** ADMIN+
+**Required Role:** SYSOP
 
 Returns current backup status including last backup time, size, and available backup files. Cached for 5 minutes.
 
@@ -2290,17 +2330,31 @@ Returns current backup status including last backup time, size, and available ba
 ```json
 {
 	"data": {
+		"backupCount": 1,
 		"backups": [
 			{
-				"createdAt": "2026-02-03T06:00:00.000Z",
-				"filename": "backup-2026-02-03T06-00-00.db",
-				"size": 2457600
+				"compressed": false,
+				"encrypted": true,
+				"filename": "your-app.2026-02-03T06-00-00.backup.db.enc",
+				"sizeBytes": 2457600,
+				"timestamp": "2026-02-03T06:00:00.000Z"
 			}
 		],
-		"lastBackupAt": "2026-02-03T06:00:00.000Z",
-		"lastBackupSize": 2457600
-	},
-	"success": true
+		"compress": false,
+		"enabled": true,
+		"encrypt": true,
+		"intervalHours": 24,
+		"lastBackup": {
+			"compressed": false,
+			"encrypted": true,
+			"error": null,
+			"sizeBytes": 2457600,
+			"success": true,
+			"timestamp": "2026-02-03T06:00:00.000Z"
+		},
+		"retentionDays": 30,
+		"totalSizeBytes": 2457600
+	}
 }
 ```
 
@@ -2310,7 +2364,7 @@ Returns current backup status including last backup time, size, and available ba
 
 **POST** `/system/backup/trigger`
 
-**Required Role:** ADMIN+
+**Required Role:** SYSOP
 
 Triggers an immediate database backup. Returns the backup path and size on success, or 500 if the backup fails.
 
@@ -2416,14 +2470,20 @@ password that can't be decrypted counts as not configured.
 ```json
 {
 	"data": {
+		"authRateLimitEnabled": true,
+		"authRateLimitEnabledInConfig": true,
+		"authRateLimitMaxRequests": 10,
+		"authRateLimitWindowMinutes": 15,
 		"enableAccountLocking": true,
 		"lockoutDurationMinutes": 15,
 		"maxLoginAttempts": 5,
 		"minPasswordAgeDays": 1,
 		"passwordExpiryDays": 90,
-		"requirePasswordChange": true
-	},
-	"success": true
+		"passwordHistoryDepth": 5,
+		"requirePasswordChange": true,
+		"requireSpecialCharacter": true,
+		"selfRegistrationEnabled": true
+	}
 }
 ```
 

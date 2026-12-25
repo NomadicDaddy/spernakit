@@ -20,6 +20,10 @@ this release.
 - Scheduled Tasks shows `audit-log-archive` as "Audit log retention cleanup", and Run now says that it deletes
   old audit records and keeps no archive. Its name in the API is the same.
 - `POST /auth/mfa/verify-setup`, `/disable` and `/recovery-codes` answer a wrong code with 400 instead of 401.
+- `deploy:local-prod` takes the backend port from the config it keeps, and refuses a `--backend-port` that differs.
+  Before, a rerun without that flag sent nginx to port 3331 whatever the config said. Without a config, the
+  default is the port in `defaults.json`.
+- The Traefik example uses v3.8. Traefik no longer supports v3.4, which it named before.
 
 ### Security
 
@@ -44,6 +48,12 @@ this release.
 - A config, secrets or test credentials file that isn't valid JSON is reported by its name only. The message
   could quote part of the file, such as a password without quotation marks.
 - The backup that `bun run generate-keys` makes of the old config is readable by your account only.
+- The answer to creating an API key no longer contains the stored hash of the key.
+- The nginx example in DEPLOYMENT.md replaces `X-Forwarded-For` instead of extending it, so a visitor can't
+  choose the address that rate limits and the audit log see. **If you copied it, change your copy.** The page also
+  explains how to narrow `server.trustedProxies` to your own proxies.
+- `.env` files are really ignored now: `env = false` was in the wrong place in `bunfig.toml`, and Vite read them
+  too, so that a `.env.production` could change a production build. The Docker build no longer sees them either.
 
 ### Fixed
 
@@ -164,6 +174,17 @@ this release.
   its password could still be refused for up to a minute.
 - `bun run generate-keys` changes the config in `CONFIG_DIR` when that is set. It used to change the one in
   `config/`, so the app went on with the old keys.
+- A change that the server refuses, or that never reaches it, says so everywhere. In several places nothing
+  appeared, for example when marking a notification as read or deleting it, and a custom dashboard looked as
+  if it had been saved.
+- Notifications and the dashboard say when they couldn't load and offer Try again. They used to look empty or
+  to ask for a higher role.
+- A notification type in the address that doesn't exist shows all notifications instead of an error.
+- When a feature or the default layout on Settings > Application can't be saved, one message says so instead of two.
+- Initials on the dashboard, the shortcut in the search button and the usage notes for a new API key are easier
+  to read in light mode.
+- The API reference, the database admin page and the API documentation of the backup status describe what the
+  app really answers and who may ask.
 
 ## [3.53.40] - 2026-12-24
 
