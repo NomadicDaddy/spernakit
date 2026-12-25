@@ -49,6 +49,8 @@ function SystemMetrics({
 	memoryData?: SeriesPoint[];
 	metricsHours?: number;
 }) {
+	// Null for the first moments after the server starts, before it has measured anything.
+	const cpuUsage = data?.metrics.cpuUsage ?? null;
 	const cpuSeries = toSeries(cpuData);
 	const memorySeries = toSeries(memoryData);
 
@@ -97,7 +99,7 @@ function SystemMetrics({
 							icon={
 								<Cpu aria-hidden="true" className="size-5 text-muted-foreground" />
 							}
-							progress={Math.min(data?.metrics.cpuUsage ?? 0, 100)}
+							{...(cpuUsage === null ? {} : { progress: Math.min(cpuUsage, 100) })}
 							sparkline={
 								cpuSeries.length > 1
 									? { color: CHART_SERIES.cpu, points: cpuSeries }
@@ -105,7 +107,7 @@ function SystemMetrics({
 							}
 							title="CPU Usage"
 							trend={trendFor(cpuSeries, metricsHours)}
-							value={`${data?.metrics.cpuUsage ?? 0}%`}
+							value={cpuUsage === null ? 'No data' : `${cpuUsage}%`}
 						/>
 					</>
 				)}

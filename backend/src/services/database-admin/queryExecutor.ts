@@ -70,7 +70,9 @@ function stripStringLiterals(sql: string): string {
 function validateSqlInput(trimmed: string, withoutTrailingSemicolon: string): null | string {
 	if (!trimmed) return 'SQL query cannot be empty';
 	if (withoutTrailingSemicolon.includes(';')) return 'Only single SQL statements are allowed';
-	if (!/^SELECT\b/i.test(trimmed)) return 'Only SELECT queries are allowed';
+	if (!/^SELECT\b/i.test(trimmed)) {
+		return 'Only SELECT queries are allowed: the SQL sandbox is read-only';
+	}
 
 	const strippedSql = stripStringLiterals(stripSqlComments(trimmed)).toUpperCase();
 	const blockedMatch = BLOCKED_KEYWORD_PATTERN.exec(strippedSql);

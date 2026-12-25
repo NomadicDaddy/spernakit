@@ -30,7 +30,8 @@ function SystemHealthTab() {
 		useHealthDetails();
 	const { cleanupAlertsMutation, cleanupLogsMutation, historyData, historyLoading } =
 		useHealthHistory();
-	const { vitalsData, vitalsLoading } = useWebVitals();
+	const { refetchVitals, vitalsData, vitalsFetching, vitalsLoading } = useWebVitals();
+	const isRefreshing = detailsFetching || vitalsFetching;
 	const { cpuData, memoryData, metricsHours, metricsLoading, setMetricsHours } =
 		useHealthMetrics();
 
@@ -48,18 +49,19 @@ function SystemHealthTab() {
 				 * primitive rather than introducing new motion.
 				 */}
 				<Button
-					disabled={detailsFetching}
+					disabled={isRefreshing}
 					onClick={() => {
 						void refetchDetails();
+						void refetchVitals();
 					}}
 					size="sm"
 					variant="outline">
-					{detailsFetching ? (
+					{isRefreshing ? (
 						<Spinner size={16} />
 					) : (
 						<RefreshCw aria-hidden="true" className="size-4" />
 					)}
-					{detailsFetching ? 'Refreshing…' : 'Refresh'}
+					{isRefreshing ? 'Refreshing…' : 'Refresh'}
 				</Button>
 			</SectionHeader>
 

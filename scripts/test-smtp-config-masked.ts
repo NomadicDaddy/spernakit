@@ -15,6 +15,11 @@
  *  2. Neither the plaintext password nor the ciphertext the row now stores appears in its body.
  *  3. GET answers with the same masked configuration.
  *  4. The stored row really does hold the password encrypted, so the check in 2 is meaningful.
+ *  5. A stored password that can't be decrypted is not "configured": the status says so, a test send
+ *     answers 400 and records nothing. With the right key both flags are true again.
+ *
+ * And for the generic settings route beside it: a value its reader can't use is refused with 400
+ * and leaves the stored value, and every value the settings pages send is accepted.
  */
 import { randomBytes } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -132,6 +137,78 @@ async function exercise(): Promise<void> {
 		!getText.includes(password) && !getText.includes(stored),
 		'GET carries neither the password nor its ciphertext',
 	);
+
+	const send: Send = (method, path, body) =>
+		app.handle(
+			new Request(`http://localhost/api/v1/settings/${path}`, {
+				...(body ? { body: JSON.stringify(body) } : {}),
+				headers: { ...headers, 'content-type': 'application/json', 'X-CSRF-Token': csrf },
+				method,
+			}),
+		);
+	await readinessCases(send);
+	await settingValueCases(send);
+}
+
+type Send = (method: string, path: string, body?: object) => Promise<Response>;
+
+/** 5: readiness is what a send would find, not whether something is stored. */
+async function readinessCases(send: Send): Promise<void> {
+	const { security } = getConfig();
+	const key = security.encryptionKey;
+	const realNow = Date.now;
+	const status = async () => {
+		const { data } = (await (await send('GET', 'email/status')).json()) as {
+			data: { canSend: boolean; configured: boolean; lastTestAt: null | string };
+		};
+		return JSON.stringify([data.configured, data.canSend, data.lastTestAt]);
+	};
+	try {
+		// The configuration is kept for five minutes, so each new key is looked at after that.
+		security.encryptionKey = randomBytes(32).toString('hex');
+		Date.now = () => realNow() + 6 * 60_000;
+		const unreadable = await status();
+		assert(
+			unreadable === '[false,false,null]',
+			`an unreadable password reads as ${unreadable}`,
+		);
+		const test = await send('POST', 'smtp/test', { testEmail: 'someone@example.com' });
+		assert(test.status === 400, `its test send answers 400, got ${String(test.status)}`);
+		assert((await status()) === unreadable, 'a test that was never sent is not recorded');
+		security.encryptionKey = key;
+		Date.now = () => realNow() + 12 * 60_000;
+		const readable = await status();
+		assert(readable === '[true,true,null]', `a readable password reads as ${readable}`);
+	} finally {
+		Date.now = realNow;
+		security.encryptionKey = key;
+	}
+}
+
+/** The generic settings route stores only what the reader of that key can use. */
+async function settingValueCases(send: Send): Promise<void> {
+	const FLAG = 'app.workspaces_enabled';
+	const MAIL = 'app.notification_default_email';
+	const LAYOUT = 'app.default_layout_mode';
+	for (const [settingKey, value, expected] of [
+		[FLAG, 'false', 200],
+		[FLAG, 'yes', 400],
+		[FLAG, '"true"', 400],
+		[FLAG, '1', 400],
+		[MAIL, 'true', 200],
+		[MAIL, 'null', 400],
+		[LAYOUT, '"topbar"', 200],
+		[LAYOUT, 'topbar', 400],
+		[LAYOUT, '"left"', 400],
+		[LAYOUT, 'true', 400],
+	] as const) {
+		const before = getByKeyRaw(settingKey)?.value;
+		const { status } = await send('PUT', settingKey, { value });
+		assert(status === expected, `${settingKey}=${value} answers ${String(status)}`);
+		const stored = getByKeyRaw(settingKey)?.value;
+		const wanted = expected === 200 ? value : before;
+		assert(stored === wanted, `${settingKey}=${value} left ${String(stored)} stored`);
+	}
 }
 
 /**

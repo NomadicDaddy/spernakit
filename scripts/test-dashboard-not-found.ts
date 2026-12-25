@@ -15,47 +15,38 @@
  * half of the contract: an error that is genuinely unexpected still throws, and the boundary that
  * catches it still renders something readable and recoverable.
  *
+ * It also holds what the page does with the answer to a write: the next write starts from it, and a
+ * new share link is live at once. Email settings follow the same rule: a save, and a test send
+ * whether it is delivered or not, ask for the status again.
+ *
  * Runs in process. Nothing here touches the network, the database, or a browser.
  */
 import {
+	createChecks,
+	type FrontendApp,
 	loadFromFrontend,
-	type ReactModule,
+	loadFrontendApp,
 	seedBrowserGlobals,
 	type ServerRenderModule,
+	stubWrites,
 	visibleText,
 } from './lib/frontend-render.ts';
 
 const DASHBOARD_ID = 4242;
 const DASHBOARD_PATH = `/dashboards/${String(DASHBOARD_ID)}`;
 
-const failures: string[] = [];
-/**
- * Record a failure when a condition does not hold.
- *
- * @param condition - The expectation being checked.
- * @param message - What was expected, phrased so the failure output reads on its own.
- */
-function assert(condition: boolean, message: string): void {
-	if (!condition) failures.push(message);
-}
+const { assert, finish, says } = createChecks('dashboard-not-found');
 
 type ApiErrorClass = new (message: string, status: number) => Error;
 
 interface QueryDefaults {
 	queries?: {
 		retry?: (failureCount: number, error: Error) => boolean;
-		retryOnMount?: boolean;
 		throwOnError?: (error: Error) => boolean;
 	};
 }
 interface DefaultOptionsHolder {
 	getDefaultOptions: () => QueryDefaults;
-}
-interface TestClient {
-	prefetchQuery: (options: {
-		queryFn: () => Promise<unknown>;
-		queryKey: unknown[];
-	}) => Promise<void>;
 }
 
 /**
@@ -116,20 +107,12 @@ function sharedRule(ApiError: ApiErrorClass, queryClient: DefaultOptionsHolder):
 /**
  * Render the real dashboard detail page against a 404 and read what a user would see.
  *
- * @param react - React, resolved from the frontend workspace.
- * @param server - React's static markup renderer.
+ * @param app - The application's renderer and query defaults.
  */
-async function notFoundPage(react: ReactModule, server: ServerRenderModule): Promise<void> {
+async function notFoundPage(app: FrontendApp): Promise<void> {
+	const { react } = app;
 	const requested = stubNotFoundFetch();
-	const { queryClient } = await loadFromFrontend<{ queryClient: DefaultOptionsHolder }>(
-		'./src/lib/queryClient.ts',
-	);
-	const { QueryClient, QueryClientProvider } = await loadFromFrontend<{
-		QueryClient: new (config: unknown) => TestClient;
-		QueryClientProvider: unknown;
-	}>('@tanstack/react-query');
-	const { MemoryRouter, Route, Routes } =
-		await loadFromFrontend<Record<string, unknown>>('react-router');
+	const { Route, Routes } = await loadFromFrontend<Record<string, unknown>>('react-router');
 	const { getDashboard } = await loadFromFrontend<{
 		getDashboard: (id: number) => Promise<unknown>;
 	}>('./src/api/dashboards.ts');
@@ -137,18 +120,8 @@ async function notFoundPage(react: ReactModule, server: ServerRenderModule): Pro
 		'./src/pages/dashboards/CustomDashboardPage.tsx',
 	);
 
-	/*
-	 * The application's own defaults, with one accommodation for rendering without a browser. An
-	 * errored query refetches on mount and TanStack reports that pending refetch optimistically as
-	 * `isLoading`, which is the skeleton frame a real user sees for an instant before the refetch
-	 * resolves. A static render runs no effects, so that frame would be the only one this gate ever
-	 * saw. `retryOnMount: false` moves it to the state the user actually ends on. Everything the
-	 * feature is about, the retry rule and the throw rule, comes from the real defaults untouched.
-	 */
-	const defaults = queryClient.getDefaultOptions();
-	const client = new QueryClient({
-		defaultOptions: { ...defaults, queries: { ...defaults.queries, retryOnMount: false } },
-	});
+	// The retry rule and the throw rule come from the application's real defaults, untouched.
+	const client = app.makeClient();
 	await client.prefetchQuery({
 		queryFn: () => getDashboard(DASHBOARD_ID),
 		queryKey: ['dashboard', DASHBOARD_ID],
@@ -161,38 +134,90 @@ async function notFoundPage(react: ReactModule, server: ServerRenderModule): Pro
 
 	let markup: string;
 	try {
-		markup = server.renderToStaticMarkup(
-			react.createElement(
-				QueryClientProvider,
-				{ client },
-				react.createElement(
-					MemoryRouter,
-					{ initialEntries: [DASHBOARD_PATH] },
-					react.createElement(
-						Routes,
-						null,
-						react.createElement(Route, {
-							element: react.createElement(CustomDashboardPage, null),
-							path: '/dashboards/:id',
-						}),
-					),
-				),
-			),
-		);
+		const element = react.createElement(CustomDashboardPage, null);
+		const page = react.createElement(Route, { element, path: '/dashboards/:id' });
+		markup = app.render(client, react.createElement(Routes, null, page), DASHBOARD_PATH);
 	} catch (err) {
 		assert(false, `the page threw instead of rendering its not-found state: ${String(err)}`);
 		return;
 	}
 
 	const text = visibleText(markup);
-	assert(
-		text.includes('Dashboard not found'),
-		`the page did not say the dashboard was not found; it rendered: ${text.slice(0, 200) || '(nothing)'}`,
-	);
+	assert(text.includes('Dashboard not found'), `the page did not say what is missing: ${text}`);
 	assert(
 		markup.includes('href="/dashboards"'),
 		'the not-found state did not offer a way back to the dashboard list',
 	);
+}
+
+/**
+ * Two writes in a row, the second before any refetch: it must build on what the first one saved.
+ * Every save replaces all widget ids, so removing by an id from before it must send nothing.
+ *
+ * @param app - The application's renderer and query defaults.
+ */
+async function secondWriteKeepsTheFirst(app: FrontendApp): Promise<void> {
+	interface Writes {
+		handleRemoveWidget: (id: number) => void;
+		handleSave: () => void;
+	}
+	const { useDashboardWidgets } = await loadFromFrontend<{
+		useDashboardWidgets: (options: Record<string, unknown>) => Writes;
+	}>('./src/hooks/dashboards/useDashboardWidgets.ts');
+	let nextId = 20;
+	const sent = stubWrites(({ widgets }) => ({
+		id: DASHBOARD_ID,
+		name: 'Ops',
+		widgets: widgets.map((widget) => ({ ...widget, id: nextId++ })),
+	}));
+	const key = ['dashboard', DASHBOARD_ID];
+	const client = app.makeClient();
+	client.setQueryData(key, { data: { id: DASHBOARD_ID, widgets: [{ id: 1 }, { id: 2 }] } });
+	const writes = (): Writes => {
+		const { data: dashboard } = client.getQueryData(key) as { data: object };
+		const options = { dashboard, dashboardId: DASHBOARD_ID, dashboardName: 'Ops' };
+		const layout = { layoutMap: new Map(), onSaveSuccess: () => undefined };
+		return app.runHook(client, () => useDashboardWidgets({ ...options, ...layout }));
+	};
+
+	writes().handleRemoveWidget(1);
+	await Bun.sleep(20);
+	writes().handleSave();
+	await Bun.sleep(20);
+	const counts = sent.map((body) => body.widgets.length).join();
+	assert(counts === '1,1', `a second write brought a removed widget back; it sent ${counts}`);
+	writes().handleRemoveWidget(2);
+	await Bun.sleep(20);
+	assert(sent.length === 2, 'removing a widget by an id from before a save must send nothing');
+}
+
+/**
+ * A link that was just created is live, whatever a slower read from before it goes on to say.
+ *
+ * @param app - The application's renderer and query defaults.
+ */
+async function shareAnswerWins(app: FrontendApp): Promise<void> {
+	const { useDashboardShare } = await loadFromFrontend<{
+		useDashboardShare: (options: Record<string, unknown>) => { share: () => void };
+	}>('./src/hooks/dashboards/useDashboardShare.ts');
+	const shareExpiresAt = '2027-01-24T12:00:00.000Z';
+	stubWrites(() => ({ shareExpiresAt, shareToken: 'abc' }));
+	const key = ['dashboard-share', DASHBOARD_ID];
+	const client = app.makeClient();
+	const inactive = { data: { expiresAt: null, isActive: false } };
+	const slowRead = client.prefetchQuery({
+		queryFn: () => Bun.sleep(60).then(() => inactive),
+		queryKey: key,
+	});
+	const urls: string[] = [];
+	const options = { dashboardId: DASHBOARD_ID, enabled: true };
+	const onShared = (url: string) => urls.push(url);
+	app.runHook(client, () => useDashboardShare({ ...options, onShared })).share();
+	await slowRead;
+	await Bun.sleep(80);
+	const held = JSON.stringify(client.getQueryData(key));
+	const live = JSON.stringify({ data: { expiresAt: shareExpiresAt, isActive: true } });
+	assert(urls.length === 1 && held === live, `a new share link was not live: ${held}`);
 }
 
 /**
@@ -220,22 +245,38 @@ async function boundaryStillSpeaks(
 		const boundary = new ErrorBoundary({ children: null });
 		boundary.state = ErrorBoundary.getDerivedStateFromError(error);
 		const text = visibleText(server.renderToStaticMarkup(boundary.render()));
-		assert(
-			text.length > 0,
-			`the error boundary rendered nothing for ${error.constructor.name}; that is the defect`,
-		);
-		assert(
-			text.includes('Something went wrong') && text.includes('Try Again'),
-			`the error boundary lost its message or its recovery action; it rendered: ${text.slice(0, 200)}`,
-		);
+		const shown = ['Something went wrong', 'Try Again'];
+		says(text, shown, [], `the boundary lost its message for ${error.constructor.name}`);
 	}
+}
+
+/** The server records every test send, a failed one included, before it answers. */
+async function emailStatusIsReadAgain(app: FrontendApp): Promise<void> {
+	type Write = { mutateAsync: (input: object) => Promise<unknown> };
+	const { useEmailSettings } = await loadFromFrontend<{
+		useEmailSettings: () => { testMutation: Write; updateMutation: Write };
+	}>('./src/hooks/settings/useEmailSettings.ts');
+	const KEY = ['email-status'];
+	const check = async (name: 'testMutation' | 'updateMutation', status: number) => {
+		const client = app.makeClient();
+		client.setQueryData(KEY, { data: { canSend: false, configured: false } });
+		const answer = () => Promise.resolve(Response.json({ data: null }, { status }));
+		Object.assign(globalThis, { document: { cookie: '' }, fetch: answer });
+		const write = app.runHook(client, useEmailSettings)[name];
+		await write.mutateAsync({}).catch(() => undefined);
+		const isAskedAgain = client.getQueryState(KEY)?.isInvalidated === true;
+		assert(isAskedAgain, `${name} answered ${String(status)} and left the old email status`);
+	};
+	await check('updateMutation', 200);
+	await check('testMutation', 200);
+	await check('testMutation', 500);
 }
 
 /** Run every check and report once. */
 async function run(): Promise<void> {
 	seedBrowserGlobals(DASHBOARD_PATH);
 
-	const react = await loadFromFrontend<ReactModule>('react');
+	const app = await loadFrontendApp();
 	const server = await loadFromFrontend<ServerRenderModule>('react-dom/server.node');
 	const { ApiError } = await loadFromFrontend<{ ApiError: ApiErrorClass }>(
 		'./src/api/apiError.ts',
@@ -245,18 +286,12 @@ async function run(): Promise<void> {
 	);
 
 	sharedRule(ApiError, queryClient);
-	await notFoundPage(react, server);
+	await notFoundPage(app);
+	await secondWriteKeepsTheFirst(app);
+	await shareAnswerWins(app);
+	await emailStatusIsReadAgain(app);
 	await boundaryStillSpeaks(server, ApiError);
-
-	if (failures.length === 0) {
-		console.log(
-			'[OK] dashboard-not-found: 4 query rules held, the page named the missing dashboard, and the boundary spoke for 2 unexpected errors',
-		);
-		process.exit(0);
-	}
-	console.error('[FAIL] dashboard-not-found:');
-	for (const failure of failures) console.error(' -', failure);
-	process.exit(1);
+	finish();
 }
 
 run().catch((err: unknown) => {

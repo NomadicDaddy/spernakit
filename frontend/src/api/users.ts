@@ -1,4 +1,4 @@
-import type { DataResponse, PaginatedResponse, SuccessResponse, User } from './types';
+import type { DataResponse, PaginatedResponse, SuccessResponse, User, UserRole } from './types';
 
 import { apiClient } from './client';
 import { buildQueryParams } from './requestHelpers';
@@ -31,6 +31,20 @@ function listUsers(params?: {
 	return apiClient.get<PaginatedResponse<User>>('/users', {
 		...(filtered ? { params: filtered } : {}),
 	});
+}
+
+/**
+ * Count the users who hold each role. The list answers one page at a time but always gives the
+ * total for its filter, so each role is asked for its total rather than counted from a page.
+ */
+async function countUsersByRole(roles: UserRole[]): Promise<Record<string, number>> {
+	const counts = await Promise.all(
+		roles.map(async (role) => {
+			const { total } = await listUsers({ limit: '1', page: '1', role });
+			return [role, total] as const;
+		}),
+	);
+	return Object.fromEntries(counts);
 }
 
 /**
@@ -135,6 +149,7 @@ export {
 	adminResetPassword,
 	bulkDeleteUsers,
 	bulkUpdateUserRoles,
+	countUsersByRole,
 	createUser,
 	deleteUser,
 	impersonateUser,

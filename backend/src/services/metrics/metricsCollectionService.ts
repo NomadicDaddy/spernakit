@@ -20,7 +20,8 @@ const REQUEST_COUNT_KEY = 'metrics.requestCount';
 
 interface MetricSnapshot {
 	activeConnections: number;
-	cpuUsage: number;
+	/** Null in the first reading after a start, before there is anything to compare it with. */
+	cpuUsage: null | number;
 	memoryFree: number;
 	memoryTotal: number;
 	memoryUsage: number;

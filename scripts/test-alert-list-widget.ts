@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 /**
  * Regression coverage for the custom dashboard Alert List widget
- * (audit-techdebt-1795851917-custom-dashboard-alert-list-always-reports-no-active-alerts).
+ * (audit-techdebt-1795851917-custom-dashboard-alert-list-always-reports-no-active-alerts), and for
+ * what Home says about alerts, metrics and unread notifications.
  *
  * The defect: the widget rendered the literal "No active alerts" whatever the system's state, so an
  * administrator saw an all-clear while unresolved alerts existed. The fix reads the ADMIN-only
@@ -12,13 +13,20 @@
  * `allowPrivateData` to the widget. The permission cases share one populated cache, the state a
  * public shared link would meet after an administrator opened /dashboard in the same tab.
  *
+ * Home has the same kind of defect in three places: an unknown state must not read as a healthy
+ * one. A failed or paused alert request is not "No active alerts", a viewer with no workspace does
+ * not have zero active connections, and the unread card shows the count the bell shows. The same
+ * holds for a CPU nobody has measured yet, for Roles counts, and for an audit log still loading.
+ *
  * Runs in process. Nothing here touches the network, the database, or a browser.
  */
 import {
+	createChecks,
+	type FrontendApp,
 	loadFromFrontend,
-	type ReactModule,
+	loadFrontendApp,
 	seedBrowserGlobals,
-	type ServerRenderModule,
+	type TestClient,
 	visibleText,
 } from './lib/frontend-render.ts';
 
@@ -27,44 +35,15 @@ const ACTIVE = 'Disk space is below 10% free';
 const RESOLVED = 'Memory heap recovered earlier';
 const TITLE = 'System alerts';
 
-const failures: string[] = [];
-let checks = 0;
-/**
- * Record a failure when a condition does not hold.
- *
- * @param condition - The expectation being checked.
- * @param message - What was expected, phrased so the failure output reads on its own.
- */
-function assert(condition: boolean, message: string): void {
-	checks += 1;
-	if (!condition) failures.push(message);
-}
+const { assert, finish, says } = createChecks('alert-list-widget');
 
-interface QueryOptions {
-	enabled?: unknown;
-	queryKey?: unknown[];
-}
-interface TestClient {
-	defaultQueryOptions: (options: QueryOptions) => unknown;
-	prefetchQuery: (options: {
-		queryFn: () => Promise<unknown>;
-		queryKey: unknown[];
-		retry: boolean;
-	}) => Promise<void>;
-	setQueryData: (key: unknown[], data: unknown) => void;
-}
-interface Modules {
+interface Modules extends FrontendApp {
+	ActiveAlerts: unknown;
 	ApiError: new (message: string, status: number) => Error;
-	authStore: {
-		getInitialState: () => Record<string, unknown>;
-		getState: () => Record<string, unknown>;
-		setState: (state: Record<string, unknown>) => void;
-	};
-	makeClient: () => TestClient;
-	QueryClientProvider: unknown;
-	react: ReactModule;
+	AuditLogsTab: unknown;
+	DashboardPage: unknown;
 	Renderer: unknown;
-	server: ServerRenderModule;
+	RolesTab: unknown;
 }
 
 function alert(id: number, message: string, resolvedAt: null | string, severity: string) {
@@ -85,27 +64,7 @@ function history(alerts: unknown[]) {
 }
 
 /**
- * Sign in as a role. A static render reads a zustand store's initial snapshot rather than its live
- * state, so the signed-in state is copied there too; in a browser the live state is what is read.
- *
- * @param m - The loaded modules.
- * @param role - The viewer's role.
- */
-function signInAs(m: Modules, role: string): void {
-	m.authStore.setState({
-		isAuthenticated: true,
-		user: { email: 'viewer@example.test', id: 7, role, username: 'viewer' },
-	});
-	Object.assign(m.authStore.getInitialState(), m.authStore.getState());
-}
-
-/**
  * Render one Alert List through the real renderer and report its text and the query's `enabled`.
- *
- * @param m - The loaded modules.
- * @param client - The query client holding this case's cache.
- * @param allowPrivateData - Whether the view may show private data, as the pages pass it.
- * @returns The rendered text, and every `enabled` value the widget asked the client for.
  */
 function render(m: Modules, client: TestClient, allowPrivateData: boolean | undefined) {
 	const enabled: unknown[] = [];
@@ -129,15 +88,8 @@ function render(m: Modules, client: TestClient, allowPrivateData: boolean | unde
 		width: 4,
 	};
 	const props = allowPrivateData === undefined ? { widget } : { allowPrivateData, widget };
-	const markup = m.server.renderToStaticMarkup(
-		m.react.createElement(
-			m.QueryClientProvider,
-			{ client },
-			m.react.createElement(m.Renderer, props),
-		),
-	);
-	// React escapes an apostrophe as an entity; a reader sees the character.
-	return { enabled, text: visibleText(markup).replaceAll('&#x27;', "'") };
+	const markup = m.render(client, m.react.createElement(m.Renderer, props));
+	return { enabled, text: visibleText(markup) };
 }
 
 function populated(m: Modules): TestClient {
@@ -153,142 +105,192 @@ function populated(m: Modules): TestClient {
 }
 
 function permissionCases(m: Modules): void {
-	signInAs(m, 'ADMIN');
+	const isEnabled = (enabled: unknown[], expected: boolean) =>
+		enabled.length > 0 && enabled.every((e) => e === expected);
+
+	m.signInAs('ADMIN');
 	const admin = render(m, populated(m), undefined);
-	assert(
-		admin.text.includes(ACTIVE),
-		`an ADMIN private view did not list the active alert; it rendered: ${admin.text}`,
-	);
-	assert(
-		admin.text.includes('Critical') && admin.text.includes('disk_space'),
-		`the row lost its severity or check type; it rendered: ${admin.text}`,
-	);
-	assert(!admin.text.includes(RESOLVED), 'a resolved alert was listed as active');
-	assert(
-		!admin.text.includes('No active alerts'),
-		'an all-clear was shown while an alert was active',
-	);
-	assert(
-		admin.enabled.length > 0 && admin.enabled.every((e) => e === true),
-		`the ADMIN private query was not enabled: ${JSON.stringify(admin.enabled)}`,
-	);
+	const row = [ACTIVE, 'Critical', 'disk_space'];
+	says(admin.text, row, [], 'an ADMIN private view did not list the active alert in full');
+	says(admin.text, [], [RESOLVED], 'a resolved alert was listed as active');
+	says(admin.text, [], ['No active alerts'], 'an all-clear was shown while an alert was active');
+	assert(isEnabled(admin.enabled, true), 'the ADMIN private query was not enabled');
 
+	const HIDDEN = ['Alerts are not shown in this view'];
 	const shared = render(m, populated(m), false);
-	assert(
-		shared.text.includes('Alerts are not shown in this view'),
-		`a public view did not say alerts are unavailable; it rendered: ${shared.text}`,
+	says(
+		shared.text,
+		HIDDEN,
+		[ACTIVE, 'disk_space'],
+		'a public view showed alerts from a warm cache',
 	);
-	assert(
-		!shared.text.includes(ACTIVE) && !shared.text.includes('disk_space'),
-		'a public view showed alert content from a warm cache',
-	);
-	assert(
-		shared.enabled.length > 0 && shared.enabled.every((e) => e === false),
-		`a public view enabled the query: ${JSON.stringify(shared.enabled)}`,
-	);
+	assert(isEnabled(shared.enabled, false), 'a public view enabled the query');
 
-	signInAs(m, 'MANAGER');
+	m.signInAs('MANAGER');
 	const manager = render(m, populated(m), undefined);
-	assert(
-		manager.text.includes('Alerts are not shown in this view'),
-		`a MANAGER did not see unavailable; it rendered: ${manager.text}`,
-	);
-	assert(
-		!manager.text.includes(ACTIVE) && !manager.text.includes('disk_space'),
-		'a MANAGER saw alert content from a warm cache',
-	);
-	assert(
-		manager.enabled.length > 0 && manager.enabled.every((e) => e === false),
-		`a MANAGER view enabled the query: ${JSON.stringify(manager.enabled)}`,
-	);
+	says(manager.text, HIDDEN, [ACTIVE, 'disk_space'], 'a MANAGER saw alerts from a warm cache');
+	assert(isEnabled(manager.enabled, false), 'a MANAGER view enabled the query');
 }
 
-async function responseCases(m: Modules): Promise<void> {
-	signInAs(m, 'ADMIN');
-	const clear = m.makeClient();
-	clear.setQueryData(KEY, history([alert(2, RESOLVED, '2026-11-28T12:05:00.000Z', 'warn')]));
-	const empty = render(m, clear, undefined);
-	assert(
-		empty.text.includes('No active alerts') && !empty.text.includes(RESOLVED),
-		`a successful response with no unresolved alert did not read as all clear; it rendered: ${empty.text}`,
-	);
-
-	const failed = m.makeClient();
-	await failed.prefetchQuery({
+async function failedClient(m: Modules): Promise<TestClient> {
+	const client = m.makeClient();
+	await client.prefetchQuery({
 		queryFn: () => Promise.reject(new m.ApiError('Internal Server Error', 500)),
 		queryKey: KEY,
 		retry: false,
 	});
-	const error = render(m, failed, undefined);
-	assert(
-		error.text.includes("Couldn't load alerts") && !error.text.includes('No active alerts'),
-		`a failed request did not show the error state; it rendered: ${error.text}`,
-	);
+	return client;
+}
 
-	const pending = render(m, m.makeClient(), undefined);
-	assert(
-		pending.text.includes(TITLE) &&
-			!pending.text.includes('No active alerts') &&
-			!pending.text.includes("Couldn't"),
-		`a request with no response yet did not render as loading; it rendered: ${pending.text}`,
+async function responseCases(m: Modules): Promise<void> {
+	m.signInAs('ADMIN');
+	const clear = m.makeClient();
+	clear.setQueryData(KEY, history([alert(2, RESOLVED, '2026-11-28T12:05:00.000Z', 'warn')]));
+	const empty = render(m, clear, undefined).text;
+	says(empty, ['No active alerts'], [RESOLVED], 'no unresolved alert did not read as all clear');
+
+	const error = render(m, await failedClient(m), undefined).text;
+	says(error, ["Couldn't load alerts"], ['No active alerts'], 'a failed request hid its error');
+
+	const pending = render(m, m.makeClient(), undefined).text;
+	says(
+		pending,
+		[TITLE],
+		['No active alerts', "Couldn't"],
+		'an unanswered request was not loading',
 	);
 }
 
-async function load(): Promise<Modules> {
-	const react = await loadFromFrontend<ReactModule>('react');
-	const server = await loadFromFrontend<ServerRenderModule>('react-dom/server.node');
-	const { ApiError } = await loadFromFrontend<Pick<Modules, 'ApiError'>>('./src/api/apiError.ts');
-	const { queryClient } = await loadFromFrontend<{
-		queryClient: { getDefaultOptions: () => { queries?: Record<string, unknown> } };
-	}>('./src/lib/queryClient.ts');
-	const tanstack = await loadFromFrontend<{
-		QueryClient: new (config: unknown) => TestClient;
-		QueryClientProvider: unknown;
-	}>('@tanstack/react-query');
-	const { useAuthStore } = await loadFromFrontend<{ useAuthStore: Modules['authStore'] }>(
-		'./src/stores/authStore.ts',
-	);
-	const { DashboardWidgetRenderer } = await loadFromFrontend<{
-		DashboardWidgetRenderer: unknown;
-	}>('./src/pages/dashboards/dashboard-widgets/DashboardWidgetRenderer.tsx');
-	/*
-	 * The application's own defaults, with `retryOnMount: false` for rendering without a browser: an
-	 * errored query refetches on mount and TanStack reports that refetch optimistically as pending,
-	 * the instant a user sees before the request fails again. A static render runs no effects, so
-	 * that instant would be all this gate saw (the same accommodation test-dashboard-not-found makes).
-	 */
-	const defaults = queryClient.getDefaultOptions();
-	const makeClient = () =>
-		new tanstack.QueryClient({
-			defaultOptions: { ...defaults, queries: { ...defaults.queries, retryOnMount: false } },
-		});
-	return {
-		ApiError,
-		authStore: useAuthStore,
-		makeClient,
-		QueryClientProvider: tanstack.QueryClientProvider,
-		react,
-		Renderer: DashboardWidgetRenderer,
-		server,
+/** The alert card on Home: all clear only after a successful answer. */
+async function homeAlertCases(m: Modules): Promise<void> {
+	const read = (client: TestClient) =>
+		visibleText(m.render(client, m.react.createElement(m.ActiveAlerts, null)));
+
+	const failed = read(await failedClient(m));
+	const isHonest = failed.includes("Couldn't load alerts") && !failed.includes('No active');
+	assert(isHonest, `Home did not say that its alerts failed to load: ${failed}`);
+
+	m.setOnline(false);
+	const paused = read(m.makeClient());
+	m.setOnline(true);
+	assert(paused.includes('Loading'), `Home did not show a paused request as loading: ${paused}`);
+
+	const clear = m.makeClient();
+	clear.setQueryData(KEY, history([alert(2, RESOLVED, '2026-11-28T12:05:00.000Z', 'warn')]));
+	assert(read(clear).includes('No active alerts'), 'Home did not report an all clear');
+	const active = read(populated(m));
+	const isRight = active.includes(ACTIVE) && !active.includes(RESOLVED);
+	assert(isRight, `Home did not list just the active alert; it rendered: ${active}`);
+}
+
+/** The metric cards on Home: whose numbers they are, and which unread count they show. */
+function homeScopeCases(m: Modules): void {
+	const NO_WORKSPACE = 'No active workspace';
+	const read = (role: string, workspaceId: null | number, seed: (c: TestClient) => void) => {
+		m.signInAs(role);
+		m.useWorkspace(workspaceId);
+		const client = m.makeClient();
+		seed(client);
+		return visibleText(m.render(client, m.react.createElement(m.DashboardPage, null)));
 	};
+	const seedMetrics = (
+		client: TestClient,
+		workspaceId: null | number,
+		unread?: number,
+		cpuUsage: null | number = 0,
+	) => {
+		client.setQueryData(['system-dashboard', workspaceId], {
+			auditEvents: 0,
+			metrics: { activeConnections: 0, cpuUsage, memoryUsage: 0, requestCount: 0 },
+			systemHealth: 'healthy',
+			totalUsers: 1,
+		});
+		if (unread === undefined) return;
+		client.setQueryData(['unread-count', workspaceId], { data: { count: unread } });
+	};
+
+	const none = read('OPERATOR', null, (c) => c.setQueryData(['workspaces'], { data: [] }));
+	const isEmpty = none.includes(NO_WORKSPACE) && !none.includes('Active Connections');
+	assert(isEmpty, `Home drew metrics for an OPERATOR without a workspace: ${none}`);
+	const waiting = read('OPERATOR', null, () => undefined);
+	assert(!waiting.includes(NO_WORKSPACE), 'Home denied a workspace before the list had loaded');
+	const zero = read('OPERATOR', 3, (c) => seedMetrics(c, 3, 41));
+	assert(
+		zero.includes('Active Connections 0') && zero.includes('Unread Notifications 41'),
+		`Home did not show a real zero and the bell's unread count; it rendered: ${zero}`,
+	);
+	assert(zero.includes('CPU Usage 0%'), `a measured zero did not read as 0%: ${zero}`);
+	const unmeasured = read('OPERATOR', 3, (c) => seedMetrics(c, 3, 0, null));
+	assert(unmeasured.includes('CPU Usage No data'), `an unmeasured CPU read as: ${unmeasured}`);
+	const uncounted = read('OPERATOR', 3, (c) => seedMetrics(c, 3));
+	assert(!uncounted.includes('Unread Notifications 0'), 'an unknown unread count read as zero');
+	const global = read('SYSOP', null, (c) => seedMetrics(c, null, 2));
+	const isWhole = global.includes('Active Connections 0') && global.includes('Notifications 2');
+	assert(isWhole, `Home did not show the whole system to a SYSOP: ${global}`);
+}
+
+/** Settings: role counts come from each role's own total, and a loading log keeps its filters. */
+async function settingsCases(m: Modules): Promise<void> {
+	m.signInAs('SYSOP');
+	m.useWorkspace(3);
+	// 100 viewers fill the first unfiltered page; the only SYSOP comes after them.
+	const totals: Record<string, number> = { SYSOP: 1, VIEWER: 100 };
+	const answer = (input: unknown) => {
+		const role = new URL(String(input)).searchParams.get('role') ?? '';
+		return Promise.resolve(Response.json({ data: [], total: totals[role] ?? 0 }));
+	};
+	Object.assign(globalThis, { fetch: answer });
+	const { countUsersByRole } = await loadFromFrontend<{
+		countUsersByRole: (roles: string[]) => Promise<unknown>;
+	}>('./src/api/users.ts');
+	const client = m.makeClient();
+	const counts = await countUsersByRole(['SYSOP', 'ADMIN', 'VIEWER']);
+	client.setQueryData(['users', 'role-counts'], counts);
+	const roles = visibleText(m.render(client, m.react.createElement(m.RolesTab, null)));
+	const expected = [
+		'Level 5 1 user ',
+		'Level 4 0 users',
+		'Level 1 100 users',
+		'Count unavailable',
+	];
+	says(roles, expected, [], 'Roles did not count beyond the first page');
+
+	const log = m.render(m.makeClient(), m.react.createElement(m.AuditLogsTab, null));
+	const hasFilters = log.includes('Search audit logs') && log.includes('Filter by method');
+	assert(hasFilters, 'a loading audit log took its search field and filters away');
+	const isLoading = log.includes('Loading…') && !log.includes('No audit entries yet');
+	assert(isLoading, 'a loading audit log did not say so, or called itself empty');
 }
 
 /** Run every check and report once. */
 async function run(): Promise<void> {
 	seedBrowserGlobals('/dashboards/1');
-	const m = await load();
+	const { ApiError } = await loadFromFrontend<Pick<Modules, 'ApiError'>>('./src/api/apiError.ts');
+	const { DashboardWidgetRenderer: Renderer } = await loadFromFrontend<{
+		DashboardWidgetRenderer: unknown;
+	}>('./src/pages/dashboards/dashboard-widgets/DashboardWidgetRenderer.tsx');
+	const { ActiveAlerts } = await loadFromFrontend<Pick<Modules, 'ActiveAlerts'>>(
+		'./src/pages/dashboard/sections/ActiveAlerts.tsx',
+	);
+	const { DashboardPage } = await loadFromFrontend<Pick<Modules, 'DashboardPage'>>(
+		'./src/pages/dashboard/DashboardPage.tsx',
+	);
+	const settings = {
+		...(await loadFromFrontend<Pick<Modules, 'AuditLogsTab'>>(
+			'./src/pages/settings/audit/AuditLogsTab.tsx',
+		)),
+		...(await loadFromFrontend<Pick<Modules, 'RolesTab'>>(
+			'./src/pages/settings/roles/RolesTab.tsx',
+		)),
+	};
+	const home = { ActiveAlerts, ApiError, DashboardPage, Renderer };
+	const m = { ...(await loadFrontendApp()), ...home, ...settings };
 	permissionCases(m);
 	await responseCases(m);
-
-	if (failures.length === 0) {
-		console.log(`[OK] alert-list-widget: ${String(checks)} checks held`);
-		process.exit(0);
-	}
-	console.error(
-		`[FAIL] alert-list-widget: ${String(failures.length)} of ${String(checks)} checks failed`,
-	);
-	for (const failure of failures) console.error(' -', failure);
-	process.exit(1);
+	await homeAlertCases(m);
+	homeScopeCases(m);
+	await settingsCases(m);
+	finish();
 }
 
 run().catch((err: unknown) => {

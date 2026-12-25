@@ -97,7 +97,7 @@ interface MetricsHistoryEntry {
 interface MetricsResponse {
 	current: {
 		activeConnections: number;
-		cpuUsage: number;
+		cpuUsage: null | number;
 		memoryFree: number;
 		memoryTotal: number;
 		memoryUsage: number;

@@ -13,6 +13,7 @@ import type {
 
 import { DataTableEmptyRow } from './DataTableEmptyRow';
 import { DataTableHeadCell } from './DataTableHeadCell';
+import { DataTableLoadingRows } from './DataTableLoadingRows';
 import { DataTablePagination } from './DataTablePagination';
 import { DataTableRows } from './DataTableRows';
 import { DataTableToolbar } from './DataTableToolbar';
@@ -47,6 +48,8 @@ interface DataTableProps<TData extends RowData> {
 	empty?: DataTableEmptyType;
 	/** Placeholder text for the search input (default: "Search…") */
 	filterPlaceholder?: string;
+	/** Rows are on their way: the body says so, and the toolbar stays usable and keeps its focus. */
+	isLoading?: boolean;
 	/**
 	 * Callback fired when row selection changes (enables selection mode when provided).
 	 *
@@ -153,6 +156,7 @@ function DataTable<TData extends RowData>({
 	data,
 	empty,
 	filterPlaceholder = 'Search…',
+	isLoading = false,
 	onRowSelectionChange,
 	pagination,
 	renderExpandedRow,
@@ -202,7 +206,7 @@ function DataTable<TData extends RowData>({
 			<DataTableToolbar
 				actions={toolbarActions}
 				filterPlaceholder={filterPlaceholder}
-				rowSummary={rowSummary}
+				rowSummary={isLoading ? 'Loading…' : rowSummary}
 				searchColumn={searchColumn}
 				table={table}>
 				{toolbar}
@@ -246,7 +250,9 @@ function DataTable<TData extends RowData>({
 						/>
 					) : (
 						<TableBody>
-							{rows.length ? (
+							{isLoading ? (
+								<DataTableLoadingRows colSpan={visibleColumnCount} />
+							) : rows.length ? (
 								<DataTableRows
 									colSpan={visibleColumnCount}
 									renderExpandedRow={renderExpandedRow}

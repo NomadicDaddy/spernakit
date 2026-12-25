@@ -160,7 +160,7 @@ interface DashboardUpdateData {
 	auditEvents: number;
 	metrics: {
 		activeConnections: number;
-		cpuUsage: number;
+		cpuUsage: null | number;
 		memoryUsage: number;
 		requestCount: number;
 	};

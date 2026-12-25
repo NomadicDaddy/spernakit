@@ -603,6 +603,9 @@ Get dashboard statistics.
 }
 ```
 
+`cpuUsage` is `null` just after a start, until the server has measured it. The same goes for
+`GET /api/v1/system/metrics`.
+
 ### GET /api/v1/system/metrics
 
 Get system metrics with history.
@@ -983,16 +986,20 @@ Get specific setting by key.
 
 ### PUT /api/v1/settings/:key
 
-Create or update setting.
+Create or update an app feature or notification setting. Other keys answer 400.
 
 **Access:** ADMIN+
+
+`value` is a string that holds JSON: `true` or `false`, or for `app.default_layout_mode`
+`"sidebar"` or `"topbar"`, with the quotation marks. Anything else answers 400 and leaves the setting
+as it was.
 
 **Request Body:**
 
 ```json
 {
-	"description": "Display name for application",
-	"value": "Updated Application Name"
+	"description": "Show Workspaces in navigation",
+	"value": "true"
 }
 ```
 
@@ -1001,11 +1008,11 @@ Create or update setting.
 ```json
 {
 	"data": {
-		"description": "Display name for application",
-		"key": "app.name",
+		"description": "Show Workspaces in navigation",
+		"key": "app.workspaces_enabled",
 		"updatedAt": "2026-01-15T14:30:00Z",
 		"updatedBy": 1,
-		"value": "Updated Application Name"
+		"value": "true"
 	},
 	"message": "OK",
 	"success": true
@@ -2381,7 +2388,7 @@ All fields are optional -- partial updates supported. Changes are logged in the 
 }
 ```
 
-Returns 400 if SMTP is not configured, 500 if sending fails.
+Returns 400 if SMTP is not configured or its stored password can't be decrypted, 500 if sending fails.
 
 ---
 
@@ -2391,23 +2398,8 @@ Returns 400 if SMTP is not configured, 500 if sending fails.
 
 **Required Role:** ADMIN+
 
-Returns whether SMTP is configured, can send emails, and last test result. Cached for 1 hour.
-
----
-
-### Send Test Email
-
-**POST** `/settings/email/test`
-
-**Required Role:** ADMIN+
-
-**Request Body:**
-
-```json
-{
-	"to": "test@example.com"
-}
-```
+Returns whether SMTP is configured, can send emails, and last test result. Not cached. A stored
+password that can't be decrypted counts as not configured.
 
 ---
 

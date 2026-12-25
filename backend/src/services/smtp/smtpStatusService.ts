@@ -1,21 +1,7 @@
-import type { SmtpConfig } from './smtpConfigService.ts';
-
 import { Type } from '../../config/configSchemaHelpers.ts';
 import { parseSettingsJson } from '../../utils/validation.ts';
 import { getByKeyRaw, update } from '../settingsService.ts';
-import {
-	DEFAULT_SMTP_CONFIG,
-	ensureSmtpConfigSeeded,
-	SmtpConfigSchema as FullSmtpConfigSchema,
-	SMTP_CONFIG_KEY,
-} from './smtpConfigService.ts';
-
-const SmtpCredentialsSchema = Type.Pick(FullSmtpConfigSchema, [
-	'fromAddress',
-	'host',
-	'password',
-	'user',
-]);
+import { getSmtpConfig, isSmtpReady } from './smtpConfigService.ts';
 
 const SmtpTestResultSchema = Type.Object({
 	sentAt: Type.Optional(Type.String()),
@@ -34,39 +20,17 @@ interface SmtpTestResult {
 	success: boolean;
 }
 
-const DEFAULT_SMTP_CREDENTIALS: Pick<SmtpConfig, 'fromAddress' | 'host' | 'password' | 'user'> = {
-	fromAddress: DEFAULT_SMTP_CONFIG.fromAddress,
-	host: DEFAULT_SMTP_CONFIG.host,
-	password: DEFAULT_SMTP_CONFIG.password,
-	user: DEFAULT_SMTP_CONFIG.user,
-};
-
 /**
- * Check if SMTP credentials are configured without decrypting the password.
- * Reads the raw JSON and checks field presence/non-emptiness.
- * @returns true if all required SMTP fields (host, fromAddress, user, password) are non-empty
+ * Whether mail can be sent: the same question, asked of the same configuration, as a send asks.
+ *
+ * @returns True when a send would be tried
  */
-function hasSmtpCredentials(): boolean {
-	ensureSmtpConfigSeeded();
-	const setting = getByKeyRaw(SMTP_CONFIG_KEY);
-	if (!setting?.value) return false;
-
-	const parsed = parseSettingsJson(
-		setting.value,
-		SmtpCredentialsSchema,
-		DEFAULT_SMTP_CREDENTIALS,
-		'SMTP config',
-	);
-
-	return Boolean(parsed.host && parsed.fromAddress && parsed.user && parsed.password);
-}
-
-function isSmtpConfigured(): boolean {
-	return hasSmtpCredentials();
+async function isSmtpConfigured(): Promise<boolean> {
+	return isSmtpReady(await getSmtpConfig());
 }
 
 async function getEmailStatus(): Promise<EmailStatus> {
-	const configured = hasSmtpCredentials();
+	const configured = await isSmtpConfigured();
 	let lastTestAt = null;
 	let lastTestSuccess = false;
 
@@ -104,4 +68,4 @@ function recordTestResult(success: boolean, userId: number): void {
 	});
 }
 
-export { getEmailStatus, hasSmtpCredentials, isSmtpConfigured, recordTestResult };
+export { getEmailStatus, isSmtpConfigured, recordTestResult };

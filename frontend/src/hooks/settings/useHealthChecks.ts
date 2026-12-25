@@ -109,13 +109,18 @@ function useHealthHistory() {
 }
 
 function useWebVitals() {
-	const { data: vitalsData, isLoading: vitalsLoading } = useQuery({
+	const {
+		data: vitalsData,
+		isFetching: vitalsFetching,
+		isLoading: vitalsLoading,
+		refetch: refetchVitals,
+	} = useQuery({
 		queryFn: () => getWebVitalsSummary(24),
 		queryKey: ['web-vitals-summary'],
-		staleTime: Infinity,
+		staleTime: 5 * 60_000,
 	});
 
-	return { vitalsData, vitalsLoading };
+	return { refetchVitals, vitalsData, vitalsFetching, vitalsLoading };
 }
 
 /** Canonical query key for metrics history — used by DashboardPage, widgets, and health tab. */

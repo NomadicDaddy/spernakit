@@ -26,6 +26,7 @@ export function useEmailSettings() {
 		mutationFn: (config: Parameters<typeof updateSmtpConfig>[0]) => updateSmtpConfig(config),
 		...stdCallbacks(queryClient, {
 			errorMessage: 'Failed to update SMTP configuration',
+			invalidateKeys: [['smtp-config'], ['email-status']],
 			successMessage: 'SMTP configuration updated successfully',
 		}),
 	});
@@ -37,6 +38,8 @@ export function useEmailSettings() {
 			errorMessage: 'Failed to send test email',
 			successMessage: 'Test email sent successfully',
 		}),
+		// The server records a failed delivery too, so its answer is read again either way.
+		onSettled: () => queryClient.invalidateQueries({ exact: true, queryKey: ['email-status'] }),
 	});
 
 	const config = configData?.data ?? {

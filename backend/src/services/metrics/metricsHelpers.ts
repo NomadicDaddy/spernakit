@@ -20,7 +20,8 @@ interface CpuSnapshot {
 }
 
 let lastCpuSnapshot: CpuSnapshot | null = null;
-let cachedCpuUsage = 0;
+/** Null until two readings far enough apart have been compared. */
+let cachedCpuUsage: null | number = null;
 
 /** Minimum time (ms) between CPU readings for accurate delta. */
 const CPU_MIN_DELTA_MS = 1000;
@@ -29,9 +30,9 @@ const CPU_MIN_DELTA_MS = 1000;
  * Calculate CPU usage as a percentage (0-100) based on delta between snapshots.
  * Uses a delta-based comparison for accurate current usage measurement.
  *
- * @returns CPU usage percentage since last reading
+ * @returns CPU usage percentage since last reading, or null while nothing has been measured yet
  */
-function getCpuUsage(): number {
+function getCpuUsage(): null | number {
 	const cores = cpus();
 	let totalIdle = 0;
 	let totalTick = 0;
@@ -62,7 +63,7 @@ function getCpuUsage(): number {
 	}
 
 	lastCpuSnapshot = { idle: totalIdle, tick: totalTick, timestamp: now };
-	return 0;
+	return null;
 }
 
 // ---------------------------------------------------------------------------

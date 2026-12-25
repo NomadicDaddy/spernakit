@@ -51,6 +51,8 @@ const SMTP_CONFIG_RESPONSE = t.Object({
 /*  Extracted handlers                                                 */
 /* ------------------------------------------------------------------ */
 
+const SMTP_NOT_CONFIGURED = 'SMTP is not configured';
+
 async function handleSmtpTest({
 	body,
 	set,
@@ -60,9 +62,9 @@ async function handleSmtpTest({
 	set: { status?: number | string };
 	user: AuthPayload | null;
 }): Promise<DataResponse<null> | ErrorResponse> {
-	if (!isSmtpConfigured()) {
+	if (!(await isSmtpConfigured())) {
 		set.status = HTTP_STATUS.BAD_REQUEST;
-		return badRequestError('SMTP is not configured');
+		return badRequestError(SMTP_NOT_CONFIGURED);
 	}
 
 	const appName = getConfig().app.name;
@@ -80,6 +82,12 @@ async function handleSmtpTest({
 		text,
 		to: body.testEmail,
 	});
+
+	// The configuration can change between the check above and the send; nothing was tried then.
+	if (sent.reason === 'not_configured') {
+		set.status = HTTP_STATUS.BAD_REQUEST;
+		return badRequestError(SMTP_NOT_CONFIGURED);
+	}
 
 	if (user) {
 		recordTestResult(sent.success, user.id);

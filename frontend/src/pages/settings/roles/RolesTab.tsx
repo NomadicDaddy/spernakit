@@ -2,9 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Crown, Eye, Settings, ShieldCheck, Users } from 'lucide-react';
 import { Fragment } from 'react';
 
-import type { PaginatedResponse, User, UserRole } from '@/api/types';
+import type { UserRole } from '@/api/types';
 
-import { listUsers } from '@/api/users';
+import { countUsersByRole } from '@/api/users';
 import { SectionHeader } from '@/components/shared/SectionHeader';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -96,26 +96,10 @@ const ROLE_DEFINITIONS: RoleDefinition[] = [
 function RolesTab() {
 	const { user: authUser } = useAuthorization();
 	const roleLabels = authUser?.roleLabels;
-	const { data, isLoading } = useQuery<PaginatedResponse<User>>({
-		queryFn: () => listUsers({ limit: '100', page: '1' }),
+	const { data: roleCounts, isLoading } = useQuery({
+		queryFn: () => countUsersByRole(ROLE_DEFINITIONS.map((def) => def.role)),
 		queryKey: ['users', 'role-counts'],
 	});
-
-	const roleCounts: Record<UserRole, number> = {
-		ADMIN: 0,
-		MANAGER: 0,
-		OPERATOR: 0,
-		SYSOP: 0,
-		VIEWER: 0,
-	};
-
-	if (data?.data) {
-		for (const user of data.data) {
-			if (user.role in roleCounts) {
-				roleCounts[user.role]++;
-			}
-		}
-	}
 
 	return (
 		<div className="space-y-6">
@@ -178,7 +162,7 @@ function RolesTab() {
 			<div className="grid gap-4 xl:grid-cols-2">
 				{ROLE_DEFINITIONS.map((def) => {
 					const Icon = def.icon;
-					const count = roleCounts[def.role];
+					const count = roleCounts?.[def.role];
 					const label = roleLabels?.[def.role]?.label ?? def.label;
 					const description = roleLabels?.[def.role]?.description ?? def.description;
 
@@ -225,7 +209,9 @@ function RolesTab() {
 												<Skeleton className="h-4 w-16" />
 											) : (
 												<span className="text-xs font-normal text-muted-foreground tabular-nums">
-													{count} {count === 1 ? 'user' : 'users'}
+													{count === undefined
+														? 'Count unavailable'
+														: `${count} ${count === 1 ? 'user' : 'users'}`}
 												</span>
 											)}
 										</CardTitle>

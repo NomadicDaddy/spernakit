@@ -57,6 +57,17 @@ function ensureSmtpConfigSeeded(): void {
 	seedDefault(SMTP_CONFIG_KEY, DEFAULT_SMTP_CONFIG, 'SMTP server configuration', false);
 }
 
+/**
+ * Whether mail can be sent with this configuration. Ask it of what `getSmtpConfig` returns: that is
+ * where a stored password that can't be decrypted becomes empty.
+ *
+ * @param config - The effective SMTP configuration
+ * @returns True when every field a send needs is there
+ */
+function isSmtpReady(config: SmtpConfig): boolean {
+	return Boolean(config.host && config.fromAddress && config.user && config.password);
+}
+
 /** Simple TTL cache for SMTP config. TTL: 5 minutes. */
 let cachedSmtpConfig: null | SmtpConfig = null;
 let smtpCacheExpiresAt = 0;
@@ -189,6 +200,7 @@ export {
 	ensureSmtpConfigSeeded,
 	getSmtpConfig,
 	getSmtpConfigMasked,
+	isSmtpReady,
 	SMTP_CONFIG_KEY,
 	SmtpConfigSchema,
 	updateSmtpConfig,

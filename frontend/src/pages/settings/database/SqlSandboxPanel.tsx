@@ -1,37 +1,18 @@
 import { useMutation } from '@tanstack/react-query';
 import { Download, Play } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 
 import { executeQuery } from '@/api/databaseAdmin';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { exportTableData } from '@/lib/tableExport';
-import { SettingsToggleRow } from '@/pages/settings/SettingsToggleRow';
 
 import { SqlResultsTable } from './SqlResultsTable';
 
-/** Tokens accepted as the leading keyword for a read-only query in safe mode. */
-const READ_ONLY_LEADING_TOKENS = new Set(['EXPLAIN', 'SELECT', 'WITH']);
-
-/**
- * Extract the first SQL token (keyword) from a query after stripping comments.
- * Returns the uppercased keyword or an empty string when none found.
- */
-function extractLeadingToken(sql: string): string {
-	const stripped = sql
-		.replace(/--[^\n]*/g, '')
-		.replace(/\/\*[\s\S]*?\*\//g, '')
-		.trim();
-	const match = /^([A-Za-z_]+)/.exec(stripped);
-	return match?.[1] ? match[1].toUpperCase() : '';
-}
-
 function SqlSandboxPanel() {
 	const [sql, setSql] = useState('');
-	const [safeMode, setSafeMode] = useState(true);
 	const [error, setError] = useState<null | string>(null);
 	const [resultColumns, setResultColumns] = useState<string[]>([]);
 	const [resultRows, setResultRows] = useState<Record<string, unknown>[]>([]);
@@ -55,20 +36,6 @@ function SqlSandboxPanel() {
 
 	function handleExecute() {
 		if (!sql.trim()) return;
-		if (safeMode) {
-			const leading = extractLeadingToken(sql);
-			if (!READ_ONLY_LEADING_TOKENS.has(leading)) {
-				toast.error('Safe mode is ON - write queries blocked');
-				setError(
-					'Safe mode is ON. Only SELECT, WITH, and EXPLAIN queries are allowed. ' +
-						'Toggle Safe Mode off to run write queries.',
-				);
-				setResultColumns([]);
-				setResultRows([]);
-				setRowCount(null);
-				return;
-			}
-		}
 		queryMutation.mutate(sql);
 	}
 
@@ -91,6 +58,9 @@ function SqlSandboxPanel() {
 			<Card className="max-w-3xl">
 				<CardHeader className="pb-3">
 					<CardTitle>SQL Query</CardTitle>
+					<CardDescription>
+						Runs one read-only SELECT statement. To change rows, use the Data tab.
+					</CardDescription>
 				</CardHeader>
 				{/*
 				 * The measure belongs to the column, not to the textarea alone. It was on the
@@ -103,18 +73,6 @@ function SqlSandboxPanel() {
 				 * than a per-control one.
 				 */}
 				<CardContent className="max-w-2xl space-y-3">
-					{/*
-					 * The shared settings row rather than the same markup plus a border, which made
-					 * a card inside a card at the top of this one. The explanation it used to carry
-					 * as a native `title` — invisible to the keyboard — is the description slot.
-					 */}
-					<SettingsToggleRow
-						checked={safeMode}
-						description="Block write queries (INSERT, UPDATE, DELETE, etc.) before execution"
-						id="sql-safe-mode"
-						label="Safe Mode"
-						onCheckedChange={setSafeMode}
-					/>
 					<Label className="sr-only" htmlFor="sql-query">
 						SQL query
 					</Label>

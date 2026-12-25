@@ -61,7 +61,8 @@ const systemMetricsRoutes = new Elysia({
 		{
 			detail: {
 				description:
-					'Returns current system metrics plus historical data. Includes CPU ' +
+					'Returns current system metrics plus historical data. The current CPU usage ' +
+					'is null until two readings have been compared. Includes CPU ' +
 					'usage, memory usage/free/total, active connections, and request count. ' +
 					'The `hours` parameter controls how far back history extends (1-168, ' +
 					'default 24). The `limit` parameter caps the number of history entries ' +
@@ -179,8 +180,8 @@ const systemMetricsRoutes = new Elysia({
 	.get(
 		'/web-vitals',
 		({ query, set }) => {
-			// Web vitals summary - medium cache (5 min)
-			setCacheHeaders(set, 'MEDIUM');
+			// Not cached: Refresh on System Health asks for the newest samples.
+			setCacheHeaders(set, 'NO_CACHE');
 			// Defense-in-depth: explicitly clamp hours even though TypeBox validates
 			const hours = Math.min(query.hours ?? DEFAULT_METRICS_HOURS, MAX_METRICS_HOURS);
 			return dataResponse(getWebVitalsSummary(hours));
@@ -192,8 +193,8 @@ const systemMetricsRoutes = new Elysia({
 					'ratings, and threshold comparisons for each metric. Includes ' +
 					'p75 (75th percentile, the Core Web Vitals definition), latest ' +
 					'measurement, latest rating, threshold value, and ' +
-					'sample count. Default time window is 6 hours. Cached for 5 ' +
-					'minutes. Requires OPERATOR role or higher.',
+					'sample count. Default time window is 6 hours. Not cached. ' +
+					'Requires OPERATOR role or higher.',
 				responses: {
 					'200': {
 						content: {

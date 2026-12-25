@@ -9,7 +9,7 @@ import { broadcastDashboardUpdate, getConnectionCount } from '../websocketServic
  *
  * @returns CPU and memory usage metrics
  */
-function metricsCollectionTask(): { cpu: number; memory: number } {
+function metricsCollectionTask(): { cpu: null | number; memory: number } {
 	const activeConnections = getConnectionCount();
 	const snapshot = collectAndStoreMetrics(activeConnections);
 

@@ -18,6 +18,9 @@
  * age in minutes so a returned row can be traced back to the row it came from, which is what lets
  * the thinning be checked as thinning: every point is a sample that was really recorded, not an
  * average of several.
+ *
+ * It also holds the first sample after a start: there is nothing to compare the CPU counters with
+ * yet, so it is stored as unknown, and the next one a second later is a measured percentage.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,7 +31,11 @@ import { initializeConfig } from '../backend/src/config/configLoader.ts';
 import { runAutoMigrations } from '../backend/src/db/autoMigrate.ts';
 import { closeDatabase, getDb, initializeDatabase } from '../backend/src/db/index.ts';
 import { systemMetrics } from '../backend/src/db/schema/systemMetrics.ts';
-import { getMetricsHistory } from '../backend/src/services/metrics/metricsQueryService.ts';
+import { collectAndStoreMetrics } from '../backend/src/services/metrics/metricsCollectionService.ts';
+import {
+	getLatestMetrics,
+	getMetricsHistory,
+} from '../backend/src/services/metrics/metricsQueryService.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -91,6 +98,13 @@ async function run(): Promise<void> {
 	const dbPath = join(tmpDir, 'test.db');
 	runAutoMigrations(dbPath, join(repoRoot, 'backend', 'drizzle'));
 	initializeDatabase(dbPath);
+	assert(collectAndStoreMetrics(0).cpuUsage === null, 'the first CPU reading is unknown');
+	assert(getLatestMetrics()?.cpuUsage === null, 'the first CPU reading is stored as unknown');
+	await Bun.sleep(1100);
+	const { cpuUsage } = collectAndStoreMetrics(0);
+	const isMeasured = cpuUsage !== null && cpuUsage >= 0 && cpuUsage <= 100;
+	assert(isMeasured, `the second CPU reading is a percentage, got ${String(cpuUsage)}`);
+	getDb().delete(systemMetrics).run();
 	seed(Date.now());
 
 	const day = range(24);

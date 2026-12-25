@@ -139,9 +139,9 @@ function useDataTableConfig<TData extends RowData>({
 		 * click with ~450px of empty canvas below the table. Server-paged tables read the same
 		 * preference through hooks/useUrlFilters.ts, so the two halves of the app agree.
 		 *
-		 * `initialState` is read once per mount, which is enough: the store is persisted, so it
-		 * holds the right value at first paint, and a table is never mounted while the user is
-		 * on the Preferences page changing it. Ignored under server pagination, where
+		 * `initialState` is read once per mount, and the saved preference can arrive after that: in a
+		 * browser that has never held it, the settings answer comes while the table is on screen.
+		 * The effect below applies it then. Ignored under server pagination, where
 		 * `state.pagination` below supplies the size.
 		 */
 		initialState: { pagination: { pageIndex: 0, pageSize: itemsPerPage } },
@@ -175,6 +175,14 @@ function useDataTableConfig<TData extends RowData>({
 				: {}),
 		},
 	});
+
+	// Only a changed preference is applied, and once, so a size picked under the table stays.
+	const appliedPreference = useRef(itemsPerPage);
+	useEffect(() => {
+		if (appliedPreference.current === itemsPerPage) return;
+		appliedPreference.current = itemsPerPage;
+		if (!isServerPagination && !isVirtual) table.setPageSize(itemsPerPage);
+	}, [isServerPagination, isVirtual, itemsPerPage, table]);
 
 	// Selection is dropped on a page change and whenever a consumer retires it by bumping
 	// selectionResetToken after a bulk action, which keeps the checkboxes and the footer count

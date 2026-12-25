@@ -5,7 +5,7 @@ import nodemailer from 'nodemailer';
 import type { SendEmailInput, SendEmailResult } from './emailTypes.ts';
 
 import { logger } from '../../utils/logger.ts';
-import { getSmtpConfig } from '../smtpService.ts';
+import { getSmtpConfig, isSmtpReady } from '../smtpService.ts';
 
 let cachedTransporter: null | Transporter = null;
 let cachedConfigKey = '';
@@ -21,12 +21,7 @@ async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
 	try {
 		// Config load lives inside the try so a DB hiccup is handled like any send failure
 		const smtpConfig = await getSmtpConfig();
-		if (
-			!smtpConfig.host ||
-			!smtpConfig.fromAddress ||
-			!smtpConfig.user ||
-			!smtpConfig.password
-		) {
+		if (!isSmtpReady(smtpConfig)) {
 			logger.warn('SMTP is not configured. Email not sent.');
 			return { reason: 'not_configured', success: false };
 		}

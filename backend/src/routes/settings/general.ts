@@ -13,6 +13,7 @@ import {
 import { assertUser, isSysop } from '../../guards/role.ts';
 import { authPlugin } from '../../plugins/auth.ts';
 import { actorFields, log as logAudit } from '../../services/auditService.ts';
+import { settingValueError } from '../../services/settings/settingValueRules.ts';
 import { getAll, getByKey, update } from '../../services/settingsService.ts';
 import { broadcastCrudToAdmins } from '../../services/websocketService.ts';
 import { dataResponse } from '../../utils/apiResponse.ts';
@@ -161,6 +162,11 @@ const settingsGeneralRoutes = new Elysia({
 						'config namespaces are not runtime-editable through the generic endpoint.',
 				);
 			}
+			const valueError = settingValueError(params.key, body.value);
+			if (valueError) {
+				set.status = HTTP_STATUS.BAD_REQUEST;
+				return badRequestError(valueError);
+			}
 			const setting = update({
 				description: body.description,
 				key: params.key,
@@ -185,7 +191,10 @@ const settingsGeneralRoutes = new Elysia({
 			detail: {
 				description:
 					'Creates or updates a setting identified by the key path parameter. The ' +
-					'value is always stored as a string. An optional description can be provided. ' +
+					'value is a string holding JSON: `true` or `false` for the app feature and ' +
+					'notification keys, `"sidebar"` or `"topbar"` for app.default_layout_mode. ' +
+					'Any other value is rejected with 400 and the stored setting is left as it ' +
+					'was. An optional description can be provided. ' +
 					'Only keys in the runtime settings write allowlist (app feature and ' +
 					'notification setting keys) are accepted; all other keys are rejected with ' +
 					'400. Tracks which user made the change and when. Requires ADMIN role or ' +

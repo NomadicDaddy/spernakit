@@ -110,6 +110,20 @@ this release.
   Escape or a click outside can't close it before you have copied the key.
 - Closing a workspace form with something typed in it asks first, and Enter submits it. A blank name is
   marked at the field when you edit a workspace, too.
+- On Settings > Email, the status and the test form follow at once when you save or send a test, also when
+  the test fails. A stored password that can't be decrypted now reads as not configured, and a test says so.
+- Settings > Roles counts all users of each role. It used to count only the first 100 accounts.
+- On Settings > Audit Logs, the search field stays and keeps the cursor while results load, and picking a
+  method or outcome just after typing no longer undoes the choice.
+- Refresh on System Health also refreshes the Web Vitals, which used to stay as they were when the page was
+  first opened.
+- The CPU usage reads "No data" until the server has measured it. It used to read 0% after a start, and that
+  0 was kept in the history.
+- The Rows per page preference also reaches tables that are already on screen when it loads.
+- The SQL tab says that it runs one read-only SELECT statement. Its Safe Mode switch is gone: it said that
+  turning it off allowed write queries, which the server never did.
+- `PUT /settings/:key` refuses a value the app can't use, such as `yes` for a switch, with 400. It used to
+  store it, and the app then read the setting as off or as its default.
 - `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It
   used to report an applied migration as failed and skip the ones after it.
 - Health alerts still go out by email and webhook when the app can't write to its database, for example
