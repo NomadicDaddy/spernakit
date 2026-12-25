@@ -1,13 +1,13 @@
 /**
- * Request body text read before Elysia's parse stage, for the two hooks that need the body after it.
+ * Request body text read before Elysia's parse stage, for the hook that needs the exact text after it.
  *
  * Elysia's parse consumes the body of any route that reads or validates it, and it runs before the
- * transform stage where authPlugin's derive and authRateLimitPlugin's limiter run. A
- * `request.clone()` there throws "Body is disturbed or locked": a signed API-key request with a
- * body answered 500, and the account-level login limit never found its account. Each of those
- * plugins captures the text here from its onRequest hook, which runs before parse, and only for the
- * requests it needs: an X-API-Key request carrying the full signing set, and a POST to one of the
- * two account paths. Every other request, file uploads included, reaches the parser untouched.
+ * transform stage where authPlugin's derive runs. A `request.clone()` there throws "Body is
+ * disturbed or locked", so a signed API-key request with a body answered 500. The plugin captures the
+ * text here from its onRequest hook, which runs before parse, and only for an X-API-Key request
+ * carrying the full signing set, because the signature covers the exact text. Every other request,
+ * file uploads included, reaches the parser untouched. A hook that needs only the values reads the
+ * parsed body instead, as authRateLimitPlugin does.
  *
  * The stored promise never rejects. A body that fails to read (the client closed the connection
  * mid-body) resolves to null, because a rejecting promise nobody awaited, when the request was

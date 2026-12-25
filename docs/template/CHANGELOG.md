@@ -24,6 +24,11 @@ this release.
 - A bug report keeps the page's address without its query and fragment, and without a user name or password
   in it, because any of them can carry a one-time token. Older reports are shown without them too, but
   their rows in the database still hold what was sent.
+- The limit on tries for one account, at sign-in and "Forgot password", counts every try whatever format it
+  is sent in. A form body, or another account name in a field the page doesn't use, used to get around it.
+  The limits per address were not affected.
+- A sign-in, or any other request under `/api/v1/auth`, whose body can't be read now counts against the
+  address limit and is answered 400. It was answered 500 and not counted.
 
 ### Fixed
 

@@ -11,20 +11,30 @@ import {
 import { getAuthSettings, isAuthRateLimitInEffect } from '../../services/authService.ts';
 import { type RateLimitCheckResult } from '../../services/rateLimitService.ts';
 import { getClientIp } from '../../utils/clientIp.ts';
-import { RATE_ERROR_CODES, rateLimitError } from '../../utils/errorResponse.ts';
+import {
+	RATE_ERROR_CODES,
+	rateLimitError,
+	VALIDATION_ERROR_CODES,
+	validationError,
+} from '../../utils/errorResponse.ts';
 import { PreValidationRejection } from '../../utils/preValidationRejection.ts';
 import { parseCookies, verifyAccessToken, verifyRefreshToken } from '../authTokens.ts';
-import { captureBodyText, readCapturedBody } from '../capturedBody.ts';
 import { checkLimit, type RateLimitBackend } from './helpers.ts';
 import { createRateLimitStore } from './store.ts';
 
 const authStore = createRateLimitStore();
 
+/** The routes this limiter counts. */
+const AUTH_PREFIX = '/api/v1/auth/';
+
 /** HTTP methods that should be excluded from auth rate limiting (safe/idempotent). */
 const AUTH_SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** Auth login paths that include an account identifier in the request body. */
-const AUTH_ACCOUNT_PATHS = new Set(['/api/v1/auth/forgot-password', '/api/v1/auth/login']);
+/** The paths whose body names an account, each with the field its schema takes the account from. */
+const AUTH_ACCOUNT_FIELDS = new Map([
+	['/api/v1/auth/forgot-password', 'email'],
+	['/api/v1/auth/login', 'username'],
+]);
 
 /**
  * Requests that keep an existing sign-in going rather than create one, and the cookie each one
@@ -113,44 +123,30 @@ function bucketFor(
 }
 
 /**
- * The account a sign-in or password-reset body names.
+ * The account a sign-in or password-reset body names, in the field that route's schema reads.
  *
- * @param text - The body text captured before parse, or null when it could not be read
- * @returns The normalized account, or null when the body is unreadable, not JSON, or names none
+ * @param body - The body as Elysia parsed it, whatever format it was sent in
+ * @param field - The body field the route takes its account from
+ * @returns The normalized account, or null when that field holds no text
  */
-function accountFromBody(text: null | string): null | string {
-	if (text === null) return null;
-	try {
-		const body = JSON.parse(text) as {
-			email?: string;
-			username?: string;
-			usernameOrEmail?: string;
-		};
-		const account = (body.username ?? body.usernameOrEmail ?? body.email ?? '')
-			.toLowerCase()
-			.trim();
-		return account || null;
-	} catch {
-		// Body parse failure — IP limit still applies
-		return null;
-	}
+function accountFromBody(body: unknown, field: string): null | string {
+	if (typeof body !== 'object' || body === null) return null;
+	const value = (body as Record<string, unknown>)[field];
+	if (typeof value !== 'string') return null;
+	return value.trim().toLowerCase() || null;
 }
 
 /**
  * Check account-level rate limit for login/password-reset to prevent distributed brute-force.
- * Reads the account from the body captured before parse and checks its limit.
  *
- * @param request - The incoming request
+ * @param account - The normalized account the request names
  * @param backend - The rate limit backend to use
  * @returns A rate limit check result if the account is limited, null otherwise
  */
-async function checkAccountRateLimit(
-	request: Request,
+function checkAccountRateLimit(
+	account: string,
 	backend: RateLimitBackend,
-): Promise<null | RateLimitCheckResult> {
-	// The text captured before parse (capturedBody.ts); a clone here would find the body consumed.
-	const account = accountFromBody(await readCapturedBody(request));
-	if (!account) return null;
+): null | RateLimitCheckResult {
 	try {
 		const result = checkLimit(
 			backend,
@@ -184,6 +180,48 @@ function rejectAsLimited(retryAfter: number | undefined): PreValidationRejection
 		{ 'Retry-After': String(seconds) },
 	);
 }
+
+/** What one auth request spent, and whether that was more than it had. */
+interface Charge {
+	backend: RateLimitBackend;
+	rejection: null | PreValidationRejection;
+}
+
+/**
+ * Count an auth request against its bucket, and report the budget in its headers.
+ *
+ * @param request - The incoming request
+ * @param pathname - Its routed path
+ * @param headers - The response headers to report the budget in
+ * @returns The charge, or null when this request is not one the auth limiter counts
+ */
+function chargeAuthRequest(
+	request: Request,
+	pathname: string,
+	headers: Record<string, number | string>,
+): Charge | null {
+	if (!pathname.startsWith(AUTH_PREFIX)) return null;
+	if (AUTH_SAFE_METHODS.has(request.method)) return null;
+
+	// The SYSOP-editable setting and the pre-boot config kill-switch both have to be on, and
+	// `isAuthRateLimitInEffect` is what decides that. Settings > Authentication asks the same
+	// function, so what the page reports and what this plugin does cannot disagree.
+	const authSettings = getAuthSettings();
+	if (!isAuthRateLimitInEffect(authSettings)) return null;
+
+	authStore.startCleanup();
+
+	const backend = getConfig().rateLimit.backend as RateLimitBackend;
+	const limit = bucketFor(request, pathname, authSettings);
+	const result = checkLimit(backend, authStore, limit.key, limit.max, limit.windowMs);
+	if (result.limited) return { backend, rejection: rejectAsLimited(result.retryAfter) };
+
+	headers['X-RateLimit-Limit'] = String(limit.max);
+	headers['X-RateLimit-Remaining'] = String(Math.max(0, limit.max - result.count));
+	headers['X-RateLimit-Reset'] = String(Math.ceil(result.resetAt.getTime() / 1000));
+	return { backend, rejection: null };
+}
+
 /**
  * Rate limiter for the authentication routes.
  *
@@ -192,54 +230,48 @@ function rejectAsLimited(retryAfter: number | undefined): PreValidationRejection
  * in `beforeHandle` a login attempt carrying a body the schema rejected was answered 400 by
  * validation and never counted, so an attacker could send an unlimited number of malformed login
  * attempts without ever consuming the budget the limiter exists to enforce. The account-level check
- * reads the body text its onRequest hook captured before Elysia's parse consumed the stream, which
- * is what lets it run this early; only POSTs to the two account paths are captured.
+ * reads the body Elysia has just parsed, so it finds the account in every format the route accepts,
+ * and in the same field the handler will read.
  *
  * A transform hook cannot short-circuit by returning a value, so a limited request is raised as a
  * PreValidationRejection carrying its own Retry-After header; create-api-app.ts's onError returns
  * it unchanged.
+ *
+ * A body that cannot be parsed, broken JSON or a connection that closed halfway, never reaches the
+ * transform stage. The error hook counts it against the same bucket, so sending one is not a free
+ * attempt, and answers it 400. It names no account, so no account budget is touched.
  */
 const authRateLimitPlugin = new Elysia({ name: 'auth-rate-limit' })
-	.onRequest(({ request }) => {
+	.onTransform({ as: 'scoped' }, ({ body, request, set }) => {
 		const pathname = routedPath(new URL(request.url).pathname);
-		if (request.method === 'POST' && AUTH_ACCOUNT_PATHS.has(pathname)) captureBodyText(request);
-	})
-	.onTransform({ as: 'scoped' }, async ({ request, set }) => {
-		const config = getConfig();
-		const pathname = routedPath(new URL(request.url).pathname);
-
-		if (!pathname.startsWith('/api/v1/auth/')) return;
-		if (AUTH_SAFE_METHODS.has(request.method)) return;
-
-		// The SYSOP-editable setting and the pre-boot config kill-switch both have to be on, and
-		// `isAuthRateLimitInEffect` is what decides that. Settings > Authentication asks the same
-		// function, so what the page reports and what this plugin does cannot disagree.
-		const authSettings = getAuthSettings();
-		if (!isAuthRateLimitInEffect(authSettings)) return;
-
-		authStore.startCleanup();
-
-		const backend = config.rateLimit.backend as RateLimitBackend;
-		const limit = bucketFor(request, pathname, authSettings);
-		const ipResult = checkLimit(backend, authStore, limit.key, limit.max, limit.windowMs);
-
-		if (ipResult.limited) {
-			throw rejectAsLimited(ipResult.retryAfter);
-		}
-
-		set.headers['X-RateLimit-Limit'] = String(limit.max);
-		set.headers['X-RateLimit-Remaining'] = String(Math.max(0, limit.max - ipResult.count));
-		set.headers['X-RateLimit-Reset'] = String(Math.ceil(ipResult.resetAt.getTime() / 1000));
+		const charge = chargeAuthRequest(request, pathname, set.headers);
+		if (!charge) return;
+		if (charge.rejection) throw charge.rejection;
 
 		// Account-level rate limit for login/password-reset
-		if (AUTH_ACCOUNT_PATHS.has(pathname)) {
-			const accountResult = await checkAccountRateLimit(request, backend);
-			if (accountResult) {
-				throw rejectAsLimited(accountResult.retryAfter);
-			}
-		}
+		const field = AUTH_ACCOUNT_FIELDS.get(pathname);
+		if (field === undefined) return;
+		const account = accountFromBody(body, field);
+		if (account === null) return;
+		const limited = checkAccountRateLimit(account, charge.backend);
+		if (limited) throw rejectAsLimited(limited.retryAfter);
+	})
+	.onError({ as: 'scoped' }, ({ code, request, set }) => {
+		if (code !== 'PARSE') return undefined;
+		const pathname = routedPath(new URL(request.url).pathname);
+		if (!pathname.startsWith(AUTH_PREFIX)) return undefined;
 
-		return undefined;
+		const rejection = chargeAuthRequest(request, pathname, set.headers)?.rejection;
+		if (rejection) {
+			set.status = rejection.httpStatus;
+			Object.assign(set.headers, rejection.headers);
+			return rejection.body;
+		}
+		set.status = HTTP_STATUS.BAD_REQUEST;
+		return validationError(
+			'The request body could not be read',
+			VALIDATION_ERROR_CODES.VALIDATION_INVALID_FORMAT,
+		);
 	});
 
 export { authRateLimitPlugin, authStore };
