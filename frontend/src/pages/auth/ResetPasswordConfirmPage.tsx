@@ -1,10 +1,11 @@
-import { useActionState, useEffect, useState } from 'react';
+import { useActionState, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { resetPassword } from '@/api/auth';
 import { getSafeErrorMessage } from '@/api/errorHandling';
 import { AuthFooterLink } from '@/components/auth/AuthFooterLink';
+import { AuthFormError } from '@/components/auth/AuthFormError';
 import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
 import { AuthStatusMessage } from '@/components/auth/AuthStatusMessage';
 import { Spinner } from '@/components/shared/Spinner';
@@ -13,11 +14,14 @@ import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePasswordPolicy } from '@/hooks/usePasswordPolicy';
+import { keepFormFields } from '@/lib/keepFormFields';
 import { getFormString } from '@/lib/utils';
 import { PASSWORD_MIN_LENGTH, validatePasswordMatch } from '@/lib/validation';
 
 type ResetConfirmState = {
 	error: null | string;
+	/** The input the error is about; null when it is about the request. */
+	field: 'confirmPassword' | 'password' | null;
 	success: boolean;
 };
 
@@ -26,6 +30,8 @@ function ResetPasswordConfirmPage() {
 	const [searchParams] = useSearchParams();
 	const [token] = useState(() => searchParams.get('token') ?? '');
 	const { requireSpecialCharacter } = usePasswordPolicy();
+	const passwordRef = useRef<HTMLInputElement>(null);
+	const confirmRef = useRef<HTMLInputElement>(null);
 
 	// Strip token from URL to minimize exposure in browser history and Referer headers
 	useEffect(() => {
@@ -45,20 +51,21 @@ function ResetPasswordConfirmPage() {
 				requireSpecialCharacter,
 			});
 			if (passwordError) {
-				toast.error(passwordError);
-				return { error: passwordError, success: false };
+				const field = password === confirmPassword ? 'password' : 'confirmPassword';
+				(field === 'password' ? passwordRef : confirmRef).current?.focus();
+				return { error: passwordError, field, success: false };
 			}
 
 			try {
 				await resetPassword({ confirmPassword, password, token });
 				toast.success('Password reset successfully');
-				return { error: null, success: true };
+				return { error: null, field: null, success: true };
 			} catch (err) {
 				const message = getSafeErrorMessage(err, 'Reset failed');
-				return { error: message, success: false };
+				return { error: message, field: null, success: false };
 			}
 		},
-		{ error: null, success: false },
+		{ error: null, field: null, success: false },
 	);
 
 	if (!token) {
@@ -83,53 +90,60 @@ function ResetPasswordConfirmPage() {
 		);
 	}
 
-	const hasError = state.error !== null && !isPending;
+	const errorFor = (field: ResetConfirmState['field']) =>
+		!isPending && state.field === field ? state.error : null;
+	const passwordError = errorFor('password');
+	const confirmError = errorFor('confirmPassword');
 
 	return (
 		<AuthPageLayout description="Enter your new password below." title="Set New Password">
 			<CardContent>
-				<form action={submitAction} className="space-y-4">
+				<form className="space-y-4" onSubmit={keepFormFields(submitAction)}>
 					<div className="space-y-2">
 						<Label htmlFor="password">New Password</Label>
 						<Input
-							aria-describedby={hasError ? 'reset-password-error' : undefined}
+							aria-describedby={passwordError ? 'password-error' : undefined}
 							autoComplete="new-password"
 							id="password"
 							minLength={PASSWORD_MIN_LENGTH}
 							name="password"
 							placeholder="Create a strong password…"
+							ref={passwordRef}
 							required
 							type="password"
-							{...(hasError ? { 'aria-invalid': true } : {})}
+							{...(passwordError ? { 'aria-invalid': true } : {})}
 						/>
+						{passwordError ? (
+							<p className="text-sm text-destructive" id="password-error">
+								{passwordError}
+							</p>
+						) : null}
 					</div>
 					<div className="space-y-2">
 						<Label htmlFor="confirm-password">Confirm Password</Label>
 						<Input
-							aria-describedby={hasError ? 'reset-password-error' : undefined}
+							aria-describedby={confirmError ? 'confirm-password-error' : undefined}
 							autoComplete="new-password"
 							id="confirm-password"
 							minLength={PASSWORD_MIN_LENGTH}
 							name="confirmPassword"
 							placeholder="Retype your new password…"
+							ref={confirmRef}
 							required
 							type="password"
-							{...(hasError ? { 'aria-invalid': true } : {})}
+							{...(confirmError ? { 'aria-invalid': true } : {})}
 						/>
+						{confirmError ? (
+							<p className="text-sm text-destructive" id="confirm-password-error">
+								{confirmError}
+							</p>
+						) : null}
 					</div>
 					<Button className="w-full" disabled={isPending} type="submit">
 						{isPending && <Spinner size={16} />}
 						{isPending ? 'Resetting…' : 'Reset Password'}
 					</Button>
-					{hasError && (
-						<p
-							aria-live="polite"
-							className="text-center text-sm text-destructive"
-							id="reset-password-error"
-							role="alert">
-							{state.error}
-						</p>
-					)}
+					<AuthFormError error={errorFor(null)} isPending={isPending} />
 				</form>
 				<AuthFooterLink linkText="Back to login" to="/login" />
 			</CardContent>

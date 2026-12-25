@@ -21,6 +21,7 @@ import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
+import { keepFormFields } from '@/lib/keepFormFields';
 import { getFormString } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -120,7 +121,7 @@ function LoginPage() {
 						</AlertDescription>
 					</Alert>
 				)}
-				<form action={submitAction} className="space-y-4" ref={formRef}>
+				<form className="space-y-4" onSubmit={keepFormFields(submitAction)} ref={formRef}>
 					<div className="space-y-2">
 						<Label htmlFor="username">Username</Label>
 						<Input

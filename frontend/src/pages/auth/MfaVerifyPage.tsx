@@ -13,6 +13,7 @@ import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
+import { keepFormFields } from '@/lib/keepFormFields';
 import { readMfaTokenTransport } from '@/lib/mfaTokenTransport';
 import { getFormString } from '@/lib/utils';
 
@@ -70,7 +71,7 @@ function MfaVerifyPage() {
 			}
 			title="Two-factor authentication">
 			<CardContent>
-				<form action={submitAction} className="space-y-4">
+				<form className="space-y-4" onSubmit={keepFormFields(submitAction)}>
 					{useRecovery ? (
 						<div className="space-y-2">
 							<Label htmlFor="recoveryCode">Recovery code</Label>

@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { keepFormFields } from '@/lib/keepFormFields';
 import { getFormString } from '@/lib/utils';
 import {
 	isValidEmail,
@@ -137,7 +138,7 @@ function RegisterPage() {
 	return (
 		<AuthPageLayout description="Sign up for a new account" title="Create Account">
 			<CardContent>
-				<form action={submitAction} className="space-y-4" noValidate>
+				<form className="space-y-4" noValidate onSubmit={keepFormFields(submitAction)}>
 					<div className="space-y-2">
 						<Label htmlFor="username">Username</Label>
 						<Input

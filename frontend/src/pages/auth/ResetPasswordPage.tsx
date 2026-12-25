@@ -1,4 +1,4 @@
-import { type FormEvent, useActionState } from 'react';
+import { useActionState } from 'react';
 
 import { forgotPassword } from '@/api/auth';
 import { getSafeErrorMessage } from '@/api/errorHandling';
@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { keepFormFields } from '@/lib/keepFormFields';
 import { getFormString } from '@/lib/utils';
 
 type ResetPasswordState = {
@@ -35,13 +36,6 @@ function ResetPasswordPage() {
 		{ error: null, submitted: false },
 	);
 
-	const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
-		if (event.currentTarget.checkValidity()) return;
-
-		event.preventDefault();
-		event.currentTarget.reportValidity();
-	};
-
 	if (state.submitted) {
 		return (
 			<AuthStatusMessage
@@ -58,7 +52,7 @@ function ResetPasswordPage() {
 			description="Enter your email address and we will send you a reset link."
 			title="Reset Password">
 			<CardContent>
-				<form action={submitAction} className="space-y-4" onSubmit={handleSubmit}>
+				<form className="space-y-4" onSubmit={keepFormFields(submitAction)}>
 					<div className="space-y-2">
 						<Label htmlFor="email">Email</Label>
 						<Input

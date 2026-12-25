@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { usePasswordPolicy } from '@/hooks/usePasswordPolicy';
+import { keepFormFields } from '@/lib/keepFormFields';
 import { getFormString } from '@/lib/utils';
 import { PASSWORD_MIN_LENGTH, validatePasswordMatch } from '@/lib/validation';
 import { useAuthStore } from '@/stores/authStore';
@@ -108,7 +109,7 @@ function ForcePasswordChangePage() {
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<form action={submitAction} className="space-y-4">
+						<form className="space-y-4" onSubmit={keepFormFields(submitAction)}>
 							<div className="space-y-2">
 								<Label htmlFor="currentPassword">Current Password</Label>
 								<Input
