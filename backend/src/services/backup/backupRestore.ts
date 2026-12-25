@@ -191,8 +191,8 @@ async function restoreThroughStaging(
 		if (!copy) return buildRestoreFailure(startTime, backupPath, errorMessage);
 		const rolledBack = await attemptRollbackToEmergency(dbPath, copy.rawPath);
 		const outcome = rolledBack
-			? `${errorMessage}; the database was rolled back to how it was before the restore`
-			: `${errorMessage}; the rollback also failed, so the app can't use its database. Stop the app and restore the recovery copy ${copy.name} by hand`;
+			? `${errorMessage}; the database was rolled back to how it was before the restore.`
+			: `${errorMessage}; the rollback also failed, so the app can't use its database. Stop the app and restore the recovery copy ${copy.name} by hand, as the deployment guide describes.`;
 		return buildRestoreFailure(startTime, backupPath, outcome, copy.name);
 	}
 }

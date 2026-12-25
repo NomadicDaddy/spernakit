@@ -588,6 +588,8 @@ Use when the database is corrupted, accidentally wiped, or a migration cannot be
 3. Select the target backup, click **Restore**, confirm.
 4. The service checks the backup's integrity, keeps an emergency copy of the current database, puts the restored SQLite file in place, reopens it and checks it again, then tries to sign every user out; if that fails, the restore still succeeds and reports a warning to restart the server so everyone re-authenticates. It doesn't restart the backend or run migrations, so restore a backup with a version that can open it (see [Rolling back past a migration](#rolling-back-past-a-migration)).
 
+If the restore fails, the page says why and whether the previous database is back. If it isn't, the app can't use its database, and the message names the emergency copy. Stop the app and put that copy back with the [export command](#exporting-an-encrypted-or-compressed-backup) or, for a file that ends in `.backup.db`, the raw copy in the CLI fallback below.
+
 **REST API (for scripted runbooks):**
 
 ```bash

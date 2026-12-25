@@ -79,7 +79,7 @@ this release.
 - Listing somebody twice when adding workspace members in bulk no longer stops the whole request, and
   listing them twice when removing members counts once.
 - A health alert is no longer reopened or closed by a check result older than the latest one.
-- When a restore fails, Settings → Backups says why, whether the previous database is back, and which
+- When a restore fails, Settings → Backup says why, whether the previous database is back, and which
   recovery copy to restore by hand if it isn't. It used to show a passing "server error" message. The API
   answers with the standard error and the new code `SERVER_RESTORE_FAILED`.
 

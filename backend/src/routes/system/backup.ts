@@ -32,7 +32,7 @@ const RESTORE_FAILED_EXAMPLE = {
 						error: 'Internal server error',
 						message:
 							'Restored database integrity check failed; the database was rolled ' +
-							'back to how it was before the restore',
+							'back to how it was before the restore.',
 					},
 				},
 			},
