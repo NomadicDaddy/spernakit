@@ -31,6 +31,18 @@ function initials(name: null | string): null | string {
 	return (parts[0]![0]! + parts[1]![0]!).toUpperCase();
 }
 
+function useRecentActivity(canUseGlobalScope: boolean) {
+	const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+	const { data, isError, isLoading } = useQuery<PaginatedResponse<AuditLog>>({
+		enabled: canUseGlobalScope || activeWorkspaceId !== null,
+		queryFn: () => listAuditLogs({ limit: String(RECENT_LIMIT), page: '1' }),
+		queryKey: ['audit-logs', 'dashboard-recent', activeWorkspaceId],
+		staleTime: 30_000,
+		throwOnError: false,
+	});
+	return { entries: data?.data ?? [], hasFailed: isError && !data, isLoading };
+}
+
 function RecentActivity({
 	canUseGlobalScope = false,
 	className,
@@ -39,18 +51,8 @@ function RecentActivity({
 	canUseGlobalScope?: boolean;
 	className?: string;
 }) {
-	const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
 	const { formatTimestamp } = useFormatters();
-
-	const { data, isLoading } = useQuery<PaginatedResponse<AuditLog>>({
-		enabled: canUseGlobalScope || activeWorkspaceId !== null,
-		queryFn: () => listAuditLogs({ limit: String(RECENT_LIMIT), page: '1' }),
-		queryKey: ['audit-logs', 'dashboard-recent', activeWorkspaceId],
-		staleTime: 30_000,
-		throwOnError: false,
-	});
-
-	const entries = data?.data ?? [];
+	const { entries, hasFailed, isLoading } = useRecentActivity(canUseGlobalScope);
 
 	return (
 		<Card className={cn('flex flex-col', className)}>
@@ -74,6 +76,10 @@ function RecentActivity({
 			<CardContent className="flex-1">
 				{isLoading ? (
 					<p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+				) : hasFailed ? (
+					<p className="py-6 text-center text-sm text-muted-foreground">
+						Couldn&apos;t load recent activity
+					</p>
 				) : entries.length === 0 ? (
 					<div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
 						<ScrollText aria-hidden="true" className="size-6 opacity-60" />

@@ -12,7 +12,7 @@ import { useFormatters } from '@/hooks/useFormatters';
  * Notification bell component with dropdown showing recent notifications.
  */
 export function NotificationBell() {
-	const { recentNotifications, unreadCount } = useHeader();
+	const { recentFailed, recentNotifications, unreadCount } = useHeader();
 	const { formatTimestamp } = useFormatters();
 
 	// Announce unread count changes to screen readers, but only on increase —
@@ -94,7 +94,11 @@ export function NotificationBell() {
 							))
 						) : (
 							<div className="px-4 py-6 text-center">
-								<p className="text-sm text-muted-foreground">No notifications</p>
+								<p className="text-sm text-muted-foreground">
+									{recentFailed
+										? "Couldn't load your notifications"
+										: 'No notifications'}
+								</p>
 							</div>
 						)}
 					</div>

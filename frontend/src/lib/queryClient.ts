@@ -44,6 +44,8 @@ function shouldThrowOnError(error: Error): boolean {
  * - Global error toasts fire from the caches (once per failure, after retries);
  *   mutations with their own onError handler, or with `meta: { showsOwnError: true }`, say it
  *   themselves
+ * - a query with `meta: { showsOwnError: true }` has a page that says so while it has no data; the
+ *   general sentence for a refused read then stays away
  *
  * TanStack Query automatically deduplicates in-flight requests with the same query key.
  */
@@ -70,8 +72,10 @@ const queryClient = new QueryClient({
 		},
 	}),
 	queryCache: new QueryCache({
-		onError: (error) => {
-			if (error instanceof ApiError) showQueryErrorToast(error);
+		onError: (error, query) => {
+			if (!(error instanceof ApiError)) return;
+			const pageSaysSo = query.meta?.showsOwnError === true && query.state.data === undefined;
+			showQueryErrorToast(error, pageSaysSo);
 		},
 	}),
 });

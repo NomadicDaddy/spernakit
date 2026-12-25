@@ -154,9 +154,15 @@ function refusedReadMessage(): string {
 		: 'The server rejected this request. Reload the page and try again.';
 }
 
-/** Show the toast for a failed query, which has no form behind it that could explain a 400. */
-function showQueryErrorToast(error: ApiError): void {
-	showErrorToast(error, error.status === 400 ? refusedReadMessage() : undefined);
+/**
+ * Show the toast for a failed query, which has no form behind it that could explain a 400.
+ *
+ * @param pageSaysSo - The page shows the failure and what to do about it, so only a message that
+ *   names a cause, such as an expired session, adds anything.
+ */
+function showQueryErrorToast(error: ApiError, pageSaysSo: boolean): void {
+	const needsRefusal = error.status === 400 && !pageSaysSo;
+	showErrorToast(error, needsRefusal ? refusedReadMessage() : undefined);
 }
 
 /**
@@ -170,7 +176,7 @@ function showMutationErrorToast(error: Error): void {
 	if (error instanceof ApiError) {
 		showErrorToast(
 			error,
-			'The server refused this change, so nothing was saved. Reload the page and try again.',
+			'The server refused this change, so nothing was saved. Check your changes and try again.',
 		);
 	} else {
 		lazyToast.error(

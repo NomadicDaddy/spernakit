@@ -1,12 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { BellOff, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { NOTIFICATION_TYPES } from 'spernakit-shared';
 
-import type { DataResponse, Notification, NotificationStatistics } from '@/api/types';
+import type { Notification } from '@/api/types';
 
 import { trackEvent } from '@/api/businessMetrics';
-import { getNotificationStatistics, notificationKeys } from '@/api/notifications';
 import { BulkActionBar } from '@/components/shared/data-table/BulkActionBar';
 import { DataTable } from '@/components/shared/data-table/DataTable';
 import { LoadFailed } from '@/components/shared/LoadFailed';
@@ -17,11 +15,10 @@ import {
 	type ReadFilter,
 	type TypeFilter,
 	useNotifications,
+	useNotificationStatistics,
 } from '@/hooks/notifications/useNotifications';
 import { useUrlFilters } from '@/hooks/useUrlFilters';
 import { useUrlSorting } from '@/hooks/useUrlSorting';
-import { STALE_TIME_SHORT } from '@/lib/queryConfig';
-import { useWorkspaceStore } from '@/stores/workspaceStore';
 
 import { NotificationDeleteDialogs } from './NotificationDeleteDialogs';
 import { NotificationFilters } from './NotificationFilters';
@@ -34,7 +31,6 @@ const VALID_TYPE_FILTERS = new Set<string>(NOTIFICATION_TYPES);
 
 function NotificationsPage() {
 	const { getFilter, limit, page, setFilter, setFilters, setLimit, setPage } = useUrlFilters();
-	const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
 
 	const readParam = getFilter('read', 'all');
 	const readFilter: ReadFilter = VALID_READ_FILTERS.has(readParam)
@@ -70,14 +66,12 @@ function NotificationsPage() {
 		refetch,
 	} = useNotifications({ limit, page, readFilter, sortBy, sortDir, typeFilter });
 
-	const { data: statsResponse, isLoading: statsLoading } = useQuery<
-		DataResponse<NotificationStatistics>
-	>({
-		enabled: activeWorkspaceId !== null,
-		queryFn: getNotificationStatistics,
-		queryKey: notificationKeys.statistics(activeWorkspaceId),
-		staleTime: STALE_TIME_SHORT,
-	});
+	const { refetchStats, stats, statsFailed, statsLoading } = useNotificationStatistics();
+
+	function retry() {
+		void refetch();
+		if (statsFailed) void refetchStats();
+	}
 
 	const notifications = data?.data ?? [];
 
@@ -114,13 +108,13 @@ function NotificationsPage() {
 				markAllReadIsPending={markAllReadMutation.isPending}
 				onMarkAllRead={() => markAllReadMutation.mutate()}
 				statsLoading={statsLoading}
-				unreadCount={statsResponse?.data.unread ?? 0}
+				unreadCount={stats?.unread ?? 0}
 			/>
 
-			<NotificationStatsGrid stats={statsResponse?.data} />
+			<NotificationStatsGrid hasFailed={statsFailed} stats={stats} />
 
 			{isLoading && <TableSkeleton />}
-			{hasFailed && <LoadFailed onRetry={() => void refetch()} what="your notifications" />}
+			{hasFailed && <LoadFailed onRetry={retry} what="your notifications" />}
 			{!isLoading && !hasFailed && (
 				<DataTable
 					columns={columns}
@@ -167,7 +161,7 @@ function NotificationsPage() {
 								});
 							}}
 							readFilter={readFilter}
-							typeCounts={statsResponse?.data.byType}
+							typeCounts={stats?.byType}
 							typeFilter={typeFilter}
 						/>
 					}

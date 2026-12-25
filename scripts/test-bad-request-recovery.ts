@@ -136,18 +136,26 @@ async function everyFailureSaysSo(ApiError: ApiErrorClass): Promise<void> {
 				.execute(undefined),
 		);
 	let reads = 0;
-	const read = (search: string) => {
+	const read = (search: string, error = new ApiError('Bad', 400), options: object = {}) => {
 		window.location.search = search;
 		const queryKey = ['refused', (reads += 1)];
 		return messageOf(() =>
-			queryClient.fetchQuery({ queryFn: fail(new ApiError('Bad', 400)), queryKey }),
+			queryClient.fetchQuery({ queryFn: fail(error), queryKey, ...options }),
 		);
 	};
 
 	says(await read('?role=manager'), ['clear the filters'], [], 'a refused filter went unnamed');
 	says(await read(''), ['rejected'], ['filter'], 'a page without filters was told to clear them');
 
-	const refused = ['refused this change', 'nothing was saved'];
+	const onPage = { meta: { showsOwnError: true } };
+	const doubled = await read('', undefined, onPage);
+	assert(doubled === '', `a page that shows its own failure also got: ${doubled}`);
+	const ended = await read('', new ApiError('Ended', 401, 'AUTH_TOKEN_EXPIRED'), onPage);
+	says(ended, ['session has expired'], [], 'a page that shows its own failure hid the cause');
+	const stale = await read('', undefined, { ...onPage, initialData: [], staleTime: 0 });
+	says(stale, ['rejected'], [], 'a refused refresh went unsaid while the page kept its old data');
+
+	const refused = ['refused this change', 'nothing was saved', 'Check your changes'];
 	says(await change(new ApiError('Bad', 400)), refused, [], 'a refused change said nothing');
 	says(await change(new ApiError('Taken', 409)), refused, [], 'a conflict said nothing');
 	const known = await change(new ApiError('Gone', 404, 'RESOURCE_NOT_FOUND'));

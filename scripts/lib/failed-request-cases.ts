@@ -16,6 +16,43 @@ type ApiErrorClass = new (message: string, status: number) => Error;
 type Checks = ReturnType<typeof createChecks>;
 
 /**
+ * Draw a page after every request it makes has failed, as in an outage.
+ *
+ * @param app - The application's renderer and query defaults.
+ * @param page - The page component.
+ * @param path - Where it is shown.
+ * @param error - What each request fails with.
+ * @returns The page's text, or the error that took the whole page.
+ */
+async function drawInOutage(
+	app: FrontendApp,
+	page: unknown,
+	path: string,
+	error: Error,
+): Promise<string> {
+	const client = app.makeClient();
+	const original = client.defaultQueryOptions.bind(client);
+	const asked = new Map<string, unknown[]>();
+	client.defaultQueryOptions = (options) => {
+		const { enabled, queryKey } = options;
+		if (queryKey && enabled !== false) asked.set(JSON.stringify(queryKey), queryKey);
+		return original(options);
+	};
+	const element = app.react.createElement(page);
+	app.render(client, element, path);
+	client.defaultQueryOptions = original;
+	const queryFn = () => Promise.reject(error);
+	for (const queryKey of asked.values()) {
+		await client.prefetchQuery({ queryFn, queryKey, retry: false });
+	}
+	try {
+		return visibleText(app.render(client, element, path));
+	} catch (err) {
+		return `the page was replaced: ${String(err)}`;
+	}
+}
+
+/**
  * Pages whose own request failed.
  *
  * @param app - The application's renderer and query defaults.
@@ -84,4 +121,25 @@ export async function pagesSayWhatIsMissing(
 	says(broken, isMissing, ['access'], 'Home blamed permissions for a server error');
 	const denied = draw(await failed(metrics, 403), DashboardPage, '/dashboard').text;
 	says(denied, ['Elevated access required', TRENDS], ["Couldn't"], 'Home lost its 403 message');
+
+	const history = await failed(['metrics-history', 6], 500);
+	history.setQueryData(metrics, { metrics: {}, totalUsers: 41 });
+	const noTrends = draw(history, DashboardPage, '/dashboard').text;
+	const usage = "Couldn't load the resource usage";
+	says(noTrends, ['41', usage], [isMissing[0] ?? ''], 'failed trends took the metrics along');
+
+	app.signInAs('ADMIN');
+	for (const error of [new ApiError('Down', 500), new TypeError('Failed to fetch')]) {
+		const home = await drawInOutage(app, DashboardPage, '/dashboard', error);
+		const parts = [
+			...isMissing,
+			usage,
+			"Couldn't load recent activity",
+			"Couldn't load alerts",
+		];
+		says(home, parts, ['No recent activity', 'No active alerts'], 'an outage took Home');
+		const list = await drawInOutage(app, NotificationsPage, '/notifications', error);
+		const tiles = "Unread — Couldn't load Total — Couldn't load";
+		says(list, [FAILED, tiles], ['all caught up'], 'an outage took Notifications');
+	}
 }

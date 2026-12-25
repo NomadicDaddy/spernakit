@@ -126,28 +126,48 @@ function useWebVitals() {
 /** Canonical query key for metrics history — used by DashboardPage, widgets, and health tab. */
 const metricsHistoryKey = (hours: number) => ['metrics-history', hours] as const;
 
-/** Shared hook that fetches metrics history and derives cpu/memory chart data. */
-function useMetricsHistory(hours: number, enabled = true) {
-	const { data: metricsData, isLoading: metricsLoading } = useQuery({
+/**
+ * Shared hook that fetches metrics history and derives cpu/memory chart data.
+ *
+ * @param showsOwnError - The caller shows `metricsFailed` itself. Without it, a server error goes to
+ *   the error boundary.
+ */
+function useMetricsHistory(hours: number, enabled = true, showsOwnError = false) {
+	const {
+		data: metricsData,
+		isError,
+		isLoading: metricsLoading,
+		refetch: refetchMetrics,
+	} = useQuery({
 		enabled,
+		meta: { showsOwnError },
 		placeholderData: keepPreviousData,
 		queryFn: () => getMetricsHistory(hours, 100),
 		queryKey: metricsHistoryKey(hours),
 		refetchOnWindowFocus: true, // Primary updates via WebSocket; focus-triggered refresh as fallback
 		staleTime: 30_000,
+		...(showsOwnError && { throwOnError: false }),
 	});
 
-	const cpuData = (metricsData?.data.history ?? []).map((entry) => ({
+	const history = metricsData?.data.history ?? [];
+	const cpuData = history.map((entry) => ({
 		timestamp: entry.timestamp,
 		value: entry.cpuUsage,
 	}));
 
-	const memoryData = (metricsData?.data.history ?? []).map((entry) => ({
+	const memoryData = history.map((entry) => ({
 		timestamp: entry.timestamp,
 		value: entry.memoryUsage,
 	}));
 
-	return { cpuData, memoryData, metricsData, metricsLoading };
+	return {
+		cpuData,
+		memoryData,
+		metricsData,
+		metricsFailed: isError && !metricsData,
+		metricsLoading,
+		refetchMetrics,
+	};
 }
 
 function useHealthMetrics() {

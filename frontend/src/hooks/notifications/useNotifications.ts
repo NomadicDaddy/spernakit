@@ -12,6 +12,7 @@ import type { NotificationRetentionPolicy } from '@/api/notifications';
 import type {
 	DataResponse,
 	Notification,
+	NotificationStatistics,
 	NotificationType,
 	PaginatedResponse,
 	SuccessResponse,
@@ -22,11 +23,13 @@ import {
 	bulkDeleteNotifications,
 	deleteNotification,
 	getNotificationRetentionPolicy,
+	getNotificationStatistics,
 	listNotifications,
 	markAllNotificationsAsRead,
 	markNotificationAsRead,
 	notificationKeys,
 } from '@/api/notifications';
+import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 
 export type ReadFilter = 'all' | 'read' | 'unread';
@@ -43,6 +46,25 @@ export function useNotificationRetentionPolicy(enabled = true) {
 		queryKey: ['notification-retention-policy'],
 		staleTime: 5 * 60 * 1000,
 	});
+}
+
+/** The totals of the active workspace, for a page that shows `statsFailed` itself. */
+export function useNotificationStatistics() {
+	const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
+	const { data, isError, isLoading, refetch } = useQuery<DataResponse<NotificationStatistics>>({
+		enabled: activeWorkspaceId !== null,
+		meta: { showsOwnError: true },
+		queryFn: getNotificationStatistics,
+		queryKey: notificationKeys.statistics(activeWorkspaceId),
+		staleTime: STALE_TIME_SHORT,
+		throwOnError: false,
+	});
+	return {
+		refetchStats: refetch,
+		stats: data?.data,
+		statsFailed: isError && !data,
+		statsLoading: isLoading,
+	};
 }
 
 interface MutationContext {
@@ -120,6 +142,7 @@ export function useNotifications({
 
 	const { data, isError, isLoading, refetch } = useQuery<PaginatedResponse<Notification>>({
 		enabled: activeWorkspaceId !== null,
+		meta: { showsOwnError: true },
 		// Every filter and pagination value is in the key, so without this each change
 		// empties `data` and swaps the table for a skeleton, unmounting it and discarding
 		// the row selection that drives the header's bulk delete.

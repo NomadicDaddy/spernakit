@@ -64,6 +64,7 @@ function useDashboardData(enabled: boolean, canUseGlobalScope: boolean) {
 
 	const query = useQuery({
 		enabled: enabled && hasDashboardScope,
+		meta: { showsOwnError: true },
 		queryFn: async () => {
 			const res = await apiClient.get<DataResponse<DashboardData>>('/system/dashboard');
 			return res.data;
@@ -118,7 +119,8 @@ function DashboardPage() {
 			{ replace: false },
 		);
 	};
-	const { cpuData, memoryData, metricsLoading } = useMetricsHistory(metricsHours, hasAccess);
+	const { cpuData, memoryData, metricsFailed, metricsLoading, refetchMetrics } =
+		useMetricsHistory(metricsHours, hasAccess, true);
 
 	if (!hasAccess) {
 		return (
@@ -148,9 +150,11 @@ function DashboardPage() {
 			<HistoricalTrends
 				cpuData={cpuData}
 				memoryData={memoryData}
+				metricsFailed={metricsFailed}
 				metricsHours={metricsHours}
 				metricsLoading={metricsLoading}
 				onMetricsHoursChange={handleMetricsHoursChange}
+				onRetry={() => void refetchMetrics()}
 			/>
 			{/*
 			 * `grid-cols-1` below `lg` is required, not redundant. With no base column

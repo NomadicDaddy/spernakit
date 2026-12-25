@@ -25,8 +25,9 @@ export function useHeader() {
 	const { count: unreadCount } = useUnreadCount(canLoadNotifications);
 
 	// Initial fetch only (no polling) — WebSocket handles real-time updates.
-	const { data: recentData } = useQuery<PaginatedResponse<Notification>>({
+	const { data: recentData, isError } = useQuery<PaginatedResponse<Notification>>({
 		enabled: canLoadNotifications,
+		meta: { showsOwnError: true },
 		queryFn: () => listNotifications({ limit: String(RECENT_NOTIFICATIONS_LIMIT), page: '1' }),
 		queryKey: notificationKeys.recent(activeWorkspaceId),
 		retry: retryNotificationQuery,
@@ -35,6 +36,7 @@ export function useHeader() {
 	});
 
 	return {
+		recentFailed: isError && !recentData,
 		recentNotifications: recentData,
 		unreadCount: unreadCount ?? 0,
 	};

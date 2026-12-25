@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Inbox, Mail } from 'lucide-react';
 
 import type { NotificationStatistics } from '@/api/types';
@@ -21,6 +23,22 @@ import { StatCardSkeleton } from '@/components/shared/skeletons/StatCardSkeleton
  */
 const STATS_GRID = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4';
 
+/** One total, or a dash that says it is missing. */
+function StatTile({
+	icon,
+	title,
+	value,
+}: {
+	icon: ReactNode;
+	title: string;
+	value: number | undefined;
+}) {
+	if (value === undefined) {
+		return <StatCard icon={icon} subtitle="Couldn't load" title={title} value="—" />;
+	}
+	return <StatCard icon={icon} title={title} value={value} />;
+}
+
 /**
  * Two numbers, rendered with the shared `StatCard`.
  *
@@ -37,8 +55,14 @@ const STATS_GRID = 'grid gap-4 sm:grid-cols-2 xl:grid-cols-4';
  * number is next to the control it would make you press. What is left here is the two figures an
  * operator acts on.
  */
-function NotificationStatsGrid({ stats }: { stats: NotificationStatistics | undefined }) {
-	if (!stats) {
+function NotificationStatsGrid({
+	hasFailed,
+	stats,
+}: {
+	hasFailed: boolean;
+	stats: NotificationStatistics | undefined;
+}) {
+	if (!stats && !hasFailed) {
 		return (
 			<div className={STATS_GRID}>
 				<StatCardSkeleton />
@@ -49,15 +73,15 @@ function NotificationStatsGrid({ stats }: { stats: NotificationStatistics | unde
 
 	return (
 		<div className={STATS_GRID}>
-			<StatCard
+			<StatTile
 				icon={<Mail aria-hidden="true" className="size-5 text-muted-foreground" />}
 				title="Unread"
-				value={stats.unread}
+				value={stats?.unread}
 			/>
-			<StatCard
+			<StatTile
 				icon={<Inbox aria-hidden="true" className="size-5 text-muted-foreground" />}
 				title="Total"
-				value={stats.total}
+				value={stats?.total}
 			/>
 		</div>
 	);
