@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import jwt from 'jsonwebtoken';
 
 import type { AuthPayload } from '../../plugins/auth.ts';
 
@@ -9,7 +10,7 @@ import { authPlugin, parseCookies, signAccessToken } from '../../plugins/auth.ts
 import { log as logAudit } from '../../services/auditService.ts';
 import { getUserAuthStatus, getUserById } from '../../services/userService.ts';
 import { successResponse } from '../../utils/apiResponse.ts';
-import { isSecureCookie } from '../../utils/auth/authHelpers.ts';
+import { impersonationStashCookieName, isSecureCookie } from '../../utils/auth/authHelpers.ts';
 import { revokeAccessToken } from '../../utils/auth/tokenBlacklist.ts';
 import { badRequestError, forbiddenError, notFoundError } from '../../utils/errorResponse.ts';
 
@@ -76,7 +77,7 @@ function handleStartImpersonate({
 	// Build cookie headers
 	const secure = isSecureCookie() ? '; Secure' : '';
 	const maxAge = Math.floor(config.security.cookieMaxAge / 1000);
-	const stashCookieName = `${config.security.authCookieName}_imp_orig`;
+	const stashCookieName = impersonationStashCookieName(config.security.authCookieName);
 
 	const authCookie = `${config.security.authCookieName}=${encodeURIComponent(impersonationToken)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
 	const stashCookie = `${stashCookieName}=${encodeURIComponent(currentAccessToken)}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${maxAge}${secure}`;
@@ -125,7 +126,7 @@ function handleStopImpersonate({
 	// Read the stashed original token from _imp_orig cookie
 	const cookieHeader = request.headers.get('cookie') ?? '';
 	const cookies = parseCookies(cookieHeader);
-	const stashCookieName = `${config.security.authCookieName}_imp_orig`;
+	const stashCookieName = impersonationStashCookieName(config.security.authCookieName);
 	const stashedToken = cookies[stashCookieName];
 
 	if (!stashedToken) {
@@ -136,9 +137,9 @@ function handleStopImpersonate({
 	// Revoke the current impersonation access token
 	const currentAccessToken = cookies[config.security.authCookieName];
 	if (currentAccessToken) {
-		// Revoke with a 1-hour window — the token will naturally expire anyway.
-		// revokeAccessToken expects a Unix timestamp in SECONDS (from JWT exp).
-		revokeAccessToken(currentAccessToken, Math.floor(Date.now() / 1000) + 3600, authUser.id);
+		// Until the token would have expired by itself, which can be later than an hour from now.
+		const decoded = jwt.decode(currentAccessToken) as { exp?: number } | null;
+		if (decoded?.exp) revokeAccessToken(currentAccessToken, decoded.exp, authUser.id);
 	}
 
 	// Restore the stashed token as the auth cookie

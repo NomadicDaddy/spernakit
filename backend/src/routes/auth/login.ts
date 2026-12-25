@@ -18,7 +18,11 @@ import {
 } from '../../services/authService.ts';
 import { trackEvent } from '../../services/metricsService.ts';
 import { dataResponse, successResponse } from '../../utils/apiResponse.ts';
-import { clearAuthCookies, setAuthCookies } from '../../utils/auth/authHelpers.ts';
+import {
+	clearAuthCookies,
+	impersonationStashCookieName,
+	setAuthCookies,
+} from '../../utils/auth/authHelpers.ts';
 import { endRefreshFamily } from '../../utils/auth/refreshSessions.ts';
 import { revokeAccessToken } from '../../utils/auth/tokenBlacklist.ts';
 import { setCacheHeaders } from '../../utils/caching.ts';
@@ -134,14 +138,8 @@ interface LogoutContext {
 	set: { headers: Record<string, number | string>; status?: number | string };
 }
 
-function revokeAccessTokenFromRequest(request: Request): void {
-	const config = getConfig();
-	const cookieHeader = request.headers.get('cookie');
-	if (!cookieHeader) return;
-
-	const accessToken = parseCookies(cookieHeader)[config.security.authCookieName];
-	if (!accessToken) return;
-
+/** End one access token and the sign-in it belongs to. A value that is no valid token is ignored. */
+function endAccessToken(accessToken: string): void {
 	const payload = verifyAccessToken(accessToken);
 	if (!payload) return;
 
@@ -153,6 +151,19 @@ function revokeAccessTokenFromRequest(request: Request): void {
 	if (!decoded?.exp) return;
 
 	revokeAccessToken(accessToken, decoded.exp, payload.id);
+}
+
+function revokeAccessTokenFromRequest(request: Request): void {
+	const { authCookieName } = getConfig().security;
+	const cookieHeader = request.headers.get('cookie');
+	if (!cookieHeader) return;
+
+	// During impersonation the SYSOP's own token waits in a second cookie. Signing out ends both.
+	const cookies = parseCookies(cookieHeader);
+	for (const name of [authCookieName, impersonationStashCookieName(authCookieName)]) {
+		const accessToken = cookies[name];
+		if (accessToken) endAccessToken(accessToken);
+	}
 }
 
 function handleLogout({ request, set }: LogoutContext) {

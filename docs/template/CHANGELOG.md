@@ -29,6 +29,8 @@ this release.
   The limits per address were not affected.
 - A sign-in, or any other request under `/api/v1/auth`, whose body can't be read now counts against the
   address limit and is answered 400. It was answered 500 and not counted.
+- Signing out while impersonating somebody also ends the SYSOP's own session token and removes its cookie.
+  The token used to stay valid, and in that browser, until it expired.
 
 ### Fixed
 

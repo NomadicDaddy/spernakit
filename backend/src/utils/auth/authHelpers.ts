@@ -75,6 +75,16 @@ export function buildClearCookieHeader(name: string, cookiePath = '/'): string {
 	return `${name}=; HttpOnly; SameSite=Strict; Path=${cookiePath}; Max-Age=0${secure}`;
 }
 
+/**
+ * Name of the cookie that keeps a SYSOP's own access token while they impersonate somebody.
+ *
+ * @param authCookieName - The configured name of the access-token cookie
+ * @returns The cookie name
+ */
+export function impersonationStashCookieName(authCookieName: string): string {
+	return `${authCookieName}_imp_orig`;
+}
+
 type TokenPair = { accessToken: string; refreshToken: string };
 type SecurityConfig = {
 	authCookieName: string;
@@ -121,7 +131,8 @@ export function setAuthCookies(
 }
 
 /**
- * Clear auth cookies on response headers - used by logout and password change.
+ * Clear auth cookies on response headers - used by logout and password change. That includes the
+ * token a SYSOP's session leaves aside while impersonating, which would outlive the sign-out.
  *
  * @param set - Elysia set object with headers
  * @param config - Security config with cookie names
@@ -130,5 +141,6 @@ export function clearAuthCookies(set: SetWithHeaders, config: SecurityConfig): v
 	setMultipleCookies(set, [
 		buildClearCookieHeader(config.authCookieName),
 		buildClearCookieHeader(config.refreshCookieName, REFRESH_COOKIE_PATH),
+		buildClearCookieHeader(impersonationStashCookieName(config.authCookieName)),
 	]);
 }

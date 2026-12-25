@@ -11,6 +11,8 @@
  *     revocation-aware check the plugin uses, not from the signature alone.
  *  3. A logout with no session still succeeds, and its audit row carries no invented actor.
  *  4. Signing out of an impersonated session keeps both identities on the row.
+ *  5. It also ends the SYSOP's own access token, which waits in a second cookie meanwhile, and
+ *     expires that cookie. The token used to stay valid, and in the browser, after the sign-out.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -151,12 +153,37 @@ async function run(): Promise<void> {
 		role: 'OPERATOR',
 	});
 	const impCsrf = (await generateAndStoreCsrfToken(IMPERSONATED_ID)) ?? '';
-	await logout({ cookie: `${cookieName}=${impToken}`, 'X-CSRF-Token': impCsrf });
+	const stashName = `${cookieName}_imp_orig`;
+	const stashedToken = signAccessToken({ id: OPERATOR_ID, role: 'SYSOP' });
+	/** What the stashed token still opens, sent as an ordinary sign-in cookie. */
+	const adminRoute = async (): Promise<number> => {
+		const headers = { cookie: `${cookieName}=${stashedToken}` };
+		const response = await app.handle(
+			new Request('http://localhost/api/v1/users', { headers }),
+		);
+		return response.status;
+	};
+	const before = await adminRoute();
+	assert(before === 200, `control: the SYSOP token must work first, got ${String(before)}`);
+	const ended = await logout({
+		cookie: `${cookieName}=${impToken}; ${stashName}=${stashedToken}`,
+		'X-CSRF-Token': impCsrf,
+	});
+	assert(ended.status === 200, `impersonated logout must be 200, got ${String(ended.status)}`);
 	const impersonated = await nextLogoutRow();
 	assert(
 		impersonated?.userId === IMPERSONATED_ID && impersonated.impersonatedBy === OPERATOR_ID,
 		`impersonated logout keeps both identities, got user ${String(impersonated?.userId)} by ${String(impersonated?.impersonatedBy)}`,
 	);
+
+	// --- 5. the SYSOP's stashed token ends with the sign-out ---
+	const cleared = ended.headers.getSetCookie().find((entry) => entry.startsWith(`${stashName}=`));
+	assert(
+		cleared?.startsWith(`${stashName}=;`) === true && cleared.includes('Max-Age=0'),
+		`the stashed cookie must be expired, got ${String(cleared)}`,
+	);
+	const after = await adminRoute();
+	assert(after === 401, `the stashed SYSOP token must be refused, got ${String(after)}`);
 
 	await closeDatabase();
 	try {
@@ -166,7 +193,9 @@ async function run(): Promise<void> {
 	}
 
 	if (failures.length === 0) {
-		console.log('[OK] logout-audit-attribution: sign-out rows name the user who signed out');
+		console.log(
+			'[OK] logout-audit-attribution: sign-out rows name the user who signed out, and an impersonated sign-out ends the SYSOP token too',
+		);
 		process.exit(0);
 	}
 	console.error('[FAIL] logout-audit-attribution:');
