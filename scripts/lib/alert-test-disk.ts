@@ -11,7 +11,11 @@ import { eq, getDb } from '../../backend/src/db/index.ts';
 import { healthCheckAlerts } from '../../backend/src/db/schema/healthChecks.ts';
 import { notifications } from '../../backend/src/db/schema/notifications.ts';
 import { runAndStoreSingleCheck } from '../../backend/src/services/health/healthChecks.ts';
-import { updateHealthConfig } from '../../backend/src/services/health/healthConfigService.ts';
+import {
+	getHealthConfig,
+	updateHealthConfig,
+} from '../../backend/src/services/health/healthConfigService.ts';
+import { update as updateSetting } from '../../backend/src/services/settingsService.ts';
 
 const MINUTE = 60_000;
 type Alert = typeof healthCheckAlerts.$inferSelect;
@@ -29,14 +33,21 @@ function setAlertThreshold(threshold: 'degraded' | 'unhealthy'): void {
 	updateHealthConfig({ alertThreshold: threshold }, adminId);
 }
 
+const DISK_THRESHOLDS = {
+	degraded: { diskSpaceDegradedThreshold: 0.9999, diskSpaceUnhealthyThreshold: 0.00001 },
+	healthy: { diskSpaceDegradedThreshold: 0.00002, diskSpaceUnhealthyThreshold: 0.00001 },
+	unhealthy: { diskSpaceDegradedThreshold: 0.9999, diskSpaceUnhealthyThreshold: 0.9998 },
+};
+
 /** Make the real disk check read the given status on this machine. */
 function setDisk(status: DiskStatus): void {
-	const thresholds = {
-		degraded: { diskSpaceDegradedThreshold: 0.9999, diskSpaceUnhealthyThreshold: 0.00001 },
-		healthy: { diskSpaceDegradedThreshold: 0.00002, diskSpaceUnhealthyThreshold: 0.00001 },
-		unhealthy: { diskSpaceDegradedThreshold: 0.9999, diskSpaceUnhealthyThreshold: 0.9998 },
-	}[status];
-	updateHealthConfig(thresholds, adminId);
+	updateHealthConfig(DISK_THRESHOLDS[status], adminId);
+}
+
+/** As setDisk, but as when the disk itself fills or empties: no saved change clears the cache. */
+function moveDisk(status: DiskStatus): void {
+	const value = JSON.stringify({ ...getHealthConfig(), ...DISK_THRESHOLDS[status] });
+	updateSetting({ key: 'health_check_config', updatedBy: adminId, value });
 }
 
 /** Run the real consumer once and insist the check read `expected`. */
@@ -96,6 +107,7 @@ export {
 	deliveredAfter,
 	diskAlerts,
 	MINUTE,
+	moveDisk,
 	notificationCount,
 	onlyOpenIs,
 	openDisk,

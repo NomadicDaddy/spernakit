@@ -118,10 +118,13 @@ function runAllChecks(maxCacheAgeMs?: number): HealthCheckResult {
 
 /**
  * Run all checks, store results in database, create alerts, and send notifications.
+ * Always measures afresh: a cached result can be older than a single check recorded since, and
+ * would open or resolve that check's alert on out-of-date evidence.
  *
  * @returns Aggregated health check result
  */
 export function runAndStoreChecks(): HealthCheckResult {
+	invalidateHealthCache();
 	const result = runAllChecks();
 	storeCheckResults(result.checks);
 
@@ -191,6 +194,8 @@ export function runAndStoreSingleCheck(checkType: string): CheckResult | null {
 		return null;
 	}
 
+	// The cached aggregate still holds this check's earlier result.
+	invalidateHealthCache();
 	storeCheckResults([result]);
 
 	try {

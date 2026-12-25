@@ -11,6 +11,7 @@
  * migrated SQLite database with real seeded admins (the in-app channel's recipients), through the
  * helpers in lib/alert-test-disk.ts. Cooldown is 60 minutes, except in the cooldownMinutes 0 case
  * (lib/alert-test-zero-cooldown.ts). Failing database writes: lib/alert-test-storage-failure.ts.
+ * A cached result older than a single check: lib/alert-test-cached-sample.ts.
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -31,6 +32,7 @@ import {
 import { cleanupStaleAlerts } from '../backend/src/services/health/healthHistoryService.ts';
 import { loadEmailTemplate } from '../backend/src/services/templateService.ts';
 import { getSeedUsersWithPasswords } from '../backend/src/utils/auth/passwordGenerator.ts';
+import { cachedSamples } from './lib/alert-test-cached-sample.ts';
 import {
 	ageOpenRow,
 	deliveredAfter,
@@ -276,6 +278,7 @@ try {
 	await pendingSendAndThreshold();
 	await zeroCooldown(assert, sendsBy, COOLDOWN);
 	await storageFailures(assert);
+	cachedSamples(assert);
 } finally {
 	await closeDatabase();
 	// Statements cached on the closed handle keep the file open on Windows until collected.
