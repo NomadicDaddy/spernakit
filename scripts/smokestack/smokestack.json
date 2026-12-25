@@ -4048,7 +4048,7 @@
 						"package.json"
 					]
 				},
-				"description": "Installing in an upgrade worktree with extensions.worktreeConfig on writes that worktree's own core.hooksPath, so the main checkout keeps running its own guards, and the template's hooks-path reader judges each checkout by the hooks git dispatches",
+				"description": "Installing in an upgrade worktree with extensions.worktreeConfig on writes that worktree's own core.hooksPath, so the main checkout keeps running its own guards, and the template's hooks-path reader judges each checkout by the hooks git dispatches. With it off, the install is refused where it would change the main checkout's hooks",
 				"name": "test:worktree-hooks-path",
 				"run": ["bun", "run", "test:worktree-hooks-path"]
 			},

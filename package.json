@@ -147,7 +147,7 @@
 		"optimize-images:force": "bun scripts/optimize-images.ts --force",
 		"postinstall": "bun scripts/postinstall.ts",
 		"preinstall": "bun scripts/require-bun.ts",
-		"prepare": "(bun scripts/set-hooks-path.ts && bun ./scripts/smokestack/run-bash.ts scripts/smokestack/hooks/leak-guard-setup.sh) || true",
+		"prepare": "bun scripts/set-hooks-path.ts && (bun ./scripts/smokestack/run-bash.ts scripts/smokestack/hooks/leak-guard-setup.sh || true)",
 		"profile:cpu": "bun --cpu-prof-md run --cwd backend start",
 		"profile:heap": "bun --heap-prof-md run --cwd backend start",
 		"qc:fix": "bun run lint:fix && bun run format && bun run smoke:qc",

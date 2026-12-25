@@ -11,8 +11,13 @@
  *     guard before the install, after it, and after the upgrade branch merges into main.
  *  2. hasSmokestackHooksPath (scripts/lib/template/hooks-path.ts) reads the value git dispatches
  *     from: true in the worktree, false in the main checkout.
- *  3. With the extension off, `prepare` writes the shared value as before (`--local`), and never
- *     turns the extension on.
+ *  3. With the extension off, `prepare` in the main checkout writes the shared value (`--local`),
+ *     and never turns the extension on. With it on, the main checkout still gets its own value.
+ *  4. With the extension off, `bun install` in a linked worktree fails when `prepare` would change
+ *     the shared value (another folder, or unset), says how to turn the extension on, and writes
+ *     nothing. When the shared value is already the delivered folder, `prepare` passes and writes
+ *     nothing.
+ *  5. `bun install` without a git repository passes, and sets no hooks.
  * `prepare` runs end to end, the delivered Smokestack guard setup included, since it reads and
  * writes `core.hooksPath` too. It runs this checkout's delivery (0.10.12 or later); an older
  * delivery's setup writes the shared value, which is why the 3.50.4 upgrade note asks for 0.10.12
@@ -111,10 +116,10 @@ function stagePrepare(dir: string): void {
 	}
 }
 
-/** Run the checkout's `prepare` exactly as an install does. */
-function runPrepare(cwd: string): void {
+/** Run a bun command in the checkout, such as `run prepare` or the install that runs it. */
+function bun(cwd: string, ...args: string[]): { code: number; output: string } {
 	const patterns = join(dirname(cwd), 'patterns');
-	const result = Bun.spawnSync(['bun', 'run', 'prepare'], {
+	const result = Bun.spawnSync(['bun', ...args], {
 		cwd,
 		// prepare runs as an install runs it, with the whole environment bun, git and bash need;
 		// only the patterns path is pinned to the fixture.
@@ -123,7 +128,16 @@ function runPrepare(cwd: string): void {
 		stdout: 'pipe',
 		windowsHide: true,
 	});
-	assert(result.exitCode === 0, `prepare failed in ${cwd}: ${result.stderr.toString()}`);
+	return {
+		code: result.exitCode,
+		output: `${result.stdout.toString()}${result.stderr.toString()}`,
+	};
+}
+
+/** Run the checkout's `prepare` exactly as an install does. */
+function runPrepare(cwd: string): void {
+	const result = bun(cwd, 'run', 'prepare');
+	assert(result.code === 0, `prepare failed in ${cwd}: ${result.output}`);
 }
 
 function repository(dir: string): void {
@@ -177,6 +191,9 @@ function worktreeScoped(root: string): void {
 
 	git(main, 'merge', '-q', '--ff-only', 'upgrade');
 	bothGuards(main, worktree, 'after the merge', 'worktree-guard');
+
+	runPrepare(main);
+	assert(hasSmokestackHooksPath(main), '3: with the extension on, main gets the delivered hooks');
 }
 
 /** Main runs its own .githooks guard, and the worktree the guard it should have at this stage. */
@@ -206,11 +223,51 @@ function sharedScope(root: string): void {
 	);
 }
 
+/** Install in a linked worktree that shares its git config, for one shared `core.hooksPath`. */
+function sharedWorktree(root: string, name: string, shared: string): void {
+	const main = join(root, name);
+	const worktree = join(root, `${name}-upgrade`);
+	mkdirSync(main);
+	repository(main);
+	upgradeWorktree(main, worktree);
+	if (shared === '') git(main, 'config', '--local', '--unset', 'core.hooksPath');
+	else git(main, 'config', '--local', 'core.hooksPath', shared);
+	const before = readFileSync(join(main, '.git', 'config'), 'utf8');
+
+	const result = bun(worktree, 'install');
+	const refused = shared !== 'scripts/smokestack/hooks';
+	assert(
+		(result.code !== 0) === refused,
+		`4: ${name}: the install must ${refused ? 'fail' : 'pass'}, got ${String(result.code)}: ${result.output}`,
+	);
+	assert(
+		result.output.includes('git config extensions.worktreeConfig true') === refused,
+		`4: ${name}: the command that fixes it is named only on a refusal: ${result.output}`,
+	);
+	assert(
+		readFileSync(join(main, '.git', 'config'), 'utf8') === before,
+		`4: ${name}: the shared config must stay as it was`,
+	);
+}
+
+function withoutGit(root: string): void {
+	const dir = join(root, 'archive');
+	mkdirSync(dir);
+	stagePrepare(dir);
+	const result = bun(dir, 'install');
+	assert(result.code === 0, `5: an install without git must pass: ${result.output}`);
+	assert(!existsSync(join(dir, '.git')), '5: and it creates no git config');
+}
+
 const root = mkdtempSync(join(tmpdir(), 'spernakit-worktree-hooks-'));
 writeFileSync(join(root, 'patterns'), '# fixture: present, so the guard setup writes none\n');
 try {
 	worktreeScoped(root);
 	sharedScope(root);
+	sharedWorktree(root, 'other-hooks', '.githooks');
+	sharedWorktree(root, 'unset-hooks', '');
+	sharedWorktree(root, 'same-hooks', 'scripts/smokestack/hooks');
+	withoutGit(root);
 } finally {
 	rmSync(root, { force: true, maxRetries: 3, recursive: true, retryDelay: 200 });
 }

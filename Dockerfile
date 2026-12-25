@@ -14,13 +14,15 @@ FROM oven/bun:1.4.5-alpine@sha256:da816670775f4c2b4e990b6b1847cf5540dcdc721a4203
 
 WORKDIR /app
 
-# Copy workspace-level files. require-bun.ts and postinstall.ts must ride along: this stage
-# installs with scripts enabled, so preinstall runs the first and postinstall the second, and bun
-# fails the install outright on an entry file it cannot resolve. postinstall.ts skips itself here
-# rather than pulling scripts/lib/third-party-licenses/ into this layer; see its header.
+# Copy workspace-level files. require-bun.ts, postinstall.ts and set-hooks-path.ts (with the module
+# it imports) must ride along: this stage installs with scripts enabled, so preinstall, postinstall
+# and prepare run them, and bun fails the install outright on an entry file it cannot resolve.
+# postinstall.ts skips itself here rather than pulling scripts/lib/third-party-licenses/ into this
+# layer, and set-hooks-path.ts skips itself without a git repository; see their headers.
 COPY package.json bun.lock bunfig.toml ./
 COPY patches/ patches/
-COPY scripts/require-bun.ts scripts/postinstall.ts scripts/
+COPY scripts/require-bun.ts scripts/postinstall.ts scripts/set-hooks-path.ts scripts/
+COPY scripts/smokestack/lib/shared-core/hooks-scope.ts scripts/smokestack/lib/shared-core/
 COPY backend/package.json backend/
 COPY frontend/package.json frontend/
 COPY shared/package.json shared/
