@@ -26,7 +26,7 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 	const { isSysop } = useAuthorization();
 	const { getFilter, setFilters } = useUrlFilters();
 	const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
-	/** The table whose Insert Row dialog is open */
+	/** The table whose Insert Row dialog is open; its name, so a late answer closes only its own. */
 	const [createTable, setCreateTable] = useState<string | undefined>(undefined);
 	const [deleteTarget, setDeleteTarget] = useState<{
 		hasIsDeleted: boolean;
@@ -43,6 +43,7 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 		setHiddenColumns([]);
 		setEditingCell(null);
 		setDeleteTarget(null);
+		setCreateTable(undefined);
 	}
 	const limit = 20;
 	const parsedPage = Number(getFilter('dataPage', '1'));
@@ -117,7 +118,7 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 	const hasIsDeleted = columns.some((c) => c.name === 'is_deleted');
 
 	const { deleteMutation, insertMutation, safeModeToggle, updateMutation } =
-		useDataViewerMutations(tableName);
+		useDataViewerMutations();
 
 	/*
 	 * A dead end that told the operator to leave the panel, on a surface where the table is already
@@ -187,7 +188,7 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 					onEditCancel: () => setEditingCell(null),
 					onEditCommit: (rowId, column, value) =>
 						updateMutation.mutate(
-							{ column, rowId, value },
+							{ column, rowId, tableName, value },
 							// Close the cell this write came from, not one opened since.
 							{
 								onSuccess: () =>
@@ -224,10 +225,13 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 				isPending={deleteMutation.isPending}
 				onConfirm={() => {
 					if (deleteTarget) {
-						deleteMutation.mutate(deleteTarget.rowId, {
-							onSuccess: () =>
-								setDeleteTarget((t) => (t === deleteTarget ? null : t)),
-						});
+						deleteMutation.mutate(
+							{ rowId: deleteTarget.rowId, tableName },
+							{
+								onSuccess: () =>
+									setDeleteTarget((t) => (t === deleteTarget ? null : t)),
+							},
+						);
 					}
 				}}
 				onOpenChange={() => setDeleteTarget(null)}
@@ -239,11 +243,15 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 				columns={columns}
 				onClose={() => setCreateTable(undefined)}
 				onSubmit={(values) =>
-					insertMutation.mutate(values, {
-						onSuccess: () => setCreateTable((t) => (t === tableName ? undefined : t)),
-					})
+					insertMutation.mutate(
+						{ tableName, values },
+						{
+							onSuccess: () =>
+								setCreateTable((t) => (t === tableName ? undefined : t)),
+						},
+					)
 				}
-				open={createTable === tableName}
+				open={createTable !== undefined}
 				pending={insertMutation.isPending}
 			/>
 		</div>

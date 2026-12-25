@@ -3,14 +3,27 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { deleteTableRow, insertRow, setSafeMode, updateRow } from '@/api/databaseAdmin';
 import { stdCallbacks } from '@/lib/mutationHelpers';
 
+interface CellWrite {
+	column: string;
+	rowId: number;
+	tableName: string;
+	value: unknown;
+}
+
+interface RowInsert {
+	tableName: string;
+	values: Record<string, unknown>;
+}
+
 /**
- * The Data Viewer's writes to one table. What a finished write closes is the caller's to say, per
- * call, because the operator can have moved on to another cell or table by then.
+ * The Data Viewer's writes. Each one names its own table: TanStack holds a write made offline and
+ * runs it with the latest render's function, so a table read from the hook could by then be another
+ * one. What a finished write closes is the caller's to say, per call, because the operator can have
+ * moved on to another cell or table.
  *
- * @param tableName - The selected table.
  * @returns The row mutations and the Safe Mode switch.
  */
-function useDataViewerMutations(tableName: string | undefined) {
+function useDataViewerMutations() {
 	const queryClient = useQueryClient();
 
 	const safeModeToggle = useMutation({
@@ -34,18 +47,19 @@ function useDataViewerMutations(tableName: string | undefined) {
 		});
 
 	const updateMutation = useMutation({
-		mutationFn: ({ column, rowId, value }: { column: string; rowId: number; value: unknown }) =>
-			updateRow(tableName!, rowId, { [column]: value }),
+		mutationFn: ({ column, rowId, tableName, value }: CellWrite) =>
+			updateRow(tableName, rowId, { [column]: value }),
 		...dataCb('Row updated', 'Failed to update row'),
 	});
 
 	const deleteMutation = useMutation({
-		mutationFn: (rowId: number) => deleteTableRow(tableName!, rowId),
+		mutationFn: ({ rowId, tableName }: { rowId: number; tableName: string }) =>
+			deleteTableRow(tableName, rowId),
 		...dataCb('Row deleted', 'Failed to delete row'),
 	});
 
 	const insertMutation = useMutation({
-		mutationFn: (values: Record<string, unknown>) => insertRow(tableName!, values),
+		mutationFn: ({ tableName, values }: RowInsert) => insertRow(tableName, values),
 		...dataCb('Row inserted', 'Failed to insert row'),
 	});
 
