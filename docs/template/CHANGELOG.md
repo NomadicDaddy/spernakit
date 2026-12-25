@@ -26,7 +26,7 @@ this release.
 - Restarting no longer postpones scheduled tasks. A daily backup due in an hour still runs in an hour,
   where a restart used to put it off for another 24.
 - Two backups taken in the same second no longer share a name, so the second one can't replace the first.
-- The Backup tab's "Latest backup" shows the newest backup you can restore. After a failed attempt, it used to
+- The Backup tab's "Latest backup" shows the newest backup in its list. After a failed attempt, it used to
   show the time of that attempt.
 
 ## [3.53.40] - 2026-12-24
