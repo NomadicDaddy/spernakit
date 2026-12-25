@@ -851,7 +851,8 @@ The `docker/start.sh` script:
 
 1. Runs `scripts/bootstrap-config.ts`, which creates the config from the defaults with new keys if there
    is none. The file is owner-only before a key is written to it. If the directory or the file can't be
-   made owner-only, the container doesn't start, except as described in step 2.
+   made owner-only, the container doesn't start, except as described in step 2. The app doesn't start with that
+   config until `cors.allowedOrigins` holds the site's address.
 2. Leaves the permissions of a mounted `/app/config` to the host. The container cannot `chmod` a bind mount it
    does not own, so the owner-only guard accepts a refused `chmod` only at that mount boundary.
    Secure the mounted directory on the host before starting the container (see
