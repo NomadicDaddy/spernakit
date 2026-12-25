@@ -36,6 +36,12 @@ this release.
 - Changing your password or email and setting up MFA allow ten tries at your current password in 15 minutes,
   counted together. After that, they answer 429 and say how long to wait. Before, someone with a stolen
   session could go on guessing. Signing in is not affected.
+- On its first start, the container makes the new config file readable by its own account only, before it
+  writes any keys to it. It doesn't start if that fails, unless `/app/config` is mounted from the host, which
+  then sets the permissions.
+- A config, secrets or test credentials file that isn't valid JSON is reported by its name only. The message
+  could quote part of the file, such as a password without quotation marks.
+- The backup that `bun run generate-keys` makes of the old config is readable by your account only.
 
 ### Fixed
 
@@ -103,6 +109,8 @@ this release.
 - The page for changing a password you have to change no longer says that the server can't be reached.
 - After resetting your password by the link in an email, you can work right away. An account that had to change
   its password could still be refused for up to a minute.
+- `bun run generate-keys` changes the config in `CONFIG_DIR` when that is set. It used to change the one in
+  `config/`, so the app went on with the old keys.
 
 ## [3.53.40] - 2026-12-24
 

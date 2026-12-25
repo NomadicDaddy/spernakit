@@ -83,6 +83,7 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'backend/src/config/configUtils.ts',
 			'backend/src/config/databaseLocation.ts',
 			'backend/src/config/defaults.json',
+			'backend/src/config/secretJson.ts',
 			'config/**/*.json',
 			'scripts/check-db-location.ts',
 		],
@@ -242,6 +243,7 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'backend/src/config/configSecretsFile.ts',
 			'backend/src/config/configUtils.ts',
+			'backend/src/config/secretJson.ts',
 			...CONFIG_JSON_GLOBS,
 			'scripts/check-secrets-shape.ts',
 			'scripts/lib/skip-report.ts',

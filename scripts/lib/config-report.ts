@@ -6,12 +6,13 @@
  * holds the primitives -- merging, schema narrowing, security issue formatting; this holds the
  * per-file pass over the three config files and the envelope the gate emits.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { appConfigSchema, getConfigJsonSchema } from '../../backend/src/config/configSchema.ts';
 import { getAppSlug, loadDefaults, projectRoot } from '../../backend/src/config/configUtils.ts';
 import { type ValidationIssue } from '../../backend/src/config/configValidator.ts';
+import { readSecretJson } from '../../backend/src/config/secretJson.ts';
 import {
 	findMissingRequiredPaths,
 	type JsonSchemaNode,
@@ -59,14 +60,7 @@ export interface ValidationReport {
 }
 
 function loadJson(path: string): Record<string, unknown> {
-	try {
-		return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-	} catch (err) {
-		throw new Error(
-			`Failed to parse config at ${path}: ${err instanceof Error ? err.message : String(err)}`,
-			{ cause: err },
-		);
-	}
+	return readSecretJson(path, 'Config file') as Record<string, unknown>;
 }
 
 function validateStandalone(label: string, path: string): FileValidation {

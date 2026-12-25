@@ -153,8 +153,20 @@ function testPresentFile(): void {
 
 function testMalformedFiles(): void {
 	withTempConfigDir((dir) => {
-		writeFileSync(join(dir, 'testapp.secrets.json'), '{ not json');
-		throws(() => loadSecretsFile('testapp', dir), 'not valid JSON', 'invalid JSON is rejected');
+		// The value isn't quoted, so the JSON parser stops at it and would print it.
+		const path = join(dir, 'testapp.secrets.json');
+		writeFileSync(path, '{ "apiKey": synthetic0secret0value }');
+		let error: unknown;
+		try {
+			loadSecretsFile('testapp', dir);
+		} catch (err) {
+			error = err;
+		}
+		assert(error instanceof Error, 'invalid JSON is rejected');
+		const { cause, message } = error as Error;
+		assert(message.includes(`${path} is not valid JSON`), 'the broken file is named');
+		assert(!message.includes('synthetic0secret0value'), 'its content is not quoted');
+		assert(cause === undefined, 'no parser error is attached');
 	});
 	withTempConfigDir((dir) => {
 		writeFileSync(join(dir, 'testapp.secrets.json'), '["a", "b"]');

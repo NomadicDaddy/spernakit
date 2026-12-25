@@ -1,9 +1,10 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { registerLogSecretValues } from '../utils/logSecretRedaction.ts';
 import { configLogger } from './configLogger.ts';
 import { isPlainObject, projectRoot } from './configUtils.ts';
+import { readSecretJson } from './secretJson.ts';
 import { secureSecretPath } from './secretPermissions.ts';
 
 /**
@@ -105,15 +106,7 @@ function loadSecretsFile(
 	secureSecretPath(configDir, 'directory');
 	secureSecretPath(path, 'file');
 
-	let parsed: unknown;
-	try {
-		parsed = JSON.parse(readFileSync(path, 'utf8'));
-	} catch (err) {
-		throw new Error(
-			`Secrets file ${path} is not valid JSON: ${err instanceof Error ? err.message : String(err)}`,
-			{ cause: err },
-		);
-	}
+	const parsed = readSecretJson(path, 'Secrets file');
 	if (!isPlainObject(parsed)) {
 		throw new Error(`Secrets file ${path} must contain a JSON object at the top level`);
 	}

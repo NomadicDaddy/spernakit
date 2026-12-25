@@ -262,6 +262,8 @@
 						"config/**/*.json.example",
 						"package.json",
 						"scripts/load-json-config.ts",
+						"backend/src/config/secretJson.ts",
+						"scripts/lib/config-report.ts",
 						"scripts/lib/config-validation.ts",
 						"scripts/validate-config.ts"
 					]
@@ -315,6 +317,7 @@
 					"inputs": [
 						"backend/src/config/configSecretsFile.ts",
 						"backend/src/config/configUtils.ts",
+						"backend/src/config/secretJson.ts",
 						"config/*.secrets.json.example",
 						"scripts/test-secrets-file.ts"
 					]
@@ -1248,11 +1251,46 @@
 						".aidd/**",
 						".claude/**"
 					],
-					"inputs": ["backend/src/**", "scripts/test-secret-permissions.ts"]
+					"inputs": [
+						"backend/src/**",
+						"scripts/lib/app-config-types.ts",
+						"scripts/lib/crypto-keys.ts",
+						"scripts/lib/owner-only.ts",
+						"scripts/load-json-config.ts",
+						"scripts/test-secret-permissions.ts"
+					]
 				},
-				"description": "Synthetic config and split-secret paths are repaired to owner-only permissions on this OS, and only the /app/config mount boundary tolerates a refused chmod",
+				"description": "Synthetic config and split-secret paths are repaired to owner-only permissions on this OS, only the /app/config mount boundary tolerates a refused chmod, and a broken config never has its content quoted",
 				"name": "test:secret-permissions",
 				"run": ["bun", "run", "test:secret-permissions"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/src/**",
+						"scripts/bootstrap-config.ts",
+						"scripts/generate-keys.ts",
+						"scripts/lib/app-config-types.ts",
+						"scripts/lib/crypto-keys.ts",
+						"scripts/lib/key-groups.ts",
+						"scripts/lib/owner-only.ts",
+						"scripts/load-json-config.ts",
+						"scripts/test-config-key-files.ts"
+					]
+				},
+				"description": "New keys go only into owner-only files: the container's first start and generate-keys secure a file before they write to it, and generate-keys rotates and backs up the config that CONFIG_DIR selects",
+				"name": "test:config-key-files",
+				"run": ["bun", "run", "test:config-key-files"]
 			},
 			{
 				"cache": {
@@ -2248,6 +2286,7 @@
 						"backend/src/config/configUtils.ts",
 						"backend/src/config/databaseLocation.ts",
 						"backend/src/config/defaults.json",
+						"backend/src/config/secretJson.ts",
 						"config/**/*.json",
 						"scripts/check-db-location.ts"
 					]
@@ -2293,6 +2332,7 @@
 					"inputs": [
 						"backend/src/config/configSecretsFile.ts",
 						"backend/src/config/configUtils.ts",
+						"backend/src/config/secretJson.ts",
 						"backend/src/config/**/*.json",
 						"config/**/*.json",
 						"config/**/*.json.example",

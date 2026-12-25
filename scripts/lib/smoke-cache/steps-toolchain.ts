@@ -49,6 +49,8 @@ export const TOOLCHAIN_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: [
 			...CONFIG_SCHEMA_GLOBS,
+			'backend/src/config/secretJson.ts',
+			'scripts/lib/config-report.ts',
 			'scripts/lib/config-validation.ts',
 			'scripts/validate-config.ts',
 		],
@@ -122,6 +124,7 @@ export const TOOLCHAIN_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'backend/src/config/configSecretsFile.ts',
 			'backend/src/config/configUtils.ts',
+			'backend/src/config/secretJson.ts',
 			'config/*.secrets.json.example',
 			'scripts/test-secrets-file.ts',
 		],

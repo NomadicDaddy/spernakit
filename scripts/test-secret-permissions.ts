@@ -5,13 +5,16 @@
  * Part one drives the POSIX policy through injected primitives so every host proves the mount
  * contract: a refused or ineffective chmod is accepted only under `/app/config` and only when that
  * path is a real mount point, while every other path fails closed with a path-only diagnostic.
- * Part two repairs a synthetic broad fixture on this OS.
+ * Part two repairs a synthetic broad fixture on this OS. Part three breaks the main config and the
+ * crawl credentials, and checks that no error or log line quotes their content.
  */
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { tmpdir, userInfo } from 'node:os';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { initializeConfig } from '../backend/src/config/configLoader.ts';
+import { getAppSlug, loadDefaults } from '../backend/src/config/configUtils.ts';
 import {
 	parseMountPoints,
 	type PosixSecretIo,
@@ -19,6 +22,8 @@ import {
 	secureSecretPath,
 	TRUSTED_CONFIG_MOUNT,
 } from '../backend/src/config/secretPermissions.ts';
+import { isOwnerOnly } from './lib/owner-only.ts';
+import { loadJsonConfig } from './load-json-config.ts';
 
 let checks = 0;
 
@@ -181,27 +186,7 @@ function testRepairOnThisOs(): void {
 		'permission repair leaves secret-file contents untouched',
 	);
 
-	if (process.platform === 'win32') {
-		const acl = spawnSync('icacls', [secretPath], {
-			encoding: 'utf8',
-			windowsHide: true,
-		}).stdout;
-		const entries = acl
-			.split(/\r?\n/)
-			.map((line, index) => (index === 0 ? line.replace(secretPath, '') : line).trim())
-			.map((line) => line.match(/^(.+?):\(/)?.[1])
-			.filter((identity): identity is string => identity !== undefined);
-		const username = userInfo().username.toLowerCase();
-		assert(
-			entries.every((identity) => identity.toLowerCase().endsWith(`\\${username}`)),
-			`secret fixture has only owner ACL entries at ${secretPath}`,
-		);
-	} else {
-		assert(
-			(statSync(secretPath).mode & 0o777) === 0o600,
-			`secret fixture mode is owner-only at ${secretPath}`,
-		);
-	}
+	assert(isOwnerOnly(secretPath), `secret fixture is owner-only at ${secretPath}`);
 
 	try {
 		rmSync(temp, { force: true, recursive: true });
@@ -210,10 +195,80 @@ function testRepairOnThisOs(): void {
 	}
 }
 
+/** Not quoted, so the JSON parser stops at it and would print it. */
+const BROKEN_VALUE = 'synthetic0secret0value';
+const BROKEN_JSON = `{ "security": { "cookieSecret": ${BROKEN_VALUE} } }`;
+
+interface LoadResult {
+	error: unknown;
+	output: string;
+}
+
+function loadCapturingOutput(load: () => unknown): LoadResult {
+	const lines: string[] = [];
+	const { error, warn } = console;
+	const capture = (...args: unknown[]): void => {
+		lines.push(...args.map((arg) => (typeof arg === 'string' ? arg : Bun.inspect(arg))));
+	};
+	console.error = capture;
+	console.warn = capture;
+	try {
+		load();
+		return { error: null, output: lines.join('\n') };
+	} catch (err) {
+		return { error: err, output: lines.join('\n') };
+	} finally {
+		console.error = error;
+		console.warn = warn;
+	}
+}
+
+function assertNamesFileOnly(result: LoadResult, file: string, what: string): void {
+	const { cause, message = '' } = (result.error ?? {}) as { cause?: unknown; message?: string };
+	const everything = `${result.output}\n${message}\n${Bun.inspect(cause)}`;
+	assert(everything.includes(file), `${what}: the file is named`);
+	assert(everything.includes('is not valid JSON'), `${what}: the fault is named`);
+	assert(!everything.includes(BROKEN_VALUE), `${what}: the content is not quoted`);
+	assert(cause === undefined, `${what}: no parser error is attached`);
+}
+
+function testBrokenFilesStayPrivate(): void {
+	const temp = mkdtempSync(join(tmpdir(), 'spernakit-broken-config-'));
+	const saved = { dir: process.env['CONFIG_DIR'], slug: process.env['VITE_APP_SLUG'] };
+	const slug = getAppSlug(loadDefaults());
+	process.env['CONFIG_DIR'] = temp;
+	process.env['VITE_APP_SLUG'] = slug;
+	try {
+		const main = join(temp, `${slug}.json`);
+		writeFileSync(main, BROKEN_JSON);
+		const app = loadCapturingOutput(() => initializeConfig(temp));
+		assert(app.error !== null, 'the app does not start on a broken config');
+		assertNamesFileOnly(app, main, 'app start');
+		const script = loadCapturingOutput(() => loadJsonConfig());
+		assert(script.error !== null, 'a script does not run on a broken config');
+		assertNamesFileOnly(script, main, 'script start');
+
+		const crawl = join(temp, 'testing.local.json');
+		writeFileSync(main, '{}');
+		writeFileSync(crawl, BROKEN_JSON);
+		const optional = loadCapturingOutput(() => loadJsonConfig());
+		assert(optional.error === null, 'broken crawl credentials do not stop a script');
+		assertNamesFileOnly(optional, crawl, 'crawl credentials');
+		assert(isOwnerOnly(crawl), 'crawl credentials are made owner-only');
+	} finally {
+		if (saved.dir === undefined) delete process.env['CONFIG_DIR'];
+		else process.env['CONFIG_DIR'] = saved.dir;
+		if (saved.slug === undefined) delete process.env['VITE_APP_SLUG'];
+		else process.env['VITE_APP_SLUG'] = saved.slug;
+		rmSync(temp, { force: true, recursive: true });
+	}
+}
+
 testMountTableParsing();
 testTrustedMountAllowance();
 testFailClosed();
 testRepairOnThisOs();
+testBrokenFilesStayPrivate();
 console.log(
 	`[OK] secret paths repair to owner-only on this OS and only the ${TRUSTED_CONFIG_MOUNT} mount ` +
 		`boundary tolerates a refused chmod (${checks} checks)`,

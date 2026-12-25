@@ -405,7 +405,7 @@ secrets — can instead live in an optional sibling file, `config/{appname}.secr
   fails with the full list of dangling refs (`assertSecretRefsResolve`), so a typo in a ref is a boot
   error rather than a runtime 500. An empty `*Ref` means "inline value, as before".
 - A missing secrets file is normal (empty namespace). A file that exists but is not a JSON object, or
-  is not valid JSON, aborts startup.
+  is not valid JSON, aborts startup. The error names the file and never quotes its content.
 
 ```json
 // config/{appname}.secrets.json
@@ -847,10 +847,10 @@ Docker deployments automatically use JSON config from `/app/config/{appname}.jso
 
 The `docker/start.sh` script:
 
-1. Creates config from defaults if not present
-2. Generates secure keys automatically
-3. Sets `DOCKER_ENV=true` environment variable
-4. Leaves `/app/config` permissions to the host. The container cannot `chmod` a bind mount it
+1. Runs `scripts/bootstrap-config.ts`, which creates the config from the defaults with new keys if there
+   is none. The file is owner-only before a key is written to it. If the directory or the file can't be
+   made owner-only, the container doesn't start, except as described in step 2.
+2. Leaves the permissions of a mounted `/app/config` to the host. The container cannot `chmod` a bind mount it
    does not own, so the owner-only guard accepts a refused `chmod` only at that mount boundary.
    Secure the mounted directory on the host before starting the container (see
    [DEPLOYMENT.md, Container Security Posture](DEPLOYMENT.md#container-security-posture)).

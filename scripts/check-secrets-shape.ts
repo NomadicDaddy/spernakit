@@ -33,11 +33,12 @@
  * Usage:
  *   bun scripts/check-secrets-shape.ts
  */
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { env, exit } from 'node:process';
 
 import { projectRoot } from '../backend/src/config/configUtils.ts';
+import { readSecretJson } from '../backend/src/config/secretJson.ts';
 import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 
 interface SecretsPair {
@@ -80,17 +81,6 @@ function findSecretsPairs(root: string): SecretsPair[] {
 	return pairs;
 }
 
-function loadJson(path: string): unknown {
-	try {
-		return JSON.parse(readFileSync(path, 'utf8'));
-	} catch (err) {
-		throw new Error(
-			`Failed to parse ${path}: ${err instanceof Error ? err.message : String(err)}`,
-			{ cause: err },
-		);
-	}
-}
-
 interface CheckResult {
 	extraInExample: string[];
 	extraInLive: string[];
@@ -124,8 +114,8 @@ function checkPair(pair: SecretsPair): CheckResult {
 		};
 	}
 
-	const live = loadJson(pair.livePath);
-	const example = loadJson(pair.examplePath);
+	const live = readSecretJson(pair.livePath, 'Secrets file');
+	const example = readSecretJson(pair.examplePath, 'Secrets example');
 
 	const liveKeys = new Set(collectNestedKeys(live));
 	const exampleKeys = new Set(collectNestedKeys(example));

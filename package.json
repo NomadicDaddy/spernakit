@@ -215,6 +215,7 @@
 		"test:child-output-redaction": "bun scripts/test-child-output-redaction.ts",
 		"test:claim-app-license": "bun scripts/test-claim-app-license.ts",
 		"test:clear-logs": "bun scripts/test-clear-logs.ts",
+		"test:config-key-files": "bun scripts/test-config-key-files.ts",
 		"test:config-preflight": "bun scripts/test-config-preflight.ts",
 		"test:cookie-headers": "bun scripts/test-cookie-headers.ts",
 		"test:crawl-credentials": "bun scripts/test-crawl-credentials.ts",

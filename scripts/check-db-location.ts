@@ -17,7 +17,7 @@
  * Usage:
  *   bun scripts/check-db-location.ts
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { exit } from 'node:process';
 
@@ -31,17 +31,7 @@ import {
 	assertDbUnderDataDir,
 	type DatabaseLocationConfig,
 } from '../backend/src/config/databaseLocation.ts';
-
-function readJson(path: string): Record<string, unknown> {
-	try {
-		return JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
-	} catch (err) {
-		throw new Error(
-			`Failed to parse config at ${path}: ${err instanceof Error ? err.message : String(err)}`,
-			{ cause: err },
-		);
-	}
-}
+import { readSecretJson } from '../backend/src/config/secretJson.ts';
 
 function getDatabaseConfig(merged: Record<string, unknown>): DatabaseLocationConfig {
 	const database = (merged['database'] ?? {}) as Record<string, unknown>;
@@ -63,7 +53,12 @@ function buildTargets(): Target[] {
 	const instancePath = join(projectRoot, 'config', `${slug}.json`);
 	if (existsSync(instancePath)) {
 		targets.push({
-			database: getDatabaseConfig(deepMerge(defaults, readJson(instancePath))),
+			database: getDatabaseConfig(
+				deepMerge(
+					defaults,
+					readSecretJson(instancePath, 'Config file') as Record<string, unknown>,
+				),
+			),
 			label: `config/${slug}.json`,
 		});
 	}
@@ -71,7 +66,12 @@ function buildTargets(): Target[] {
 	const examplePath = join(projectRoot, 'config', 'example.json');
 	if (existsSync(examplePath)) {
 		targets.push({
-			database: getDatabaseConfig(deepMerge(defaults, readJson(examplePath))),
+			database: getDatabaseConfig(
+				deepMerge(
+					defaults,
+					readSecretJson(examplePath, 'Config file') as Record<string, unknown>,
+				),
+			),
 			label: 'config/example.json',
 		});
 	}

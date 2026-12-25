@@ -366,7 +366,11 @@
 				},
 				{
 					"command": "bun run test:secret-permissions",
-					"description": "Synthetic config and split-secret paths are repaired to owner-only permissions on this OS, and only the /app/config mount boundary tolerates a refused chmod"
+					"description": "Synthetic config and split-secret paths are repaired to owner-only permissions on this OS, only the /app/config mount boundary tolerates a refused chmod, and a broken config never has its content quoted"
+				},
+				{
+					"command": "bun run test:config-key-files",
+					"description": "New keys go only into owner-only files: the container's first start and generate-keys secure a file before they write to it, and generate-keys rotates and backs up the config that CONFIG_DIR selects"
 				},
 				{
 					"command": "bun run test:acl-child-environment",

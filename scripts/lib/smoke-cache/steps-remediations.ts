@@ -49,6 +49,22 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		],
 	},
 	// Calls the pure redaction functions directly; redaction.ts imports nothing.
+	// Runs the two scripts that write new keys, on temporary directories; both reach the whole backend
+	// source tree through secretPermissions.ts.
+	'test:config-key-files': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/src/**',
+			'scripts/bootstrap-config.ts',
+			'scripts/generate-keys.ts',
+			'scripts/lib/app-config-types.ts',
+			'scripts/lib/crypto-keys.ts',
+			'scripts/lib/key-groups.ts',
+			'scripts/lib/owner-only.ts',
+			'scripts/load-json-config.ts',
+			'scripts/test-config-key-files.ts',
+		],
+	},
 	'test:db-admin-redaction': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
@@ -179,7 +195,14 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	// config logger, so the whole backend source tree is the input.
 	'test:secret-permissions': {
 		excludes: COMMON_EXCLUDES,
-		globs: ['backend/src/**', 'scripts/test-secret-permissions.ts'],
+		globs: [
+			'backend/src/**',
+			'scripts/lib/app-config-types.ts',
+			'scripts/lib/crypto-keys.ts',
+			'scripts/lib/owner-only.ts',
+			'scripts/load-json-config.ts',
+			'scripts/test-secret-permissions.ts',
+		],
 	},
 	// Drives the real SMTP config routes through the API app on a migrated temp database, so its
 	// world is the migrations, the backend sources, the two helpers and the gate.

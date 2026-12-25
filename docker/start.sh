@@ -21,67 +21,9 @@ nginx -t -c /tmp/nginx.conf || { echo "❌ nginx config validation failed"; exit
 # Ensure data directories exist
 mkdir -p /app/data /app/logs /app/backups
 
-# Discover app slug from defaults.json (single source of truth)
-DEFAULTS_FILE="/app/backend/src/config/defaults.json"
-APP_SLUG=$(bun -e "console.log(JSON.parse(require('fs').readFileSync('$DEFAULTS_FILE','utf8')).app.slug)")
-CONFIG_FILE="/app/config/${APP_SLUG}.json"
-
-if [ ! -f "$CONFIG_FILE" ]; then
-    echo "No config found. Creating from defaults..."
-    cp "$DEFAULTS_FILE" "$CONFIG_FILE"
-
-    echo "Generating secure keys..."
-    bun -e "
-const fs = require('fs');
-const crypto = require('crypto');
-const config = JSON.parse(fs.readFileSync('$CONFIG_FILE', 'utf8'));
-const genKeyPair = () => crypto.generateKeyPairSync('ec', {
-    namedCurve: 'P-256',
-    privateKeyEncoding: { format: 'pem', type: 'pkcs8' },
-    publicKeyEncoding: { format: 'pem', type: 'spki' },
-});
-const jwtKeys = genKeyPair();
-const refreshKeys = genKeyPair();
-const mfaKeys = genKeyPair();
-config.security.jwtPrivateKey = jwtKeys.privateKey;
-config.security.jwtPublicKey = jwtKeys.publicKey;
-config.security.jwtRefreshPrivateKey = refreshKeys.privateKey;
-config.security.jwtRefreshPublicKey = refreshKeys.publicKey;
-config.security.mfaPrivateKey = mfaKeys.privateKey;
-config.security.mfaPublicKey = mfaKeys.publicKey;
-config.security.encryptionKey = crypto.randomBytes(32).toString('hex');
-config.security.backupEncryptionKey = crypto.randomBytes(32).toString('hex');
-config.security.cookieSecret = crypto.randomBytes(32).toString('hex');
-config.security.applicationApiKey = crypto.randomBytes(48).toString('base64url');
-config.server.trustProxy = true;
-// Loopback comes first: nginx in this container reaches the backend over 127.0.0.1, so without it
-// the forwarded headers are ignored and every client is rate-limited and logged as 127.0.0.1.
-config.server.trustedProxies = ['127.0.0.0/8', '::1/128', '172.16.0.0/12', '10.0.0.0/8', '192.168.0.0/16'];
-config.server.nodeEnv = process.env.NODE_ENV || 'production';
-const stgMarker = '/app/config/.stg-bootstrap';
-if (fs.existsSync(stgMarker)) {
-    config.cors.inheritFrontendUrl = true;
-    config.cors.frontendDevOrigins = [];
-    fs.unlinkSync(stgMarker);
-    console.log('Applied STG bootstrap overrides from marker');
-}
-fs.writeFileSync('$CONFIG_FILE', JSON.stringify(config, null, '\t'));
-console.log('Generated: EC P-256 JWT and MFA key pairs, encryptionKey, backupEncryptionKey, cookieSecret, applicationApiKey');
-"
-    # Validate key generation produced a non-empty config
-    if [ ! -s "$CONFIG_FILE" ]; then
-        echo "❌ Key generation failed: config file is empty"
-        exit 1
-    fi
-
-    chmod 400 "$CONFIG_FILE" 2>/dev/null || true
-    echo "Config created at $CONFIG_FILE"
-else
-    echo "Config found at $CONFIG_FILE"
-fi
-
-# Lock down config file after initial read
-chmod 400 "$CONFIG_FILE" 2>/dev/null || true
+# Create the config with new keys on the first start. Stops here if the config directory or file
+# cannot be made owner-only, except on a mounted /app/config, whose permissions the host sets.
+cd /app && bun scripts/bootstrap-config.ts
 
 # Run database migrations (with retry for transient failures). db:migrate takes its own
 # consistent VACUUM INTO backup before it applies anything, only when migrations are pending, and

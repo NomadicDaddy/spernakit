@@ -3,7 +3,7 @@
  * Secure Key Generation Script
  *
  * Generates cryptographically secure keys including EC P-256 key pairs for JWT.
- * Updates the JSON config file (config/{appname}.json) with new keys.
+ * Updates the JSON config file (config/{appname}.json, or the one in CONFIG_DIR) with new keys.
  *
  * Rotating a key that is already in use destroys whatever that key protects, so
  * `--only` exists to keep a repair scoped to the field that actually needs one.
@@ -20,6 +20,7 @@ import path from 'node:path';
 import type { GroupName, SecuritySection } from './lib/key-groups.ts';
 
 import { PLACEHOLDER_PATTERN } from '../backend/src/config/configValidator-secrets-checks.ts';
+import { createSecretFile } from '../backend/src/config/secretPermissions.ts';
 import { KEY_GROUPS, parseSelection } from './lib/key-groups.ts';
 import { loadJsonConfig } from './load-json-config.js';
 
@@ -29,9 +30,8 @@ interface AppConfig {
 	security?: SecuritySection;
 }
 
-const configDir = path.join(process.cwd(), 'config');
-const { appSlug } = loadJsonConfig();
-const configPath = path.join(configDir, `${appSlug}.json`);
+// Loading it also makes the directory and the file owner-only, or stops the run.
+const { configDir, configPath } = loadJsonConfig();
 
 function generateKeys(selected: GroupName[]): SecuritySection {
 	console.log('Generating secure cryptographic keys...\n');
@@ -83,7 +83,7 @@ function backupConfig(): void {
 	if (fs.existsSync(configPath)) {
 		const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
 		const backupPath = `${configPath}.backup.${timestamp}`;
-		fs.copyFileSync(configPath, backupPath);
+		createSecretFile(backupPath, readConfigRaw());
 		console.log(`Backed up existing config to: ${path.basename(backupPath)}`);
 		pruneOldBackups();
 	}
@@ -149,7 +149,7 @@ function run(): void {
 		const selected = parseSelection(process.argv.slice(2));
 
 		console.log(`Secure Key Generator\n`);
-		console.log(`Config file: config/${appSlug}.json`);
+		console.log(`Config file: ${configPath}`);
 		console.log(`Key groups: ${selected.join(', ')}\n`);
 
 		const inUse = groupsInUse(selected);

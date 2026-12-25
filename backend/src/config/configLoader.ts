@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 
 import { registerLogSecretValues } from '../utils/logSecretRedaction.ts';
@@ -14,7 +14,8 @@ import {
 	projectRoot,
 } from './configUtils.ts';
 import { validateSecurityRequirements } from './configValidator.ts';
-import { secureSecretPath } from './secretPermissions.ts';
+import { readSecretJson } from './secretJson.ts';
+import { createSecretFile, secureSecretPath } from './secretPermissions.ts';
 
 let config: AppConfig | null = null;
 
@@ -34,27 +35,13 @@ function loadOrCreateUserConfig(
 	if (existsSync(configPath)) {
 		secureSecretPath(configDir, 'directory');
 		secureSecretPath(configPath, 'file');
-		try {
-			return JSON.parse(readFileSync(configPath, 'utf8')) as Record<string, unknown>;
-		} catch (err) {
-			throw new Error(
-				`Failed to parse config at ${configPath}: ${err instanceof Error ? err.message : String(err)}`,
-				{ cause: err },
-			);
-		}
+		return readSecretJson(configPath, 'Config file') as Record<string, unknown>;
 	}
 	if (!existsSync(configDir)) {
 		mkdirSync(configDir, { mode: 0o700, recursive: true });
 	}
 	secureSecretPath(configDir, 'directory');
-	// 0o600: the config file holds plaintext secret material (jwtPrivateKey,
-	// cookieSecret, encryptionKey). Restrict to owner read/write so other local
-	// OS users cannot read master key material (matches backupEncryptionService).
-	writeFileSync(configPath, JSON.stringify(defaults, null, '\t'), {
-		encoding: 'utf8',
-		mode: 0o600,
-	});
-	secureSecretPath(configPath, 'file');
+	createSecretFile(configPath, JSON.stringify(defaults, null, '\t'));
 	configLogger.warn(
 		{ configPath },
 		'Config auto-created from defaults with placeholder secrets. ' +

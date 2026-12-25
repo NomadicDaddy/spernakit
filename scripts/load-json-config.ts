@@ -9,7 +9,8 @@ import path from 'node:path';
 
 import type { AppConfig, LoadedConfig } from './lib/app-config-types.ts';
 
-import { secureSecretPath } from '../backend/src/config/secretPermissions.ts';
+import { readSecretJson } from '../backend/src/config/secretJson.ts';
+import { createSecretFile, secureSecretPath } from '../backend/src/config/secretPermissions.ts';
 import { generateEcKeyPair, generateHexKey, generateSecureKey } from './lib/crypto-keys.ts';
 
 export type { AppConfig, LoadedConfig } from './lib/app-config-types.ts';
@@ -87,8 +88,7 @@ function createConfigFromDefaults(repoRoot: string, configDir: string, configPat
 			fs.mkdirSync(configDir, { recursive: true });
 		}
 		secureSecretPath(configDir, 'directory');
-		fs.writeFileSync(configPath, JSON.stringify(newConfig, null, '\t'), 'utf8');
-		secureSecretPath(configPath, 'file');
+		createSecretFile(configPath, JSON.stringify(newConfig, null, '\t'));
 		console.log(`⚠️  JSON config not found. Created ${configPath} from defaults.json.`);
 	} catch (err: unknown) {
 		console.error(
@@ -100,14 +100,15 @@ function createConfigFromDefaults(repoRoot: string, configDir: string, configPat
 
 /**
  * Merge crawl-test credentials from the gitignored testing.local.json into
- * the loaded config. Warn-only if the file is invalid so a broken dev
- * file does not break production or CI loads.
+ * the loaded config. Warn-only if the file is invalid or cannot be made
+ * owner-only, so a broken dev file does not break production or CI loads.
  */
 function mergeTestCredentials(config: AppConfig, configDir: string): void {
 	const testingLocalPath = path.join(configDir, 'testing.local.json');
 	if (!fs.existsSync(testingLocalPath)) return;
 	try {
-		const testingLocal = JSON.parse(fs.readFileSync(testingLocalPath, 'utf8')) as {
+		secureSecretPath(testingLocalPath, 'file');
+		const testingLocal = readSecretJson(testingLocalPath, 'Test credentials file') as {
 			crawlLoginEmail?: string;
 			crawlLoginPassword?: string;
 		};
@@ -122,7 +123,7 @@ function mergeTestCredentials(config: AppConfig, configDir: string): void {
 		}
 	} catch (err: unknown) {
 		console.warn(
-			`⚠️  Failed to load test credentials from ${testingLocalPath}: ${String(err)}`,
+			`⚠️  Test credentials skipped: ${err instanceof Error ? err.message : String(err)}`,
 		);
 	}
 }
@@ -156,9 +157,9 @@ export function loadJsonConfig(rootDir?: string): LoadedConfig {
 	secureSecretPath(configDir, 'directory');
 	secureSecretPath(configPath, 'file');
 	try {
-		const config: AppConfig = JSON.parse(fs.readFileSync(configPath, 'utf8'));
+		const config = readSecretJson(configPath, 'Config file') as AppConfig;
 		mergeTestCredentials(config, configDir);
-		return { appSlug, config };
+		return { appSlug, config, configDir, configPath };
 	} catch (err: unknown) {
 		console.error('❌ Failed to load JSON config:', err);
 		throw err;

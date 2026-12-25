@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, readFileSync, statSync } from 'node:fs';
+import { chmodSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { userInfo } from 'node:os';
 
 import { buildOsChildEnv, system32Program } from './configSecrets.ts';
@@ -155,5 +155,41 @@ function secureSecretPath(filePath: string, kind: SecretPathKind): void {
 	securePosixSecretPath(filePath, kind);
 }
 
-export { parseMountPoints, securePosixSecretPath, secureSecretPath, TRUSTED_CONFIG_MOUNT };
+/** The two steps of {@link createSecretFile}, injectable so their order is testable. */
+interface SecretFileIo {
+	secure: (filePath: string) => void;
+	write: (filePath: string, content: string) => void;
+}
+
+const secretFileIo: SecretFileIo = {
+	secure: (filePath) => secureSecretPath(filePath, 'file'),
+	write: (filePath, content) => writeFileSync(filePath, content, 'utf8'),
+};
+
+/**
+ * Create a file that holds secrets: empty first, then owner-only, and only then the content. Fails
+ * if the file exists, and leaves nothing behind if a step fails.
+ */
+function createSecretFile(
+	filePath: string,
+	content: string,
+	io: SecretFileIo = secretFileIo,
+): void {
+	writeFileSync(filePath, '', { flag: 'wx', mode: 0o600 });
+	try {
+		io.secure(filePath);
+		io.write(filePath, content);
+	} catch (err) {
+		rmSync(filePath, { force: true });
+		throw err;
+	}
+}
+
+export {
+	createSecretFile,
+	parseMountPoints,
+	securePosixSecretPath,
+	secureSecretPath,
+	TRUSTED_CONFIG_MOUNT,
+};
 export type { PosixSecretIo, SecretPathKind };

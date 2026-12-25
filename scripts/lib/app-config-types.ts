@@ -36,6 +36,7 @@ export interface AppConfig {
 	cors?: {
 		allowNoOrigin?: boolean;
 		frontendDevOrigins?: string[];
+		inheritFrontendUrl?: boolean;
 	};
 	dashboards?: {
 		enabled?: boolean;
@@ -217,4 +218,7 @@ export interface AppConfig {
 export interface LoadedConfig {
 	appSlug: string;
 	config: AppConfig;
+	/** Directory the config was read from: `CONFIG_DIR`, or `config/` in the repository. */
+	configDir: string;
+	configPath: string;
 }
