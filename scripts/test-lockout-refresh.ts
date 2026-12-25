@@ -133,9 +133,13 @@ async function run(): Promise<void> {
 		(await replay.text()).includes('AUTH_TOKEN_REVOKED'),
 		'replay must name token revocation',
 	);
+	const cleared = replay.headers
+		.getSetCookie()
+		.filter((header) => header.includes('Max-Age=0'))
+		.map((header) => header.split('=')[0]);
 	assert(
-		replay.headers.getSetCookie().filter((header) => header.includes('Max-Age=0')).length === 2,
-		'family compromise must clear both auth cookies',
+		cleared.includes(getConfig().security.authCookieName) && cleared.includes(cookieName),
+		`family compromise must clear both auth cookies, it cleared ${cleared.join(', ')}`,
 	);
 
 	for (const accessToken of [tokens.accessToken, rotatedAccess]) {

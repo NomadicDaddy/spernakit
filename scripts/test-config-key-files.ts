@@ -38,6 +38,17 @@ function readConfig(path: string): AppConfig {
 	return JSON.parse(readFileSync(path, 'utf8')) as AppConfig;
 }
 
+/** What a child needs to start and to find icacls and its temp folder, and nothing else. */
+function systemEnv(): Record<string, string> {
+	const names = ['PATH', 'PATHEXT', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE'];
+	return Object.fromEntries(
+		names.flatMap((name) => {
+			const value = process.env[name];
+			return value === undefined ? [] : [[name, value]];
+		}),
+	);
+}
+
 function runScript(
 	script: string,
 	args: string[],
@@ -47,7 +58,7 @@ function runScript(
 	const run = spawnSync(process.execPath, [join(ROOT, 'scripts', script), ...args], {
 		cwd,
 		encoding: 'utf8',
-		env: { ...process.env, ...env },
+		env: { ...systemEnv(), ...env },
 		windowsHide: true,
 	});
 	const output = `${run.stdout}${run.stderr}`;
