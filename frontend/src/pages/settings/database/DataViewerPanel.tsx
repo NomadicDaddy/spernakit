@@ -26,19 +26,24 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 	const { isSysop } = useAuthorization();
 	const { getFilter, setFilters } = useUrlFilters();
 	const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
-	const [createDialogOpen, setCreateDialogOpen] = useState(false);
-	const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
-	const [prevTableName, setPrevTableName] = useState(tableName);
-	// Column names belong to one table. Carrying a hidden `details` across to a table that also
-	// has a `details` would silently hide a column the operator never touched here.
-	if (tableName !== prevTableName) {
-		setPrevTableName(tableName);
-		setHiddenColumns([]);
-	}
+	/** The table whose Insert Row dialog is open */
+	const [createTable, setCreateTable] = useState<string | undefined>(undefined);
 	const [deleteTarget, setDeleteTarget] = useState<{
 		hasIsDeleted: boolean;
 		rowId: number;
 	} | null>(null);
+	const [hiddenColumns, setHiddenColumns] = useState<string[]>([]);
+	const [prevTableName, setPrevTableName] = useState(tableName);
+	// Column names and row ids belong to one table. Carrying a hidden `details` across to a table
+	// that also has a `details` would silently hide a column the operator never touched here, and
+	// carrying a half-typed cell across would offer it for the row with the same id over there.
+	// Not a `key` on this panel: remounting would drop keyboard focus from the table picker.
+	if (tableName !== prevTableName) {
+		setPrevTableName(tableName);
+		setHiddenColumns([]);
+		setEditingCell(null);
+		setDeleteTarget(null);
+	}
 	const limit = 20;
 	const parsedPage = Number(getFilter('dataPage', '1'));
 	const page = Number.isFinite(parsedPage) ? Math.max(1, Math.floor(parsedPage)) : 1;
@@ -112,12 +117,7 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 	const hasIsDeleted = columns.some((c) => c.name === 'is_deleted');
 
 	const { deleteMutation, insertMutation, safeModeToggle, updateMutation } =
-		useDataViewerMutations({
-			onDeleteSuccess: () => setDeleteTarget(null),
-			onInsertSuccess: () => setCreateDialogOpen(false),
-			onUpdateSuccess: () => setEditingCell(null),
-			tableName,
-		});
+		useDataViewerMutations(tableName);
 
 	/*
 	 * A dead end that told the operator to leave the panel, on a surface where the table is already
@@ -155,7 +155,7 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 		<div className="space-y-4">
 			<DataViewerToolbar
 				actions={{
-					onCreateClick: () => setCreateDialogOpen(true),
+					onCreateClick: () => setCreateTable(tableName),
 					onIncludeDeletedChange: setIncludeDeleted,
 					onSafeModeToggle: (checked) => safeModeToggle.mutate(checked),
 					onSelectTable: (next) => onSelectTable?.(next),
@@ -186,7 +186,14 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 						setDeleteTarget({ hasIsDeleted: hasIsDeletedCol, rowId }),
 					onEditCancel: () => setEditingCell(null),
 					onEditCommit: (rowId, column, value) =>
-						updateMutation.mutate({ column, rowId, value }),
+						updateMutation.mutate(
+							{ column, rowId, value },
+							// Close the cell this write came from, not one opened since.
+							{
+								onSuccess: () =>
+									setEditingCell((c) => (c === editingCell ? null : c)),
+							},
+						),
 				}}
 				columnNames={visibleColumnNames}
 				editingCell={editingCell}
@@ -217,7 +224,10 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 				isPending={deleteMutation.isPending}
 				onConfirm={() => {
 					if (deleteTarget) {
-						deleteMutation.mutate(deleteTarget.rowId);
+						deleteMutation.mutate(deleteTarget.rowId, {
+							onSuccess: () =>
+								setDeleteTarget((t) => (t === deleteTarget ? null : t)),
+						});
 					}
 				}}
 				onOpenChange={() => setDeleteTarget(null)}
@@ -227,9 +237,13 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 
 			<CreateRowDialog
 				columns={columns}
-				onClose={() => setCreateDialogOpen(false)}
-				onSubmit={(values) => insertMutation.mutate(values)}
-				open={createDialogOpen}
+				onClose={() => setCreateTable(undefined)}
+				onSubmit={(values) =>
+					insertMutation.mutate(values, {
+						onSuccess: () => setCreateTable((t) => (t === tableName ? undefined : t)),
+					})
+				}
+				open={createTable === tableName}
 				pending={insertMutation.isPending}
 			/>
 		</div>
