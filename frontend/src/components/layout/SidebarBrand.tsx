@@ -20,7 +20,7 @@ function WorkspaceLogo({ collapsed, name, src }: WorkspaceLogoProps) {
 	return (
 		<img
 			alt={`${name} logo`}
-			className={cn('h-8 object-contain', collapsed && 'mx-auto')}
+			className={cn('h-8 w-auto object-contain', collapsed && 'mx-auto')}
 			height={32}
 			onError={() => setFailed(true)}
 			src={src}

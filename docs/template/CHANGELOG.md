@@ -3,6 +3,16 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- A wide workspace logo is readable in the sidebar. It is drawn at the header's logo height and its own
+  proportions, where it was squeezed into a 32-pixel square.
+- A member of one workspace no longer sees an empty strip under the logo.
+- With the sidebar collapsed, the menu icons are centred, the current page is highlighted, and hover
+  and keyboard focus show again.
+
 ## [3.53.40] - 2026-12-24
 
 ### Security

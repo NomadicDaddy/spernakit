@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { NavLink } from 'react-router';
+import { NavLink, useLocation } from 'react-router';
 
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -11,7 +11,7 @@ import { cn } from '@/lib/utils';
 import { preloadRoute } from '@/routes';
 import { useSidebarStore } from '@/stores/sidebarStore';
 
-import { getVisibleNavItems, navItems } from './navConfig';
+import { getVisibleNavItems, isNavItemActive, navItems } from './navConfig';
 import { SidebarBrand } from './SidebarBrand';
 
 /**
@@ -22,6 +22,7 @@ import { SidebarBrand } from './SidebarBrand';
  * When the active workspace has a branding logo, it replaces the app name.
  */
 function Sidebar() {
+	const { pathname } = useLocation();
 	const collapsed = useSidebarStore((s) => s.collapsed);
 	const toggle = useSidebarStore((s) => s.toggle);
 	const { hasMinRole } = useAuthorization();
@@ -49,28 +50,27 @@ function Sidebar() {
 				<SidebarBrand collapsed={collapsed} />
 			</div>
 
-			{/* Workspace Switcher */}
-			<div className="border-b p-2">
+			{/* Workspace Switcher, which renders nothing for a member of one workspace */}
+			<div className="border-b p-2 empty:hidden">
 				<WorkspaceSwitcher />
 			</div>
 
 			{/* Navigation */}
 			<nav aria-label="Main navigation" className="flex-1 space-y-1 overflow-y-auto p-2">
 				{visibleNavItems.map((item) => {
+					// A string, not NavLink's function form: TooltipTrigger joins class names as text.
 					const link = (
 						<NavLink
 							aria-label={collapsed ? item.label : undefined}
-							className={({ isActive }) =>
-								cn(
-									'flex items-center gap-3 rounded-md px-3 py-(--density-padding-y) text-sm font-medium transition-colors outline-none',
-									'hover:bg-accent hover:text-accent-foreground',
-									'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-									isActive
-										? 'bg-accent text-accent-foreground'
-										: 'text-muted-foreground',
-									collapsed && 'justify-center px-2',
-								)
-							}
+							className={cn(
+								'flex items-center gap-3 rounded-md px-3 py-(--density-padding-y) text-sm font-medium transition-colors outline-none',
+								'hover:bg-accent hover:text-accent-foreground',
+								'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+								isNavItemActive(pathname, item.to)
+									? 'bg-accent text-accent-foreground'
+									: 'text-muted-foreground',
+								collapsed && 'justify-center px-2',
+							)}
 							key={item.to}
 							onFocus={() => preloadRoute(item.to)}
 							onMouseEnter={() => preloadRoute(item.to)}
