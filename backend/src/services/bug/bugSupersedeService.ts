@@ -18,6 +18,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { getDb } from '../../db/index.ts';
 import { bugReports } from '../../db/schema/bugReports.ts';
 import { logger } from '../../utils/logger.ts';
+import { withSafePageUrl } from './bugMetadata.ts';
 
 type BugReport = typeof bugReports.$inferSelect;
 
@@ -122,6 +123,9 @@ function supersede(reportId: number, successorId: null | number): SupersedeResul
 /**
  * Fill in, for each report on the page, the earlier reports it replaces.
  *
+ * Every report the API answers with passes through here, so this is also where a page URL stored
+ * before submissions were cleaned loses its query and fragment (bugMetadata.ts).
+ *
  * One query for the whole page rather than one per row, and a query rather than a self-join in the
  * listing itself: two reports can point at the same correction, and a join would then return that
  * correction twice and make the page longer than the page size.
@@ -145,7 +149,11 @@ function attachSupersedes(rows: BugReport[]): BugReportWithLinks[] {
 		replaced.set(link.supersededById, [...(replaced.get(link.supersededById) ?? []), link.id]);
 	}
 
-	return rows.map((row) => ({ ...row, supersedesIds: replaced.get(row.id) ?? [] }));
+	return rows.map((row) => ({
+		...row,
+		metadata: withSafePageUrl(row.metadata),
+		supersedesIds: replaced.get(row.id) ?? [],
+	}));
 }
 
 /**
@@ -158,7 +166,9 @@ function attachSupersedes(rows: BugReport[]): BugReportWithLinks[] {
  * @returns The report, carrying the earlier reports it replaces.
  */
 function withLinks(report: BugReport): BugReportWithLinks {
-	return attachSupersedes([report])[0] ?? { ...report, supersedesIds: [] };
+	const [linked] = attachSupersedes([report]);
+	if (!linked) throw new Error('attachSupersedes returned no row for the report it was given');
+	return linked;
 }
 
 export { attachSupersedes, supersede, withLinks };

@@ -9,6 +9,7 @@ import { getDb } from '../db/index.ts';
 import { bugReports } from '../db/schema/bugReports.ts';
 import { escapeLikePattern, likeEscaped, paginatedQuery } from '../utils/dbHelpers.ts';
 import { logger } from '../utils/logger.ts';
+import { withSafePageUrl } from './bug/bugMetadata.ts';
 import { attachSupersedes, supersede, withLinks } from './bug/bugSupersedeService.ts';
 import { getUserById } from './userService.ts';
 
@@ -92,7 +93,7 @@ function submit(input: SubmitBugInput): BugReportWithLinks {
 
 	const reporter = getUserById(input.userId);
 	const metadata: Record<string, unknown> = {
-		...(input.metadata ?? {}),
+		...withSafePageUrl(input.metadata ?? {}),
 		reportedBy: {
 			userId: input.userId,
 			username: reporter?.username ?? `user:${input.userId}`,

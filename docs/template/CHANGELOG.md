@@ -19,6 +19,12 @@ this release.
 - The question about unsaved changes says "Leave without saving" on its button instead of "Confirm".
 - `POST /auth/mfa/verify-setup`, `/disable` and `/recovery-codes` answer a wrong code with 400 instead of 401.
 
+### Security
+
+- A bug report keeps the page's address without its query and fragment, and without a user name or password
+  in it, because any of them can carry a one-time token. Older reports are shown without them too, but
+  their rows in the database still hold what was sent.
+
 ### Fixed
 
 - The sign-in, registration and password forms keep what you typed when they are refused. Before, a

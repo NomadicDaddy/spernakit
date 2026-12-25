@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Regression coverage for the bug intake rejecting a description that is empty once trimmed
- * (`.aidd/features/bug-inbox-admin-ui`, criterion 14).
+ * Regression coverage for what the bug intake stores: a description that is empty once trimmed is
+ * refused (`.aidd/features/bug-inbox-admin-ui`, criterion 14), and a page URL keeps no credential.
  *
  * The defect this gate was written for: `POST /api/v1/bugs` checked `minLength: 1` against the
  * string exactly as submitted, and `bugReportService.submit` trimmed it afterwards. A description
@@ -12,6 +12,11 @@
  * The property under test is that the value the schema is shown is the value that gets stored. The
  * route now trims every field the service trims at the transform stage, which is the stage before
  * validation, so nothing can satisfy a constraint and then fail to satisfy it once stored.
+ *
+ * The page URL is the other half. A report used to keep the whole address of the page it was sent
+ * from, and a query or fragment can carry a one-time token. The browser now sends the origin and path
+ * only, the service strips the rest again before it stores, and a row stored earlier is answered
+ * without it.
  *
  * Runs in process against a throwaway temp-file SQLite database.
  */
@@ -28,6 +33,7 @@ import { seedUsersIfEmpty } from '../backend/src/db/seed/users.ts';
 import { signAccessToken } from '../backend/src/plugins/auth.ts';
 import { generateAndStoreCsrfToken } from '../backend/src/plugins/csrf.ts';
 import { getSeedUsersWithPasswords } from '../backend/src/utils/auth/passwordGenerator.ts';
+import { pageUrlKeepsNoCredential } from './lib/bug-page-url-cases.ts';
 import { seedUserId, startTempDatabase } from './lib/temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './lib/test-auth-keys.ts';
 
@@ -214,11 +220,14 @@ async function run(): Promise<void> {
 	await blankFirstLineIsAccepted(app, session);
 	await paddedEmailIsTrimmedFirst(app, session);
 	placeholderIsExplained();
+	await pageUrlKeepsNoCredential(assert, app, (body) => submit(app, body, session));
 
 	await dispose();
 
 	if (failures.length === 0) {
-		console.log('[OK] bug-report-whitespace: an empty description is refused, not stored');
+		console.log(
+			'[OK] bug-report-whitespace: an empty description is refused, and a page URL keeps no credential',
+		);
 		process.exit(0);
 	}
 	console.error('[FAIL] bug-report-whitespace:');

@@ -12,7 +12,8 @@ function captureBugMetadata(): Record<string, unknown> {
 		screenResolution: `${window.screen.width}x${window.screen.height}`,
 		timestamp: new Date().toISOString(),
 		timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-		url: window.location.href,
+		// Without the query and fragment, which can carry a one-time token.
+		url: `${window.location.origin}${window.location.pathname}`,
 		userAgent: navigator.userAgent,
 		viewportSize: `${window.innerWidth}x${window.innerHeight}`,
 	};

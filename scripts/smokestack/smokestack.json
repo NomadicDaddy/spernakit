@@ -1771,13 +1771,16 @@
 						"backend/src/plugins/**",
 						"backend/src/routes/bugs.helpers.ts",
 						"backend/src/routes/bugs.ts",
+						"backend/src/services/bug/**",
 						"backend/src/services/bugReportService.ts",
+						"frontend/src/lib/bugReport.ts",
+						"scripts/lib/bug-page-url-cases.ts",
 						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-bug-report-whitespace.ts",
 						"backend/drizzle/**"
 					]
 				},
-				"description": "A bug report whose description is empty once trimmed is refused rather than stored, every field the service trims is trimmed before the schema sees it, and a description opening with a blank line still gets a title",
+				"description": "A bug report whose description is empty once trimmed is refused rather than stored, every field the service trims is trimmed before the schema sees it, a description opening with a blank line still gets a title, and a page URL is sent, stored and answered without its query, fragment or user info",
 				"name": "test:bug-report-whitespace",
 				"run": ["bun", "run", "test:bug-report-whitespace"]
 			},
