@@ -41,6 +41,13 @@ type SetContext = { headers: Record<string, number | string>; status?: number | 
 type AuthCtx<B> = { body: B; set: SetContext; user: AuthPayload | null };
 type ChallengeCtx<B> = { body: B; request: Request; set: SetContext };
 
+/*
+ * What a signed-in user typed wrong here, a password or an authenticator code, is answered with 400
+ * and not 401. A 401 says the session is no longer good: the client refreshes it and sends the same
+ * code again, or signs the user out. The two sign-in checks below keep 401, because no session
+ * exists yet.
+ */
+
 async function handleMfaSetup({ body, set, user }: AuthCtx<{ currentPassword: string }>) {
 	const authedUser = assertUser(user);
 	setCacheHeaders(set, 'NO_CACHE');
@@ -60,12 +67,6 @@ async function handleMfaSetup({ body, set, user }: AuthCtx<{ currentPassword: st
 	const passwordHash = getUserPasswordHash(authedUser.id);
 	if (!passwordHash || !(await verifyPassword(body.currentPassword, passwordHash))) {
 		logAuth('warn', 'MFA setup denied: invalid password', { userId: authedUser.id });
-		/*
-		 * 400 rather than 401, matching the other two step-up surfaces. A 401 says the
-		 * session is no longer good, and the client answers one by refreshing the token or
-		 * signing the user out. The session is fine; the password typed into this dialog is
-		 * not.
-		 */
 		set.status = HTTP_STATUS.BAD_REQUEST;
 		return badRequestError(
 			'Current password is incorrect.',
@@ -109,8 +110,8 @@ async function handleVerifyMfaSetup({ body, set, user }: AuthCtx<{ code: string 
 
 	const result = await verifyMfaSetup(authedUser.id, body.code);
 	if (!result) {
-		set.status = HTTP_STATUS.UNAUTHORIZED;
-		return unauthorizedError(
+		set.status = HTTP_STATUS.BAD_REQUEST;
+		return badRequestError(
 			'Invalid verification code. Please try again.',
 			AUTH_ERROR_CODES.AUTH_MFA_INVALID_CODE,
 		);
@@ -193,8 +194,8 @@ async function handleDisableMfa({ body, set, user }: AuthCtx<{ code: string }>) 
 
 	const success = await disableMfa(authedUser.id, body.code);
 	if (!success) {
-		set.status = HTTP_STATUS.UNAUTHORIZED;
-		return unauthorizedError(
+		set.status = HTTP_STATUS.BAD_REQUEST;
+		return badRequestError(
 			'Invalid code. MFA was not disabled.',
 			AUTH_ERROR_CODES.AUTH_MFA_INVALID_CODE,
 		);
@@ -210,8 +211,8 @@ async function handleRegenerateRecoveryCodes({ body, set, user }: AuthCtx<{ code
 
 	const codes = await regenerateRecoveryCodes(authedUser.id, body.code);
 	if (!codes) {
-		set.status = HTTP_STATUS.UNAUTHORIZED;
-		return unauthorizedError(
+		set.status = HTTP_STATUS.BAD_REQUEST;
+		return badRequestError(
 			'Invalid code. Recovery codes were not regenerated.',
 			AUTH_ERROR_CODES.AUTH_MFA_INVALID_CODE,
 		);

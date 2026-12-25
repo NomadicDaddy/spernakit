@@ -19,6 +19,17 @@ import { getFormString } from '@/lib/utils';
 
 type VerifyState = { error: null | string };
 
+/** Why the sign-in was refused: too many tries, a recovery code, or what the error itself says. */
+function refusalMessage(err: unknown, usedRecovery: boolean): string {
+	if (err instanceof ApiError) {
+		if (err.status === 429) return 'Too many tries. Wait five minutes, then try again.';
+		if (usedRecovery && err.code === 'AUTH_MFA_INVALID_CODE') {
+			return "That recovery code didn't work.";
+		}
+	}
+	return getSafeErrorMessage(err, 'Verification failed');
+}
+
 function MfaVerifyPage() {
 	const navigate = useNavigate();
 	const location = useLocation();
@@ -45,7 +56,7 @@ function MfaVerifyPage() {
 					void navigate('/login', { replace: true });
 					return { error: null };
 				}
-				const message = getSafeErrorMessage(err, 'Verification failed');
+				const message = refusalMessage(err, useRecovery);
 				toast.error(message);
 				// A refused code is no use again, and at its full length it blocks typing the next one.
 				if (codeRef.current) {

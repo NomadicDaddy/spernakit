@@ -94,7 +94,7 @@ const mfaVerifySetupDocs = {
 			},
 			description: 'MFA verified and enabled; backup codes returned once.',
 		},
-		'401': {
+		'400': {
 			content: {
 				'application/json': {
 					examples: {
@@ -102,7 +102,7 @@ const mfaVerifySetupDocs = {
 							summary: 'Invalid TOTP code',
 							value: {
 								code: 'AUTH_MFA_INVALID_CODE',
-								error: 'Unauthorized',
+								error: 'Bad Request',
 								message: 'Invalid verification code. Please try again.',
 							},
 						},
@@ -220,7 +220,7 @@ const mfaDisableDocs = {
 			},
 			description: 'MFA disabled.',
 		},
-		'401': {
+		'400': {
 			content: {
 				'application/json': {
 					examples: {
@@ -228,7 +228,7 @@ const mfaDisableDocs = {
 							summary: 'Invalid TOTP code',
 							value: {
 								code: 'AUTH_MFA_INVALID_CODE',
-								error: 'Unauthorized',
+								error: 'Bad Request',
 								message: 'Invalid code. MFA was not disabled.',
 							},
 						},
@@ -258,6 +258,23 @@ const mfaRegenerateRecoveryCodesDocs = {
 				},
 			},
 			description: 'Recovery codes regenerated.',
+		},
+		'400': {
+			content: {
+				'application/json': {
+					examples: {
+						invalidCode: {
+							summary: 'Invalid TOTP code',
+							value: {
+								code: 'AUTH_MFA_INVALID_CODE',
+								error: 'Bad Request',
+								message: 'Invalid code. Recovery codes were not regenerated.',
+							},
+						},
+					},
+				},
+			},
+			description: 'Invalid verification code.',
 		},
 		'429': RATE_LIMITED_EXAMPLE,
 	},
