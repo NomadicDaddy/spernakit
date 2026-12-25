@@ -49,9 +49,9 @@ const listTasksDocs = {
 
 const taskHistoryDocs = {
 	description:
-		'Returns recent execution history for a specific task by its name. Each entry ' +
-		'includes start time, end time, duration, status (success/failure), and any error ' +
-		'message. Requires ADMIN role or higher.',
+		'Returns the 20 most recent runs of a task by its name, newest first. Each run has its ' +
+		'start and end time, duration, status (pending, running, completed or failed) and any ' +
+		'error message. Requires ADMIN role or higher.',
 	responses: {
 		'200': {
 			content: {
@@ -59,18 +59,24 @@ const taskHistoryDocs = {
 					examples: {
 						success: dataExample('Health check task history', [
 							{
+								completedAt: '2026-01-15T10:25:01.000Z',
+								createdAt: '2026-01-15T10:25:00.000Z',
 								durationMs: 1023,
-								endedAt: '2026-01-15T10:25:01Z',
 								error: null,
-								startedAt: '2026-01-15T10:25:00Z',
-								status: 'success',
+								id: 412,
+								startedAt: '2026-01-15T10:25:00.000Z',
+								status: 'completed',
+								taskName: 'health-check-execution',
 							},
 							{
+								completedAt: '2026-01-15T10:20:05.000Z',
+								createdAt: '2026-01-15T10:20:00.000Z',
 								durationMs: 5012,
-								endedAt: '2026-01-15T10:20:05Z',
 								error: 'Database connection timeout',
-								startedAt: '2026-01-15T10:20:00Z',
-								status: 'failure',
+								id: 411,
+								startedAt: '2026-01-15T10:20:00.000Z',
+								status: 'failed',
+								taskName: 'health-check-execution',
 							},
 						]),
 					},
@@ -86,24 +92,28 @@ const taskHistoryDocs = {
 
 const triggerTaskDocs = {
 	description:
-		'Manually triggers immediate execution of a scheduled task by name, bypassing its ' +
-		'normal cron schedule. Returns 404 if the task name is not registered. Returns ' +
-		'execution result with success status and any output. Requires ADMIN role or higher.',
+		'Runs a scheduled task now, outside its interval, and answers when the run has ended. ' +
+		'A task that fails still answers 200, with status "failed" and the error message. ' +
+		'Returns 404 if the task name is not registered. Requires ADMIN role or higher.',
 	responses: {
 		'200': {
 			content: {
 				'application/json': {
 					examples: {
-						success: dataExample('Task executed successfully', {
+						failed: dataExample('Task ran and failed', {
+							durationMs: 5012,
+							error: 'Database connection timeout',
+							status: 'failed',
+						}),
+						success: dataExample('Task ran and completed', {
 							durationMs: 842,
-							name: 'health-check',
-							output: 'All checks passed',
-							status: 'success',
+							error: null,
+							status: 'completed',
 						}),
 					},
 				},
 			},
-			description: 'Task triggered successfully.',
+			description: 'The run has ended. Read status to see whether it completed or failed.',
 		},
 		'401': UNAUTHORIZED_EXAMPLE,
 		'403': FORBIDDEN_EXAMPLE,
@@ -114,8 +124,8 @@ const triggerTaskDocs = {
 
 const updateTaskDocs = {
 	description:
-		"Update a scheduled task's configuration. Supports changing the schedule " +
-		'(cron expression) and enabling/disabling the task. Changes take effect ' +
+		"Update a scheduled task's configuration: its interval (cronExpression, such as 30m " +
+		'or 6h) and whether it is enabled. Changes take effect ' +
 		'immediately and are persisted across restarts. Requires ADMIN role or higher.',
 	responses: {
 		'200': {

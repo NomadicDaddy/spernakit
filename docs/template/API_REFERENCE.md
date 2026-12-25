@@ -2011,14 +2011,18 @@ Scheduled task management. All endpoints require ADMIN+ role.
 {
 	"data": [
 		{
+			"cronExpression": "5m",
 			"enabled": true,
-			"lastRun": "2026-01-15T10:25:00Z",
-			"name": "health-check",
-			"nextRun": "2026-01-15T10:30:00Z",
-			"schedule": "*/5 * * * *"
+			"lastExecution": {
+				"completedAt": "2026-01-15T10:25:01.000Z",
+				"durationMs": 1023,
+				"error": null,
+				"startedAt": "2026-01-15T10:25:00.000Z",
+				"status": "completed"
+			},
+			"name": "health-check-execution"
 		}
-	],
-	"success": true
+	]
 }
 ```
 
@@ -2040,7 +2044,7 @@ Returns recent execution history for a specific task by name, including duration
 
 **Required Role:** ADMIN+
 
-Manually triggers immediate execution of a scheduled task, bypassing its configured interval. Returns 404 if the task name is not registered.
+Runs a scheduled task now, outside its interval, and answers when the run has ended. A task that fails still answers 200, with `status: "failed"` and the error message in `error`. Returns 404 if the task name is not registered.
 
 ---
 

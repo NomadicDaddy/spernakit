@@ -767,7 +767,7 @@ Two keys are narrower than their names suggest:
 		"healthCheckAlertsDays": 30, // Health check alerts
 		"healthCheckLogsDays": 30, // Reserved — not read by cleanup (see note above)
 		"notificationsDays": 30, // User notifications
-		"scheduledTaskExecutionsDays": 30, // Scheduled task execution history
+		"scheduledTaskExecutionsDays": 30, // Scheduled task execution history (finished runs)
 		"softDeletedFilesDays": 30, // Soft-deleted uploaded files
 		"systemMetricsDays": 30 // `system` metric snapshots (web vitals: fixed 7 days)
 	}

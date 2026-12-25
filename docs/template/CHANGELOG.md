@@ -81,7 +81,9 @@ this release.
   where a restart used to put it off for another 24.
 - Two backups taken in the same second no longer share a name, so the second one can't replace the first.
 - Stopping the app waits up to 13 seconds for scheduled tasks that are running, such as a backup, and starts
-  no new ones. They used to be cut off, and counted as interrupted at the next start.
+  no new ones. They used to be cut off, and counted as interrupted at the next start. A task started with Run
+  now gets 10 seconds, and one that is caught up while the app starts still isn't waited for.
+- The API documentation shows what the scheduled task endpoints really return.
 - The total request count no longer goes back to zero when the metrics task is overdue at startup.
 - The clean-up of old task runs keeps a run that hasn't finished, so its result is still recorded.
 - On Settings > Scheduled Tasks, an interval stays in its field, with "Saving schedule…" below it, until it is

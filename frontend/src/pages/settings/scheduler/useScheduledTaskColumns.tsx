@@ -42,6 +42,11 @@ function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTa
 					{taskLabel(row.original.name)}
 				</span>
 			),
+			// The label is what the table shows; the registered name is what logs and the API say.
+			filterFn: (row, _columnId, search: string) => {
+				const { name } = row.original;
+				return `${taskLabel(name)} ${name}`.toLowerCase().includes(search.toLowerCase());
+			},
 			header: 'Task',
 			id: 'name',
 		},
