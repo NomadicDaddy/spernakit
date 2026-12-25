@@ -112,6 +112,13 @@ function testContainerBootstrap(temp: string): void {
 	const before = readFileSync(path, 'utf8');
 	runScript('bootstrap-config.ts', [configDir], ROOT);
 	assert(readFileSync(path, 'utf8') === before, 'a second start keeps the config');
+
+	writeFileSync(path, '');
+	runScript('bootstrap-config.ts', [configDir], ROOT);
+	assert(
+		(readConfig(path).security.cookieSecret ?? '').length >= 32,
+		'an empty config left by a killed start is made again',
+	);
 }
 
 function testRotationFollowsConfigDir(temp: string): void {

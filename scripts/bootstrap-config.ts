@@ -6,7 +6,7 @@
  *
  * Usage: bun scripts/bootstrap-config.ts [config directory]
  */
-import { existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import type { AppConfig } from './lib/app-config-types.ts';
@@ -63,6 +63,8 @@ function bootstrapConfig(configDir: string): void {
 
 	mkdirSync(configDir, { mode: 0o700, recursive: true });
 	secureSecretPath(configDir, 'directory');
+	// Empty means that an earlier start was killed before it wrote the keys.
+	if (existsSync(configPath) && statSync(configPath).size === 0) rmSync(configPath);
 	if (existsSync(configPath)) {
 		secureSecretPath(configPath, 'file');
 		console.log(`Config found at ${configPath}`);
