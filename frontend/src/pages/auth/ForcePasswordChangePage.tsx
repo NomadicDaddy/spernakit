@@ -1,6 +1,5 @@
 import { useActionState, useEffect, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { toast } from 'sonner';
 
 import { getMe } from '@/api/auth';
 import { apiClient } from '@/api/client';
@@ -15,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { usePasswordPolicy } from '@/hooks/usePasswordPolicy';
 import { keepFormFields } from '@/lib/keepFormFields';
+import { lazyToast } from '@/lib/lazyToast';
 import { getFormString } from '@/lib/utils';
 import { PASSWORD_MIN_LENGTH, validatePasswordMatch } from '@/lib/validation';
 import { useAuthStore } from '@/stores/authStore';
@@ -43,7 +43,7 @@ function ForcePasswordChangePage() {
 			void navigate('/login');
 		} catch (err) {
 			const message = getSafeErrorMessage(err, 'Sign out failed');
-			toast.error(message);
+			lazyToast.error(message);
 			setIsSigningOut(false);
 		}
 	};
@@ -73,13 +73,13 @@ function ForcePasswordChangePage() {
 				await apiClient.put<{ success: boolean }>('/users/me/password', {
 					body: { currentPassword, newPassword },
 				});
-				toast.success('Password changed. Please sign in again.');
+				lazyToast.success('Password changed. Please sign in again.');
 				clearUser();
 				void navigate('/login');
 				return { error: null };
 			} catch (err) {
 				const message = getSafeErrorMessage(err, 'Password change failed');
-				toast.error(message);
+				lazyToast.error(message);
 				return { error: message };
 			}
 		},

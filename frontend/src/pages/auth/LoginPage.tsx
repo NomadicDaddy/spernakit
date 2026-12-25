@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useActionState, useRef, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
-import { toast } from 'sonner';
 
 import type { DataResponse } from '@/api/types';
 
@@ -22,6 +21,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { keepFormFields } from '@/lib/keepFormFields';
+import { lazyToast } from '@/lib/lazyToast';
 import { getFormString } from '@/lib/utils';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -96,7 +96,7 @@ function LoginPage() {
 				return { error: null };
 			} catch (err) {
 				const message = getSafeErrorMessage(err, 'Login failed');
-				toast.error(message);
+				lazyToast.error(message);
 				return { error: message };
 			}
 		},

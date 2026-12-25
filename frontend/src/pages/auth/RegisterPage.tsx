@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useActionState, useState } from 'react';
 import { Navigate, useNavigate } from 'react-router';
-import { toast } from 'sonner';
 
 import { getRegistrationStatus, register } from '@/api/auth';
 import { getSafeErrorMessage } from '@/api/errorHandling';
@@ -16,6 +15,7 @@ import { CardContent } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { keepFormFields } from '@/lib/keepFormFields';
+import { lazyToast } from '@/lib/lazyToast';
 import { getFormString } from '@/lib/utils';
 import {
 	isValidEmail,
@@ -107,7 +107,7 @@ function RegisterPage() {
 
 			try {
 				await register({ confirmPassword, email, password, username });
-				toast.success('Account created! Please sign in.');
+				lazyToast.success('Account created! Please sign in.');
 				void navigate('/login');
 				return { error: null, fieldErrors: {} };
 			} catch (err) {

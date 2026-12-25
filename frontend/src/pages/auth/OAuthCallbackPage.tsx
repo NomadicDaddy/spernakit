@@ -1,11 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { toast } from 'sonner';
 
 import { getMe } from '@/api/auth';
 import { BackendUnreachableBanner } from '@/components/shared/BackendUnreachableBanner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
+import { lazyToast } from '@/lib/lazyToast';
 import { useAuthStore } from '@/stores/authStore';
 
 /** OAuth callback handler that syncs the auth store after a server-side redirect. */
@@ -30,7 +30,7 @@ function OAuthCallbackPage() {
 				unauthorized_client: 'This application is not authorized for OAuth.',
 			};
 			const message = OAUTH_ERROR_MESSAGES[error] ?? 'OAuth authentication failed.';
-			toast.error(message);
+			lazyToast.error(message);
 			void navigate('/login');
 			return;
 		}
@@ -60,13 +60,13 @@ function OAuthCallbackPage() {
 					setUser(userData);
 					void navigate('/dashboard');
 				} else {
-					toast.error(
+					lazyToast.error(
 						'OAuth authentication failed. Please try again or sign in with your username and password.',
 					);
 					void navigate('/login');
 				}
 			} catch {
-				toast.error(
+				lazyToast.error(
 					'OAuth authentication failed. Please try again or sign in with your username and password.',
 				);
 				void navigate('/login');

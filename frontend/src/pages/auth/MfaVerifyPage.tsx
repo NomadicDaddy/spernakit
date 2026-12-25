@@ -1,6 +1,5 @@
 import { useActionState, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { toast } from 'sonner';
 
 import { ApiError } from '@/api/client';
 import { getSafeErrorMessage } from '@/api/errorHandling';
@@ -14,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { keepFormFields } from '@/lib/keepFormFields';
+import { lazyToast } from '@/lib/lazyToast';
 import { readMfaTokenTransport } from '@/lib/mfaTokenTransport';
 import { getFormString } from '@/lib/utils';
 
@@ -53,12 +53,12 @@ function MfaVerifyPage() {
 			} catch (err) {
 				// Challenge token invalid/expired → send user back to login
 				if (err instanceof ApiError && err.code === 'AUTH_MFA_TOKEN_INVALID') {
-					toast.error('Your MFA challenge expired. Please sign in again.');
+					lazyToast.error('Your MFA challenge expired. Please sign in again.');
 					void navigate('/login', { replace: true });
 					return { error: null };
 				}
 				const message = refusalMessage(err, useRecovery);
-				toast.error(message);
+				lazyToast.error(message);
 				// A refused code is no use again, and at its full length it blocks typing the next one.
 				if (codeRef.current) {
 					codeRef.current.value = '';

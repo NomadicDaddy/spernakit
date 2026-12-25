@@ -1,6 +1,5 @@
 import { useActionState, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { toast } from 'sonner';
 
 import { resetPassword } from '@/api/auth';
 import { getSafeErrorMessage } from '@/api/errorHandling';
@@ -15,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { usePasswordPolicy } from '@/hooks/usePasswordPolicy';
 import { keepFormFields } from '@/lib/keepFormFields';
+import { lazyToast } from '@/lib/lazyToast';
 import { getFormString } from '@/lib/utils';
 import { PASSWORD_MIN_LENGTH, validatePasswordMatch } from '@/lib/validation';
 
@@ -71,7 +71,7 @@ function ResetPasswordConfirmPage() {
 
 			try {
 				await resetPassword({ confirmPassword, password, token });
-				toast.success('Password reset successfully');
+				lazyToast.success('Password reset successfully');
 				return { error: null, field: null, success: true };
 			} catch (err) {
 				const message = getSafeErrorMessage(err, 'Reset failed');
