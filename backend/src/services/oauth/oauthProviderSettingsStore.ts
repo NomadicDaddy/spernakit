@@ -55,13 +55,3 @@ export function readStoredSettings(provider: OAuthProvider): null | StoredSettin
 		return null;
 	}
 }
-
-/**
- * Get the stored OAuth provider settings from the settings table.
- * Returns null if no settings are stored for this provider.
- * @param provider - OAuth provider name
- * @returns Stored settings or null
- */
-export function getStoredSettings(provider: OAuthProvider): null | OAuthProviderSettingsInternal {
-	return readStoredSettings(provider)?.settings ?? null;
-}

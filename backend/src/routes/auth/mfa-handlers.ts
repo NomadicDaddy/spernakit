@@ -66,7 +66,7 @@ async function handleMfaSetup({ body, set, user }: AuthCtx<{ currentPassword: st
 	// Step-up re-authentication: require current password before emitting any
 	// setup material. A stolen session alone must not be enough to obtain the
 	// TOTP secret or backup-code blob.
-	const refused = refuseLimitedStepUp(authedUser.id, set);
+	const refused = refuseLimitedStepUp(authedUser.id, 'password', set);
 	if (refused) return refused;
 
 	const passwordHash = getUserPasswordHash(authedUser.id);
@@ -78,7 +78,7 @@ async function handleMfaSetup({ body, set, user }: AuthCtx<{ currentPassword: st
 			AUTH_ERROR_CODES.AUTH_CURRENT_PASSWORD_INVALID,
 		);
 	}
-	resetStepUpAttempts(authedUser.id);
+	resetStepUpAttempts(authedUser.id, 'password');
 
 	try {
 		const result = await setupMfa(authedUser.id);
@@ -198,6 +198,9 @@ async function handleDisableMfa({ body, set, user }: AuthCtx<{ code: string }>) 
 	const authedUser = assertUser(user);
 	setCacheHeaders(set, 'NO_CACHE');
 
+	const refused = refuseLimitedStepUp(authedUser.id, 'mfa-code', set);
+	if (refused) return refused;
+
 	const success = await disableMfa(authedUser.id, body.code);
 	if (!success) {
 		set.status = HTTP_STATUS.BAD_REQUEST;
@@ -207,6 +210,7 @@ async function handleDisableMfa({ body, set, user }: AuthCtx<{ code: string }>) 
 		);
 	}
 
+	resetStepUpAttempts(authedUser.id, 'mfa-code');
 	logAuth('info', 'MFA disabled', { userId: authedUser.id });
 	return successResponse();
 }
@@ -214,6 +218,9 @@ async function handleDisableMfa({ body, set, user }: AuthCtx<{ code: string }>) 
 async function handleRegenerateRecoveryCodes({ body, set, user }: AuthCtx<{ code: string }>) {
 	const authedUser = assertUser(user);
 	setCacheHeaders(set, 'NO_CACHE');
+
+	const refused = refuseLimitedStepUp(authedUser.id, 'mfa-code', set);
+	if (refused) return refused;
 
 	const codes = await regenerateRecoveryCodes(authedUser.id, body.code);
 	if (!codes) {
@@ -224,6 +231,7 @@ async function handleRegenerateRecoveryCodes({ body, set, user }: AuthCtx<{ code
 		);
 	}
 
+	resetStepUpAttempts(authedUser.id, 'mfa-code');
 	return dataResponse({ backupCodes: codes });
 }
 

@@ -210,7 +210,9 @@ const mfaVerifyRecoveryDocs = {
 };
 
 const mfaDisableDocs = {
-	description: 'Disables MFA for the authenticated user. Requires a valid TOTP code to confirm.',
+	description:
+		'Disables MFA for the authenticated user. Requires a valid TOTP code to confirm. Shares ' +
+		'10 tries at a code in 15 minutes with replacing the recovery codes; after that, 429.',
 	responses: {
 		'200': {
 			content: {
@@ -245,7 +247,8 @@ const mfaDisableDocs = {
 const mfaRegenerateRecoveryCodesDocs = {
 	description:
 		'Regenerates recovery codes for the authenticated user. Requires a valid ' +
-		'TOTP code. Previous recovery codes are invalidated.',
+		'TOTP code. Previous recovery codes are invalidated. Shares 10 tries at a code in ' +
+		'15 minutes with disabling MFA; after that, 429.',
 	responses: {
 		'200': {
 			content: {

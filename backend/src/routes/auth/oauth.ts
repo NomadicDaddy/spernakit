@@ -19,14 +19,14 @@ const authOAuthRoutes = new Elysia({ detail: { tags: ['Auth'] }, prefix: '/auth'
 	.use(authPlugin)
 	.get(
 		'/oauth/providers',
-		() => {
-			return dataResponse({ providers: getEnabledProviders() });
+		async () => {
+			return dataResponse({ providers: await getEnabledProviders() });
 		},
 		{
 			detail: {
 				description:
-					'Returns the list of OAuth providers enabled in the server configuration ' +
-					'(e.g., GitHub, Google). No authentication required. Returns ' +
+					'Returns the OAuth providers that are enabled and fully configured, so that signing ' +
+					'in with them can start (e.g., GitHub, Google). No authentication required. Returns ' +
 					'{ data: { providers: string[] } }.',
 				responses: {
 					'200': {

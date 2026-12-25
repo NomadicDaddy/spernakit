@@ -11,7 +11,7 @@ import type {
 import { getConfig } from '../../config/configLoader.ts';
 import { getDb } from '../../db/index.ts';
 import { pkceVerifiers } from '../../db/schema/pkceVerifiers.ts';
-import { isProviderEnabled, resolveLiveProviderConfig } from './oauthProviderSettingsService.ts';
+import { resolveLiveProviderConfig } from './oauthProviderConfigResolver.ts';
 
 const PKCE_STORAGE_TTL_MS = 5 * 60 * 1000;
 
@@ -139,36 +139,20 @@ function getOAuthStateSecret(): string {
 }
 
 /**
- * Get list of enabled OAuth providers.
- * Checks the settings table first (live toggles), falls back to config-based providers.
+ * The providers somebody can sign in with now: those whose configuration resolves the way it does
+ * for the sign-in itself, whether it comes from the settings table or the config file.
  *
- * @returns Array of enabled provider names
+ * @returns Array of provider names
  */
-function getEnabledProviders(): OAuthProvider[] {
-	const providers: OAuthProvider[] = [];
-
-	// Check settings table for each provider
-	for (const provider of OAUTH_PROVIDERS) {
-		if (isProviderEnabled(provider)) {
-			providers.push(provider);
-		}
-	}
-
-	// If no providers are configured in settings, fall back to config
-	if (providers.length === 0) {
-		const config = getConfig();
-		if (config.oauth.google.enabled) providers.push('google');
-		if (config.oauth.github.enabled) providers.push('github');
-		if (config.oauth.microsoft.enabled) providers.push('microsoft');
-	}
-
-	return providers;
+async function getEnabledProviders(): Promise<OAuthProvider[]> {
+	const configs = await Promise.all(OAUTH_PROVIDERS.map(getProviderConfig));
+	return OAUTH_PROVIDERS.filter((_, index) => configs[index] !== null);
 }
 
 /**
  * Get provider config or null if not enabled.
  *
- * Delegates to resolveLiveProviderConfig (oauthProviderSettingsService.ts),
+ * Delegates to resolveLiveProviderConfig (oauthProviderConfigResolver.ts),
  * which reads DB-stored admin-UI settings first (decrypting the secret) and
  * falls back to file-based config when no DB row is enabled.
  *

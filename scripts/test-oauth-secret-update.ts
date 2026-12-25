@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 /**
- * Regression coverage for the OAuth provider client secret across settings updates.
+ * Regression coverage for the OAuth provider client secret across settings updates, and for the list
+ * of providers the sign-in page offers.
  *
  * The update merged the request with the stored row and then encrypted whatever secret came out.
  * When the request did not carry a secret, that was the stored ciphertext, so it was encrypted a
@@ -11,6 +12,10 @@
  * that does not carry a secret leaves it decrypting to the same value, however many times it is
  * repeated; and an empty secret clears it.
  *
+ * The list used to name every provider that was switched on, also without credentials, and left out
+ * those from the config file as soon as one row in the database was switched on. It must name exactly
+ * the providers a sign-in can start with.
+ *
  * Runs in-process against a throwaway temp-file SQLite database, like
  * scripts/test-workspace-role-predicate.ts.
  */
@@ -19,10 +24,14 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { initializeConfig } from '../backend/src/config/configLoader.ts';
+import { getConfig, initializeConfig } from '../backend/src/config/configLoader.ts';
 import { runAutoMigrations } from '../backend/src/db/autoMigrate.ts';
 import { closeDatabase, getDb, initializeDatabase } from '../backend/src/db/index.ts';
 import { users } from '../backend/src/db/schema/users.ts';
+import {
+	getEnabledProviders,
+	getProviderConfig,
+} from '../backend/src/services/oauth/oauthProviderService.ts';
 import {
 	getOAuthProviderSettingsAsync,
 	updateOAuthProviderSettings,
@@ -79,6 +88,45 @@ async function checkSecretSurvivesPartialUpdates(): Promise<void> {
 	check((await storedSecret(provider)) === '', 'An empty secret must clear the stored one');
 }
 
+/** The list names the providers a sign-in can start with, wherever their settings come from. */
+async function checkDiscovery(): Promise<void> {
+	const { oauth } = getConfig();
+	const credentials = { callbackUrl: 'https://x.test/cb', clientId: 'id', clientSecret: SECRET };
+	const expectList = async (label: string, expected: string[]): Promise<void> => {
+		const listed = (await getEnabledProviders()).sort();
+		const ready: string[] = [];
+		for (const provider of OAUTH_PROVIDERS) {
+			if (await getProviderConfig(provider)) ready.push(provider);
+		}
+		const matches = Bun.deepEquals(listed, expected) && Bun.deepEquals(ready.sort(), expected);
+		check(
+			matches,
+			`${label}: listed ${listed.join()}, a sign-in can start with ${ready.join()}`,
+		);
+	};
+	for (const provider of OAUTH_PROVIDERS) {
+		await updateOAuthProviderSettings(provider, { clientSecret: '', enabled: false }, 1);
+		Object.assign(oauth[provider], { ...credentials, clientSecret: '', enabled: false });
+	}
+	await expectList('nothing enabled', []);
+
+	const row = {
+		callbackUrlOverride: credentials.callbackUrl,
+		clientId: 'id',
+		clientSecret: SECRET,
+		enabled: true,
+	};
+	await updateOAuthProviderSettings('github', row, 1);
+	await expectList('only the database', ['github']);
+	Object.assign(oauth.google, { ...credentials, enabled: true });
+	await expectList('one of each', ['github', 'google']);
+	await updateOAuthProviderSettings('microsoft', { clientId: '', enabled: true }, 1);
+	Object.assign(oauth.microsoft, { ...credentials, clientId: '', enabled: true });
+	await expectList('an enabled provider without credentials', ['github', 'google']);
+	await updateOAuthProviderSettings('github', { enabled: false }, 1);
+	await expectList('only the config file', ['google']);
+}
+
 async function run(): Promise<void> {
 	initializeConfig();
 	const tmpDir = mkdtempSync(join(tmpdir(), 'spernakit-oauth-secret-'));
@@ -100,6 +148,7 @@ async function run(): Promise<void> {
 			})
 			.run();
 		await checkSecretSurvivesPartialUpdates();
+		await checkDiscovery();
 	} finally {
 		await closeDatabase();
 		try {

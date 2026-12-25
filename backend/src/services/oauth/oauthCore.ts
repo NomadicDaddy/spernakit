@@ -12,8 +12,8 @@ import type {
 } from './providers/types.ts';
 
 import { linkAccountOrCreateUser } from './oauthAccountService.ts';
+import { resolveLiveProviderConfig } from './oauthProviderConfigResolver.ts';
 import { retrieveAndConsumePKCECodeVerifier, validateOAuthState } from './oauthProviderService.ts';
-import { resolveLiveProviderConfig } from './oauthProviderSettingsService.ts';
 import { exchangeGitHubCode, parseGitHubProfile } from './providers/github.ts';
 import { exchangeGoogleCode, parseGoogleProfile } from './providers/google.ts';
 import { exchangeMicrosoftCode, parseMicrosoftProfile } from './providers/microsoft.ts';

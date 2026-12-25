@@ -54,13 +54,14 @@ const EMAIL_CHANGE_CONFIRM_IP_MAX_REQUESTS = 10;
 const EMAIL_CHANGE_CONFIRM_IP_WINDOW_MS = 15 * 60 * 1000;
 
 /**
- * Maximum tries at the current password a signed-in user is asked for again (changing the password
- * or the email, setting up MFA), per user per window
+ * Maximum tries a signed-in user has, per window, at the current password (changing the password or
+ * the email, setting up MFA) and, counted separately, at an MFA code (disabling MFA, replacing the
+ * recovery codes)
  */
-const STEP_UP_PASSWORD_MAX_ATTEMPTS = 10;
+const STEP_UP_MAX_ATTEMPTS = 10;
 
-/** Current-password rate limit window in milliseconds (15 minutes) */
-const STEP_UP_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
+/** Window of both counts in milliseconds (15 minutes) */
+const STEP_UP_WINDOW_MS = 15 * 60 * 1000;
 
 export {
 	AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
@@ -80,6 +81,6 @@ export {
 	RATE_LIMIT_CLEANUP_INTERVAL_MS,
 	REGISTRATION_RATE_LIMIT_MAX_REQUESTS,
 	REGISTRATION_RATE_LIMIT_WINDOW_MS,
-	STEP_UP_PASSWORD_MAX_ATTEMPTS,
-	STEP_UP_PASSWORD_WINDOW_MS,
+	STEP_UP_MAX_ATTEMPTS,
+	STEP_UP_WINDOW_MS,
 };

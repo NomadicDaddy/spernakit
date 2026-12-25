@@ -4,7 +4,6 @@ import { decrypt, encrypt } from '../../utils/encryption.ts';
 import { logger } from '../../utils/logger.ts';
 import { update } from '../settingsService.ts';
 import {
-	getStoredSettings,
 	type OAuthProviderSettingsInternal,
 	type OAuthProviderSettingsResponseInternal,
 	readStoredSettings,
@@ -115,17 +114,4 @@ async function updateOAuthProviderSettings(
 	});
 }
 
-/**
- * Check if a specific provider is enabled in the settings table.
- * Falls back to false if no settings exist.
- * @param provider - OAuth provider name
- * @returns Whether the provider is enabled
- */
-function isProviderEnabled(provider: OAuthProvider): boolean {
-	const stored = getStoredSettings(provider);
-	return stored?.enabled ?? false;
-}
-
-export { resolveLiveProviderConfig } from './oauthProviderConfigResolver.ts';
-
-export { getOAuthProviderSettingsAsync, isProviderEnabled, updateOAuthProviderSettings };
+export { getOAuthProviderSettingsAsync, updateOAuthProviderSettings };
