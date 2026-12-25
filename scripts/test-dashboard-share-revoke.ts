@@ -20,6 +20,7 @@
  *     public route already skips deleted dashboards, so the 404 was true before this change; what
  *     was not true is that the token stopped existing, which is what an owner is told happened.
  *  7. Revoking is recorded by the audit plugin, like the other dashboard mutations.
+ *  8. The access log has one entry per request, and never a share token (lib/access-log-cases.ts).
  */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,6 +34,7 @@ import { users } from '../backend/src/db/schema/users.ts';
 import { workspaceMembers, workspaces } from '../backend/src/db/schema/workspaces.ts';
 import { signAccessToken } from '../backend/src/plugins/auth.ts';
 import { generateAndStoreCsrfToken } from '../backend/src/plugins/csrf.ts';
+import { accessLog, addBrokenRoute } from './lib/access-log-cases.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './lib/test-auth-keys.ts';
 
@@ -108,6 +110,7 @@ async function run(): Promise<void> {
 	seedWorkspace(db);
 
 	const app = createApiApp();
+	addBrokenRoute(app);
 	const actor = async (id: number): Promise<Actor> => ({
 		cookie: `${cookieName}=${signAccessToken({ id, role: 'ADMIN' })}`,
 		csrf: await generateAndStoreCsrfToken(id),
@@ -218,6 +221,8 @@ async function run(): Promise<void> {
 		'sharing after a revoke must mint a new token, which is how a link gets rotated',
 	);
 	assert((await fetchShared(rotated ?? '')).status === 200, 'the replacement link resolves');
+
+	await accessLog(app, rotated ?? '', assert);
 
 	// --- 7. deleting a dashboard revokes its link ---
 	const deleted = await call('DELETE', `/dashboards/${String(dashboardId)}`, owner);

@@ -15,6 +15,25 @@ function generateRequestId(): string {
 	return crypto.randomUUID();
 }
 
+/** The ID of each request, for a hook that runs without the derived one, as on an unknown route. */
+const requestIds = new WeakMap<Request, string>();
+
+/**
+ * The caller's request ID if it sent a valid one, otherwise a new one that stays the same for this
+ * request.
+ *
+ * @param request - The incoming request
+ * @returns The request ID
+ */
+function getRequestId(request: Request): string {
+	const known = requestIds.get(request);
+	if (known) return known;
+	const sent = request.headers.get(REQUEST_ID_HEADER);
+	const requestId = sent && VALID_ID_PATTERN.test(sent) ? sent : generateRequestId();
+	requestIds.set(request, requestId);
+	return requestId;
+}
+
 /**
  * Elysia plugin that extracts or generates request and session IDs for tracing.
  *
@@ -26,14 +45,11 @@ function generateRequestId(): string {
  */
 const requestIdPlugin = new Elysia({ name: 'requestId' })
 	.derive({ as: 'scoped' }, ({ request }) => {
-		const existingId = request.headers.get(REQUEST_ID_HEADER);
-		const requestId =
-			existingId && VALID_ID_PATTERN.test(existingId) ? existingId : generateRequestId();
 		const rawSessionId = request.headers.get(SESSION_ID_HEADER);
 		const sessionId =
 			rawSessionId && VALID_ID_PATTERN.test(rawSessionId) ? rawSessionId : undefined;
 
-		return { requestId, sessionId };
+		return { requestId: getRequestId(request), sessionId };
 	})
 	.onAfterResponse(({ requestId, sessionId, set }) => {
 		if (requestId) {
@@ -44,4 +60,4 @@ const requestIdPlugin = new Elysia({ name: 'requestId' })
 		}
 	});
 
-export { requestIdPlugin };
+export { getRequestId, requestIdPlugin };

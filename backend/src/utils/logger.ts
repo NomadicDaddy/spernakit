@@ -49,8 +49,10 @@ function buildErrorStreamTarget(
  * The file is for log aggregation tools like Filebeat or Fluentd, alongside the stdout target a
  * container log driver reads. It uses pino-roll to cap disk growth: rolls daily OR when the
  * current file exceeds `logging.file.maxSize`, whichever comes first, and prunes old rolls beyond
- * `logging.file.maxFiles`. pino-roll appends a rotation-index suffix to the configured path
- * (e.g. `app.1.log`, `app.2.log`), so log-aggregator globs should target `app.*.log`.
+ * `logging.file.maxFiles`, those of earlier processes included. pino-roll puts the day and an index
+ * into the file name (e.g. `app.2026-12-25.1.log`), so log-aggregator globs should target
+ * `app.*.log`. The day has to be there: the index starts again at 1 after a restart on another day,
+ * and pruning by index alone would then delete the file being written.
  * Relative paths start at the application root, including when a CLI runs from backend/.
  * Absolute paths keep their configured destination.
  * @param config - Application configuration
@@ -66,9 +68,10 @@ function buildFileTarget(config: AppConfig): pino.TransportTargetOptions | undef
 	return {
 		level: config.logging.level,
 		options: {
+			dateFormat: 'yyyy-MM-dd',
 			file: resolve(projectRoot, fileConfig.path),
 			frequency: 'daily',
-			limit: { count: fileConfig.maxFiles },
+			limit: { count: fileConfig.maxFiles, removeOtherLogFiles: true },
 			mkdir: true,
 			size: fileConfig.maxSize,
 		},
