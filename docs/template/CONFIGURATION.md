@@ -678,7 +678,7 @@ app's address too.
 
 `enabled` controls the global API limiter. `authEnabled` independently controls the auth-specific limiter (`/api/v1/auth/*` mutating endpoints). Dev environments commonly disable `authEnabled` to prevent lockouts during scripted multi-role test runs while keeping the global limiter on. Production should leave both `true`.
 
-Two limits per user stay on with both switches off, and their numbers are fixed: tries at the current password (changing the password or email, setting up MFA) and tries at an MFA code.
+Two limits per user stay on with both switches off, and their numbers are fixed: tries at the current password (changing the password or email, setting up MFA) and tries at an MFA code when signing in.
 
 ### Health Checks (`healthCheck`)
 
