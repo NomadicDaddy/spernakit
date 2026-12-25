@@ -2,7 +2,8 @@
 /**
  * wait-for-http.ts
  * Readiness probe that polls an HTTP endpoint until it responds with 2xx.
- * Optionally monitors a Docker container for OOM kills and crashes.
+ * Optionally monitors a Docker container for OOM kills and crashes. The timeout covers a request or a
+ * Docker call that is still waiting; an answer after it doesn't count.
  *
  * Usage:
  *   bun scripts/wait-for-http.ts --url http://localhost:{port}/health --timeoutMs 60000 --intervalMs 1000
@@ -44,6 +45,34 @@ interface ContainerState {
 
 const DOCKER_LOG_TAIL_LINES = 50;
 
+/** How long the diagnostics may take once the wait is over. */
+const DOCKER_LOG_TIMEOUT_MS = 10_000;
+
+interface DockerResult {
+	exitCode: number;
+	stderr: string;
+	stdout: string;
+}
+
+/**
+ * Run a Docker command, and stop waiting for it after a time.
+ *
+ * @param args - The arguments after `docker`
+ * @param timeoutMs - How long to wait
+ * @returns What it printed, or null when it took too long
+ */
+async function runDocker(args: string[], timeoutMs: number): Promise<DockerResult | null> {
+	const proc = Bun.spawn(['docker', ...args], { stderr: 'pipe', stdout: 'pipe' });
+	const finished = Promise.all([
+		proc.exited,
+		new Response(proc.stderr).text(),
+		new Response(proc.stdout).text(),
+	]).then(([exitCode, stderr, stdout]) => ({ exitCode, stderr, stdout }));
+	const result = await Promise.race([finished, Bun.sleep(timeoutMs).then(() => null)]);
+	if (result === null) proc.kill();
+	return result;
+}
+
 /**
  * Print a bounded Docker log tail without inspecting container configuration or environment.
  *
@@ -55,23 +84,19 @@ async function printContainerLogs(containerName: string): Promise<void> {
 	);
 
 	try {
-		const proc = Bun.spawn(
-			['docker', 'logs', '--tail', String(DOCKER_LOG_TAIL_LINES), containerName],
-			{
-				stderr: 'pipe',
-				stdout: 'pipe',
-			},
+		const result = await runDocker(
+			['logs', '--tail', String(DOCKER_LOG_TAIL_LINES), containerName],
+			DOCKER_LOG_TIMEOUT_MS,
 		);
-		const [exitCode, stderr, stdout] = await Promise.all([
-			proc.exited,
-			new Response(proc.stderr).text(),
-			new Response(proc.stdout).text(),
-		]);
-		const output = [stdout.trim(), stderr.trim()].filter(Boolean).join('\n');
+		if (result === null) {
+			console.error('[wait-for-http] Docker log collection took too long.');
+			return;
+		}
+		const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join('\n');
 		if (output) console.error(output);
-		if (exitCode !== 0) {
+		if (result.exitCode !== 0) {
 			console.error(
-				`[wait-for-http] Docker log collection failed with exit code ${exitCode}.`,
+				`[wait-for-http] Docker log collection failed with exit code ${result.exitCode}.`,
 			);
 		}
 	} catch (err: unknown) {
@@ -84,21 +109,20 @@ async function printContainerLogs(containerName: string): Promise<void> {
  * Inspect a Docker container's state for OOM kills, crashes, and restarts.
  *
  * @param containerName - Docker container name or ID
+ * @param timeoutMs - How long the inspection may take
  * @returns Parsed container state, or null if inspection fails
  */
-async function inspectContainer(containerName: string): Promise<ContainerState | null> {
+async function inspectContainer(
+	containerName: string,
+	timeoutMs: number,
+): Promise<ContainerState | null> {
 	try {
 		const format =
 			'{{.State.OOMKilled}} {{.State.ExitCode}} {{.RestartCount}} {{.State.Running}}';
-		const proc = Bun.spawn(['docker', 'inspect', '--format', format, containerName], {
-			stderr: 'pipe',
-			stdout: 'pipe',
-		});
-		const stdout = await new Response(proc.stdout).text();
-		const exitCode = await proc.exited;
-		if (exitCode !== 0) return null;
+		const result = await runDocker(['inspect', '--format', format, containerName], timeoutMs);
+		if (result?.exitCode !== 0) return null;
 
-		const parts = stdout.trim().split(' ');
+		const parts = result.stdout.trim().split(' ');
 		if (parts.length < 4) return null;
 
 		return {
@@ -116,10 +140,11 @@ async function inspectContainer(containerName: string): Promise<ContainerState |
  * Check container health and abort with a diagnostic message if OOM-killed or crashed.
  *
  * @param containerName - Docker container name
+ * @param timeoutMs - How long the inspection may take
  * @returns true if a fatal condition was detected (caller should exit)
  */
-async function checkContainerHealth(containerName: string): Promise<boolean> {
-	const state = await inspectContainer(containerName);
+async function checkContainerHealth(containerName: string, timeoutMs: number): Promise<boolean> {
+	const state = await inspectContainer(containerName, timeoutMs);
 	if (!state) return false;
 
 	if (state.oomKilled) {
@@ -155,6 +180,31 @@ async function checkContainerHealth(containerName: string): Promise<boolean> {
 	return false;
 }
 
+/**
+ * Ask the endpoint once.
+ *
+ * @param url - The endpoint
+ * @param remainingMs - The time left before the deadline
+ * @returns true when it answered 2xx in time
+ */
+async function isReady(url: string, remainingMs: () => number): Promise<boolean> {
+	try {
+		const signal = AbortSignal.timeout(Math.max(1, Math.ceil(remainingMs())));
+		const res = await fetch(url, { method: 'GET', signal });
+		if (res.ok && remainingMs() > 0) {
+			console.log(`[wait-for-http] Ready: ${url} responded with ${res.status}`);
+			return true;
+		}
+		console.log(
+			`[wait-for-http] Not ready yet: ${url} responded with ${res.status} ${res.statusText}`,
+		);
+	} catch (err) {
+		const message = err instanceof Error ? err.message : String(err);
+		console.log(`[wait-for-http] Error: ${message}`);
+	}
+	return false;
+}
+
 async function main(): Promise<void> {
 	const argv = process.argv.slice(2);
 	const args = parseArgs(argv);
@@ -173,33 +223,22 @@ async function main(): Promise<void> {
 	const timeoutMs = timeoutMsRaw ? Number(timeoutMsRaw) || 60000 : 60000;
 	const intervalMs = intervalMsRaw ? Number(intervalMsRaw) || 1000 : 1000;
 
-	const start = Date.now();
+	const deadline = performance.now() + timeoutMs;
+	const remainingMs = (): number => deadline - performance.now();
 	const containerInfo = containerName ? `, container: ${containerName}` : '';
 	console.log(
 		`[wait-for-http] Waiting for ${url} (timeout ${timeoutMs}ms, interval ${intervalMs}ms${containerInfo})`,
 	);
 
-	while (Date.now() - start < timeoutMs) {
-		try {
-			const res = await fetch(url, { method: 'GET' });
-			if (res.ok) {
-				console.log(`[wait-for-http] Ready: ${url} responded with ${res.status}`);
-				process.exit(0);
-			}
-			console.log(
-				`[wait-for-http] Not ready yet: ${url} responded with ${res.status} ${res.statusText}`,
-			);
-		} catch (err) {
-			const message = err instanceof Error ? err.message : String(err);
-			console.log(`[wait-for-http] Error: ${message}`);
-		}
+	while (remainingMs() > 0) {
+		if (await isReady(url, remainingMs)) process.exit(0);
 
 		if (containerName) {
-			const fatal = await checkContainerHealth(containerName);
+			const fatal = await checkContainerHealth(containerName, Math.max(1, remainingMs()));
 			if (fatal) process.exit(1);
 		}
 
-		await Bun.sleep(intervalMs);
+		await Bun.sleep(Math.max(0, Math.min(intervalMs, remainingMs())));
 	}
 
 	const timedOutContainer = containerName ? ` (container: "${containerName}")` : '';

@@ -5,7 +5,7 @@
  * Drives the shipped wait-for-http CLI against an isolated Docker CLI fixture so the test remains
  * deterministic without requiring a host Docker daemon. The fixture models a container entrypoint
  * that writes a known startup error and exits non-zero, plus a running crash-loop fixture that
- * reaches the readiness timeout.
+ * reaches the readiness timeout. A slow server stands in for a health request that hangs.
  */
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
@@ -153,6 +153,27 @@ try {
 		timedOut.output.includes('fixture is still crash-looping'),
 		'Timeout diagnostics must include the container log tail',
 	);
+
+	// The clock covers the request itself: neither an answer that never comes nor a late one counts.
+	const slow = Bun.serve({
+		fetch: async (request) => {
+			await Bun.sleep(new URL(request.url).pathname === '/late' ? 1000 : 20_000);
+			return new Response('ok');
+		},
+		hostname: '127.0.0.1',
+		port: 0,
+	});
+	for (const path of ['late', 'never']) {
+		const url = `http://127.0.0.1:${String(slow.port)}/${path}`;
+		const probe = await runWaitForHttp(fixtureBin, ['--url', url, '--timeoutMs', '300']);
+		assert(probe.code !== 0, `An answer after the timeout must fail readiness (${path})`);
+		assert(
+			probe.output.includes(`Timed out waiting for ${url} after 300ms`),
+			`The timeout message must name a request that was still waiting (${path})`,
+		);
+		assert(probe.elapsedMs < 10_000, `A waiting request must end at the timeout (${path})`);
+	}
+	await slow.stop(true);
 
 	const dockerCalls = readFileSync(callsPath, 'utf8');
 	assert(
