@@ -16,6 +16,8 @@ this release.
 - Disabling MFA and replacing recovery codes on Profile > Security now ask for confirmation first and
   say what is lost.
 - Leaving Settings > System Health with unsaved numbers asks first.
+- The question about unsaved changes says "Leave without saving" on its button instead of "Confirm".
+- `POST /auth/mfa/verify-setup`, `/disable` and `/recovery-codes` answer a wrong code with 400 instead of 401.
 
 ### Fixed
 
@@ -26,6 +28,9 @@ this release.
 - On Profile, the email change button is no longer greyed out: it says what is wrong.
 - A wrong MFA code at sign-in shows an error and lets you try again. It used to send you back to the
   password page.
+- The messages for a wrong MFA code, a wrong recovery code and too many tries say what to do next.
+- On Profile > Security, a wrong code is sent once. It was sent twice with a session refresh in between, and
+  the setup dialog said that your session had expired.
 - In the Data Viewer, a half-edited cell no longer carries over to another table, where it could have
   been saved to the row with the same ID. An edit, insert or delete made while offline goes to the table
   it was made in, even if you have since opened another one.
