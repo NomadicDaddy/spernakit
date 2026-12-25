@@ -10,7 +10,6 @@ import {
 	regenerateRecoveryCodes,
 } from '@/api/mfa';
 import { CardSkeleton } from '@/components/shared/skeletons/CardSkeleton';
-import { Spinner } from '@/components/shared/Spinner';
 import { UnsavedChangesGuard } from '@/components/shared/UnsavedChangesGuard';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -22,10 +21,10 @@ import {
 	CardHeader,
 	CardTitle,
 } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
 import { CopyButton } from './CopyButton';
+import { MfaCodeAction } from './MfaCodeAction';
 import { MfaSetupDialog } from './MfaSetupDialog';
 import { PasswordForm } from './PasswordForm';
 
@@ -163,30 +162,21 @@ function SecurityTab() {
 						</CardDescription>
 					</CardHeader>
 					<CardContent>
-						<div className="flex max-w-xs items-end gap-2">
-							<div className="flex-1 space-y-1">
-								<Label htmlFor="disable-mfa-code">Authenticator code</Label>
-								<Input
-									autoComplete="one-time-code"
-									id="disable-mfa-code"
-									inputMode="numeric"
-									maxLength={6}
-									minLength={6}
-									onChange={(e) => setDisableCode(e.target.value)}
-									pattern="[0-9]{6}"
-									placeholder="123456"
-									value={disableCode}
-								/>
-							</div>
-							<Button
-								disabled={disableCode.length !== 6 || disabling}
-								onClick={() => void handleDisable()}
-								type="button"
-								variant="destructive">
-								{disabling && <Spinner />}
-								Disable
-							</Button>
-						</div>
+						<MfaCodeAction
+							buttonText="Disable"
+							buttonVariant="destructive"
+							code={disableCode}
+							confirm={{
+								description:
+									'This removes your authenticator app and your recovery codes from this account, and signing in will need only your password. To use two-factor authentication again, you have to set it up from the start.',
+								text: 'Disable MFA',
+								title: 'Disable two-factor authentication?',
+							}}
+							id="disable-mfa-code"
+							isPending={disabling}
+							onCodeChange={setDisableCode}
+							onConfirm={() => void handleDisable()}
+						/>
 					</CardContent>
 				</Card>
 			)}
@@ -201,29 +191,20 @@ function SecurityTab() {
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-4">
-						<div className="flex max-w-xs items-end gap-2">
-							<div className="flex-1 space-y-1">
-								<Label htmlFor="regen-mfa-code">Authenticator code</Label>
-								<Input
-									autoComplete="one-time-code"
-									id="regen-mfa-code"
-									inputMode="numeric"
-									maxLength={6}
-									minLength={6}
-									onChange={(e) => setRegenCode(e.target.value)}
-									pattern="[0-9]{6}"
-									placeholder="123456"
-									value={regenCode}
-								/>
-							</div>
-							<Button
-								disabled={regenCode.length !== 6 || regenerating}
-								onClick={() => void handleRegenerate()}
-								type="button">
-								{regenerating && <Spinner />}
-								Regenerate
-							</Button>
-						</div>
+						<MfaCodeAction
+							buttonText="Regenerate"
+							code={regenCode}
+							confirm={{
+								description:
+									'All your current recovery codes stop working at once. The new set is shown only once, so be ready to save it.',
+								text: 'Replace codes',
+								title: 'Replace your recovery codes?',
+							}}
+							id="regen-mfa-code"
+							isPending={regenerating}
+							onCodeChange={setRegenCode}
+							onConfirm={() => void handleRegenerate()}
+						/>
 						{newRecoveryCodes && (
 							<div className="space-y-1">
 								<div className="flex items-center justify-between">
