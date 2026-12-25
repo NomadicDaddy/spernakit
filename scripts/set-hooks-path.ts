@@ -35,8 +35,13 @@ function git(root: string, ...args: string[]): { error: string; ok: boolean } {
 
 /** Point `root` at the delivered hooks, or say why not. Returns the process exit code. */
 function setHooksPath(root: string): number {
-	if (Bun.which('git') === null || !git(root, 'rev-parse', '--git-dir').ok) {
-		console.log('[SKIP] set-hooks-path: not a git repository, so there are no hooks to set.');
+	if (Bun.which('git') === null) {
+		console.log('[SKIP] set-hooks-path: git is not installed, so no hooks are set.');
+		return 0;
+	}
+	const repository = git(root, 'rev-parse', '--git-dir');
+	if (!repository.ok) {
+		console.log(`[SKIP] set-hooks-path: no hooks are set. ${repository.error}`);
 		return 0;
 	}
 

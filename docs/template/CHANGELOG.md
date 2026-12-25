@@ -64,8 +64,10 @@ this release.
   from the task's history, and the app's log says why. It used to be skipped.
 - `bun install` in a linked worktree no longer changes which git hooks the main checkout runs. When the two
   share their git config and the install would change it, it stops and names the command to run once.
-- The sign-in, registration and other account pages no longer load the code for pop-up messages before they
-  show, about 9 KB compressed.
+  **Derived apps take the `prepare` line in `package.json`, `scripts/set-hooks-path.ts` and both `COPY` lines
+  in the `Dockerfile` together.** Without the `COPY` lines, the image build fails.
+- The sign-in, registration and other account pages no longer wait for the code for pop-up messages, about
+  9 KB compressed, before they appear.
 - `test:openapi-health-examples` passes in an app that has other routes ending in `/health`.
 - `test:gate-skip-reports` passes in an app whose `configUtils.ts` imports a file of its own.
 
