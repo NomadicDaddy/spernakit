@@ -390,8 +390,8 @@ Scripts (e.g., load-json-config.ts) read from JSON and populate `process.env` fo
 - **Security Keys**: `"security.jwtPrivateKey"`, `"security.jwtPublicKey"`, `"security.encryptionKey"`, `"security.cookieSecret"`
 - **Password Policy**: Security settings for passwords
 - **Account Security**: Lockout and expiry settings
-- **Rate Limiting**: Limits on sign-in and other auth requests per address, on sign-in and password reset per
-  account, and on tries at the current password (password change, email change, MFA setup) per user
+- **Rate Limiting**: The general request limit, and the switches for it and for the limits on sign-in and
+  other auth requests
 - **CORS**: `"cors.frontendDevOrigins"` for allowed origins
 
 See `config/example.json` for the complete configuration structure.
