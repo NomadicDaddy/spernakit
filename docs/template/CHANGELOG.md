@@ -32,6 +32,8 @@ this release.
   used to report an applied migration as failed and skip the ones after it.
 - Health alerts still go out by email and webhook when the app can't write to its database, for example
   because the disk is full. The failed write used to stop the alert, or repeat it at every check.
+- Scheduled tasks now run even when the app can't record the run in its database. Such a run is missing
+  from the task's history, and the app's log says why. It used to be skipped.
 
 ## [3.53.40] - 2026-12-24
 
