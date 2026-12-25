@@ -39,7 +39,7 @@ function CharacterKeysSwitch() {
 /** One shortcut with its key, or "Off" for a plain key while those are turned off. */
 function ShortcutRow({ shortcut }: { shortcut: Shortcut }) {
 	const characterKeys = useShortcutStore((s) => s.characterKeys);
-	const responds = characterKeys || shortcut.key.startsWith('mod+');
+	const responds = characterKeys || /^(?:mod|ctrl)\+/.test(shortcut.key);
 
 	return (
 		<div className="flex items-center justify-between py-2">

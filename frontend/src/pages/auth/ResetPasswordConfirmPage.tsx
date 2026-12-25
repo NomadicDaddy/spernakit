@@ -25,7 +25,6 @@ type ResetConfirmState = {
 	success: boolean;
 };
 
-/** Password reset confirmation page that accepts a new password via a token-validated link. */
 /** A field's message in a live region that is always on the page, so a screen reader announces it. */
 function FieldMessage({ id, message }: { id: string; message: null | string }) {
 	return (
@@ -39,6 +38,7 @@ function FieldMessage({ id, message }: { id: string; message: null | string }) {
 	);
 }
 
+/** Password reset confirmation page that accepts a new password via a token-validated link. */
 function ResetPasswordConfirmPage() {
 	const [searchParams] = useSearchParams();
 	const [token] = useState(() => searchParams.get('token') ?? '');
