@@ -42,6 +42,8 @@ this release.
 - Changing your password or email and setting up MFA allow ten tries at your current password in 15 minutes,
   counted together. After that, they answer 429 and say how long to wait. Before, someone with a stolen
   session could go on guessing. Signing in is not affected.
+- Disabling MFA and replacing the recovery codes allow ten tries at a code in 15 minutes in the same way,
+  with a count of their own.
 - On its first start, the container makes the new config file readable by its own account only, before it
   writes any keys to it. It doesn't start if that fails, unless `/app/config` is mounted from the host, which
   then sets the permissions.
@@ -181,6 +183,21 @@ this release.
 - Notifications and the dashboard say when they couldn't load and offer Try again. They used to look empty or
   to ask for a higher role. When the whole server is down, both pages stay and say what is missing, and so
   does the list at the bell.
+- When the app opens and the server can't say whether you are still signed in, the page says so and offers Try
+  again. Without an answer at all, it used to sign you out.
+- In a new browser, the navigation follows the layout you saved. The application's default could replace it.
+  A new default applies to accounts that sign in for the first time after the change.
+- With the top bar, the workspace switcher shows the workspace's name also when the sidebar was last
+  collapsed. In the collapsed sidebar, screen readers now hear that name.
+- The command palette no longer offers pages whose feature is switched off.
+- Analytics can show the activity of any user: the list has a search and pages. It used to end after 100.
+- Analytics says when it couldn't load its metrics. A refused request used to look like zeros.
+- Saving one tab of the workspace settings while another tab is still being saved no longer undoes that change.
+  Save is off until the first one is done.
+- The sign-in page offers an OAuth provider only when it has everything a sign-in needs. It now also lists
+  providers from the config file when others are set up on Settings > Authentication.
+- A long username or email address wraps in the account menu instead of being cut off.
+- On Settings > Users, the keyboard reaches the "Locked" and "failed attempts" badges and shows their details.
 - A notification type in the address that doesn't exist shows all notifications instead of an error.
 - When a feature or the default layout on Settings > Application can't be saved, one message says so instead of two.
 - Initials on the dashboard, the shortcut in the search button and the usage notes for a new API key are easier

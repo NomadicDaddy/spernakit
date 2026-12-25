@@ -261,7 +261,7 @@ graph TD
 - **useAuth** (`hooks/useAuth.ts`): Authentication state, user info, login/logout methods
 - **useAuthorization** (`hooks/useAuthorization.ts`): Hierarchical role-based permission checking (`hasMinRole()`, `hasRole()`, `can()`, `isSysop`, `isAdmin`)
 - **useWebSocket** (`hooks/useWebSocket.ts`): Real-time WebSocket connection and event handling
-- **useAppFeatures** (`hooks/useAppFeatures.ts`): App-wide feature flags (nav visibility, default layout)
+- **useAppFeatures** (`hooks/useAppFeatures.ts`): App-wide feature flags (nav visibility, and the default layout that Settings > Application edits; a user's own layout comes with their UI settings)
 - **useFormatters** (`hooks/useFormatters.ts`): User-preference-aware date/time formatting via `Intl.DateTimeFormat`
 - **useKeyboardShortcuts** (`hooks/useKeyboardShortcuts.ts`): Global keyboard shortcut registration with single-key, sequence, and modifier support
 - **useContainerWidth** (`hooks/useContainerWidth.ts`): `ResizeObserver`-based container width measurement (replaces recharts `ResponsiveContainer`)

@@ -1018,6 +1018,7 @@ const navItems: NavItem[] = [
 | `useFormatters`         | Date, number, and text formatters             |
 | `useAppFeatures`        | Application feature flags and capabilities    |
 | `useSyncUiSettings`     | Sync UI settings with backend                 |
+| `useSessionCheck`       | Whether the stored session is still good      |
 | `useUserSettings`       | User preferences                              |
 
 ### Command Palette

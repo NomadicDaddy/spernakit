@@ -817,7 +817,7 @@ server {
 
 **`X-Forwarded-For` is replaced, not extended.** The edge is the first proxy a visitor reaches, so what it sees (`$remote_addr`) is the visitor's address. With `$proxy_add_x_forwarded_for` a visitor could send this header with an address of their choice, and rate limits and the audit log could take that one. If a load balancer stands in front of the edge, first let nginx take the real address from it with `set_real_ip_from <its address>` and `real_ip_header X-Forwarded-For`. `$remote_addr` is then the visitor's address again.
 
-**Narrow `server.trustedProxies` to your own proxies.** `deploy:local-prod` trusts the whole private range (`10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`), because it can't know where your proxy is. In that setting, the app takes every private address in `X-Forwarded-For` for a proxy and skips it. If a proxy extends the header instead of replacing it, somebody on your own network can put another address before theirs, and the app uses that one. With the edge on the same host as the container, this is enough:
+**Narrow `server.trustedProxies` to your own proxies.** `deploy:local-prod`, and a container that writes its own config on its first start, trust the whole private range (`10.0.0.0/8`, `172.16.0.0/12` and `192.168.0.0/16`), because neither can know where your proxy is. In that setting, the app takes every private address in `X-Forwarded-For` for a proxy and skips it. If a proxy extends the header instead of replacing it, somebody on your own network can put another address before theirs, and the app uses that one. With the edge on the same host as the container, this is enough:
 
 ```json
 {
