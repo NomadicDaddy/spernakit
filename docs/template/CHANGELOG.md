@@ -31,6 +31,8 @@ this release.
   address limit and is answered 400. It was answered 500 and not counted.
 - Signing out while impersonating somebody also ends the SYSOP's own session token and removes its cookie.
   The token used to stay valid, and in that browser, until it expired.
+- After an administrator resets somebody's password, that person must change it from the first request on.
+  For up to a minute, they could go on without.
 
 ### Fixed
 
@@ -95,6 +97,9 @@ this release.
 - When a restore fails, Settings → Backup says why, whether the previous database is back, and which
   recovery copy to restore by hand if it isn't. It used to show a passing "server error" message. The API
   answers with the standard error and the new code `SERVER_RESTORE_FAILED`.
+- The page for changing a password you have to change no longer says that the server can't be reached.
+- After resetting your password by the link in an email, you can work right away. An account that had to change
+  its password could still be refused for up to a minute.
 
 ## [3.53.40] - 2026-12-24
 

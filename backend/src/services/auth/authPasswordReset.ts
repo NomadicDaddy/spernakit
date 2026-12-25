@@ -8,6 +8,7 @@ import { getDb } from '../../db/index.ts';
 import { users } from '../../db/schema/users.ts';
 import { revokeAllUserTokens } from '../../utils/auth/tokenBlacklist.ts';
 import { logAuth } from '../../utils/logger.ts';
+import { invalidatePasswordChangeCache } from '../../utils/passwordChangeCache.ts';
 import { hashPassword, isPasswordInHistory } from './authCore.ts';
 import { consumeResetToken } from './authPasswordResetConsume.ts';
 
@@ -116,6 +117,8 @@ async function resetPassword(
 		logAuth('debug', 'Password reset failed: invalid token');
 		return { success: false };
 	}
+
+	invalidatePasswordChangeCache(user.id);
 
 	const config = getConfig();
 	const refreshTtlMs = parseDurationMs(

@@ -7,6 +7,7 @@ import { getDb } from '../../db/index.ts';
 import { users } from '../../db/schema/users.ts';
 import { validatePasswordStrength } from '../../utils/auth/passwordValidation.ts';
 import { endAllRefreshSessions } from '../../utils/auth/refreshSessions.ts';
+import { invalidatePasswordChangeCache } from '../../utils/passwordChangeCache.ts';
 import { cancelPendingEmailChanges } from '../auth/pendingCredentialTokens.ts';
 import {
 	getAuthSettings,
@@ -119,6 +120,7 @@ async function adminResetUserPassword(
 		}
 
 		invalidateUserProfileCache(targetUserId);
+		invalidatePasswordChangeCache(targetUserId);
 		return { success: true };
 	}
 
@@ -167,6 +169,7 @@ async function adminResetUserPassword(
 	});
 
 	invalidateUserProfileCache(targetUserId);
+	invalidatePasswordChangeCache(targetUserId);
 	return { success: true };
 }
 

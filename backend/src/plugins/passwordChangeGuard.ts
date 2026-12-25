@@ -14,8 +14,15 @@ import { authPlugin } from './auth.ts';
  * - /users/me/password: allows the user to actually change their password
  * - /auth/logout: allows the user to log out
  * - /auth/refresh: allows token refresh to keep the session alive
+ * - /health: public, and the password page asks it whether the server can be reached
  */
-const EXEMPT_PATHS = new Set(['/auth/logout', '/auth/me', '/auth/refresh', '/users/me/password']);
+const EXEMPT_PATHS = new Set([
+	'/auth/logout',
+	'/auth/me',
+	'/auth/refresh',
+	'/health',
+	'/users/me/password',
+]);
 
 /**
  * Check whether a user requires a password change, using a short-lived cache
