@@ -182,6 +182,7 @@
 		"test:alert-list-widget": "bun scripts/test-alert-list-widget.ts",
 		"test:ws-revalidation-ceiling": "bun scripts/test-ws-revalidation-ceiling.ts",
 		"test:websocket-delivery-token": "bun scripts/test-websocket-delivery-token.ts",
+		"test:notification-broadcast-atomicity": "bun scripts/test-notification-broadcast-atomicity.ts",
 		"test:websocket-entitlements": "bun scripts/test-websocket-entitlements.ts",
 		"test:websocket-token-revocation": "bun scripts/test-websocket-token-revocation.ts",
 		"test:totp-replay": "bun scripts/test-totp-replay.ts",

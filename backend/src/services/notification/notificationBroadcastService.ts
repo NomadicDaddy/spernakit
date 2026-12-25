@@ -23,7 +23,8 @@ interface BroadcastInput {
 
 /**
  * Broadcast a notification to all users, optionally filtered by role.
- * Processes users in batches to avoid unbounded memory usage.
+ * All rows are stored in one transaction, so a failure part-way stores none and a retry cannot
+ * notify anybody twice. Open sessions are told only after it commits.
  *
  * @param input - Broadcast data
  * @returns Number of notifications created
@@ -38,55 +39,48 @@ function broadcast(input: BroadcastInput): number {
 
 	const where = and(...userConditions);
 
-	// Count first to know total without loading all IDs
-	const totalUsers = db.select({ count: count() }).from(users).where(where).get()?.count ?? 0;
-
-	if (totalUsers === 0) return 0;
-
-	if (totalUsers > MAX_BROADCAST_BATCH_SIZE) {
-		logger.info(
-			{ batchSize: MAX_BROADCAST_BATCH_SIZE, totalUsers },
-			'Notification broadcast processing in batches',
-		);
-	}
-
-	let created = 0;
-
-	for (let offset = 0; offset < totalUsers; offset += MAX_BROADCAST_BATCH_SIZE) {
-		const batch = db
+	const created = db.transaction((tx) => {
+		const recipients = tx
 			.select({ id: users.id })
 			.from(users)
 			.where(where)
-			.limit(MAX_BROADCAST_BATCH_SIZE)
-			.offset(offset)
+			.orderBy(users.id)
 			.all();
 
-		const rows = batch.map((u) => ({
-			...(input.createdBy ? { createdBy: input.createdBy } : {}),
-			message: input.message,
-			title: input.title,
-			type: input.type ?? ('info' as const),
-			userId: u.id,
-		}));
-
-		const results = db.insert(notifications).values(rows).returning().all();
-
-		for (const result of results) {
-			broadcastToUser(result.userId, {
-				data: {
-					id: result.id,
-					message: result.message,
-					title: result.title,
-					type: result.type,
-				},
-				type: 'notification',
-			});
+		if (recipients.length > MAX_BROADCAST_BATCH_SIZE) {
+			logger.info(
+				{ batchSize: MAX_BROADCAST_BATCH_SIZE, totalUsers: recipients.length },
+				'Notification broadcast processing in batches',
+			);
 		}
 
-		created += results.length;
+		const stored: { id: number; userId: number }[] = [];
+		for (let start = 0; start < recipients.length; start += MAX_BROADCAST_BATCH_SIZE) {
+			const rows = recipients.slice(start, start + MAX_BROADCAST_BATCH_SIZE).map((user) => ({
+				...(input.createdBy ? { createdBy: input.createdBy } : {}),
+				message: input.message,
+				title: input.title,
+				type: input.type,
+				userId: user.id,
+			}));
+			const inserted = tx
+				.insert(notifications)
+				.values(rows)
+				.returning({ id: notifications.id, userId: notifications.userId })
+				.all();
+			stored.push(...inserted);
+		}
+		return stored;
+	});
+
+	for (const { id, userId } of created) {
+		broadcastToUser(userId, {
+			data: { id, message: input.message, title: input.title, type: input.type },
+			type: 'notification',
+		});
 	}
 
-	return created;
+	return created.length;
 }
 
 /**

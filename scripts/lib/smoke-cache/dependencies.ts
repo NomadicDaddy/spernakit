@@ -87,6 +87,8 @@ export const UNCACHEABLE_STEPS = new Set([
 	'test:lucide-names',
 	// Temp-root SQLite fixtures for both migration runners; under a second, so it always runs.
 	'test:migration-runner-safety',
+	// Migrates a throwaway database and broadcasts to 201 people; about a second, so it always runs.
+	'test:notification-broadcast-atomicity',
 	// It drives the built app end to end, so its inputs are every tracked file plus the build output
 	// and the browser fingerprint. Only smokestack's git inventory can key that honestly; a glob list
 	// here would replay a pass after a change it does not name.

@@ -2117,6 +2117,7 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/lib/workspace-bulk-member-claims.ts",
 						"scripts/lib/workspace-logo-claims.ts",
 						"scripts/lib/workspace-subresource-claims.ts",
 						"scripts/lib/workspace-subresource-scan.ts",
@@ -3268,6 +3269,7 @@
 						"scripts/lib/backup-staging-path-cases.ts",
 						"scripts/lib/backup-staging-probe.ts",
 						"scripts/lib/backup-staging-recovery-cases.ts",
+						"scripts/lib/backup-staging-rollback-cases.ts",
 						"scripts/test-backup-staging.ts",
 						"package.json"
 					]
@@ -3901,6 +3903,7 @@
 						"backend/src/**/*.ts",
 						"backend/src/config/defaults.json",
 						"backend/src/templates/email/**",
+						"scripts/lib/alert-test-cached-sample.ts",
 						"scripts/lib/alert-test-disk.ts",
 						"scripts/lib/alert-test-storage-failure.ts",
 						"scripts/lib/alert-test-zero-cooldown.ts",
@@ -3974,6 +3977,21 @@
 				"description": "An open WebSocket receives only what its user may receive now: a demoted ADMIN or SYSOP and a removed member stop receiving admin and workspace events at once, while deletion, lock and revocation still close the socket",
 				"name": "test:websocket-entitlements",
 				"run": ["bun", "run", "test:websocket-entitlements"]
+			},
+			{
+				"cache": {
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"bun.lock",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/test-notification-broadcast-atomicity.ts",
+						"shared/src/**"
+					]
+				},
+				"description": "A notification broadcast stores a row for its whole audience or for nobody, and open sessions hear of it only once it is stored",
+				"name": "test:notification-broadcast-atomicity",
+				"run": ["bun", "run", "test:notification-broadcast-atomicity"]
 			},
 			{
 				"cache": {
