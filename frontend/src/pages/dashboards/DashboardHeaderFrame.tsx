@@ -14,6 +14,8 @@ interface DashboardHeaderFrameProps {
 	children?: ReactNode;
 	dashboardName: string;
 	isSharePending: boolean;
+	/** True while the dashboard is being written, when nothing else may change it. */
+	isWriting: boolean;
 	onRename: () => void;
 	onShare: () => void;
 	widgetCount: number;
@@ -38,6 +40,7 @@ function DashboardHeaderFrame({
 	children,
 	dashboardName,
 	isSharePending,
+	isWriting,
 	onRename,
 	onShare,
 	widgetCount,
@@ -53,7 +56,7 @@ function DashboardHeaderFrame({
 			 * heading, and at icon size it was the smallest target on the page.
 			 */}
 			{canMutate && (
-				<Button onClick={onRename} size="sm" variant="ghost">
+				<Button disabled={isWriting} onClick={onRename} size="sm" variant="ghost">
 					<Pencil aria-hidden className="size-4" />
 					Rename
 				</Button>

@@ -2,13 +2,15 @@ import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 
 import type { DashboardWidget } from '@/api/dashboards';
 
+import { ChartTooltip } from '@/components/shared/charts/ChartTooltip';
 import { useChartData } from '@/hooks/dashboards/useChartData';
 import { useWidgetData } from '@/hooks/dashboards/useWidgetData';
 import { useFormatters } from '@/hooks/useFormatters';
 import {
+	BAR_CURSOR,
 	CHART_MARGIN,
 	CHART_SERIES,
-	TOOLTIP_STYLE,
+	metricUnit,
 	XAXIS_PROPS,
 	YAXIS_PROPS,
 } from '@/lib/chartConstants';
@@ -31,6 +33,8 @@ export function BarChartWidget({
 
 	if (isLoading) return <WidgetSkeleton title={widget.title} />;
 
+	const unit = metricUnit(widget.metricType);
+
 	return (
 		<ChartWrapper data={chartData} title={widget.title}>
 			{({ height, width }) => (
@@ -42,8 +46,8 @@ export function BarChartWidget({
 					width={width}>
 					<CartesianGrid className="stroke-border" opacity={0.3} strokeDasharray="3 3" />
 					<XAxis {...XAXIS_PROPS} tickFormatter={formatTime} />
-					<YAxis {...YAXIS_PROPS} />
-					<Tooltip contentStyle={TOOLTIP_STYLE} />
+					<YAxis {...YAXIS_PROPS} tickFormatter={(v: number) => `${v}${unit}`} />
+					<Tooltip content={<ChartTooltip unit={unit} />} cursor={BAR_CURSOR} />
 					<Bar dataKey="value" fill={CHART_SERIES.default} radius={BAR_RADIUS} />
 				</BarChart>
 			)}

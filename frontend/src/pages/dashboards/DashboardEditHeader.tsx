@@ -1,5 +1,6 @@
 import { Plus, Save, X } from 'lucide-react';
 
+import { Spinner } from '@/components/shared/Spinner';
 import { Button } from '@/components/ui/button';
 
 import { DashboardHeaderFrame } from './DashboardHeaderFrame';
@@ -9,8 +10,8 @@ interface DashboardEditHeaderProps {
 	canMutate: boolean;
 	canShare: boolean;
 	dashboardName: string;
-	isSavePending: boolean;
 	isSharePending: boolean;
+	isWriting: boolean;
 	onAddWidget: () => void;
 	onCancel: () => void;
 	onRename: () => void;
@@ -24,8 +25,8 @@ function DashboardEditHeader({
 	canMutate,
 	canShare,
 	dashboardName,
-	isSavePending,
 	isSharePending,
+	isWriting,
 	onAddWidget,
 	onCancel,
 	onRename,
@@ -40,20 +41,21 @@ function DashboardEditHeader({
 			canShare={canShare}
 			dashboardName={dashboardName}
 			isSharePending={isSharePending}
+			isWriting={isWriting}
 			onRename={onRename}
 			onShare={onShare}
 			widgetCount={widgetCount}>
 			{canMutate && (
 				<>
-					<Button onClick={onAddWidget} size="sm" variant="outline">
+					<Button disabled={isWriting} onClick={onAddWidget} size="sm" variant="outline">
 						<Plus aria-hidden className="size-4" />
 						Add Widget
 					</Button>
-					<Button disabled={isSavePending} onClick={onSave} size="sm">
-						<Save aria-hidden className="size-4" />
-						Save
+					<Button disabled={isWriting} onClick={onSave} size="sm">
+						{isWriting ? <Spinner /> : <Save aria-hidden className="size-4" />}
+						{isWriting ? 'Saving…' : 'Save'}
 					</Button>
-					<Button onClick={onCancel} size="sm" variant="ghost">
+					<Button disabled={isWriting} onClick={onCancel} size="sm" variant="ghost">
 						<X aria-hidden className="size-4" />
 						Cancel
 					</Button>

@@ -34,18 +34,22 @@ interface AuditLog {
 	username: null | string;
 }
 
-/** System dashboard data */
+/**
+ * System dashboard data.
+ *
+ * The endpoint also returns the caller's unread count. It is left out here because the page shows
+ * the one from useUnreadCount, which stays current with the bell.
+ */
 interface DashboardData {
 	auditEvents: number;
 	metrics: {
 		activeConnections: number;
-		cpuUsage: number;
+		cpuUsage: null | number;
 		memoryUsage: number;
 		requestCount: number;
 	};
 	systemHealth: string;
 	totalUsers: number;
-	unreadNotifications: number;
 }
 
 /** Bug report or feature request submitted by a user */

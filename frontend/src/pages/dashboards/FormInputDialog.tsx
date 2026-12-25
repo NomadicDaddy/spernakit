@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -53,7 +53,8 @@ function FormInputDialog({
 		setFieldError(null);
 	});
 
-	const handleSubmit = () => {
+	const handleSubmit = (event: FormEvent) => {
+		event.preventDefault();
 		if (isPending) return;
 		const trimmedValue = value.trim();
 		if (!trimmedValue) {
@@ -81,41 +82,44 @@ function FormInputDialog({
 				 * one-field panel 8px / 32px / 8px / 32px — doubled where the regions meet and
 				 * tight where the label meets its input.
 				 */}
-				<div className="space-y-2">
-					<Label htmlFor={fieldId}>{fieldLabel}</Label>
-					<Input
-						aria-describedby={fieldError ? fieldErrorId : undefined}
-						autoComplete="off"
-						id={fieldId}
-						onChange={(e) => {
-							setValue(e.target.value);
-							if (e.target.value.trim()) {
-								setFieldError(null);
-							}
-						}}
-						placeholder={placeholder}
-						ref={inputRef}
-						required
-						value={value}
-						{...(fieldError ? { 'aria-invalid': true } : {})}
-					/>
-					{fieldError && (
-						<p
-							aria-live="polite"
-							className="text-sm text-destructive"
-							id={fieldErrorId}>
-							{fieldError}
-						</p>
-					)}
-				</div>
-				<DialogFooter>
-					<Button onClick={() => onOpenChange(false)} variant="outline">
-						Cancel
-					</Button>
-					<Button disabled={isPending} onClick={handleSubmit}>
-						{submitLabel}
-					</Button>
-				</DialogFooter>
+				{/* `noValidate`, so an empty name gets the message below and not the browser's. */}
+				<form className="grid gap-4" noValidate onSubmit={handleSubmit}>
+					<div className="space-y-2">
+						<Label htmlFor={fieldId}>{fieldLabel}</Label>
+						<Input
+							aria-describedby={fieldError ? fieldErrorId : undefined}
+							autoComplete="off"
+							id={fieldId}
+							onChange={(e) => {
+								setValue(e.target.value);
+								if (e.target.value.trim()) {
+									setFieldError(null);
+								}
+							}}
+							placeholder={placeholder}
+							ref={inputRef}
+							required
+							value={value}
+							{...(fieldError ? { 'aria-invalid': true } : {})}
+						/>
+						{fieldError && (
+							<p
+								aria-live="polite"
+								className="text-sm text-destructive"
+								id={fieldErrorId}>
+								{fieldError}
+							</p>
+						)}
+					</div>
+					<DialogFooter>
+						<Button onClick={() => onOpenChange(false)} type="button" variant="outline">
+							Cancel
+						</Button>
+						<Button disabled={isPending} type="submit">
+							{submitLabel}
+						</Button>
+					</DialogFooter>
+				</form>
 			</DialogContent>
 		</Dialog>
 	);

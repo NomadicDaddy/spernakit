@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 import type { ShareState } from '@/api/dashboards';
+import type { DataResponse } from '@/api/types';
 
 import { getDashboardShareState, revokeDashboardShare, shareDashboard } from '@/api/dashboards';
 
@@ -36,8 +37,13 @@ export function useDashboardShare({ dashboardId, enabled, onShared }: UseDashboa
 
 	const shareMutation = useMutation({
 		mutationFn: () => shareDashboard(dashboardId),
-		onSuccess: (result) => {
-			void queryClient.invalidateQueries({ queryKey: shareStateKey });
+		onSuccess: async (result) => {
+			// The answer already says that the link is live. A read that started before it would say
+			// the opposite, so it is stopped first.
+			await queryClient.cancelQueries({ queryKey: shareStateKey });
+			queryClient.setQueryData<DataResponse<ShareState>>(shareStateKey, {
+				data: { expiresAt: result.data.shareExpiresAt, isActive: true },
+			});
 			onShared(
 				`${window.location.origin}/dashboards/shared/${result.data.shareToken}`,
 				result.data.shareExpiresAt,

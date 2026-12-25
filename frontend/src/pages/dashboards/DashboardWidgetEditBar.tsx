@@ -10,6 +10,8 @@ interface DashboardWidgetEditBarProps {
 	canMoveLeft: boolean;
 	canMoveRight: boolean;
 	canMoveUp: boolean;
+	/** True while the dashboard is being written: every control is off until it settles. */
+	isWriting: boolean;
 	onMove: (direction: MoveDirection) => void;
 	onRemove: () => void;
 	/** Names every control for assistive tech: "Move Memory Usage left", "Remove Memory Usage". */
@@ -30,6 +32,7 @@ function DashboardWidgetEditBar({
 	canMoveLeft,
 	canMoveRight,
 	canMoveUp,
+	isWriting,
 	onMove,
 	onRemove,
 	widgetTitle,
@@ -49,6 +52,7 @@ function DashboardWidgetEditBar({
 			<Button
 				aria-label="Drag to reorder widget"
 				className="widget-drag-handle cursor-grab"
+				disabled={isWriting}
 				size="icon-xs"
 				type="button"
 				variant="ghost">
@@ -57,7 +61,7 @@ function DashboardWidgetEditBar({
 			<div className="flex items-center gap-0.5">
 				<Button
 					aria-label={`Move ${widgetTitle} left`}
-					disabled={!canMoveLeft}
+					disabled={isWriting || !canMoveLeft}
 					onClick={() => onMove('left')}
 					onKeyDown={(event) => handleMoveKeyDown(event, 'left')}
 					size="icon-xs"
@@ -67,7 +71,7 @@ function DashboardWidgetEditBar({
 				</Button>
 				<Button
 					aria-label={`Move ${widgetTitle} right`}
-					disabled={!canMoveRight}
+					disabled={isWriting || !canMoveRight}
 					onClick={() => onMove('right')}
 					onKeyDown={(event) => handleMoveKeyDown(event, 'right')}
 					size="icon-xs"
@@ -77,7 +81,7 @@ function DashboardWidgetEditBar({
 				</Button>
 				<Button
 					aria-label={`Move ${widgetTitle} up`}
-					disabled={!canMoveUp}
+					disabled={isWriting || !canMoveUp}
 					onClick={() => onMove('up')}
 					onKeyDown={(event) => handleMoveKeyDown(event, 'up')}
 					size="icon-xs"
@@ -87,6 +91,7 @@ function DashboardWidgetEditBar({
 				</Button>
 				<Button
 					aria-label={`Move ${widgetTitle} down`}
+					disabled={isWriting}
 					onClick={() => onMove('down')}
 					onKeyDown={(event) => handleMoveKeyDown(event, 'down')}
 					size="icon-xs"
@@ -103,6 +108,7 @@ function DashboardWidgetEditBar({
 			<Button
 				aria-label={`Remove ${widgetTitle}`}
 				className="ml-auto text-destructive hover:bg-destructive/10 hover:text-destructive"
+				disabled={isWriting}
 				onClick={onRemove}
 				size="icon-xs"
 				type="button"

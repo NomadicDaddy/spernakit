@@ -29,9 +29,14 @@ function healthLabel(status: string | undefined): string {
 function MetricsSummary({
 	data,
 	isLoading,
+	isUnreadLoading,
+	unreadCount,
 }: {
 	data: DashboardData | undefined;
 	isLoading: boolean;
+	isUnreadLoading: boolean;
+	/** The count the bell shows, or undefined when it could not be loaded. */
+	unreadCount: number | undefined;
 }) {
 	const health = data?.systemHealth?.toLowerCase();
 
@@ -82,14 +87,21 @@ function MetricsSummary({
 							title="Total Users"
 							value={data?.totalUsers ?? 0}
 						/>
-						<StatCard
-							icon={
-								<Bell aria-hidden="true" className="size-5 text-muted-foreground" />
-							}
-							index={1}
-							title="Unread Notifications"
-							value={data?.unreadNotifications ?? 0}
-						/>
+						{isUnreadLoading ? (
+							<StatCardSkeleton />
+						) : (
+							<StatCard
+								icon={
+									<Bell
+										aria-hidden="true"
+										className="size-5 text-muted-foreground"
+									/>
+								}
+								index={1}
+								title="Unread Notifications"
+								value={unreadCount ?? 'Unknown'}
+							/>
+						)}
 						<StatCard
 							icon={
 								<Shield

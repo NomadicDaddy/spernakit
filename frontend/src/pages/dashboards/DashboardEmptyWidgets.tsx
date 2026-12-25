@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 interface DashboardEmptyWidgetsProps {
 	canMutate: boolean;
 	editMode: boolean;
+	isWriting: boolean;
 	onAddWidgetClick: () => void;
 }
 
@@ -18,6 +19,7 @@ interface DashboardEmptyWidgetsProps {
 function DashboardEmptyWidgets({
 	canMutate,
 	editMode,
+	isWriting,
 	onAddWidgetClick,
 }: DashboardEmptyWidgetsProps) {
 	return (
@@ -33,7 +35,11 @@ function DashboardEmptyWidgets({
 						: 'This dashboard has no widgets yet.'}
 				</p>
 				{canMutate && (
-					<Button className="mt-4" onClick={onAddWidgetClick} size="sm">
+					<Button
+						className="mt-4"
+						disabled={isWriting}
+						onClick={onAddWidgetClick}
+						size="sm">
 						<Plus aria-hidden="true" className="size-4" />
 						Add Widget
 					</Button>

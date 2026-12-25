@@ -93,6 +93,17 @@ this release.
 - Durations on Scheduled Tasks and System Health follow the chosen language, such as "1.234 ms" in German.
 - The Backup tab's "Latest backup" shows the newest backup in its list. After a failed attempt, it used to
   show the time of that attempt.
+- On the dashboard, the unread count is the same as the one at the bell, and changes with it.
+- An account without a workspace sees "No active workspace" on the dashboard instead of zeros.
+- The dashboard's alert card says "No active alerts" only after the server has said so. It used to say it
+  when the request had failed, too.
+- In a custom dashboard, a change made right after another no longer brings back what the first one removed
+  or drops what it added. While a change is being saved, the controls are off and Save says "Saving…".
+- Leaving a custom dashboard with widgets moved or resized but not saved asks first.
+- Enter submits the dialogs that create and rename a dashboard.
+- The Share dialog shows a new link as active straight away.
+- The charts in custom dashboards show the date, the time and the unit at the pointer, and the highlight
+  behind a bar follows the theme.
 - On Profile > Preferences, a change made right after another no longer undoes the first one.
 - While you type a new username, the hint and Save Changes no longer describe the name from before.
 - The dialog that creates an API key stays open while the key is being made and until you choose Done, so

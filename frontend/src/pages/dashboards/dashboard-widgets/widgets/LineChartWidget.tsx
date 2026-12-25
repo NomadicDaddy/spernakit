@@ -2,13 +2,14 @@ import { Area, AreaChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts'
 
 import type { DashboardWidget } from '@/api/dashboards';
 
+import { ChartTooltip } from '@/components/shared/charts/ChartTooltip';
 import { useChartData } from '@/hooks/dashboards/useChartData';
 import { useWidgetData } from '@/hooks/dashboards/useWidgetData';
 import { useFormatters } from '@/hooks/useFormatters';
 import {
 	CHART_MARGIN,
 	CHART_SERIES,
-	TOOLTIP_STYLE,
+	metricUnit,
 	XAXIS_PROPS,
 	YAXIS_PROPS,
 } from '@/lib/chartConstants';
@@ -30,8 +31,7 @@ export function LineChartWidget({
 	if (isLoading) return <WidgetSkeleton title={widget.title} />;
 
 	const color = widget.metricType === 'cpu_usage' ? CHART_SERIES.cpu : CHART_SERIES.memory;
-	const unit =
-		widget.metricType === 'cpu_usage' || widget.metricType === 'memory_usage' ? '%' : '';
+	const unit = metricUnit(widget.metricType);
 
 	return (
 		<ChartWrapper data={chartData} title={widget.title}>
@@ -55,7 +55,7 @@ export function LineChartWidget({
 						domain={[0, 100]}
 						tickFormatter={(v: number) => `${v}${unit}`}
 					/>
-					<Tooltip contentStyle={TOOLTIP_STYLE} />
+					<Tooltip content={<ChartTooltip unit={unit} />} />
 					<Area
 						dataKey="value"
 						dot={false}

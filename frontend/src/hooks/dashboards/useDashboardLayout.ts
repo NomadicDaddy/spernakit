@@ -164,8 +164,8 @@ export function useDashboardLayout(dashboard: DashboardWithWidgets | undefined) 
 	/**
 	 * Marks the current arrangement as the stored one after a save succeeds.
 	 *
-	 * Not `resetLayout`: the refetch it was invalidated by has not landed yet, so rebuilding from
-	 * `dashboard.widgets` here would redraw the pre-save geometry for a frame.
+	 * Not `resetLayout`: the caller still holds the dashboard from before the save, so rebuilding
+	 * from `dashboard.widgets` here would redraw the old geometry for a frame.
 	 */
 	const clearLayoutEdits = () => {
 		setDirtyIds(new Set());
@@ -177,6 +177,8 @@ export function useDashboardLayout(dashboard: DashboardWithWidgets | undefined) 
 		commitLayoutEdit,
 		currentLayout,
 		handleGestureStart,
+		/** Whether a gesture has moved or resized something that is not saved yet. */
+		isDirty: dirtyIds.size > 0,
 		layoutMap,
 		resetLayout,
 		ROW_HEIGHT: DASHBOARD_ROW_HEIGHT,

@@ -32,6 +32,8 @@ interface DashboardGridData {
 	canMutate: boolean;
 	dashboard: DashboardWithWidgets;
 	editMode: boolean;
+	/** True while the dashboard is being written, when an edit would be lost. */
+	isWriting: boolean;
 }
 
 interface DashboardGridHandlers {
@@ -75,7 +77,7 @@ function getColumnCount(width: number) {
 }
 
 export function DashboardGrid({ data, handlers, layout }: DashboardGridProps) {
-	const { canMutate, dashboard, editMode } = data;
+	const { canMutate, dashboard, editMode, isWriting } = data;
 	const { onAddWidgetClick, onGestureStart, onLayoutEdit, onRemoveWidget } = handlers;
 	const { containerRef, currentLayout, width } = layout;
 	const [removeWidgetId, setRemoveWidgetId] = useState<null | number>(null);
@@ -135,6 +137,7 @@ export function DashboardGrid({ data, handlers, layout }: DashboardGridProps) {
 				confirmText="Remove"
 				description="This widget will be removed from your dashboard. You can add it back later."
 				isOpen={removeWidgetId !== null}
+				isPending={isWriting}
 				onConfirm={() => {
 					if (removeWidgetId !== null) {
 						onRemoveWidget(removeWidgetId);
@@ -165,6 +168,7 @@ export function DashboardGrid({ data, handlers, layout }: DashboardGridProps) {
 				<DashboardEmptyWidgets
 					canMutate={canMutate}
 					editMode={editMode}
+					isWriting={isWriting}
 					onAddWidgetClick={onAddWidgetClick}
 				/>
 			) : (
@@ -180,7 +184,7 @@ export function DashboardGrid({ data, handlers, layout }: DashboardGridProps) {
 							breakpoints={DASHBOARD_BREAKPOINTS}
 							cols={DASHBOARD_COLS}
 							dragConfig={{
-								enabled: editMode,
+								enabled: editMode && !isWriting,
 								handle: '.widget-drag-handle',
 							}}
 							layouts={layouts}
@@ -188,7 +192,7 @@ export function DashboardGrid({ data, handlers, layout }: DashboardGridProps) {
 							onDragStop={onLayoutEdit}
 							onResizeStart={onGestureStart}
 							onResizeStop={onLayoutEdit}
-							resizeConfig={{ enabled: editMode }}
+							resizeConfig={{ enabled: editMode && !isWriting }}
 							rowHeight={DASHBOARD_ROW_HEIGHT}
 							width={width}>
 							{dashboard.widgets.map((widget) => {
@@ -223,6 +227,7 @@ export function DashboardGrid({ data, handlers, layout }: DashboardGridProps) {
 												canMoveLeft={canMoveLeft}
 												canMoveRight={canMoveRight}
 												canMoveUp={canMoveUp}
+												isWriting={isWriting}
 												onMove={(direction) =>
 													moveWidget(widget.id, direction)
 												}

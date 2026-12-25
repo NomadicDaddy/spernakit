@@ -6,6 +6,8 @@ import { useContainerWidth } from '@/hooks/useContainerWidth';
 import { useFormatters } from '@/hooks/useFormatters';
 import { CHART_MARGIN, CHART_SERIES } from '@/lib/chartConstants';
 
+import { ChartTooltip } from './ChartTooltip';
+
 /*
  * `fill` lives in the tick object, not in a className. recharts writes a `fill` presentation
  * attribute onto the tick `<text>` itself, while a className given to `<XAxis>` never reaches that
@@ -54,29 +56,6 @@ interface MetricChartProps {
 	yMax?: number;
 }
 
-interface CustomTooltipProps {
-	active?: boolean;
-	formatDateTime: (ts: string) => string;
-	label?: string;
-	payload?: { value: number }[];
-	unit?: string;
-}
-
-function CustomTooltip({ active, formatDateTime, label, payload, unit }: CustomTooltipProps) {
-	const firstEntry = payload?.[0];
-	if (!active || !firstEntry || !label) return null;
-
-	return (
-		<div className="rounded-md border bg-popover px-3 py-2 text-sm text-popover-foreground shadow-md">
-			<p className="text-xs text-muted-foreground">{formatDateTime(label)}</p>
-			<p className="font-medium tabular-nums">
-				{numFmt1.format(firstEntry.value)}
-				{unit}
-			</p>
-		</div>
-	);
-}
-
 function MetricChart({
 	color = CHART_SERIES.default,
 	data,
@@ -94,7 +73,7 @@ function MetricChart({
 		}
 	}
 
-	const { formatDateTime, formatTime } = useFormatters();
+	const { formatTime } = useFormatters();
 	const domain: ['auto' | number, 'auto' | number] = [0, yMax ?? 'auto'];
 	const tickFormatter = (v: number) => `${v}${unit}`;
 	const [containerRef, containerWidth] = useContainerWidth();
@@ -196,14 +175,7 @@ function MetricChart({
 									tickLine={false}
 									width={40}
 								/>
-								<Tooltip
-									content={
-										<CustomTooltip
-											formatDateTime={formatDateTime}
-											unit={unit}
-										/>
-									}
-								/>
+								<Tooltip content={<ChartTooltip unit={unit} />} />
 								<Area
 									activeDot={ACTIVE_DOT}
 									dataKey="value"

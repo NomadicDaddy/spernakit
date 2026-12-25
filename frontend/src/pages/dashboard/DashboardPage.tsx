@@ -14,26 +14,13 @@ import { useWorkspaceStore } from '@/stores/workspaceStore';
 import { useWsStore } from '@/stores/wsStore';
 
 import { ActiveAlerts } from './sections/ActiveAlerts';
+import { CurrentMetrics } from './sections/CurrentMetrics';
 import { HistoricalTrends } from './sections/HistoricalTrends';
-import { MetricsSummary } from './sections/MetricsSummary';
 import { RecentActivity } from './sections/RecentActivity';
-import { SystemMetrics } from './sections/SystemMetrics';
 
-/** WebSocket message structure for dashboard updates (excludes user-specific fields). */
-interface WsDashboardUpdatePayload {
-	auditEvents: number;
-	metrics: {
-		activeConnections: number;
-		cpuUsage: number;
-		memoryUsage: number;
-		requestCount: number;
-	};
-	systemHealth: string;
-	totalUsers: number;
-}
-
+/** WebSocket message for dashboard updates. It carries no user-specific fields. */
 interface WsDashboardMessage {
-	data: WsDashboardUpdatePayload;
+	data: DashboardData;
 	type: string;
 }
 
@@ -43,6 +30,9 @@ const DEFAULT_METRICS_HOURS = 6;
 /**
  * Custom hook for dashboard data with WebSocket real-time updates.
  * Fetches initial data via HTTP and receives updates via WebSocket.
+ *
+ * Current metrics belong to a workspace, or to the whole system for a SYSOP. Without either there is
+ * nothing to fetch, and `hasDashboardScope` tells the page not to draw the cards.
  */
 function useDashboardData(enabled: boolean, canUseGlobalScope: boolean) {
 	const queryClient = useQueryClient();
@@ -52,22 +42,14 @@ function useDashboardData(enabled: boolean, canUseGlobalScope: boolean) {
 	const hasDashboardScope = canUseGlobalScope || activeWorkspaceId !== null;
 
 	useEffect(() => {
-		if (!enabled) return;
+		if (!enabled || !hasDashboardScope) return;
 
 		function handleWsMessage(message: unknown) {
 			const wsMessage = message as WsDashboardMessage;
 			if (wsMessage.type === 'dashboard-update' && wsMessage.data) {
 				queryClient.setQueryData<DashboardData>(
 					['system-dashboard', activeWorkspaceId],
-					(oldData) => {
-						if (!oldData) {
-							return { ...wsMessage.data, unreadNotifications: 0 };
-						}
-						return {
-							...oldData,
-							...wsMessage.data,
-						};
-					},
+					(oldData) => ({ ...oldData, ...wsMessage.data }),
 				);
 				void queryClient.invalidateQueries({ queryKey: ['metrics-history'] });
 			}
@@ -77,9 +59,9 @@ function useDashboardData(enabled: boolean, canUseGlobalScope: boolean) {
 		return () => {
 			unsubscribe('*', handleWsMessage);
 		};
-	}, [enabled, activeWorkspaceId, subscribe, unsubscribe, queryClient]);
+	}, [enabled, hasDashboardScope, activeWorkspaceId, subscribe, unsubscribe, queryClient]);
 
-	return useQuery({
+	const query = useQuery({
 		enabled: enabled && hasDashboardScope,
 		queryFn: async () => {
 			const res = await apiClient.get<DataResponse<DashboardData>>('/system/dashboard');
@@ -89,6 +71,8 @@ function useDashboardData(enabled: boolean, canUseGlobalScope: boolean) {
 		staleTime: Infinity,
 		throwOnError: false,
 	});
+
+	return { ...query, hasDashboardScope };
 }
 
 function DashboardPage() {
@@ -96,7 +80,10 @@ function DashboardPage() {
 	const hasAccess = hasMinRole('OPERATOR');
 	const isAdmin = hasMinRole('ADMIN');
 	const canUseGlobalScope = isSysop();
-	const { data, isError, isLoading } = useDashboardData(hasAccess, canUseGlobalScope);
+	const { data, hasDashboardScope, isError, isPending } = useDashboardData(
+		hasAccess,
+		canUseGlobalScope,
+	);
 	const { getFilter, setFilters } = useUrlFilters();
 	const metricsHoursParam = Number(getFilter('metricsHours', String(DEFAULT_METRICS_HOURS)));
 	const metricsHours = DASHBOARD_METRICS_HOURS.has(metricsHoursParam)
@@ -141,11 +128,11 @@ function DashboardPage() {
 				/>
 			) : (
 				<>
-					<MetricsSummary data={data} isLoading={isLoading} />
-					<SystemMetrics
+					<CurrentMetrics
 						cpuData={cpuData}
 						data={data}
-						isLoading={isLoading}
+						hasScope={hasDashboardScope}
+						isLoading={isPending}
 						memoryData={memoryData}
 						metricsHours={metricsHours}
 					/>

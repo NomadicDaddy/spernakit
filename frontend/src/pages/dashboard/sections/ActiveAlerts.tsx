@@ -22,7 +22,7 @@ function severityStyle(severity: HealthAlert['severity']) {
 function ActiveAlerts({ className }: { className?: string }) {
 	const { formatTimestamp } = useFormatters();
 
-	const { data, isLoading } = useQuery<DataResponse<{ alerts: HealthAlert[] }>>({
+	const { data, status } = useQuery<DataResponse<{ alerts: HealthAlert[] }>>({
 		queryFn: getHealthHistory,
 		queryKey: ['health-history'],
 		staleTime: 30_000,
@@ -49,15 +49,19 @@ function ActiveAlerts({ className }: { className?: string }) {
 				</Link>
 			</CardHeader>
 			<CardContent className="flex-1">
-				{isLoading ? (
+				{status === 'pending' ? (
 					<p className="py-6 text-center text-sm text-muted-foreground">Loading…</p>
+				) : status === 'error' ? (
+					<p className="py-6 text-center text-sm text-muted-foreground">
+						Couldn&apos;t load alerts
+					</p>
 				) : active.length === 0 ? (
 					<div className="flex flex-col items-center gap-2 py-8 text-center text-sm text-muted-foreground">
 						<ShieldCheck
 							aria-hidden="true"
 							className="size-6 text-[oklch(0.723_0.219_149)]"
 						/>
-						All systems healthy - no active alerts.
+						No active alerts
 					</div>
 				) : (
 					<ul className="space-y-2">

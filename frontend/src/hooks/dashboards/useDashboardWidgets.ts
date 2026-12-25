@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 
 import type { WidgetInput } from '@/api/dashboards';
 import type { DashboardWidget, DashboardWithWidgets } from '@/api/dashboards';
+import type { DataResponse } from '@/api/types';
 
 import { updateDashboard } from '@/api/dashboards';
 
@@ -67,8 +68,15 @@ export function useDashboardWidgets({
 	const saveMutation = useMutation({
 		mutationFn: (input: { name: string; widgets: WidgetInput[] }) =>
 			updateDashboard(dashboardId, input),
-		onSuccess: () => {
-			void queryClient.invalidateQueries({ queryKey: ['dashboard', dashboardId] });
+		onSuccess: async (result) => {
+			/*
+			 * The next write rebuilds the whole widget set from this cache entry, so it takes the
+			 * saved dashboard at once. Waiting for a refetch left a gap in which a second write sent
+			 * the old widgets back. A read that started before the save is stopped for the same reason.
+			 */
+			const queryKey = ['dashboard', dashboardId];
+			await queryClient.cancelQueries({ queryKey });
+			queryClient.setQueryData<DataResponse<DashboardWithWidgets>>(queryKey, result);
 			void queryClient.invalidateQueries({ queryKey: ['dashboards'] });
 			toast.success('Dashboard saved');
 			onSaveSuccess();
@@ -111,6 +119,11 @@ export function useDashboardWidgets({
 
 	const handleRemoveWidget = (widgetId: number) => {
 		if (!dashboard) return;
+		// Every save gives all widgets new ids, so a question opened before one can name an old id.
+		if (!dashboard.widgets.some((w) => w.id === widgetId)) {
+			toast.error('The dashboard has changed. Nothing was removed; please try again.');
+			return;
+		}
 		const filtered = dashboard.widgets.filter((w) => w.id !== widgetId);
 		saveMutation.mutate({
 			name: dashboardName,
@@ -139,8 +152,9 @@ export function useDashboardWidgets({
 		handleRemoveWidget,
 		handleRename,
 		handleSave,
+		/** True while any write is on its way: save, add, remove and rename share one request. */
+		isWriting: saveMutation.isPending,
 		newWidget,
-		saveMutation,
 		setNewWidget,
 	};
 }

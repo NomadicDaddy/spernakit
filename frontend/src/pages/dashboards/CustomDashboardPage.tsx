@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { toast } from 'sonner';
 
 import { getDashboard } from '@/api/dashboards';
+import { UnsavedChangesGuard } from '@/components/shared/UnsavedChangesGuard';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDashboardLayout } from '@/hooks/dashboards/useDashboardLayout';
@@ -50,6 +51,7 @@ function CustomDashboardPage() {
 		commitLayoutEdit,
 		currentLayout,
 		handleGestureStart,
+		isDirty,
 		layoutMap,
 		resetLayout,
 	} = useDashboardLayout(dashboard);
@@ -59,8 +61,8 @@ function CustomDashboardPage() {
 		handleRemoveWidget,
 		handleRename,
 		handleSave,
+		isWriting,
 		newWidget,
-		saveMutation,
 		setNewWidget,
 	} = useDashboardWidgets({
 		dashboard,
@@ -124,14 +126,15 @@ function CustomDashboardPage() {
 
 	return (
 		<div className="space-y-6 p-6">
+			<UnsavedChangesGuard isDirty={editMode && isDirty} />
 			{editMode ? (
 				<DashboardEditHeader
 					backTo="/dashboards"
 					canMutate={canMutate}
 					canShare={isAdmin()}
 					dashboardName={dashboard.name}
-					isSavePending={saveMutation.isPending}
 					isSharePending={isSharing}
+					isWriting={isWriting}
 					onAddWidget={() => setDialog({ kind: 'addWidget' })}
 					onCancel={() => {
 						/*
@@ -154,6 +157,7 @@ function CustomDashboardPage() {
 					canShare={isAdmin()}
 					dashboardName={dashboard.name}
 					isSharePending={isSharing}
+					isWriting={isWriting}
 					onEdit={() => setEditMode(true)}
 					onRename={handleRenameClick}
 					onShare={handleShareClick}
@@ -162,7 +166,7 @@ function CustomDashboardPage() {
 			)}
 
 			<DashboardGrid
-				data={{ canMutate, dashboard, editMode }}
+				data={{ canMutate, dashboard, editMode, isWriting }}
 				handlers={{
 					onAddWidgetClick: () => {
 						setEditMode(true);
@@ -177,7 +181,7 @@ function CustomDashboardPage() {
 
 			<AddWidgetDialog
 				isOpen={dialog.kind === 'addWidget'}
-				isPending={saveMutation.isPending}
+				isPending={isWriting}
 				newWidget={newWidget}
 				onAddWidget={handleAddWidget}
 				onOpenChange={(open) => {
@@ -189,7 +193,7 @@ function CustomDashboardPage() {
 			<RenameDashboardDialog
 				initialName={dashboard.name}
 				isOpen={dialog.kind === 'rename'}
-				isPending={saveMutation.isPending}
+				isPending={isWriting}
 				onOpenChange={(open) => {
 					if (!open) closeDialog();
 				}}

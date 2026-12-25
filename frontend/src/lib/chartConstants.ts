@@ -2,15 +2,18 @@ import { formatTime } from '@/lib/formatters';
 
 export const CHART_MARGIN = { bottom: 0, left: 0, right: 0, top: 5 };
 
-// Theme tokens are OKLCH values, not HSL channel triplets — reference them directly.
-// Stock shadcn snippets ship `hsl(var(--token))`; here that produces invalid CSS and the
-// declaration is dropped, leaving the tooltip transparent and borderless.
-export const TOOLTIP_STYLE = {
-	backgroundColor: 'var(--popover)',
-	border: '1px solid var(--border)',
-	borderRadius: '6px',
-	fontSize: '12px',
-};
+/**
+ * The band behind a hovered bar. Recharts' own is a fixed light grey, which glares in the dark theme.
+ *
+ * Theme tokens are OKLCH values, not HSL channel triplets — reference them directly. Stock shadcn
+ * snippets ship `hsl(var(--token))`, which is invalid here.
+ */
+export const BAR_CURSOR = { fill: 'var(--muted)', fillOpacity: 0.6 };
+
+/** The unit a dashboard metric is shown with, on the axis and in the tooltip. */
+export function metricUnit(metricType: string): string {
+	return metricType === 'cpu_usage' || metricType === 'memory_usage' ? '%' : '';
+}
 
 /**
  * Series colours for charts, resolved from the theme's `--chart-*` tokens so a chart line

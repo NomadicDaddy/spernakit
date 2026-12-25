@@ -10,6 +10,7 @@ interface DashboardViewHeaderProps {
 	canShare: boolean;
 	dashboardName: string;
 	isSharePending: boolean;
+	isWriting: boolean;
 	onEdit: () => void;
 	onRename: () => void;
 	onShare: () => void;
@@ -22,6 +23,7 @@ function DashboardViewHeader({
 	canShare,
 	dashboardName,
 	isSharePending,
+	isWriting,
 	onEdit,
 	onRename,
 	onShare,
@@ -34,11 +36,12 @@ function DashboardViewHeader({
 			canShare={canShare}
 			dashboardName={dashboardName}
 			isSharePending={isSharePending}
+			isWriting={isWriting}
 			onRename={onRename}
 			onShare={onShare}
 			widgetCount={widgetCount}>
 			{canMutate && (
-				<Button onClick={onEdit} size="sm" variant="outline">
+				<Button disabled={isWriting} onClick={onEdit} size="sm" variant="outline">
 					<Edit2 aria-hidden className="size-4" />
 					Edit
 				</Button>
