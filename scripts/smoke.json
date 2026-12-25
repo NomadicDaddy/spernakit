@@ -434,11 +434,19 @@
 				},
 				{
 					"command": "bun run test:auth-account-rate-limit",
-					"description": "The account-level limit on sign-in and password reset reads the account from the body captured before Elysia's parse: an account's attempts from many addresses are refused 429 with Retry-After once its budget is spent, another account still proceeds, and a body that is not JSON falls back to the per-IP limit"
+					"description": "The account-level limit on sign-in and password reset reads the account from the parsed body, in every format and in the one field each route uses: an account's attempts from many addresses are refused 429 with Retry-After once its budget is spent, another account still proceeds, and a body that names no account or cannot be read falls back to the per-IP limit"
 				},
 				{
 					"command": "bun run test:auth-session-rate-limit",
 					"description": "Refresh and logout have their own rate-limit bucket, keyed by the verified refresh-token user or else the IP, so a burst of failed logins from one address cannot answer that address's sessions 429 on refresh"
+				},
+				{
+					"command": "bun run test:password-change-guard",
+					"description": "An account that must change its password can read /health, as a visitor can, and is still refused everywhere else, and a reset by email link or by an administrator changes that at once"
+				},
+				{
+					"command": "bun run test:step-up-rate-limit",
+					"description": "Changing the password, changing the email and setting up MFA share ten tries at the current password per user, then answer 429 with Retry-After, and a right password gives them back"
 				},
 				{
 					"command": "bun run test:public-route-surface",
@@ -458,7 +466,7 @@
 				},
 				{
 					"command": "bun run test:bug-report-whitespace",
-					"description": "A bug report whose description is empty once trimmed is refused rather than stored, every field the service trims is trimmed before the schema sees it, and a description opening with a blank line still gets a title"
+					"description": "A bug report whose description is empty once trimmed is refused rather than stored, every field the service trims is trimmed before the schema sees it, a description opening with a blank line still gets a title, and a page URL is sent, stored and answered without its query, fragment or user info"
 				},
 				{
 					"command": "bun run test:dashboard-not-found",

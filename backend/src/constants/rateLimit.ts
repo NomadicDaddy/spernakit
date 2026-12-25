@@ -53,6 +53,15 @@ const EMAIL_CHANGE_CONFIRM_IP_MAX_REQUESTS = 10;
 /** Email-change confirm IP rate limit window in milliseconds (15 minutes) */
 const EMAIL_CHANGE_CONFIRM_IP_WINDOW_MS = 15 * 60 * 1000;
 
+/**
+ * Maximum tries at the current password a signed-in user is asked for again (changing the password
+ * or the email, setting up MFA), per user per window
+ */
+const STEP_UP_PASSWORD_MAX_ATTEMPTS = 10;
+
+/** Current-password rate limit window in milliseconds (15 minutes) */
+const STEP_UP_PASSWORD_WINDOW_MS = 15 * 60 * 1000;
+
 export {
 	AUTH_ACCOUNT_RATE_LIMIT_MAX_REQUESTS,
 	AUTH_ACCOUNT_RATE_LIMIT_WINDOW_MS,
@@ -71,4 +80,6 @@ export {
 	RATE_LIMIT_CLEANUP_INTERVAL_MS,
 	REGISTRATION_RATE_LIMIT_MAX_REQUESTS,
 	REGISTRATION_RATE_LIMIT_WINDOW_MS,
+	STEP_UP_PASSWORD_MAX_ATTEMPTS,
+	STEP_UP_PASSWORD_WINDOW_MS,
 };

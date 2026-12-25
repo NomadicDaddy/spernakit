@@ -2,6 +2,7 @@ import {
 	badRequestExample,
 	conflictExample,
 	dataExample,
+	RATE_LIMITED_EXAMPLE,
 	SUCCESS_EXAMPLE,
 	UNAUTHORIZED_EXAMPLE,
 } from '../../constants/responseExamples.ts';
@@ -60,6 +61,7 @@ const requestEmailChangeDocs = {
 		'400': badRequestExample('Current password is incorrect'),
 		'401': UNAUTHORIZED_EXAMPLE,
 		'409': conflictExample('Email address is already in use'),
+		'429': RATE_LIMITED_EXAMPLE,
 	},
 	summary: 'Request email change (step-up + out-of-band confirmation)',
 };
@@ -80,6 +82,7 @@ const handleChangePasswordDocs = {
 		},
 		'400': badRequestExample('Current password is incorrect or password is too weak'),
 		'401': UNAUTHORIZED_EXAMPLE,
+		'429': RATE_LIMITED_EXAMPLE,
 	},
 	summary: 'Change current user password',
 };

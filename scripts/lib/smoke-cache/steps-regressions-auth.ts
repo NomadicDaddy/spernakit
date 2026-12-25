@@ -12,6 +12,17 @@
 import { COMMON_EXCLUDES } from './globs.ts';
 import { type StepDependencies } from './types.ts';
 
+/** What a gate reads that boots the real API with `startFixture`, besides the gate itself. */
+const FIXTURE_APP_GLOBS = [
+	'backend/drizzle/**',
+	'backend/src/**',
+	'scripts/lib/auth-ordering-fixture.ts',
+	'scripts/lib/disposable-env.ts',
+	'scripts/lib/fixture-teardown.ts',
+	'scripts/lib/temp-db-app.ts',
+	'scripts/lib/test-auth-keys.ts',
+];
+
 export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	// Mandatory API-key request signing (the residual core of the 2026-10-20 SECURITY audit High):
 	// the gate mints a real key and boots the whole application, then sends signed requests through
@@ -54,16 +65,7 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 	// Signs in over a real socket from many forwarded addresses; its world is the backend and fixture.
 	'test:auth-account-rate-limit': {
 		excludes: COMMON_EXCLUDES,
-		globs: [
-			'backend/drizzle/**',
-			'backend/src/**',
-			'scripts/lib/auth-ordering-fixture.ts',
-			'scripts/lib/disposable-env.ts',
-			'scripts/lib/fixture-teardown.ts',
-			'scripts/lib/temp-db-app.ts',
-			'scripts/lib/test-auth-keys.ts',
-			'scripts/test-auth-account-rate-limit.ts',
-		],
+		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-auth-account-rate-limit.ts'],
 	},
 	// Asserts the lifecycle stage authorization runs at, so its world is the plugins that carry the
 	// guards and the limiter, the error handler that turns their throw back into a response, the one
@@ -93,16 +95,7 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 	// world is the migrations, the backend sources, the fixture that boots the API, and the gate.
 	'test:auth-session-rate-limit': {
 		excludes: COMMON_EXCLUDES,
-		globs: [
-			'backend/drizzle/**',
-			'backend/src/**',
-			'scripts/lib/auth-ordering-fixture.ts',
-			'scripts/lib/disposable-env.ts',
-			'scripts/lib/fixture-teardown.ts',
-			'scripts/lib/temp-db-app.ts',
-			'scripts/lib/test-auth-keys.ts',
-			'scripts/test-auth-session-rate-limit.ts',
-		],
+		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-auth-session-rate-limit.ts'],
 	},
 	// Runs in-process against a temp SQLite file (like `test:retention-zero`), so its world is the
 	// backend source plus the migrations it applies; a change anywhere in backend/src re-runs it.
@@ -139,6 +132,11 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'scripts/test-onboarding-password-step.ts',
 		],
 	},
+	// Boots the API on a migrated temp database and asks routes as an account that must change its password.
+	'test:password-change-guard': {
+		excludes: COMMON_EXCLUDES,
+		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-password-change-guard.ts'],
+	},
 	// Drives the three routes that re-check a current password in process and then reads those
 	// route files back for a rejection that answers with the sign-in code, so its world is the
 	// route tree, the services behind it, the shared error codes both sides name, the module the
@@ -162,6 +160,11 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'shared/src/errorCodes.ts',
 		],
 	},
+	// Boots the API the same way and sends wrong passwords to the three routes that ask for it again.
+	'test:step-up-rate-limit': {
+		excludes: COMMON_EXCLUDES,
+		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-step-up-rate-limit.ts'],
+	},
 	// Drives the real MFA setup, login-challenge and lifecycle services against a migrated temp
 	// database, computing codes itself, so its world is the migrations, the backend sources and
 	// the gate itself.
@@ -179,32 +182,14 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 	// that boots the API, and the gate itself.
 	'test:unique-constraint-conflicts': {
 		excludes: COMMON_EXCLUDES,
-		globs: [
-			'backend/drizzle/**',
-			'backend/src/**',
-			'scripts/lib/auth-ordering-fixture.ts',
-			'scripts/lib/disposable-env.ts',
-			'scripts/lib/fixture-teardown.ts',
-			'scripts/lib/temp-db-app.ts',
-			'scripts/lib/test-auth-keys.ts',
-			'scripts/test-unique-constraint-conflicts.ts',
-		],
+		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-unique-constraint-conflicts.ts'],
 	},
 	// Drives the real single and bulk user-delete and bulk role routes against a migrated temp
 	// database, so its world is the migrations, the backend sources, the fixture that boots the
 	// API, and the gate itself.
 	'test:user-delete-owner-guard': {
 		excludes: COMMON_EXCLUDES,
-		globs: [
-			'backend/drizzle/**',
-			'backend/src/**',
-			'scripts/lib/auth-ordering-fixture.ts',
-			'scripts/lib/disposable-env.ts',
-			'scripts/lib/fixture-teardown.ts',
-			'scripts/lib/temp-db-app.ts',
-			'scripts/lib/test-auth-keys.ts',
-			'scripts/test-user-delete-owner-guard.ts',
-		],
+		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-user-delete-owner-guard.ts'],
 	},
 	// Puts a corpus of names to the shared validator and to the real create-user route in process,
 	// and then reads both source trees for a rival copy of the rule, so its world is the frontend

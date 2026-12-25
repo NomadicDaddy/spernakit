@@ -21,6 +21,7 @@ import {
 	changeUserPassword,
 	getAuthSettings,
 	requestEmailChange,
+	resetStepUpAttempts,
 } from '../../services/authService.ts';
 import {
 	sendEmailChangeConfirmation,
@@ -42,6 +43,7 @@ import {
 	VALIDATION_ERROR_CODES,
 } from '../../utils/errorResponse.ts';
 import { logger } from '../../utils/logger.ts';
+import { refuseLimitedStepUp } from '../auth/step-up-guard.ts';
 import {
 	checkUsernameDocs,
 	handleChangePasswordDocs,
@@ -73,7 +75,12 @@ async function handleChangePassword({ body, request, set, user }: ChangePassword
 		return badRequestError(passwordError, VALIDATION_ERROR_CODES.VALIDATION_WEAK_PASSWORD);
 	}
 
+	const refused = refuseLimitedStepUp(authUser.id, set);
+	if (refused) return refused;
+
 	const result = await changeUserPassword(authUser.id, body.currentPassword, body.newPassword);
+	// Any other refusal comes after the current password was found right.
+	if (result.error !== SERVICE_ERRORS.INVALID_CREDENTIALS) resetStepUpAttempts(authUser.id);
 
 	if (!result.success) {
 		if (result.error === SERVICE_ERRORS.USER_NOT_FOUND) {
@@ -129,13 +136,19 @@ interface EmailChangeBody {
 
 interface EmailChangeContext {
 	body: EmailChangeBody;
-	set: { status?: number | string };
+	set: { headers: Record<string, number | string>; status?: number | string };
 	user: AuthPayload | null;
 }
 
 async function handleEmailChangeRequest({ body, set, user }: EmailChangeContext) {
 	const authUser = assertUser(user);
+	const refused = refuseLimitedStepUp(authUser.id, set);
+	if (refused) return refused;
+
 	const result = await requestEmailChange(authUser.id, body.currentPassword, body.newEmail);
+	if (result.success || result.reason !== SERVICE_ERRORS.INVALID_PASSWORD) {
+		resetStepUpAttempts(authUser.id);
+	}
 	if (!result.success) {
 		if (result.reason === SERVICE_ERRORS.INVALID_PASSWORD) {
 			/*

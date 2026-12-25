@@ -33,6 +33,9 @@ this release.
   The token used to stay valid, and in that browser, until it expired.
 - After an administrator resets somebody's password, that person must change it from the first request on.
   For up to a minute, they could go on without.
+- Changing your password or email and setting up MFA allow ten tries at your current password in 15 minutes,
+  counted together. After that, they answer 429 and say how long to wait. Before, someone with a stolen
+  session could go on guessing. Signing in is not affected.
 
 ### Fixed
 

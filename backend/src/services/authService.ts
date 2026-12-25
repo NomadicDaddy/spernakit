@@ -37,3 +37,4 @@ export {
 	verifySetup as verifyMfaSetup,
 	verifyRecoveryCode,
 } from './auth/mfaService.ts';
+export { countStepUpAttempt, resetStepUpAttempts } from './auth/stepUpRateLimit.ts';

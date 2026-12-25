@@ -200,6 +200,8 @@
 		"test:auth-settings-unreadable": "bun scripts/test-auth-settings-unreadable.ts",
 		"test:auth-account-rate-limit": "bun scripts/test-auth-account-rate-limit.ts",
 		"test:auth-session-rate-limit": "bun scripts/test-auth-session-rate-limit.ts",
+		"test:password-change-guard": "bun scripts/test-password-change-guard.ts",
+		"test:step-up-rate-limit": "bun scripts/test-step-up-rate-limit.ts",
 		"test:auth-reset-api": "bun scripts/test-auth-reset-api.ts",
 		"test:auth-reset-ui-dev": "bun scripts/test-auth-reset-ui.ts --mode dev",
 		"test:auth-reset-ui-preview": "bun scripts/test-auth-reset-ui.ts --mode preview",

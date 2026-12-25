@@ -16,6 +16,7 @@ import {
 	isMfaRateLimited,
 	regenerateRecoveryCodes,
 	resetMfaAttempts,
+	resetStepUpAttempts,
 	setupMfa,
 	verifyMfaChallengeToken,
 	verifyMfaCode,
@@ -36,6 +37,7 @@ import {
 } from '../../utils/errorResponse.ts';
 import { logAuth } from '../../utils/logger.ts';
 import { issueAuthTokensForUser } from './mfa-helpers.ts';
+import { refuseLimitedStepUp } from './step-up-guard.ts';
 
 type SetContext = { headers: Record<string, number | string>; status?: number | string };
 type AuthCtx<B> = { body: B; set: SetContext; user: AuthPayload | null };
@@ -64,6 +66,9 @@ async function handleMfaSetup({ body, set, user }: AuthCtx<{ currentPassword: st
 	// Step-up re-authentication: require current password before emitting any
 	// setup material. A stolen session alone must not be enough to obtain the
 	// TOTP secret or backup-code blob.
+	const refused = refuseLimitedStepUp(authedUser.id, set);
+	if (refused) return refused;
+
 	const passwordHash = getUserPasswordHash(authedUser.id);
 	if (!passwordHash || !(await verifyPassword(body.currentPassword, passwordHash))) {
 		logAuth('warn', 'MFA setup denied: invalid password', { userId: authedUser.id });
@@ -73,6 +78,7 @@ async function handleMfaSetup({ body, set, user }: AuthCtx<{ currentPassword: st
 			AUTH_ERROR_CODES.AUTH_CURRENT_PASSWORD_INVALID,
 		);
 	}
+	resetStepUpAttempts(authedUser.id);
 
 	try {
 		const result = await setupMfa(authedUser.id);

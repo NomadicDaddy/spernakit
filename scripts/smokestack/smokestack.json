@@ -1619,7 +1619,7 @@
 						"scripts/test-auth-account-rate-limit.ts"
 					]
 				},
-				"description": "The account-level limit on sign-in and password reset reads the account from the body captured before Elysia's parse: an account's attempts from many addresses are refused 429 with Retry-After once its budget is spent, another account still proceeds, and a body that is not JSON falls back to the per-IP limit",
+				"description": "The account-level limit on sign-in and password reset reads the account from the parsed body, in every format and in the one field each route uses: an account's attempts from many addresses are refused 429 with Retry-After once its budget is spent, another account still proceeds, and a body that names no account or cannot be read falls back to the per-IP limit",
 				"name": "test:auth-account-rate-limit",
 				"run": ["bun", "run", "test:auth-account-rate-limit"]
 			},
@@ -1646,6 +1646,54 @@
 				"description": "Refresh and logout have their own rate-limit bucket, keyed by the verified refresh-token user or else the IP, so a burst of failed logins from one address cannot answer that address's sessions 429 on refresh",
 				"name": "test:auth-session-rate-limit",
 				"run": ["bun", "run", "test:auth-session-rate-limit"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/auth-ordering-fixture.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-password-change-guard.ts"
+					]
+				},
+				"description": "An account that must change its password can read /health, as a visitor can, and is still refused everywhere else, and a reset by email link or by an administrator changes that at once",
+				"name": "test:password-change-guard",
+				"run": ["bun", "run", "test:password-change-guard"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/auth-ordering-fixture.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-step-up-rate-limit.ts"
+					]
+				},
+				"description": "Changing the password, changing the email and setting up MFA share ten tries at the current password per user, then answer 429 with Retry-After, and a right password gives them back",
+				"name": "test:step-up-rate-limit",
+				"run": ["bun", "run", "test:step-up-rate-limit"]
 			},
 			{
 				"cache": {
