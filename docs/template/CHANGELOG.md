@@ -21,9 +21,14 @@ this release.
 
 - The sign-in, registration and password forms keep what you typed when they are refused. Before, a
   mismatched password emptied most of the form.
-- A refused password reset shows the message at the field it is about and moves the cursor there. On Profile, the email change button is no longer greyed out: it says what is wrong.
+- When a new password is refused because of what was typed, the message is at that field and the cursor
+  moves there.
+- On Profile, the email change button is no longer greyed out: it says what is wrong.
+- A wrong MFA code at sign-in shows an error and lets you try again. It used to send you back to the
+  password page.
 - In the Data Viewer, a half-edited cell no longer carries over to another table, where it could have
-  been saved to the row with the same ID.
+  been saved to the row with the same ID. An edit, insert or delete made while offline goes to the table
+  it was made in, even if you have since opened another one.
 - With the sidebar open, a wide workspace logo keeps its proportions and uses the width the header has,
   up to 32 pixels high. It was squeezed into a 32-pixel square before.
 - A member of one workspace no longer sees an empty strip under the logo.
