@@ -24,6 +24,10 @@ this release.
   Before, a rerun without that flag sent nginx to port 3331 whatever the config said. Without a config, the
   default is the port in `defaults.json`.
 - The Traefik example uses v3.8. Traefik no longer supports v3.4, which it named before.
+- Log files have the day in their name, such as `app.2026-12-25.1.log` instead of `app.1.log`. Old files under
+  the old names are no longer deleted by the app, so delete them once yourself.
+- The Data Viewer no longer edits the settings of scheduled tasks. The running scheduler didn't notice such a
+  change; Settings > Scheduled Tasks applies it at once.
 
 ### Security
 
@@ -56,6 +60,7 @@ this release.
   explains how to narrow `server.trustedProxies` to your own proxies.
 - `.env` files are really ignored now: `env = false` was in the wrong place in `bunfig.toml`, and Vite read them
   too, so that a `.env.production` could change a production build. The Docker build no longer sees them either.
+- The access log leaves the token of a shared dashboard link out of the path.
 
 ### Fixed
 
@@ -205,6 +210,14 @@ this release.
   to read in light mode.
 - The API reference and API standard, the database admin page and the API documentation of the backup status describe what the
   app really answers and who may ask.
+- The SQL tab never answers with more than 1,000 rows. A comment at the end, a `LIMIT` inside the statement or a
+  larger one used to lift that cap.
+- Switching off a health check closes its open alert at the next check. It used to stay open for good.
+- Every API request is in the access log, once, with its status and duration. Successful requests were missing.
+- `logging.file.maxFiles` counts log files from before a restart, too. They used to pile up.
+- The onboarding step "Add team members" stays done when a seeded account is deleted.
+- Analytics counts a sign-in with a password once. It was counted twice.
+- `wait-for-http` gives up at its timeout also while a request is hanging, and no longer takes a late answer.
 
 ## [3.53.40] - 2026-12-24
 

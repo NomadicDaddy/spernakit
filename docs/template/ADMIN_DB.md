@@ -46,6 +46,8 @@ checks the role stored in the database rather than the one in the token.
 | PUT    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Toggle safe mode                                   |
 
 - **TypeBox validation:** `:tableName` as `t.String({ minLength: 1, pattern: '^[a-z_][a-z0-9_]*$' })`, `:rowId` as `t.Numeric({ minimum: 1 })`, query body as `t.Object({ sql: t.String({ minLength: 1, maxLength: 4096 }) })`, data body as `t.Record(t.String(), t.Unknown())`
+- **Protected tables:** Users, API keys, revoked tokens, audit logs, and the settings and runs of scheduled tasks can be read here but never changed, whatever safe mode says. Change a task on Settings > Scheduled Tasks, where the running scheduler takes over the new value.
+- **Row limit:** A query answers with at most 1,000 rows. A smaller `LIMIT` of your own still applies.
 - **Safe mode enforcement:** When enabled, POST/PUT/DELETE on `/data/` return 403 with clear message. SYSOP must explicitly disable safe mode before mutations.
 - **Audit integration:** Existing `auditPlugin` auto-captures all mutations. Database admin service adds supplementary audit entries with old/new values for data changes.
 - **Handler extraction:** Complex handlers (>30 lines) extracted as named functions per Spernakit convention.

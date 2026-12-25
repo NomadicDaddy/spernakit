@@ -690,7 +690,7 @@ When a production alert fires or a user reports an outage:
 
     ```bash
     docker logs --tail 200 "$APP_SLUG"                         > /tmp/incident-docker.log
-    docker exec "$APP_SLUG" tail -n 200 /app/logs/app.log       > /tmp/incident-app.log
+    docker exec "$APP_SLUG" sh -c 'tail -n 200 "$(ls -t /app/logs/app.*.log | head -n 1)"' > /tmp/incident-app.log
     ```
 
 3. **Decide the recovery path.**

@@ -735,14 +735,17 @@ A check that goes degraded or unhealthy keeps one open alert for as long as the 
 	"logging": {
 		"file": {
 			"enabled": true, // Write logs to a rotating file
-			"maxFiles": 10, // Number of rotated files to keep
+			"maxFiles": 10, // Number of old files to keep, beside the current one
 			"maxSize": "10M", // Max size per file before rotation
-			"path": "./logs/app.log" // Log file path
+			"path": "./logs/app.log" // Folder and name; see below
 		},
 		"level": "info" // Log level: debug | info | warn | error
 	}
 }
 ```
+
+The day and a number go into the name, as in `logs/app.2026-12-25.1.log`. A new file starts each day and
+at `maxSize`. Files from before a restart count towards `maxFiles`, too.
 
 ### Data Retention (`retention`)
 
