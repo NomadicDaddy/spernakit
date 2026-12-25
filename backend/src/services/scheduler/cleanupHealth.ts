@@ -1,4 +1,4 @@
-import { isNotNull } from 'drizzle-orm';
+import { inArray, isNotNull } from 'drizzle-orm';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { healthCheckAlerts, healthCheckLogs } from '../../db/schema/healthChecks.ts';
@@ -27,6 +27,8 @@ function cleanupHealthCheckAlerts(retentionDays: number): { cleaned: number } {
 
 function cleanupTaskExecutions(retentionDays: number): { cleaned: number } {
 	return createRetentionCleanupTask({
+		// Only finished runs: one still going records its outcome in its row, however old it is.
+		extraCondition: inArray(scheduledTaskExecutions.status, ['completed', 'failed']),
 		getRetentionDays: () => retentionDays,
 		table: scheduledTaskExecutions as never,
 		taskName: 'health-check-cleanup-executions',

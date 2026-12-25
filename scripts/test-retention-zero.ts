@@ -9,7 +9,8 @@
  *  1. with every window set to 0 the cleanup tasks delete nothing and report zero rows cleaned,
  *     while web-vital rows are still purged on their fixed 7-day window — the documented exception;
  *  2. with the windows restored to 30 days the same tasks purge the same rows — so the zero branch
- *     is a real short-circuit, not a task that never deletes anything.
+ *     is a real short-circuit, not a task that never deletes anything;
+ *  3. task runs are purged only once they are finished: an old one that is pending or running stays.
  */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -18,6 +19,7 @@ import { getConfig, initializeConfig } from '../backend/src/config/configLoader.
 import { getDb } from '../backend/src/db/index.ts';
 import { auditLogs } from '../backend/src/db/schema/auditLogs.ts';
 import { notifications } from '../backend/src/db/schema/notifications.ts';
+import { scheduledTaskExecutions } from '../backend/src/db/schema/scheduledTasks.ts';
 import { systemMetrics } from '../backend/src/db/schema/systemMetrics.ts';
 import { users } from '../backend/src/db/schema/users.ts';
 import { notificationsCleanupTask } from '../backend/src/services/scheduler/cleanupAuth.ts';
@@ -25,6 +27,7 @@ import {
 	auditLogCleanupTask,
 	systemMetricsCleanupTask,
 } from '../backend/src/services/scheduler/cleanupData.ts';
+import { healthCheckCleanupTask } from '../backend/src/services/scheduler/cleanupHealth.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -59,6 +62,11 @@ function seed(): void {
 			username: 'owner',
 		})
 		.run();
+	for (const status of ['completed', 'failed', 'pending', 'running'] as const) {
+		db.insert(scheduledTaskExecutions)
+			.values({ createdAt: OLD, startedAt: OLD, status, taskName: 'seeded' })
+			.run();
+	}
 	for (let i = 0; i < SEED_ROWS; i++) {
 		db.insert(auditLogs)
 			.values({ action: `SEED ${String(i)}`, createdAt: OLD, userId: 1 })
@@ -80,10 +88,22 @@ function seed(): void {
 	}
 }
 
+/** The statuses of the task runs still stored, sorted. */
+function runStatuses(): string {
+	return getDb()
+		.select({ status: scheduledTaskExecutions.status })
+		.from(scheduledTaskExecutions)
+		.all()
+		.map((row) => row.status)
+		.sort()
+		.join(' ');
+}
+
 function setWindows(days: number): void {
 	const retention = getConfig().retention;
 	retention.auditLogsDays = days;
 	retention.notificationsDays = days;
+	retention.scheduledTaskExecutionsDays = days;
 	retention.systemMetricsDays = days;
 }
 
@@ -97,6 +117,11 @@ async function run(): Promise<void> {
 	const auditZero = auditLogCleanupTask();
 	const notifZero = notificationsCleanupTask();
 	const metricsZero = systemMetricsCleanupTask();
+	healthCheckCleanupTask();
+	assert(
+		runStatuses() === 'completed failed pending running',
+		`task runs survive a 0 window, got ${runStatuses()}`,
+	);
 	assert(
 		auditZero.cleaned === 0,
 		`auditLogsDays=0 must clean 0 rows, got ${String(auditZero.cleaned)}`,
@@ -118,6 +143,11 @@ async function run(): Promise<void> {
 	const auditOn = auditLogCleanupTask();
 	const notifOn = notificationsCleanupTask();
 	const metricsOn = systemMetricsCleanupTask();
+	healthCheckCleanupTask();
+	assert(
+		runStatuses() === 'pending running',
+		`only finished task runs are purged, left ${runStatuses()}`,
+	);
 	assert(
 		auditOn.cleaned === SEED_ROWS,
 		`auditLogsDays=30 must purge seeded rows, got ${String(auditOn.cleaned)}`,
