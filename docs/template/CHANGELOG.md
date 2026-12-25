@@ -5,8 +5,25 @@ this release.
 
 ## [Unreleased]
 
+### Added
+
+- The keyboard shortcuts dialog has a switch that turns off the plain-key shortcuts, such as `?` and `g d`,
+  for people who press them by accident. The browser remembers it, also after signing out. Ctrl+/ (Cmd+/ on
+  a Mac) opens the dialog too, and shortcuts with Ctrl or Cmd always work.
+
+### Changed
+
+- Disabling MFA and replacing recovery codes on Profile > Security now ask for confirmation first and
+  say what is lost.
+- Leaving Settings > System Health with unsaved numbers asks first.
+
 ### Fixed
 
+- The sign-in, registration and password forms keep what you typed when they are refused. Before, a
+  mismatched password emptied most of the form.
+- A refused password reset shows the message at the field it is about and moves the cursor there. On Profile, the email change button is no longer greyed out: it says what is wrong.
+- In the Data Viewer, a half-edited cell no longer carries over to another table, where it could have
+  been saved to the row with the same ID.
 - With the sidebar open, a wide workspace logo keeps its proportions and uses the width the header has,
   up to 32 pixels high. It was squeezed into a 32-pixel square before.
 - A member of one workspace no longer sees an empty strip under the logo.
