@@ -47,7 +47,10 @@ function run(command: string, args: string[]): string {
 }
 
 /** The protection flag and ACE SIDs of `path`, from `icacls /save`'s SDDL. */
-function savedDacl(ctx: AccessContext, path: string): { protected: boolean; sids: string[] } {
+function savedDacl(
+	ctx: Pick<AccessContext, 'tmp'>,
+	path: string,
+): { protected: boolean; sids: string[] } {
 	const out = join(ctx.tmp, 'acl-save.txt');
 	run(system32Program('icacls.exe'), [path, '/save', out]);
 	const sddl = new TextDecoder('utf-16le').decode(readFileSync(out)).split(/\r?\n/)[1] ?? '';
@@ -57,21 +60,28 @@ function savedDacl(ctx: AccessContext, path: string): { protected: boolean; sids
 	return { protected: /^D:[A-Z]*P/.test(sddl), sids };
 }
 
+/** The accounts `path` lets in when that isn't this account's SID alone, or null when it is. */
+export function windowsAccessProblem(ctx: Pick<AccessContext, 'tmp'>, path: string): null | string {
+	const whoami = system32Program('whoami.exe');
+	const mine = /"(S-1-[\d-]+)"\s*$/.exec(run(whoami, ['/user', '/fo', 'csv', '/nh']).trim())?.[1];
+	const dacl = savedDacl(ctx, path);
+	const alone = dacl.protected && dacl.sids.length > 0 && dacl.sids.every((sid) => sid === mine);
+	return alone ? null : `${dacl.protected ? 'protected' : 'inherited'} ${dacl.sids.join(',')}`;
+}
+
 /** 14. Backup access is this account's SID alone. */
 async function sidOnlyAccess(ctx: AccessContext): Promise<void> {
 	if (process.platform !== 'win32') return;
-	const whoami = system32Program('whoami.exe');
-	const mine = /"(S-1-[\d-]+)"\s*$/.exec(run(whoami, ['/user', '/fo', 'csv', '/nh']).trim())?.[1];
 	const backup = await createBackup();
 	ctx.assert(backup.success, `14: the backup runs, got ${String(backup.error)}`);
 	for (const [label, path] of [
 		['backup directory', ctx.backupDir],
 		['staging root', ctx.stagingRoot],
 	] as const) {
-		const dacl = savedDacl(ctx, path);
+		const problem = windowsAccessProblem(ctx, path);
 		ctx.assert(
-			dacl.protected && dacl.sids.length > 0 && dacl.sids.every((sid) => sid === mine),
-			`14: the ${label} DACL is this account's SID alone, got ${dacl.sids.join(',')}`,
+			problem === null,
+			`14: the ${label} DACL is this account's SID alone, got ${String(problem)}`,
 		);
 	}
 }

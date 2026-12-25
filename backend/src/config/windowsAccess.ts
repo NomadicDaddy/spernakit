@@ -11,6 +11,8 @@
 
 import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from 'bun:ffi';
 import { spawnSync } from 'node:child_process';
+import { rmSync } from 'node:fs';
+import { toNamespacedPath } from 'node:path';
 
 import { buildOsChildEnv, system32Program } from './configSecrets.ts';
 import { parseDacl, toSid, verifyPrivateDacl } from './windowsDaclParse.ts';
@@ -19,11 +21,20 @@ const SE_FILE_OBJECT = 1;
 const OWNER_SECURITY_INFORMATION = 1;
 const DACL_SECURITY_INFORMATION = 4;
 const SDDL_REVISION_1 = 1;
+const GENERIC_WRITE = 0x40000000;
+const CREATE_NEW = 1;
+const FILE_ATTRIBUTE_NORMAL = 0x80;
+const FILE_FLAG_OPEN_REPARSE_POINT = 0x00200000;
+const INVALID_HANDLE = -1n;
 
-function openWin32() {
-	const advapi = dlopen('advapi32.dll', {
+function openAdvapi() {
+	return dlopen('advapi32.dll', {
 		ConvertSecurityDescriptorToStringSecurityDescriptorW: {
 			args: [FFIType.ptr, FFIType.u32, FFIType.u32, FFIType.ptr, FFIType.ptr],
+			returns: FFIType.i32,
+		},
+		ConvertStringSecurityDescriptorToSecurityDescriptorW: {
+			args: [FFIType.ptr, FFIType.u32, FFIType.ptr, FFIType.ptr],
 			returns: FFIType.i32,
 		},
 		GetNamedSecurityInfoW: {
@@ -39,11 +50,30 @@ function openWin32() {
 			],
 			returns: FFIType.u32,
 		},
-	});
-	const kernel = dlopen('kernel32.dll', {
+	}).symbols;
+}
+
+function openKernel() {
+	return dlopen('kernel32.dll', {
+		CloseHandle: { args: [FFIType.i64], returns: FFIType.i32 },
+		CreateFileW: {
+			args: [
+				FFIType.ptr,
+				FFIType.u32,
+				FFIType.u32,
+				FFIType.ptr,
+				FFIType.u32,
+				FFIType.u32,
+				FFIType.ptr,
+			],
+			returns: FFIType.i64,
+		},
 		LocalFree: { args: [FFIType.ptr], returns: FFIType.ptr },
-	});
-	return { advapi: advapi.symbols, kernel: kernel.symbols };
+	}).symbols;
+}
+
+function openWin32() {
+	return { advapi: openAdvapi(), kernel: openKernel() };
 }
 
 let win32: ReturnType<typeof openWin32> | undefined;
@@ -184,7 +214,82 @@ function makeWindowsDirectoryPrivate(path: string): void {
 		if (other !== sid) icacls([path, '/remove', `*${other}`]);
 	}
 	// Every entry must be classified and be this account's: an entry the parser cannot read refuses.
-	verifyPrivateDacl(windowsDaclSddl(path), sid, path);
+	assertWindowsPrivate(path);
 }
 
-export { currentWindowsSid, makeWindowsDirectoryPrivate, windowsDaclSddl, windowsOwnerSid };
+/**
+ * Confirm a file or directory is reachable by this account alone, by SID, and inherits nothing.
+ *
+ * @param path - The path to inspect
+ * @throws Error naming the path when its DACL is broader or holds an entry it cannot classify
+ */
+function assertWindowsPrivate(path: string): void {
+	verifyPrivateDacl(windowsDaclSddl(path), currentWindowsSid(), path);
+}
+
+/** A security descriptor that lets this account alone in. The caller frees it with LocalFree. */
+function ownerOnlyDescriptor(path: string): bigint {
+	win32 ??= openWin32();
+	const sddl = wide(`D:P(A;;FA;;;${currentWindowsSid()})`);
+	const descriptor = new BigUint64Array(1);
+	const converted = win32.advapi.ConvertStringSecurityDescriptorToSecurityDescriptorW(
+		ptr(sddl),
+		SDDL_REVISION_1,
+		ptr(descriptor),
+		null,
+	);
+	if (converted === 0) throw new Error(`Cannot prepare the permissions of ${path}`);
+	return descriptor[0] ?? 0n;
+}
+
+/**
+ * Create a new, empty file that this account alone can open. Windows applies the DACL as it creates
+ * the file, so there is no moment when the folder's own permissions let another account open it.
+ *
+ * @param path - The file to create; it must not exist
+ * @throws Error naming the path when it can't be created or its DACL can't be confirmed; a file this
+ *   call created is removed again
+ */
+function createWindowsPrivateFile(path: string): void {
+	win32 ??= openWin32();
+	const descriptorAt = ownerOnlyDescriptor(path);
+	try {
+		const name = wide(toNamespacedPath(path));
+		// SECURITY_ATTRIBUTES: its size, the descriptor, and a handle no child process inherits.
+		const attributes = new BigUint64Array([24n, descriptorAt, 0n]);
+		const handle = win32.kernel.CreateFileW(
+			ptr(name),
+			GENERIC_WRITE,
+			0,
+			ptr(attributes),
+			CREATE_NEW,
+			// A link at this path is refused as existing, never followed to create its target.
+			FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
+			null,
+		);
+		if (handle === INVALID_HANDLE) {
+			throw new Error(`Cannot create ${path}: it exists, or its folder can't be written to`);
+		}
+		win32.kernel.CloseHandle(handle);
+	} finally {
+		win32.kernel.LocalFree(Number(descriptorAt) as Pointer);
+	}
+	try {
+		assertWindowsPrivate(path);
+	} catch (err) {
+		rmSync(path, { force: true });
+		throw new Error(
+			`Cannot limit ${path} to this account, so it was removed. Its drive may not support file permissions, as with FAT and exFAT.`,
+			{ cause: err },
+		);
+	}
+}
+
+export {
+	assertWindowsPrivate,
+	createWindowsPrivateFile,
+	currentWindowsSid,
+	makeWindowsDirectoryPrivate,
+	windowsDaclSddl,
+	windowsOwnerSid,
+};

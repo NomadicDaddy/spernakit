@@ -16,6 +16,9 @@ this release.
   that default, so they were drawn in the text colour: nearly white in dark themes and nearly black in
   light ones. Placeholder text gets back its full-opacity rule, which was lost the same way.
 - `check:critical-path` fails when the built stylesheet has lost the default border colour.
+- On Windows, `db:backup:export` creates the database with access limited to the account that runs it,
+  and reports an error if it can't set or confirm those permissions. The file used to take the
+  permissions of its folder, so in a shared folder others could read it.
 
 ## [3.53.40] - 2026-12-24
 

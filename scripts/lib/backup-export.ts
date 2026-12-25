@@ -5,6 +5,10 @@
 import { chmodSync, constants, copyFileSync, existsSync, rmSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import {
+	assertWindowsPrivate,
+	createWindowsPrivateFile,
+} from '../../backend/src/config/windowsAccess.ts';
 import { verifyDatabaseIntegrity } from '../../backend/src/services/backup/backupIntegrityService.ts';
 import { getBackupDirectory } from '../../backend/src/services/backup/backupLifecycleService.ts';
 import {
@@ -20,8 +24,28 @@ function assertNewOutput(output: string): void {
 	}
 }
 
+/**
+ * Copy the checked database to its new path on Windows. A copied file would take the permissions of
+ * its folder, so an empty file that only this account can open is created first. The copy keeps that
+ * file's permissions, and they are read back before the export counts as written.
+ */
+function publishOnWindows(rawPath: string, output: string): void {
+	createWindowsPrivateFile(output);
+	try {
+		copyFileSync(rawPath, output);
+		assertWindowsPrivate(output);
+	} catch (err) {
+		rmSync(output, { force: true });
+		throw err;
+	}
+}
+
 /** Copy the checked database to its new path, readable by its owner only, or leave nothing. */
 function publish(rawPath: string, output: string): void {
+	if (process.platform === 'win32') {
+		publishOnWindows(rawPath, output);
+		return;
+	}
 	// The staged copy's mode carries over, so the new file is never readable by anyone else.
 	chmodSync(rawPath, 0o600);
 	try {
