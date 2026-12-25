@@ -5,6 +5,13 @@ import { getDb } from '../../db/index.ts';
 import { healthCheckAlerts } from '../../db/schema/healthChecks.ts';
 import { logger } from '../../utils/logger.ts';
 import { isReminderDue, markAlertNotified, sendAlertWithRetry } from '../notificationService.ts';
+import {
+	forgetDelivery,
+	markDeliveryStored,
+	rememberDelivery,
+	sendUnstoredAlert,
+	unstoredDeliveryAt,
+} from './healthAlertDeliveries.ts';
 import { getHealthConfig } from './healthConfigService.ts';
 
 const SEVERITY_ORDER = { degraded: 1, unhealthy: 2 } as const;
@@ -17,6 +24,10 @@ interface HealthCheckInput {
 
 type AlertRow = typeof healthCheckAlerts.$inferSelect;
 type AlertSeverity = 'critical' | 'warn';
+
+function alertMessageFor(check: HealthCheckInput): string {
+	return `${check.checkType} check ${check.status}: ${JSON.stringify(check.details)}`;
+}
 
 function alertSeverityFor(status: string): AlertSeverity {
 	return status === 'unhealthy' ? 'critical' : 'warn';
@@ -86,6 +97,18 @@ function meetsAlertThreshold(check: HealthCheckInput): boolean {
  */
 const sendsInFlight = new Set<number>();
 
+/**
+ * Record a delivered send on its row. It counts as unstored until that write succeeds, so a failed
+ * write cannot make every later check send again.
+ *
+ * @param alert - The delivered alert
+ */
+function recordDelivery(alert: AlertRow): void {
+	rememberDelivery(alert.checkType, alert.severity as AlertSeverity);
+	markAlertNotified(alert.id);
+	markDeliveryStored(alert.checkType);
+}
+
 async function dispatchAlertNotifications(alert: AlertRow): Promise<void> {
 	sendsInFlight.add(alert.id);
 	try {
@@ -98,7 +121,7 @@ async function dispatchAlertNotifications(alert: AlertRow): Promise<void> {
 		});
 		// Only a delivered send moves notifiedAt. One no channel delivered leaves it as it was, so
 		// the reminder stays due and the next check run retries it.
-		if (results.some((result) => result.success)) markAlertNotified(alert.id);
+		if (results.some((result) => result.success)) recordDelivery(alert);
 		const failed = results.filter((result) => !result.success);
 		if (failed.length > 0) {
 			logger.warn(
@@ -135,7 +158,10 @@ async function dispatchAlertNotifications(alert: AlertRow): Promise<void> {
  */
 function remindIfDue(current: AlertRow): void {
 	if (sendsInFlight.has(current.id)) return;
-	if (isReminderDue(current.notifiedAt, getConfig().alerting.cooldownMinutes)) {
+	const notifiedAt =
+		unstoredDeliveryAt(current.checkType, current.severity as AlertSeverity) ??
+		current.notifiedAt;
+	if (isReminderDue(notifiedAt, getConfig().alerting.cooldownMinutes)) {
 		void dispatchAlertNotifications(current);
 	}
 }
@@ -143,13 +169,16 @@ function remindIfDue(current: AlertRow): void {
 /**
  * Record a new open alert and send it once the write has committed. When it replaces an open
  * warning on escalation, resolving the warning and inserting the critical row are one transaction,
- * so a failed insert leaves the warning open rather than no alert at all.
+ * so a failed insert leaves the warning open rather than no alert at all. An alert already sent
+ * while rows could not be written is recorded with that delivery, not sent again.
  *
  * @param check - The result the alert reports
  * @param severity - The new alert's severity
  * @param replacesId - The open warning this alert replaces, if any
  */
 function openAlert(check: HealthCheckInput, severity: AlertSeverity, replacesId?: number): void {
+	const sentAt = unstoredDeliveryAt(check.checkType, severity);
+	const isSent = sentAt && !isReminderDue(sentAt, getConfig().alerting.cooldownMinutes);
 	const alert = getDb().transaction((tx) => {
 		if (replacesId !== undefined) {
 			tx.update(healthCheckAlerts)
@@ -163,13 +192,15 @@ function openAlert(check: HealthCheckInput, severity: AlertSeverity, replacesId?
 			.insert(healthCheckAlerts)
 			.values({
 				checkType: check.checkType,
-				message: `${check.checkType} check ${check.status}: ${JSON.stringify(check.details)}`,
+				message: alertMessageFor(check),
+				notifiedAt: isSent ? sentAt : null,
 				severity,
 			})
 			.returning()
 			.get();
 	});
-	if (alert) void dispatchAlertNotifications(alert);
+	markDeliveryStored(check.checkType);
+	if (alert && !isSent) void dispatchAlertNotifications(alert);
 }
 
 /**
@@ -182,11 +213,13 @@ function openAlert(check: HealthCheckInput, severity: AlertSeverity, replacesId?
  *   critical row, sent at once. Otherwise the open row stays, keeping its severity when a check
  *   falls back, and a reminder is sent from it once per alerting.cooldownMinutes, measured from its
  *   last successful delivery.
+ * - When the rows cannot be read or written, a failing result is still sent, by email and webhook.
  *
  * @param check - The latest result for one check type
  */
 function syncCheckAlert(check: HealthCheckInput): void {
 	if (check.status === 'healthy') {
+		forgetDelivery(check.checkType);
 		resolveAlerts(unresolvedAlertsFor(check.checkType).map((alert) => alert.id));
 		return;
 	}
@@ -194,7 +227,20 @@ function syncCheckAlert(check: HealthCheckInput): void {
 		logger.debug({ checkType: check.checkType }, 'Skipping alert: alerts are disabled');
 		return;
 	}
-	syncFailingCheck(check);
+	try {
+		syncFailingCheck(check);
+	} catch (err) {
+		logger.error(
+			{ checkType: check.checkType, err },
+			'Could not store the health alert; sending it without a row',
+		);
+		if (!meetsAlertThreshold(check)) return;
+		void sendUnstoredAlert({
+			checkType: check.checkType,
+			message: alertMessageFor(check),
+			severity: alertSeverityFor(check.status),
+		});
+	}
 }
 
 /**

@@ -7,6 +7,7 @@ import {
 	MEMORY_HEAP_DEGRADED_THRESHOLD,
 	MEMORY_HEAP_UNHEALTHY_THRESHOLD,
 } from '../../constants/health.ts';
+import { logger } from '../../utils/logger.ts';
 import { parseSettingsJson } from '../../utils/validation.ts';
 import { getByKeyRaw, seedDefault, update } from '../settingsService.ts';
 
@@ -146,10 +147,29 @@ function getThresholds(): Thresholds {
 	};
 }
 
-function getHealthConfig(): HealthCheckConfig {
+/** The config as last read or saved, for checks and alerts that run while the database cannot be read */
+let lastReadConfig = getDefaultHealthConfig();
+
+function readHealthConfig(): HealthCheckConfig {
 	ensureHealthConfigSeeded();
 	const setting = getByKeyRaw(HEALTH_CONFIG_KEY);
-	return parseConfig(setting?.value ?? null);
+	lastReadConfig = parseConfig(setting?.value ?? null);
+	return lastReadConfig;
+}
+
+/**
+ * The health config, or the last one read when the database fails: that is when the checks and
+ * their alerts matter most.
+ *
+ * @returns The current or last known health config
+ */
+function getHealthConfig(): HealthCheckConfig {
+	try {
+		return readHealthConfig();
+	} catch (err) {
+		logger.error({ err }, 'Could not read the health check config; using the last known one');
+		return lastReadConfig;
+	}
 }
 
 /**
@@ -181,7 +201,7 @@ function updateHealthConfig(
 	updates: Partial<HealthCheckConfig>,
 	updatedBy: number,
 ): HealthCheckConfig {
-	const current = getHealthConfig();
+	const current = readHealthConfig();
 	const newConfig = {
 		...current,
 		...updates,
@@ -200,6 +220,8 @@ function updateHealthConfig(
 		updatedBy,
 		value,
 	});
+
+	lastReadConfig = newConfig;
 
 	// Invalidate health cache so next check uses new thresholds
 	for (const listener of onConfigChangedListeners) {

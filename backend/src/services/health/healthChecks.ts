@@ -123,18 +123,7 @@ function runAllChecks(maxCacheAgeMs?: number): HealthCheckResult {
  */
 export function runAndStoreChecks(): HealthCheckResult {
 	const result = runAllChecks();
-	const db = getDb();
-
-	const logsToInsert = result.checks.map((check) => ({
-		checkType: check.checkType,
-		details: check.details as Record<string, unknown>,
-		durationMs: check.durationMs,
-		status: check.status,
-	}));
-
-	if (logsToInsert.length > 0) {
-		db.insert(healthCheckLogs).values(logsToInsert).run();
-	}
+	storeCheckResults(result.checks);
 
 	// Every result, healthy included: a healthy one resolves its check's open alert.
 	for (const check of result.checks) {
@@ -170,20 +159,24 @@ function runSingleCheck(checkType: string): CheckResult | null {
 }
 
 /**
- * Store a health check result in database.
+ * Store health check results. A failed write is logged, not thrown, so the results still reach
+ * their alerts.
  *
- * @param check - Check result to store
+ * @param checks - Check results to store
  */
-function storeCheckResult(check: CheckResult): void {
-	const db = getDb();
-	db.insert(healthCheckLogs)
-		.values({
-			checkType: check.checkType,
-			details: check.details as Record<string, unknown>,
-			durationMs: check.durationMs,
-			status: check.status,
-		})
-		.run();
+function storeCheckResults(checks: CheckResult[]): void {
+	if (checks.length === 0) return;
+	const rows = checks.map((check) => ({
+		checkType: check.checkType,
+		details: check.details as Record<string, unknown>,
+		durationMs: check.durationMs,
+		status: check.status,
+	}));
+	try {
+		getDb().insert(healthCheckLogs).values(rows).run();
+	} catch (err) {
+		logger.error({ err }, 'Failed to store health check results');
+	}
 }
 
 /**
@@ -198,7 +191,7 @@ export function runAndStoreSingleCheck(checkType: string): CheckResult | null {
 		return null;
 	}
 
-	storeCheckResult(result);
+	storeCheckResults([result]);
 
 	try {
 		syncCheckAlert(result);

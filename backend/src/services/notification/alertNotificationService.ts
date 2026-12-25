@@ -55,7 +55,7 @@ async function sendAlertNotifications(
 	return results;
 }
 
-const DEFAULT_MAX_RETRIES = 3;
+const MAX_RETRIES = 3;
 const BASE_DELAY_MS = 1000;
 
 /**
@@ -63,33 +63,35 @@ const BASE_DELAY_MS = 1000;
  * Never throws: call sites fire-and-forget (`void sendAlertWithRetry(...)`), so an
  * escaped rejection would hit the fatal unhandledRejection handler in app.ts.
  * @param alert - Alert payload to deliver across configured channels.
- * @param maxRetries - Maximum delivery attempts per channel.
+ * @param options - Delivery options.
+ * @param options.skipChannels - Channels to leave out.
  * @returns Per-channel delivery results (partial results on unexpected failure).
  */
 async function sendAlertWithRetry(
 	alert: AlertData,
-	maxRetries: number = DEFAULT_MAX_RETRIES,
+	{ skipChannels = [] }: { skipChannels?: AlertChannel[] } = {},
 ): Promise<AlertNotificationResult[]> {
 	const allResults = new Map<AlertChannel, AlertNotificationResult>();
-	const succeededChannels = new Set<AlertChannel>();
+	// Channels not to send to on the next attempt: those left out, then each that succeeds.
+	const doneChannels = new Set<AlertChannel>(skipChannels);
 
 	try {
-		for (let attempt = 1; attempt <= maxRetries; attempt++) {
-			const results = await sendAlertNotifications(alert, succeededChannels);
-			const failed = recordAttemptResults(results, allResults, succeededChannels);
+		for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+			const results = await sendAlertNotifications(alert, doneChannels);
+			const failed = recordAttemptResults(results, allResults, doneChannels);
 			if (failed.length === 0) {
-				logRetrySuccess(alert.id, attempt, maxRetries);
+				logRetrySuccess(alert.id, attempt, MAX_RETRIES);
 				return [...allResults.values()];
 			}
 
 			const failedChannelNames = failed.map((r) => r.channel);
 
-			if (attempt < maxRetries) {
+			if (attempt < MAX_RETRIES) {
 				const delayMs = BASE_DELAY_MS * attempt;
-				logRetryScheduled(alert.id, attempt, maxRetries, failedChannelNames, delayMs);
+				logRetryScheduled(alert.id, attempt, MAX_RETRIES, failedChannelNames, delayMs);
 				await sleep(delayMs);
 			} else {
-				logFinalFailure(alert.id, maxRetries, failedChannelNames);
+				logFinalFailure(alert.id, MAX_RETRIES, failedChannelNames);
 			}
 		}
 	} catch (err) {

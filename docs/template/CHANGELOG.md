@@ -30,6 +30,8 @@ this release.
   show the time of that attempt.
 - `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It
   used to report an applied migration as failed and skip the ones after it.
+- Health alerts still go out by email and webhook when the app can't write to its database, for example
+  because the disk is full. The failed write used to stop the alert, or repeat it at every check.
 
 ## [3.53.40] - 2026-12-24
 
