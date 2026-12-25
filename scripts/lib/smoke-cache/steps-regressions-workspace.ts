@@ -41,6 +41,7 @@ export const WORKSPACE_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependen
 		globs: [
 			'backend/drizzle/**',
 			'backend/src/**',
+			'scripts/lib/workspace-bulk-member-claims.ts',
 			'scripts/lib/workspace-logo-claims.ts',
 			'scripts/lib/workspace-subresource-claims.ts',
 			'scripts/lib/workspace-subresource-scan.ts',

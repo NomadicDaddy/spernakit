@@ -71,6 +71,8 @@ function bulkAddMembers(
 		}
 
 		membersToInsert.push({ role, userId });
+		// Listed again in this request, they are a member already: the first entry's role stands.
+		existingMemberSet.add(userId);
 	}
 
 	if (membersToInsert.length > 0) {
@@ -136,6 +138,8 @@ function bulkRemoveMembers(workspaceId: number, userIds: number[]): BatchMemberR
 		}
 
 		idsToDelete.push(membershipId);
+		// Listed again in this request, they are no longer a member.
+		membershipMap.delete(userId);
 		results.push({ success: true, userId });
 	}
 

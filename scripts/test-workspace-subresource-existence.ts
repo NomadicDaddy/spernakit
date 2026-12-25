@@ -28,12 +28,15 @@
  *    answers 409.
  * 7. The logo a workspace saved is served to any member of it, whoever uploaded it, and a saved id
  *    that names no image of that workspace answers 404.
+ * 8. One user listed twice in a bulk member request changes one membership, and the rest of the
+ *    batch goes through (lib/workspace-bulk-member-claims.ts).
  *
  * Run: `bun run test:workspace-subresource-existence`
  */
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { checkRepeatedUserCountsOnce } from './lib/workspace-bulk-member-claims.ts';
 import { checkMemberSeesLogo } from './lib/workspace-logo-claims.ts';
 import {
 	checkAbsentAnswers404,
@@ -89,6 +92,7 @@ try {
 	await checkAbsentUserIsNotAConflict(app, world);
 	await checkDuplicateStillConflicts(app, world);
 	await checkMemberSeesLogo(app, world);
+	await checkRepeatedUserCountsOnce(app, world);
 	checkOneOwner();
 } finally {
 	await dispose();
