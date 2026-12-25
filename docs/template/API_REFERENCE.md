@@ -2344,7 +2344,7 @@ Triggers an immediate database backup. Returns the backup path and size on succe
 
 **Required Role:** SYSOP
 
-Returns SMTP configuration. Cached for 1 hour.
+Returns SMTP configuration. Not cached.
 
 ---
 

@@ -117,7 +117,7 @@ const settingsSmtpRoutes = new Elysia({
 			detail: {
 				description:
 					'Retrieves SMTP configuration including host, port, secure flag, ' +
-					'credentials, and from address/name. Cached for 1 hour. Requires SYSOP ' +
+					'credentials, and from address/name. Not cached. Requires SYSOP ' +
 					'role only.',
 				responses: {
 					'200': {

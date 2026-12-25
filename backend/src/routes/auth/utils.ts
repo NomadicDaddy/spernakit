@@ -60,7 +60,7 @@ const authUtilsRoutes = new Elysia({ detail: { tags: ['Auth'] }, prefix: '/auth'
 					'Checks password policy compliance across all users. Returns auth ' +
 					'security settings and list of users with any compliance issues (expired ' +
 					'passwords, locked accounts). Useful for security auditing and password ' +
-					'policy enforcement. Cached for 5 minutes. Requires ADMIN role or higher.',
+					'policy enforcement. Not cached. Requires ADMIN role or higher.',
 				responses: {
 					'200': {
 						content: {

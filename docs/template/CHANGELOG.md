@@ -94,7 +94,7 @@ this release.
 - The Backup tab's "Latest backup" shows the newest backup in its list. After a failed attempt, it used to
   show the time of that attempt.
 - On the dashboard, the unread count is the same as the one at the bell, and changes with it.
-- An account without a workspace sees "No active workspace" on the dashboard instead of zeros.
+- An operator, manager or admin without a workspace sees "No active workspace" on the dashboard instead of zeros.
 - The dashboard's alert card says "No active alerts" only after the server has said so. It used to say it
   when the request had failed, too.
 - In a custom dashboard, a change made right after another no longer brings back what the first one removed
@@ -124,9 +124,13 @@ this release.
   turning it off allowed write queries, which the server never did.
 - `PUT /settings/:key` refuses a value the app can't use, such as `yes` for a switch, with 400. It used to
   store it, and the app then read the setting as off or as its default.
-- On a device set to dark mode, the first visit starts dark. It used to flash the light page first.
-- Primary buttons get darker under the pointer in light themes, so their label stays easy to read. They used
-  to get lighter. In dark themes they still get lighter.
+- On a device set to dark mode, the first visit starts dark. It used to flash the light page first. **Derived
+  apps take the inline script in `frontend/index.html` and its hash in `securityHeaders.ts` and
+  `docker/nginx.conf` together.** Otherwise the browser blocks the script.
+- Under the pointer, primary buttons get darker in light themes and lighter in dark ones, so their label
+  gets easier to read. Before, it was the other way round. **Derived apps with their own `tailwind.css` add
+  `--primary-hover` and `--destructive-on-tint` to it, in `@theme` and for both modes.** Without them,
+  `button.tsx` and `badge.tsx` have no background under the pointer and no colour for red labels.
 - Red, green and amber badges and the initials in an avatar have enough contrast in every light theme.
 - The background of the sign-in pages reaches the right edge of the window. A plain strip was left there.
 - `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It

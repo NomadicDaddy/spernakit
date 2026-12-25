@@ -90,7 +90,7 @@ const settingsAuthSecurityRoutes = new Elysia({
 				description:
 					'Retrieves authentication security settings including password policy, ' +
 					'account lockout, and password expiry rules. Returns defaults if not configured. ' +
-					'Cached for 5 minutes. Requires ADMIN role or higher. The response also carries ' +
+					'Requires ADMIN role or higher. The response also carries ' +
 					'authRateLimitEnabledInConfig, the pre-boot rateLimit.authEnabled kill-switch. ' +
 					'Auth requests are throttled only when it and authRateLimitEnabled are both true, ' +
 					'so a client showing the switch should read both. It is read-only and cannot be ' +
