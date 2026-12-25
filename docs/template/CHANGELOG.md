@@ -25,6 +25,7 @@ this release.
   an interval, so one that crashes the app can't do it at every restart.
 - Restarting no longer postpones scheduled tasks. A daily backup due in an hour still runs in an hour,
   where a restart used to put it off for another 24.
+- Two backups taken in the same second no longer share a name, so the second one can't replace the first.
 
 ## [3.53.40] - 2026-12-24
 

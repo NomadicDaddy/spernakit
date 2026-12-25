@@ -3262,6 +3262,7 @@
 						"backend/src/**",
 						"scripts/lib/backup-export-cases.ts",
 						"scripts/lib/backup-export.ts",
+						"scripts/lib/backup-name-cases.ts",
 						"scripts/lib/backup-staging-access-cases.ts",
 						"scripts/lib/backup-staging-boundary-cases.ts",
 						"scripts/lib/backup-staging-path-cases.ts",

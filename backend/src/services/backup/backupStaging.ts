@@ -143,6 +143,10 @@ function openStagingAreaIn(backupDir: string): StagingArea {
 		path: (name) => join(dir, name),
 		publish: (stagedPath, finalName) => {
 			const finalPath = join(backupDir, finalName);
+			// A rename would replace an existing archive without a word.
+			if (existsSync(finalPath)) {
+				throw new Error(`${finalName} already exists in the backup directory; it was kept`);
+			}
 			renameSync(stagedPath, finalPath);
 			return finalPath;
 		},

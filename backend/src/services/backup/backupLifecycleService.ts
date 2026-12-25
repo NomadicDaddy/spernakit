@@ -4,7 +4,7 @@ import { basename, join, resolve } from 'node:path';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { projectRoot } from '../../config/configUtils.ts';
-import { MS_PER_DAY } from '../../constants/scheduler.ts';
+import { MS_PER_DAY, MS_PER_SECOND } from '../../constants/scheduler.ts';
 import { logger } from '../../utils/logger.ts';
 
 /** Every finished archive form: .backup.db, .backup.db.gz, .backup.db.enc, .backup.db.gz.enc */
@@ -111,15 +111,22 @@ export function getBackupDirectory(): string {
 }
 
 /**
- * Generate a timestamped backup filename.
+ * Generate a timestamped backup filename that no archive in the backup directory has yet, compressed
+ * and encrypted forms included. When this second is taken, the name uses the next free one.
  *
  * @param dbPath - Path to original database file
  * @returns Backup filename with timestamp
  */
 export function generateBackupFilename(dbPath: string): string {
 	const dbName = basename(dbPath, '.db');
-	const timestamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
-	return `${dbName}.${timestamp}.backup.db`;
+	const existing = readdirSync(getBackupDirectory());
+	let timeMs = Date.now();
+	for (;;) {
+		const timestamp = new Date(timeMs).toISOString().replace(/[:.]/g, '-').slice(0, 19);
+		const filename = `${dbName}.${timestamp}.backup.db`;
+		if (!existing.some((name) => name.startsWith(filename))) return filename;
+		timeMs += MS_PER_SECOND;
+	}
 }
 
 /**
