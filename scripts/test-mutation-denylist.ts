@@ -26,7 +26,14 @@ function expect(cond: boolean, msg: string): void {
 	}
 }
 
-const DENIED = ['api_keys', 'audit_logs', 'scheduled_task_executions', 'token_blacklist', 'users'];
+const DENIED = [
+	'api_keys',
+	'audit_logs',
+	'scheduled_task_configs',
+	'scheduled_task_executions',
+	'token_blacklist',
+	'users',
+];
 
 console.log('--- MUTATION_DENIED_TABLES contents ---');
 for (const t of DENIED) {

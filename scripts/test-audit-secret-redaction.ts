@@ -24,7 +24,8 @@
  *     its path) is censored whole, even though it also has a query, while an unregistered URL keeps
  *     its path (Roger #68303).
  *  6. The SQL sandbox, which can read those rows, runs one SELECT statement and refuses the rest,
- *     and its connection can't write whatever the statement check lets through.
+ *     and its connection can't write whatever the statement check lets through. An answer has at
+ *     most 1000 rows (lib/sql-sandbox-cases.ts).
  */
 import { randomBytes } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
@@ -35,12 +36,9 @@ import { getDb } from '../backend/src/db/index.ts';
 import { auditLogs } from '../backend/src/db/schema/auditLogs.ts';
 import { users } from '../backend/src/db/schema/users.ts';
 import { log } from '../backend/src/services/auditService.ts';
-import { executeReadOnlyQuery } from '../backend/src/services/database-admin/queryExecutor.ts';
-import {
-	closeReadOnlyClient,
-	getReadOnlyClient,
-} from '../backend/src/services/database-admin/rawClient.ts';
+import { closeReadOnlyClient } from '../backend/src/services/database-admin/rawClient.ts';
 import { registerLogSecretValues } from '../backend/src/utils/logSecretRedaction.ts';
+import { sqlSandbox } from './lib/sql-sandbox-cases.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -118,36 +116,6 @@ function writeAndRead(
 	return getDb().select().from(auditLogs).all();
 }
 
-/** 6. The server's rule is the only one; the SQL tab checks nothing but an empty field. */
-function checkSandboxIsReadOnly(): void {
-	const count = 'SELECT COUNT(*) AS n FROM audit_logs';
-	const read = executeReadOnlyQuery(`${count};`);
-	assert(read.success && read.data.rows[0]?.n === 2, 'the sandbox runs a SELECT statement');
-
-	const insert = "INSERT INTO audit_logs (action) VALUES ('sandbox')";
-	const refusals: [string, string][] = [
-		[`WITH c AS (${count}) SELECT n FROM c`, 'Only SELECT queries are allowed'],
-		[`EXPLAIN ${count}`, 'Only SELECT queries are allowed'],
-		[insert, 'Only SELECT queries are allowed'],
-		[`${count}; ${insert}`, 'Only single SQL statements are allowed'],
-	];
-	for (const [sql, reason] of refusals) {
-		const answer = executeReadOnlyQuery(sql);
-		const error = answer.success ? 'it ran' : answer.error;
-		assert(error.startsWith(reason), `the sandbox refuses "${sql}", got: ${error}`);
-	}
-
-	let written = 'it was written';
-	try {
-		getReadOnlyClient().prepare(insert).run();
-	} catch (err) {
-		written = String(err);
-	}
-	assert(written.includes('readonly'), `the sandbox connection can't write, got: ${written}`);
-	const after = executeReadOnlyQuery(count);
-	assert(after.success && after.data.rows[0]?.n === 2, 'no refused statement left a row');
-}
-
 async function run(): Promise<void> {
 	initializeConfig();
 	// Registered the way configLoader registers the merged config's alerting.webhook.url.
@@ -185,7 +153,7 @@ async function run(): Promise<void> {
 	let rows: (typeof auditLogs.$inferSelect)[];
 	try {
 		rows = writeAndRead(pluginShaped, explicit);
-		checkSandboxIsReadOnly();
+		sqlSandbox(assert);
 	} finally {
 		closeReadOnlyClient();
 		await db.dispose();

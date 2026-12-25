@@ -1,3 +1,5 @@
+import type { Statement } from 'bun:sqlite';
+
 import { getReadOnlyClient } from './rawClient.ts';
 import { redactSensitiveColumns } from './redaction.ts';
 
@@ -82,6 +84,26 @@ function validateSqlInput(trimmed: string, withoutTrailingSemicolon: string): nu
 }
 
 /**
+ * Read a statement's rows, up to the cap. SQLite ignores the LIMIT around a query that ends in an
+ * open block comment or a NUL character, so the count here is what holds.
+ *
+ * @param statement - The prepared query
+ * @returns At most MAX_QUERY_ROWS rows
+ */
+function readRows(statement: Statement): Record<string, unknown>[] {
+	const rows: Record<string, unknown>[] = [];
+	try {
+		for (const row of statement.iterate()) {
+			rows.push(row as Record<string, unknown>);
+			if (rows.length === MAX_QUERY_ROWS) break;
+		}
+	} finally {
+		statement.finalize();
+	}
+	return rows;
+}
+
+/**
  * Execute a read-only SELECT query.
  * Validates that the input is a single SELECT statement and rejects mutating operations.
  *
@@ -98,16 +120,16 @@ function executeReadOnlyQuery(sqlInput: string): QueryExecutionResult {
 	const validationError = validateSqlInput(trimmed, withoutTrailingSemicolon);
 	if (validationError) return { error: validationError, success: false };
 
-	const strippedSql = stripSqlComments(trimmed).toUpperCase();
-	const hasLimit = /\bLIMIT\s+\d+/i.test(strippedSql);
-	const boundedSql = hasLimit ? trimmed : `${withoutTrailingSemicolon} LIMIT ${MAX_QUERY_ROWS}`;
+	// The cap is on a query around the user's, so a larger LIMIT in theirs doesn't lift it and a
+	// smaller one still applies. The line break ends a trailing line comment.
+	const boundedSql = `SELECT * FROM (\n${withoutTrailingSemicolon}\n) LIMIT ${MAX_QUERY_ROWS}`;
 
 	// Use a dedicated read-only connection to avoid toggling PRAGMA query_only
 	// on the shared application connection (which would affect concurrent requests).
 	const readOnly = getReadOnlyClient();
 
 	try {
-		const rows = readOnly.prepare(boundedSql).all() as Record<string, unknown>[];
+		const rows = readRows(readOnly.prepare(boundedSql));
 		const firstRow = rows[0];
 		const columns = firstRow ? Object.keys(firstRow) : [];
 		const redactedRows = redactSensitiveColumns(rows);

@@ -40,6 +40,9 @@ const SENSITIVE_VALUE_PATTERNS: RegExp[] = [
 
 const REDACTED = '[REDACTED]';
 
+/** The value column of a settings row; SQLite calls a second one in the same result `value:1`. */
+const VALUE_COLUMN = /^value(?::\d+)?$/;
+
 /**
  * Exact base-schema column names that contain a pattern above but hold no secret: the settings
  * flag that redactRow itself reads, and a reset token's expiry time. Only these names are exempt
@@ -83,7 +86,7 @@ function redactRow(row: Record<string, unknown>): Record<string, unknown> {
 	for (const [key, value] of Object.entries(row)) {
 		if (isSensitiveColumn(key) && value !== null) {
 			result[key] = REDACTED;
-		} else if (key === 'value' && isEncryptedRow && value !== null) {
+		} else if (VALUE_COLUMN.test(key) && isEncryptedRow && value !== null) {
 			result[key] = REDACTED;
 		} else if (isSensitiveValue(value)) {
 			result[key] = REDACTED;

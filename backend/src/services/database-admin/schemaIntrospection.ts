@@ -17,15 +17,17 @@ import {
 } from './schemaMetadata.ts';
 
 /**
- * Tables that must never be mutated through the database admin panel. Two groups share
+ * Tables that must never be mutated through the database admin panel. Three groups share
  * this one list: security-managed tables owned by dedicated, audited code paths (auth,
- * API keys, token revocation) and append-only history (audit logs, scheduled task runs).
- * Editing either through the raw data editor would bypass those integrity and security
- * invariants. Reads stay allowed via the redaction layer.
+ * API keys, token revocation), append-only history (audit logs, scheduled task runs), and
+ * task settings, which the scheduler reads only at startup: PATCH /tasks/:name checks a change
+ * and moves the timer with it. Editing any of them through the raw data editor would bypass
+ * that. Reads stay allowed via the redaction layer.
  */
 const MUTATION_DENIED_TABLES = new Set([
 	'api_keys',
 	'audit_logs',
+	'scheduled_task_configs',
 	'scheduled_task_executions',
 	'token_blacklist',
 	'users',
@@ -34,7 +36,7 @@ const MUTATION_DENIED_TABLES = new Set([
 /**
  * Check whether a table may be mutated via the database admin panel.
  * @param tableName - The table name to check.
- * @returns False for security-managed and append-only system tables.
+ * @returns False for the tables in MUTATION_DENIED_TABLES.
  */
 function isTableMutable(tableName: string): boolean {
 	return !MUTATION_DENIED_TABLES.has(tableName);
