@@ -1,13 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { getUserUiSettings } from '@/api/userSettings';
-import { dateOptionsFor, formatDateByPreference, timeOptionsFor } from '@/lib/dateTimePreferences';
+import {
+	dateOptionsFor,
+	decimalFormatter,
+	durationFormatter,
+	formatDateByPreference,
+	timeOptionsFor,
+} from '@/lib/dateTimePreferences';
 import { useAuthStore } from '@/stores/authStore';
 
 interface Formatters {
 	formatCurrency: (amount: number) => string;
 	formatDate: (ts: string) => string;
 	formatDateTime: (ts: string) => string;
+	/** A plain number with all its decimals. */
+	formatDecimal: (value: number) => string;
+	/** Milliseconds, such as `1,234 ms`. */
+	formatDuration: (ms: number) => string;
 	formatTime: (ts: string) => string;
 	formatTimestamp: (ts: string) => string;
 }
@@ -155,7 +165,15 @@ function useFormatters(): Formatters {
 		return getCurrencyFormatter(locale).format(amount);
 	}
 
-	return { formatCurrency, formatDate, formatDateTime, formatTime, formatTimestamp };
+	return {
+		formatCurrency,
+		formatDate,
+		formatDateTime,
+		formatDecimal: (value) => decimalFormatter(locale).format(value),
+		formatDuration: (ms) => durationFormatter(locale).format(ms),
+		formatTime,
+		formatTimestamp,
+	};
 }
 
 export { useFormatters };

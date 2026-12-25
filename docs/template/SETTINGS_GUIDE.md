@@ -274,6 +274,10 @@ The table has one row per registered task.
 | Duration | Execution time in milliseconds                    |
 | Status   | Most recent execution status                      |
 
+**Audit log retention cleanup** is the task that the API and the history call `audit-log-archive`. It
+deletes audit records older than the retention window (`retention.auditLogsDays`; 0 keeps them all) and
+creates no archive.
+
 The Schedule field is an interval, not a calendar cron expression. Values use a duration suffix
 (`ms`, `s`, `m`, `h` or `d`), such as `30m`, `6h` or `1d`. The API field is still named
 `cronExpression`; it stores this interval and also accepts a bare number of milliseconds.

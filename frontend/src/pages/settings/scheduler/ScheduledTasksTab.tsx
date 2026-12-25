@@ -23,7 +23,7 @@ import { useFormatters } from '@/hooks/useFormatters';
 import { useScheduledTaskColumns } from './useScheduledTaskColumns';
 
 function ScheduledTasksTab() {
-	const { formatDateTime } = useFormatters();
+	const { formatDateTime, formatDuration } = useFormatters();
 	const [selectedTask, setSelectedTask] = useState<null | string>(null);
 
 	const { data, isLoading } = useQuery({
@@ -93,7 +93,7 @@ function ScheduledTasksTab() {
 										</TableCell>
 										<TableCell className="text-right text-muted-foreground tabular-nums">
 											{entry.durationMs !== null
-												? `${entry.durationMs}ms`
+												? formatDuration(entry.durationMs)
 												: '—'}
 										</TableCell>
 										<TableCell className="max-w-xs truncate text-destructive">

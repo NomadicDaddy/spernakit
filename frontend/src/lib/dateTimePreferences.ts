@@ -49,4 +49,33 @@ function formatDateByPreference(
 	}
 }
 
-export { dateOptionsFor, formatDateByPreference, timeOptionsFor };
+const durationFormatters = new Map<string, Intl.NumberFormat>();
+const decimalFormatters = new Map<string, Intl.NumberFormat>();
+
+/** Milliseconds in a locale, such as `1,234 ms` or `1.234 ms`. */
+function durationFormatter(locale: string): Intl.NumberFormat {
+	let fmt = durationFormatters.get(locale);
+	if (!fmt) {
+		fmt = new Intl.NumberFormat(locale, { style: 'unit', unit: 'millisecond' });
+		durationFormatters.set(locale, fmt);
+	}
+	return fmt;
+}
+
+/** A plain number in a locale, with every decimal it has. */
+function decimalFormatter(locale: string): Intl.NumberFormat {
+	let fmt = decimalFormatters.get(locale);
+	if (!fmt) {
+		fmt = new Intl.NumberFormat(locale, { maximumFractionDigits: 20 });
+		decimalFormatters.set(locale, fmt);
+	}
+	return fmt;
+}
+
+export {
+	dateOptionsFor,
+	decimalFormatter,
+	durationFormatter,
+	formatDateByPreference,
+	timeOptionsFor,
+};

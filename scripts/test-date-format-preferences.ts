@@ -1,9 +1,11 @@
 #!/usr/bin/env bun
-/** Verifies stored date, time, language, and timezone preferences drive timestamp formatting. */
+/** Verifies stored date, time, language, and timezone preferences drive timestamps and numbers. */
 import { join } from 'node:path';
 
 import {
 	dateOptionsFor,
+	decimalFormatter,
+	durationFormatter,
 	formatDateByPreference,
 	timeOptionsFor,
 } from '../frontend/src/lib/dateTimePreferences.ts';
@@ -49,6 +51,25 @@ assert(
 	'a non-local timezone must affect the displayed calendar date',
 );
 
+/** Intl separates groups and units with several kinds of space; only the text matters here. */
+const plainSpaces = (text: string): string => text.replace(/\s/gu, ' ');
+const expectedNumbers: [string, string, string, string][] = [
+	['en-US', '1,234 ms', '0 ms', '0.0512345'],
+	['de', '1.234 ms', '0 ms', '0,0512345'],
+	['fr', '1 234 ms', '0 ms', '0,0512345'],
+];
+for (const [locale, duration, zero, shift] of expectedNumbers) {
+	const actual = [
+		durationFormatter(locale).format(1234),
+		durationFormatter(locale).format(0),
+		decimalFormatter(locale).format(0.0512345),
+	].map(plainSpaces);
+	assert(
+		actual.join('|') === [duration, zero, shift].join('|'),
+		`durations and decimals in ${locale} must follow the language, got ${actual.join('|')}`,
+	);
+}
+
 const sharedPage = await Bun.file(
 	join(import.meta.dir, '..', 'frontend/src/pages/dashboards/SharedDashboardPage.tsx'),
 ).text();
@@ -58,4 +79,6 @@ assert(
 	'shared page must not bypass preferences',
 );
 
-console.log('[OK] all stored date/time formats and timezone behavior reach template timestamps');
+console.log(
+	'[OK] stored date, time and timezone preferences and the language reach timestamps, durations and decimals',
+);

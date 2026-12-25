@@ -5,6 +5,7 @@ import type { HealthCheck } from '@/api/health';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { useFormatters } from '@/hooks/useFormatters';
 
 import { statusBadgeVariant } from './healthStatusUtils';
 import { StatusGlyph } from './StatusGlyph';
@@ -18,6 +19,8 @@ interface CheckCardProps {
 }
 
 export function CheckCard({ check, isRunning, onRun, runDisabled }: CheckCardProps) {
+	const { formatDuration } = useFormatters();
+
 	return (
 		// `py-3` overrides Card's own `py-6`; CardContent keeps the standard `px-6` so this row
 		// lines up horizontally with every other card on the page. Never add a bare `p-*` to
@@ -26,7 +29,9 @@ export function CheckCard({ check, isRunning, onRun, runDisabled }: CheckCardPro
 			<CardContent className="flex items-center justify-between gap-4">
 				<div>
 					<p className="text-sm font-medium capitalize">{check.checkType}</p>
-					<p className="text-xs text-muted-foreground">{check.durationMs}ms</p>
+					<p className="text-xs text-muted-foreground">
+						{formatDuration(check.durationMs)}
+					</p>
 				</div>
 				<div className="flex items-center gap-3">
 					{/*

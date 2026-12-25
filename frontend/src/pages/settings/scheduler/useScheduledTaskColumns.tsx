@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 
 import { StatusIcon } from './StatusIcon';
 import { TaskActionsCell, TaskEnabledCell, TaskScheduleCell } from './taskCells';
+import { taskLabel } from './taskLabel';
 
 interface ScheduledTaskColumnsProps {
 	onViewHistory: (name: string) => void;
@@ -24,11 +25,11 @@ interface ScheduledTaskColumnsProps {
  * a 10-character duration the same room as a task name.
  */
 function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTaskColumnsProps) {
-	const { formatDateTime } = useFormatters();
+	const { formatDateTime, formatDuration } = useFormatters();
 
 	const columns: ColumnDef<DataTableFeatures, TaskInfo, unknown>[] = [
 		{
-			accessorKey: 'name',
+			accessorFn: (row) => taskLabel(row.name),
 			cell: ({ row }) => (
 				/*
 				 * A disabled task used to be dimmed by putting `opacity-60` on the whole
@@ -38,10 +39,11 @@ function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTa
 				 */
 				<span
 					className={cn('font-medium', !row.original.enabled && 'text-muted-foreground')}>
-					{row.original.name}
+					{taskLabel(row.original.name)}
 				</span>
 			),
 			header: 'Task',
+			id: 'name',
 		},
 		{
 			accessorKey: 'enabled',
@@ -133,7 +135,9 @@ function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTa
 				 */
 				return (
 					<span className="block text-right text-sm text-muted-foreground tabular-nums">
-						{durationMs === null || durationMs === undefined ? '-' : `${durationMs}ms`}
+						{durationMs === null || durationMs === undefined
+							? '-'
+							: formatDuration(durationMs)}
 					</span>
 				);
 			},

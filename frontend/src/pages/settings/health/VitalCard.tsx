@@ -2,6 +2,7 @@ import type { WebVitalSummary } from '@/api/health';
 
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
+import { useFormatters } from '@/hooks/useFormatters';
 
 function vitalRatingBadgeVariant(
 	rating: null | string,
@@ -16,21 +17,21 @@ interface VitalCardProps {
 	vital: WebVitalSummary;
 }
 
-/**
- * CLS is a unitless layout-shift ratio; every other Core Web Vital is a duration.
- * Suffixing all of them with "ms" rendered CLS as "0.05ms".
- */
-function formatVital(value: null | number, metricName: string): string {
-	if (value === null) return '-';
-	return metricName.toUpperCase() === 'CLS' ? String(value) : `${value}ms`;
-}
-
 export function VitalCard({ vital }: VitalCardProps) {
+	const { formatDecimal, formatDuration } = useFormatters();
+
+	/**
+	 * CLS is a unitless layout-shift ratio; every other Core Web Vital is a duration.
+	 * Suffixing all of them with "ms" rendered CLS as "0.05ms".
+	 */
+	function formatVital(value: null | number): string {
+		if (value === null) return '-';
+		return vital.name.toUpperCase() === 'CLS' ? formatDecimal(value) : formatDuration(value);
+	}
+
 	const ratingBadge = vital.latestRating ? (
 		<Badge variant={vitalRatingBadgeVariant(vital.latestRating)}>{vital.latestRating}</Badge>
 	) : null;
-
-	const displayLatest = formatVital(vital.latest, vital.name);
 
 	return (
 		<Card className="py-4">
@@ -42,13 +43,13 @@ export function VitalCard({ vital }: VitalCardProps) {
 				<div className="space-y-1">
 					<div className="flex items-center justify-between text-xs">
 						<span className="text-muted-foreground">p75</span>
-						<span className="font-medium tabular-nums">
-							{formatVital(vital.p75, vital.name)}
-						</span>
+						<span className="font-medium tabular-nums">{formatVital(vital.p75)}</span>
 					</div>
 					<div className="flex items-center justify-between text-xs">
 						<span className="text-muted-foreground">Latest</span>
-						<span className="font-medium tabular-nums">{displayLatest}</span>
+						<span className="font-medium tabular-nums">
+							{formatVital(vital.latest)}
+						</span>
 					</div>
 					<div className="flex items-center justify-between text-xs">
 						<span className="text-muted-foreground">Rating</span>
@@ -57,7 +58,7 @@ export function VitalCard({ vital }: VitalCardProps) {
 					<div className="flex items-center justify-between text-xs">
 						<span className="text-muted-foreground">Threshold</span>
 						<span className="font-medium tabular-nums">
-							{formatVital(vital.threshold, vital.name)}
+							{formatVital(vital.threshold)}
 						</span>
 					</div>
 					<div className="mt-1 flex items-center justify-between border-t pt-1 text-xs">

@@ -41,7 +41,7 @@ interface HealthHistorySectionProps {
 }
 
 export function HealthHistorySection({ historyData, historyLoading }: HealthHistorySectionProps) {
-	const { formatDateTime } = useFormatters();
+	const { formatDateTime, formatDuration } = useFormatters();
 	const [expanded, setExpanded] = useState(false);
 
 	const entries = (historyData?.history ?? []) as HealthHistoryRow[];
@@ -106,7 +106,7 @@ export function HealthHistorySection({ historyData, historyLoading }: HealthHist
 										</TableCell>
 										<TableCell className="text-right text-muted-foreground tabular-nums">
 											{entry.durationMs !== null
-												? `${entry.durationMs}ms`
+												? formatDuration(entry.durationMs)
 												: '—'}
 										</TableCell>
 										<TableCell className="text-right text-muted-foreground">

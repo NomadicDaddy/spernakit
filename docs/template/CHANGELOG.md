@@ -17,6 +17,8 @@ this release.
   say what is lost.
 - Leaving Settings > System Health with unsaved numbers asks first.
 - The question about unsaved changes says "Leave without saving" on its button instead of "Confirm".
+- Scheduled Tasks shows `audit-log-archive` as "Audit log retention cleanup", and Run now says that it deletes
+  old audit records and keeps no archive. Its name in the API is the same.
 - `POST /auth/mfa/verify-setup`, `/disable` and `/recovery-codes` answer a wrong code with 400 instead of 401.
 
 ### Security
@@ -82,6 +84,11 @@ this release.
   no new ones. They used to be cut off, and counted as interrupted at the next start.
 - The total request count no longer goes back to zero when the metrics task is overdue at startup.
 - The clean-up of old task runs keeps a run that hasn't finished, so its result is still recorded.
+- On Settings > Scheduled Tasks, an interval stays in its field, with "Saving schedule…" below it, until it is
+  saved, and what you typed stays when it is refused. A task you start with Run now shows that it is running.
+- Opening the interval of a task shows the current one, also when somebody else has changed it since the page
+  was loaded.
+- Durations on Scheduled Tasks and System Health follow the chosen language, such as "1.234 ms" in German.
 - The Backup tab's "Latest backup" shows the newest backup in its list. After a failed attempt, it used to
   show the time of that attempt.
 - `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It

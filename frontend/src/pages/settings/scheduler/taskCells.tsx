@@ -7,6 +7,7 @@ import type { TaskInfo } from '@/api/tasks';
 
 import { triggerTask, updateTask } from '@/api/tasks';
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
+import { Spinner } from '@/components/shared/Spinner';
 import { Button } from '@/components/ui/button';
 import {
 	DropdownMenu,
@@ -16,7 +17,10 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
+import { useFormatters } from '@/hooks/useFormatters';
 import { formatScheduleExpression } from '@/lib/formatters';
+
+import { taskLabel, taskRunNote } from './taskLabel';
 
 const SCHEDULE_PATTERN = /^\d+(ms|[dhms])$/;
 
@@ -36,12 +40,13 @@ function useTaskUpdate(name: string) {
 			updateTask(name, payload),
 		onError: () => {
 			toast.error(
-				`Failed to update ${name}. Check the cron expression format and try again.`,
+				`Failed to update ${taskLabel(name)}. Check the cron expression format and try again.`,
 			);
 		},
 		onSuccess: () => {
-			toast.success(`Task ${name} updated`);
-			void queryClient.invalidateQueries({ queryKey: ['tasks'] });
+			toast.success(`Task ${taskLabel(name)} updated`);
+			// Returned, so the update counts as pending until the row shows the new values.
+			return queryClient.invalidateQueries({ queryKey: ['tasks'] });
 		},
 	});
 }
@@ -51,7 +56,7 @@ function TaskEnabledCell({ task }: { task: TaskInfo }) {
 
 	return (
 		<Switch
-			aria-label={`Toggle ${task.name}`}
+			aria-label={`Toggle ${taskLabel(task.name)}`}
 			checked={task.enabled}
 			disabled={updateMutation.isPending}
 			onCheckedChange={(checked) => updateMutation.mutate({ enabled: checked })}
@@ -61,42 +66,46 @@ function TaskEnabledCell({ task }: { task: TaskInfo }) {
 
 function TaskScheduleCell({ task }: { task: TaskInfo }) {
 	const updateMutation = useTaskUpdate(task.name);
-	const [editing, setEditing] = useState(false);
-	const [value, setValue] = useState(task.cronExpression);
+	/** The interval the editor opened with and the text in it now; null while it is closed. */
+	const [draft, setDraft] = useState<{ opened: string; value: string } | null>(null);
+	const isSaving = updateMutation.isPending;
 
 	function handleSave() {
-		const trimmed = value.trim();
+		if (!draft || isSaving) return;
+		const trimmed = draft.value.trim();
 		if (!SCHEDULE_PATTERN.test(trimmed)) {
 			toast.error('Invalid schedule. Use format like "6h", "30m", "10s", "5000ms".');
 			return;
 		}
-		setEditing(false);
-		if (trimmed !== task.cronExpression) {
-			updateMutation.mutate({ cronExpression: trimmed });
+		if (trimmed === draft.opened) {
+			setDraft(null);
+			return;
 		}
+		updateMutation.mutate({ cronExpression: trimmed }, { onSuccess: () => setDraft(null) });
 	}
 
 	function handleCancel() {
-		setValue(task.cronExpression);
-		setEditing(false);
+		if (!isSaving) setDraft(null);
 	}
 
-	if (editing) {
+	if (draft) {
 		return (
-			<div className="flex items-center gap-1">
+			<div className="flex flex-wrap items-center gap-1">
 				<Input
-					aria-label={`Edit schedule for ${task.name}`}
+					aria-label={`Edit schedule for ${taskLabel(task.name)}`}
 					autoComplete="off"
 					className="h-7 w-24 font-mono text-xs"
-					onChange={(e) => setValue(e.target.value)}
+					onChange={(e) => setDraft({ ...draft, value: e.target.value })}
 					onKeyDown={(e) => {
 						if (e.key === 'Enter') handleSave();
 						if (e.key === 'Escape') handleCancel();
 					}}
-					value={value}
+					readOnly={isSaving}
+					value={draft.value}
 				/>
 				<Button
 					aria-label="Save schedule"
+					disabled={isSaving}
 					onClick={handleSave}
 					size="icon"
 					title="Save"
@@ -105,12 +114,16 @@ function TaskScheduleCell({ task }: { task: TaskInfo }) {
 				</Button>
 				<Button
 					aria-label="Cancel edit"
+					disabled={isSaving}
 					onClick={handleCancel}
 					size="icon"
 					title="Cancel"
 					variant="ghost">
 					<X className="size-3.5 text-destructive" />
 				</Button>
+				<span className="basis-full text-xs text-muted-foreground" role="status">
+					{isSaving ? 'Saving schedule…' : ''}
+				</span>
 			</div>
 		);
 	}
@@ -125,9 +138,8 @@ function TaskScheduleCell({ task }: { task: TaskInfo }) {
 		 */
 		<button
 			className="group flex items-center gap-1.5 font-mono text-sm hover:text-foreground"
-			disabled={updateMutation.isPending}
-			onClick={() => setEditing(true)}
-			title={`Edit schedule for ${task.name}`}
+			onClick={() => setDraft({ opened: task.cronExpression, value: task.cronExpression })}
+			title={`Edit schedule for ${taskLabel(task.name)}`}
 			type="button">
 			{formatScheduleExpression(task.cronExpression)}
 			<Pencil
@@ -149,15 +161,19 @@ function TaskActionsCell({
 	task: TaskInfo;
 }) {
 	const queryClient = useQueryClient();
+	const { formatDuration } = useFormatters();
 	const [confirmRun, setConfirmRun] = useState(false);
+	const label = taskLabel(task.name);
 
 	const triggerMutation = useMutation({
 		mutationFn: () => triggerTask(task.name),
 		onSuccess: (response) => {
 			if (response.data.error) {
-				toast.error(`Task ${task.name} failed: ${response.data.error}`);
+				toast.error(`Task ${label} failed: ${response.data.error}`);
 			} else {
-				toast.success(`Task ${task.name} completed in ${response.data.durationMs}ms`);
+				toast.success(
+					`Task ${label} completed in ${formatDuration(response.data.durationMs)}`,
+				);
 			}
 			void queryClient.invalidateQueries({ queryKey: ['tasks'] });
 		},
@@ -173,8 +189,12 @@ function TaskActionsCell({
 			 */}
 			<DropdownMenu>
 				<DropdownMenuTrigger asChild>
-					<Button aria-label={`Actions for ${task.name}`} size="icon" variant="ghost">
-						<MoreHorizontal aria-hidden="true" className="size-4" />
+					<Button aria-label={`Actions for ${label}`} size="icon" variant="ghost">
+						{triggerMutation.isPending ? (
+							<Spinner />
+						) : (
+							<MoreHorizontal aria-hidden="true" className="size-4" />
+						)}
 					</Button>
 				</DropdownMenuTrigger>
 				<DropdownMenuContent align="end">
@@ -190,12 +210,15 @@ function TaskActionsCell({
 					</DropdownMenuItem>
 				</DropdownMenuContent>
 			</DropdownMenu>
+			<span className="sr-only" role="status">
+				{triggerMutation.isPending ? `Running ${label}` : ''}
+			</span>
 
 			{/* Running a job off-schedule is a real side effect; it gets the same confirmation
 			    step every other mutating row action on this rail has. */}
 			<ConfirmAlertDialog
 				confirmText="Run now"
-				description={`Run ${task.name} immediately, outside its ${formatScheduleExpression(task.cronExpression)} schedule. It runs once now; the schedule is unchanged.`}
+				description={`Run ${label} immediately, outside its ${formatScheduleExpression(task.cronExpression)} schedule. It runs once now; the schedule is unchanged. ${taskRunNote(task.name)}`.trimEnd()}
 				isOpen={confirmRun}
 				isPending={triggerMutation.isPending}
 				onConfirm={() => {
@@ -203,7 +226,7 @@ function TaskActionsCell({
 					triggerMutation.mutate();
 				}}
 				onOpenChange={setConfirmRun}
-				title={`Run ${task.name} now?`}
+				title={`Run ${label} now?`}
 			/>
 		</>
 	);

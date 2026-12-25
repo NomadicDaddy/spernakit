@@ -8,8 +8,9 @@ import {
 const listTasksDocs = {
 	description:
 		'Returns all registered scheduled tasks with their configuration. Each task ' +
-		'includes name, schedule (cron expression), enabled status, last run time, and ' +
-		'next scheduled run. Requires ADMIN role or higher.',
+		'includes its name, interval (cronExpression), enabled status and last run. ' +
+		'`audit-log-archive` deletes audit records older than retention.auditLogsDays ' +
+		'(0 keeps them all) and creates no archive. Requires ADMIN role or higher.',
 	responses: {
 		'200': {
 			content: {
@@ -17,25 +18,22 @@ const listTasksDocs = {
 					examples: {
 						success: dataExample('Registered scheduled tasks', [
 							{
+								cronExpression: '24h',
 								enabled: true,
-								lastRun: '2026-01-15T10:25:00Z',
-								name: 'health-check',
-								nextRun: '2026-01-15T10:30:00Z',
-								schedule: '*/5 * * * *',
+								lastExecution: {
+									completedAt: '2026-01-15T02:00:01.000Z',
+									durationMs: 842,
+									error: null,
+									startedAt: '2026-01-15T02:00:00.000Z',
+									status: 'completed',
+								},
+								name: 'audit-log-archive',
 							},
 							{
-								enabled: true,
-								lastRun: '2026-01-15T02:00:00Z',
-								name: 'audit-log-cleanup',
-								nextRun: '2026-01-16T02:00:00Z',
-								schedule: '0 2 * * *',
-							},
-							{
+								cronExpression: '6h',
 								enabled: false,
-								lastRun: null,
-								name: 'session-cleanup',
-								nextRun: null,
-								schedule: '0 */6 * * *',
+								lastExecution: null,
+								name: 'token-cleanup',
 							},
 						]),
 					},
