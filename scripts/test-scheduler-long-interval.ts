@@ -201,7 +201,7 @@ const lifecycle = readFileSync(
 	'utf8',
 );
 const tick = /function scheduleNextTick[\s\S]*?\n\}/.exec(lifecycle)?.[0] ?? '';
-assert(/armAfter\(\s*intervalMs,/.test(tick), 'scheduleNextTick arms through armAfter');
+assert(/armAfter\(\s*delayMs,/.test(tick), 'scheduleNextTick arms through armAfter');
 assert(!/\bDate\.now\(/.test(tick), 'scheduleNextTick reads no wall clock');
 assert(!/\bsetTimeout\(/.test(lifecycle), 'schedulerLifecycle calls setTimeout nowhere itself');
 

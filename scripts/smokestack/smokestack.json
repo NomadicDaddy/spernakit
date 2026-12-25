@@ -1300,6 +1300,20 @@
 						"backend/drizzle/**",
 						"backend/src/**",
 						"package.json",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/test-scheduler-catch-up.ts"
+					]
+				},
+				"description": "A task whose last run was interrupted or failed is due from its last success at startup, and a restart arms a task for the time it has left, not a full interval",
+				"name": "test:scheduler-catch-up",
+				"run": ["bun", "run", "test:scheduler-catch-up"]
+			},
+			{
+				"cache": {
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"package.json",
 						"scripts/test-scheduler-maintenance-failure.ts"
 					]
 				},

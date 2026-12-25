@@ -96,6 +96,8 @@ export const UNCACHEABLE_STEPS = new Set([
 	// Asks the active runner's collector about fourteen steps' keys; about four seconds, so it always
 	// runs here. The active runner keys it from its smokestack.json cache block.
 	'test:runtime-cache-inputs',
+	// Starts the real scheduler on a throwaway database with dummy tasks; about a second.
+	'test:scheduler-catch-up',
 	// Migrates a throwaway database and runs real scheduled backups and vacuums through the
 	// scheduler; a second or two, so it always runs.
 	'test:scheduler-maintenance-failure',

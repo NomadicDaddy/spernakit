@@ -1,4 +1,4 @@
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 
 import { getDb } from '../../db/index.ts';
 import { scheduledTaskExecutions } from '../../db/schema/scheduledTasks.ts';
@@ -8,24 +8,28 @@ import { executeTask } from './schedulerExecutor.ts';
 import { applyConfigOverrides, parseInterval, tasks } from './schedulerRegistry.ts';
 import { armAfter, type TimerHandle } from './schedulerTimer.ts';
 
+/** The error recorded on a run that was still going when the process ended. */
+const INTERRUPTED_ERROR = 'Orphaned by process crash - marked failed on restart';
+
 const timeouts = new Map<string, TimerHandle>();
 const runningTasks = new Set<string>();
 
 /**
- * Schedule a single task tick for `intervalMs` from now, re-armed after each execution to prevent the
- * cumulative drift setInterval causes. armAfter measures the interval on the monotonic clock, so a
- * wall-clock change never moves it, and arms waits longer than setTimeout's ceiling in chunks;
- * `timeouts` holds the current timer, so clearing it cancels the wait.
+ * Schedule a single task tick for `delayMs` from now, re-armed for `intervalMs` after each execution
+ * to prevent the cumulative drift setInterval causes. armAfter measures the wait on the monotonic
+ * clock, so a wall-clock change never moves it, and arms waits longer than setTimeout's ceiling in
+ * chunks; `timeouts` holds the current timer, so clearing it cancels the wait.
  *
  * @param name - Task name
  * @param intervalMs - Interval in milliseconds
+ * @param delayMs - The first wait, when it is shorter than the interval
  */
-function scheduleNextTick(name: string, intervalMs: number): void {
+function scheduleNextTick(name: string, intervalMs: number, delayMs = intervalMs): void {
 	const onArm = (handle: TimerHandle): void => {
 		timeouts.set(name, handle);
 	};
 	armAfter(
-		intervalMs,
+		delayMs,
 		() => {
 			if (runningTasks.has(name)) {
 				logScheduler('warn', 'Skipping overlapping task execution', { name });
@@ -64,7 +68,7 @@ function cleanupOrphanedExecutions(): void {
 		db.update(scheduledTaskExecutions)
 			.set({
 				completedAt: new Date(),
-				error: 'Orphaned by process crash - marked failed on restart',
+				error: INTERRUPTED_ERROR,
 				status: 'failed',
 			})
 			.where(eq(scheduledTaskExecutions.id, record.id))
@@ -78,97 +82,127 @@ function cleanupOrphanedExecutions(): void {
 }
 
 /**
- * Check if any enabled tasks missed their scheduled window during downtime.
- * If the last execution was longer ago than the task interval, run immediately.
+ * Read a task's interval, warning when its expression is invalid.
+ *
+ * @param name - Task name, for the warning
+ * @param cronExpression - The task's interval expression
+ * @returns The interval in milliseconds, or null when the expression is invalid
  */
-async function runMissedTasks(): Promise<void> {
+function taskIntervalMs(name: string, cronExpression: string): null | number {
+	try {
+		return parseInterval(cronExpression);
+	} catch (err) {
+		logScheduler('warn', 'Invalid cron expression', {
+			cronExpression,
+			error: err instanceof Error ? err.message : String(err),
+			name,
+		});
+		return null;
+	}
+}
+
+/**
+ * Find the run that a task's next one is timed from. That is its last success: a failed or
+ * interrupted run doesn't count, or a backup that a restart killed would look as if it had just
+ * finished. The exception is a task whose two newest runs were both interrupted. It may be what ends
+ * the process, so the newer one counts, and the task waits instead of running again at every restart.
+ *
+ * @param name - Task name
+ * @returns When that run ended, in epoch milliseconds, or 0 when there is none
+ */
+function lastRunEndedMs(name: string): number {
 	const db = getDb();
-	const now = Date.now();
+	const [newest, previous] = db
+		.select({
+			completedAt: scheduledTaskExecutions.completedAt,
+			error: scheduledTaskExecutions.error,
+		})
+		.from(scheduledTaskExecutions)
+		.where(eq(scheduledTaskExecutions.taskName, name))
+		.orderBy(desc(scheduledTaskExecutions.id))
+		.limit(2)
+		.all();
+	if (newest?.error === INTERRUPTED_ERROR && previous?.error === INTERRUPTED_ERROR) {
+		return newest.completedAt?.getTime() ?? 0;
+	}
+
+	const lastSuccess = db
+		.select({ completedAt: scheduledTaskExecutions.completedAt })
+		.from(scheduledTaskExecutions)
+		.where(
+			and(
+				eq(scheduledTaskExecutions.taskName, name),
+				eq(scheduledTaskExecutions.status, 'completed'),
+			),
+		)
+		.orderBy(desc(scheduledTaskExecutions.completedAt))
+		.limit(1)
+		.get();
+	return lastSuccess?.completedAt?.getTime() ?? 0;
+}
+
+/**
+ * Work out how long until a task is due.
+ *
+ * @param name - Task name
+ * @param intervalMs - Interval in milliseconds
+ * @returns The wait in milliseconds: 0 when the task is overdue, and one interval at most
+ */
+function msUntilDue(name: string, intervalMs: number): number {
+	const elapsed = Date.now() - lastRunEndedMs(name);
+	return Math.min(Math.max(intervalMs - elapsed, 0), intervalMs);
+}
+
+/**
+ * Run every enabled task that came due while the app was down, once each, and wait for them all.
+ *
+ * @returns The names of the tasks that ran, whether or not they succeeded
+ */
+async function runMissedTasks(): Promise<Set<string>> {
+	const ran = new Set<string>();
 	const pending: Promise<unknown>[] = [];
 
 	for (const [name, task] of tasks) {
 		if (!task.enabled) continue;
+		const intervalMs = taskIntervalMs(name, task.cronExpression);
+		if (intervalMs === null || msUntilDue(name, intervalMs) > 0) continue;
 
-		let intervalMs: number;
-		try {
-			intervalMs = parseInterval(task.cronExpression);
-		} catch (err) {
-			logScheduler('warn', 'Invalid cron expression - skipping missed-task check', {
-				cronExpression: task.cronExpression,
-				error: err instanceof Error ? err.message : String(err),
-				name,
-			});
-			continue;
-		}
-		if (intervalMs <= 0) continue;
-
-		const lastExec = db
-			.select({ completedAt: scheduledTaskExecutions.completedAt })
-			.from(scheduledTaskExecutions)
-			.where(eq(scheduledTaskExecutions.taskName, name))
-			.orderBy(desc(scheduledTaskExecutions.createdAt))
-			.limit(1)
-			.get();
-
-		const lastCompletedMs = lastExec?.completedAt?.getTime() ?? 0;
-		const elapsed = now - lastCompletedMs;
-
-		if (elapsed >= intervalMs) {
-			logScheduler('info', 'Running missed task after restart', {
-				elapsedMs: elapsed,
-				intervalMs,
-				name,
-			});
-			runningTasks.add(name);
-			pending.push(
-				executeTask(name)
-					.catch((err: unknown) => {
-						logScheduler('error', 'Missed task execution error', { error: err, name });
-					})
-					.finally(() => {
-						runningTasks.delete(name);
-					}),
-			);
-		}
+		logScheduler('info', 'Running missed task after restart', { intervalMs, name });
+		ran.add(name);
+		runningTasks.add(name);
+		pending.push(
+			executeTask(name)
+				.catch((err: unknown) => {
+					logScheduler('error', 'Missed task execution error', { error: err, name });
+				})
+				.finally(() => {
+					runningTasks.delete(name);
+				}),
+		);
 	}
 
 	await Promise.allSettled(pending);
+	return ran;
 }
 
 /**
- * Initialize the scheduler, starting wall-clock-aligned timeouts for enabled tasks.
- * On startup: cleans up orphaned executions, runs missed tasks, then starts scheduling.
+ * Initialize the scheduler: clean up orphaned executions, run missed tasks, then arm every enabled
+ * task. A task that just ran waits a full interval; any other waits only for what is left of the
+ * current one, so a restart doesn't postpone it.
  */
 async function initializeScheduler(): Promise<void> {
 	applyConfigOverrides(loadConfigOverrides());
 	cleanupOrphanedExecutions();
-	await runMissedTasks();
+	const ran = await runMissedTasks();
 
 	for (const [name, task] of tasks) {
 		if (!task.enabled) continue;
+		const intervalMs = taskIntervalMs(name, task.cronExpression);
+		if (intervalMs === null) continue;
 
-		let intervalMs: number;
-		try {
-			intervalMs = parseInterval(task.cronExpression);
-		} catch (err) {
-			logScheduler('warn', 'Invalid cron expression', {
-				cronExpression: task.cronExpression,
-				error: err instanceof Error ? err.message : String(err),
-				name,
-			});
-			continue;
-		}
-
-		if (intervalMs <= 0) {
-			logScheduler('warn', 'Invalid cron expression', {
-				cronExpression: task.cronExpression,
-				name,
-			});
-			continue;
-		}
-
-		scheduleNextTick(name, intervalMs);
-		logScheduler('info', 'Started scheduled task', { intervalMs, name });
+		const delayMs = ran.has(name) ? intervalMs : msUntilDue(name, intervalMs);
+		scheduleNextTick(name, intervalMs, delayMs);
+		logScheduler('info', 'Started scheduled task', { delayMs, intervalMs, name });
 	}
 }
 
@@ -207,20 +241,11 @@ function rescheduleTask(name: string): void {
 		return;
 	}
 
-	let intervalMs: number;
-	try {
-		intervalMs = parseInterval(task.cronExpression);
-	} catch (err) {
-		logScheduler('warn', 'Invalid cron expression during reschedule', {
-			cronExpression: task.cronExpression,
-			error: err instanceof Error ? err.message : String(err),
-			name,
-		});
-		return;
-	}
+	const intervalMs = taskIntervalMs(name, task.cronExpression);
+	if (intervalMs === null) return;
 
 	scheduleNextTick(name, intervalMs);
 	logScheduler('info', 'Rescheduled task', { intervalMs, name });
 }
 
-export { initializeScheduler, rescheduleTask, stopScheduler };
+export { initializeScheduler, INTERRUPTED_ERROR, rescheduleTask, stopScheduler };

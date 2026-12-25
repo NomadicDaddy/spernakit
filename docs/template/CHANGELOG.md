@@ -19,6 +19,12 @@ this release.
 - On Windows, `db:backup:export` creates the database with access limited to the account that runs it,
   and reports an error if it can't set or confirm those permissions. The file used to take the
   permissions of its folder, so in a shared folder others could read it.
+- After a crash or restart, a scheduled task whose last run was interrupted or failed runs at startup
+  if its last successful run is older than its interval. It used to wait another full interval, so a
+  backup that a restart had killed could be a day late. A task interrupted twice in a row still waits
+  an interval, so one that crashes the app can't do it at every restart.
+- Restarting no longer postpones scheduled tasks. A daily backup due in an hour still runs in an hour,
+  where a restart used to put it off for another 24.
 
 ## [3.53.40] - 2026-12-24
 
