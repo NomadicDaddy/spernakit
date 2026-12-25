@@ -74,6 +74,13 @@ this release.
   page, and starting the backend.
 - `test:openapi-health-examples` passes in an app that has other routes ending in `/health`.
 - `test:gate-skip-reports` passes in an app whose `configUtils.ts` imports a file of its own.
+- A notification sent to everybody is stored for all of them or for nobody. When it failed part-way, some
+  people already had it, and sending it again gave it to them twice.
+- Listing somebody twice when adding workspace members in bulk no longer stops the whole request, and
+  listing them twice when removing members counts once.
+- A health alert is no longer reopened or closed by a check result older than the latest one.
+- When a restore fails, the message says whether the previous database is back. If putting it back failed
+  too, the message used to say both.
 
 ## [3.53.40] - 2026-12-24
 
