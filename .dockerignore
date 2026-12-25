@@ -7,6 +7,8 @@ logs/
 backups/
 config/*.json
 config/*.backup.*
+**/.env
+**/.env.*
 frontend/dist
 backend/dist
 drizzle/snapshots/

@@ -1,7 +1,8 @@
+# Disable automatic .env file loading - we use JSON config exclusively. This must stay above the
+# first table: below [install] it is an install option, and Bun loads .env files after all.
+# Note: This does NOT prevent the explicit process.env reads in configSecrets.ts
+# for production secret injection.
+env = false
+
 [install]
 peer = false
-
-# Disable automatic .env file loading - we use JSON config exclusively.
-# Note: This does NOT prevent explicit process.env reads in configLoader.ts
-# for production secret injection (the only approved use of env vars).
-env = false

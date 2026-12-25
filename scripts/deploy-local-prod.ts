@@ -21,7 +21,8 @@
  *                            (default: http://localhost:<frontend-port>)
  *   --allowed-origins <csv>  Comma-separated CORS origins (default: <frontend-url>)
  *   --frontend-port <n>      Host port for nginx (default: 3330)
- *   --backend-port <n>       Internal backend port (default: 3331)
+ *   --backend-port <n>       Internal backend port (default: server.backendPort of the config that is
+ *                            kept, or of defaults.json; one that differs from a kept config is refused)
  *   --image <reference>      Local image reference (default: <slug>-test:<version>)
  *   --appdata-root <path>    Host path for persistent data (falls back to $APPDATA_ROOT, then
  *                            %ProgramData%\appdata\production on Windows, /opt/appdata elsewhere)
@@ -45,6 +46,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import { generateEcKeyPair, generateHexKey, generateSecureKey } from './lib/crypto-keys.ts';
+import { isPort, type KeptConfig, settleBackendPort } from './lib/local-prod-backend-port.ts';
 import { frontendUrlRefusal } from './lib/local-prod-frontend-url.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -74,7 +76,7 @@ const { values } = parseArgs({
 	options: {
 		'allowed-origins': { type: 'string' },
 		'appdata-root': { type: 'string' },
-		'backend-port': { default: '3331', type: 'string' },
+		'backend-port': { type: 'string' },
 		'backups-root': { type: 'string' },
 		'frontend-port': { default: '3330', type: 'string' },
 		'frontend-url': { type: 'string' },
@@ -86,9 +88,8 @@ const { values } = parseArgs({
 });
 
 const frontendPort = Number(values['frontend-port']);
-const backendPort = Number(values['backend-port']);
-if (!Number.isFinite(frontendPort) || !Number.isFinite(backendPort)) {
-	console.error('❌ --frontend-port and --backend-port must be integers');
+if (!isPort(frontendPort)) {
+	console.error('❌ --frontend-port must be a whole number from 1 to 65535');
 	process.exit(1);
 }
 
@@ -132,6 +133,26 @@ const composeVarsPath = join(deployDir, 'compose.vars');
 
 if (!existsSync(composeSrc)) {
 	console.error(`❌ docker-compose.production.yml not found at ${composeSrc}`);
+	process.exit(1);
+}
+
+const isConfigKept = existsSync(configPath) && !values['rotate-secrets'];
+let keptConfig: KeptConfig | null = null;
+if (isConfigKept) {
+	try {
+		keptConfig = JSON.parse(readFileSync(configPath, 'utf8')) as KeptConfig | null;
+	} catch {
+		// Reported below, where the other findings about a kept config are.
+	}
+}
+const backendPort = settleBackendPort({
+	configPath,
+	defaultPort: defaults.server['backendPort'],
+	keptConfig,
+	requested: values['backend-port'],
+});
+if (typeof backendPort === 'string') {
+	console.error(`❌ ${backendPort}`);
 	process.exit(1);
 }
 
@@ -184,7 +205,7 @@ console.log(`✓ Wrote ${composeVarsPath}`);
 copyFileSync(composeSrc, composeDest);
 console.log(`✓ Wrote ${composeDest}`);
 
-if (existsSync(configPath) && !values['rotate-secrets']) {
+if (isConfigKept) {
 	console.log(
 		`\n✓ Config already exists at ${configPath} — leaving as-is ` +
 			`(use --rotate-secrets to regenerate).`,
@@ -193,16 +214,12 @@ if (existsSync(configPath) && !values['rotate-secrets']) {
 	// carries cookieSecure=false, which the production validator rejects at startup. The fix is the
 	// one-field hand edit: --rotate-secrets would also replace every key, including the encryption
 	// and backup keys, which loses sessions, encrypted settings and existing backups.
-	let existingCookieSecure: unknown;
-	try {
-		const existing = JSON.parse(readFileSync(configPath, 'utf8')) as {
-			security?: { cookieSecure?: unknown };
-		};
-		existingCookieSecure = existing.security?.cookieSecure;
-	} catch {
-		console.warn(`⚠ ${configPath} is not valid JSON, so its cookie setting was not checked.`);
+	if (keptConfig === null) {
+		console.warn(
+			`⚠ ${configPath} is not valid JSON, so its cookie setting and port were not checked.`,
+		);
 	}
-	if (existingCookieSecure === false) {
+	if (keptConfig?.security?.cookieSecure === false) {
 		console.warn(
 			`⚠ ${configPath} has security.cookieSecure=false, which the production validator ` +
 				`rejects, so the backend will not start. Set it to true by hand; the frontend URL ` +

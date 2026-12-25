@@ -17,11 +17,14 @@
  *     config that still has cookieSecure=false is kept but draws a will-not-start warning.
  *  4. An HTTPS frontend URL and a 127.0.0.1 frontend URL are accepted and validate clean.
  *  5. A plain-HTTP frontend URL on a non-loopback host is refused and writes no config.
+ *  6. nginx (compose.vars) is sent to the port the backend listens on (the config), on a first run
+ *     and on a rerun without --backend-port. A rerun with another port, or a config whose port is
+ *     none, is refused before either file changes.
  */
 import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { getAppSlug, loadDefaults } from '../backend/src/config/configUtils.ts';
 import { validateMergedInstance } from './lib/config-validation.ts';
@@ -118,6 +121,40 @@ function cleanup(run: DeployRun): void {
 	rmSync(run.tempRoot, { force: true, recursive: true });
 }
 
+/** 6. The port in compose.vars and the one in the config never differ. */
+function checkBackendPort(): DeployRun {
+	const first = runDeployer(['--backend-port', '4555']);
+	assert(first.status === 0, `a deploy on port 4555 exits 0: ${first.output}`);
+	const varsPath = join(dirname(dirname(first.configPath)), 'compose.vars');
+	const composePort = (): string | undefined =>
+		/^BACKEND_PORT=(.*)$/m.exec(readFileSync(varsPath, 'utf8'))?.[1];
+	const server = readConfig(first.configPath)['server'] as Record<string, unknown>;
+	assert(server['backendPort'] === 4555, 'the config has the port that was asked for');
+	assert(composePort() === '4555', `compose.vars has that port too, got ${composePort()}`);
+
+	const rerun = runDeployer([], first.tempRoot);
+	assert(rerun.status === 0, `a rerun without the flag exits 0: ${rerun.output}`);
+	assert(composePort() === '4555', `the rerun keeps the config's port, got ${composePort()}`);
+
+	const read = (): string[] => [first.configPath, varsPath].map((p) => readFileSync(p, 'utf8'));
+	const before = read();
+	const conflict = runDeployer(['--backend-port', '4556'], first.tempRoot);
+	assert(conflict.status !== 0, 'a port that differs from the kept config is refused');
+	assert(
+		conflict.output.includes(first.configPath) &&
+			conflict.output.includes('server.backendPort=4555'),
+		`the refusal names the config and its field: ${conflict.output}`,
+	);
+	assert(JSON.stringify(read()) === JSON.stringify(before), 'the refused rerun changes neither');
+
+	chmodSync(first.configPath, 0o600);
+	writeFileSync(first.configPath, JSON.stringify({ server: { backendPort: 70000 } }), 'utf8');
+	const outOfRange = runDeployer([], first.tempRoot);
+	assert(outOfRange.status !== 0, 'a kept config with an impossible port is refused');
+	assert(composePort() === '4555', 'and compose.vars stays as it was');
+	return first;
+}
+
 const runs: DeployRun[] = [];
 try {
 	// 1. Default localhost deploy.
@@ -210,6 +247,8 @@ try {
 	assert(lan.status !== 0, 'a plain-HTTP non-loopback frontend URL is refused');
 	assert(!existsSync(lan.configPath), 'the refused deploy writes no config');
 	assert(lan.output.includes('loopback'), 'the refusal names the HTTPS-or-loopback rule');
+
+	runs.push(checkBackendPort());
 } finally {
 	for (const run of runs) cleanup(run);
 }

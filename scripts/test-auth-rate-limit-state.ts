@@ -17,6 +17,9 @@
  * than pre-combined with the editable one, and reads the sources that would have to change for the
  * two halves to drift apart again.
  *
+ * The limits per address are only as good as that address, so it also holds which one the app takes
+ * from the proxy headers.
+ *
  * Runs in process against a throwaway temp-file SQLite database.
  */
 import { readFileSync } from 'node:fs';
@@ -26,6 +29,7 @@ import { fileURLToPath } from 'node:url';
 import type { App, Claim } from './lib/auth-ordering-fixture.ts';
 
 import { getConfig } from '../backend/src/config/configLoader.ts';
+import { captureClientIp, getClientIp } from '../backend/src/utils/clientIp.ts';
 import { get, post, startFixture } from './lib/auth-ordering-fixture.ts';
 import { seedUserId } from './lib/temp-db-app.ts';
 
@@ -187,6 +191,47 @@ function theRuleLivesInOnePlace(): void {
 	);
 }
 
+/**
+ * A visitor on the home network sends an address of their choice in X-Forwarded-For. The edge that
+ * DEPLOYMENT.md documents replaces the header with the visitor's address, the container's nginx adds
+ * the edge's, and the app hears from that nginx over loopback.
+ */
+function theDocumentedEdgeNamesTheVisitor(): void {
+	const { server } = getConfig();
+	const prior = { trustedProxies: server.trustedProxies, trustProxy: server.trustProxy };
+	const visitor = '192.168.1.50';
+	const spoofed = '203.0.113.9';
+	const edge = '172.17.0.1';
+	const attributed = (forwardedFor: string): string => {
+		const request = new Request('http://localhost/', {
+			headers: { 'x-forwarded-for': forwardedFor, 'x-real-ip': edge },
+		});
+		const socket = { requestIP: () => ({ address: '127.0.0.1', family: 'IPv4', port: 1 }) };
+		captureClientIp(socket as unknown as Parameters<typeof captureClientIp>[0], request);
+		return getClientIp(request);
+	};
+	try {
+		server.trustProxy = true;
+		server.trustedProxies = ['127.0.0.0/8', '::1/128', '172.16.0.0/12'];
+		const replaced = attributed(`${visitor}, ${edge}`);
+		assert(replaced === visitor, `the documented edge must name the visitor, got ${replaced}`);
+		const narrowed = attributed(`${spoofed}, ${visitor}, ${edge}`);
+		assert(
+			narrowed === visitor,
+			`narrowed proxies must hold up when an edge extends the header, got ${narrowed}`,
+		);
+
+		server.trustedProxies = [...server.trustedProxies, '192.168.0.0/16'];
+		const wide = attributed(`${spoofed}, ${visitor}, ${edge}`);
+		assert(
+			wide === spoofed,
+			`control: trusting the visitor's network lets them choose, got ${wide}`,
+		);
+	} finally {
+		Object.assign(server, prior);
+	}
+}
+
 async function run(): Promise<void> {
 	const { app, dispose } = await startFixture(repoRoot);
 	const admin: Claim = { id: seedUserId('ADMIN'), role: 'ADMIN' };
@@ -194,6 +239,7 @@ async function run(): Promise<void> {
 	await configOffIsReportedAndReal(app, admin);
 	await configOnIsReportedAndReal(app, admin);
 	theRuleLivesInOnePlace();
+	theDocumentedEdgeNamesTheVisitor();
 
 	await dispose();
 

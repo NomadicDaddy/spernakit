@@ -6,21 +6,21 @@ import { getDb } from '../../db/index.ts';
 import { apiKeys } from '../../db/schema/apiKeys.ts';
 import { encrypt } from '../../utils/encryption.ts';
 
-/** API key data for display and general operations (excludes sensitive fields). */
+/** API key data for display and general operations: no hash and no secret. */
 interface ApiKeyInfo {
 	createdAt: Date;
 	createdBy: number;
 	expiresAt: Date | null;
 	id: number;
 	isActive: boolean;
-	keyHash: string;
 	keyName: string;
 	keyScope: ApiKeyScope;
 	lastUsedAt: Date | null;
 }
 
-/** Extended API key data that includes the encrypted secret for validation operations. */
+/** Extended API key data that includes the hash and encrypted secret for validation operations. */
 interface ApiKeyValidationData extends ApiKeyInfo {
+	keyHash: string;
 	keySecret: null | string;
 }
 
@@ -93,7 +93,7 @@ async function generateApiKey(input: CreateApiKeyInput): Promise<{
 	]);
 	const now = new Date();
 
-	const result = db
+	const keyData = db
 		.insert(apiKeys)
 		.values({
 			createdAt: now,
@@ -107,14 +107,22 @@ async function generateApiKey(input: CreateApiKeyInput): Promise<{
 			keySecret: encryptedSecret,
 			updatedAt: now,
 		})
-		.returning()
+		.returning({
+			createdAt: apiKeys.createdAt,
+			createdBy: apiKeys.createdBy,
+			expiresAt: apiKeys.expiresAt,
+			id: apiKeys.id,
+			isActive: apiKeys.isActive,
+			keyName: apiKeys.keyName,
+			keyScope: apiKeys.keyScope,
+			lastUsedAt: apiKeys.lastUsedAt,
+		})
 		.get();
 
-	const { keySecret: _omitSecret, ...keyInfo } = result as ApiKeyValidationData;
 	return {
 		apiKey: plainApiKey,
 		apiKeySecret: keySecret,
-		keyData: keyInfo as ApiKeyInfo,
+		keyData: keyData as ApiKeyInfo,
 	};
 }
 

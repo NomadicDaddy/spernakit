@@ -22,7 +22,8 @@ networks:
 
 services:
     traefik:
-        image: traefik:v3.4
+        # Only the newest minor versions get fixes; see https://doc.traefik.io/traefik/deprecation/releases/
+        image: traefik:v3.8
         container_name: traefik
         restart: unless-stopped
         security_opt:

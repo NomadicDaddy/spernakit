@@ -79,11 +79,15 @@ try {
 		.all()
 		.find((u) => u.username === 'signingfixture');
 	if (!owner) throw new Error('signing fixture user must exist');
-	const { apiKey, apiKeySecret } = await generateApiKey({
+	const { apiKey, apiKeySecret, keyData } = await generateApiKey({
 		createdBy: owner.id,
 		keyName: 'signing-gate',
 		keyScope: 'read',
 	});
+	const fields = Object.keys(keyData).sort().join(' ');
+	if (fields !== 'createdAt createdBy expiresAt id isActive keyName keyScope lastUsedAt') {
+		throw new Error(`a new key's data must hold neither its hash nor its secret: ${fields}`);
+	}
 
 	const { createApiApp: buildApp } = await import('../backend/src/create-api-app.ts');
 	app = buildApp();

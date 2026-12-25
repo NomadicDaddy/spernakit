@@ -82,6 +82,9 @@ const backendAuthority = backendProxyAuthority(backendHost, backendPort);
 // https://vite.dev/config/
 // eslint-disable-next-line import/no-default-export
 export default defineConfig({
+	// No .env files, as in bunfig.toml: a .env.production with NODE_ENV=development would make the
+	// production build a development one, and its VITE_* values would end up in the bundle.
+	envDir: false,
 	define: {
 		__APP_NAME__: JSON.stringify(appName),
 		__APP_SLUG__: JSON.stringify(appSlug),

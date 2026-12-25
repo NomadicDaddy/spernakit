@@ -66,20 +66,31 @@ const systemBackupRoutes = new Elysia({
 							'application/json': {
 								examples: {
 									success: dataExample('Backup status with recent backups', {
+										backupCount: 1,
 										backups: [
 											{
-												createdAt: '2026-02-03T06:00:00.000Z',
-												filename: 'backup-2026-02-03T06-00-00.db',
-												size: 2457600,
-											},
-											{
-												createdAt: '2026-02-02T06:00:00.000Z',
-												filename: 'backup-2026-02-02T06-00-00.db',
-												size: 2441216,
+												compressed: true,
+												encrypted: true,
+												filename:
+													'spernakit.2026-02-03T06-00-00.backup.db.gz.enc',
+												sizeBytes: 2457600,
+												timestamp: '2026-02-03T06:00:00.000Z',
 											},
 										],
-										lastBackupAt: '2026-02-03T06:00:00.000Z',
-										lastBackupSize: 2457600,
+										compress: true,
+										enabled: true,
+										encrypt: true,
+										intervalHours: 24,
+										lastBackup: {
+											compressed: true,
+											encrypted: true,
+											error: null,
+											sizeBytes: 2457600,
+											success: true,
+											timestamp: '2026-02-03T06:00:00.000Z',
+										},
+										retentionDays: 30,
+										totalSizeBytes: 2457600,
 									}),
 								},
 							},
