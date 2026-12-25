@@ -1552,7 +1552,7 @@ fi
 **After Coding**:
 
 1. Run full audit suite on changes
-2. Create feature files for any new issues
+2. Review the records aidd saved for any new issues
 3. Prioritize and schedule fixes
 
 ### Best Practices

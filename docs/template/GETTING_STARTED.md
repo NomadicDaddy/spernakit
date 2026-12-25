@@ -205,9 +205,10 @@ A development seed creates these accounts, each with the password `{username}123
 seed then creates the same five accounts with generated 24-character passwords. It shows them once, only
 in an interactive terminal, and they can't be recovered afterwards.
 
-The seeded accounts must change their password at first login only when **Require Password Change on
-First Login** is on in Settings > Authentication. It is off by default. Remove these accounts or change
-every password before deploying to production.
+The seed also reads **Require Password Change on First Login** (Settings > Authentication). In a fresh
+database it is off, so nobody is asked to change a seeded password, and turning it on later doesn't change
+accounts that already exist. Remove these accounts, or change every password by hand, before deploying to
+production.
 
 ---
 

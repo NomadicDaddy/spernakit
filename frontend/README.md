@@ -280,7 +280,9 @@ export const MyPage = lazyNamed(() => import('@/pages/my-feature/MyPage'), 'MyPa
 For a page that needs a role, wrap the route in `<ProtectedRoute requiredRole="…" />`, as `/files` does.
 Other pages go in the group that already exists for them:
 
-- **Public pages:** `publicRoutes` in the same file, with the path added to `routes/publicPaths.ts`.
+- **Public pages:** `publicRoutes` in the same file, with the path added to `PUBLIC_PATHS` in
+  `routes/publicPaths.ts`. If people open the page without signing in, add it to `ANONYMOUS_PATHS` there
+  too. Otherwise a 401 on that page sends them to the sign-in page.
 - **Settings pages:** `settingsRoutes` in `routes/settingsRoutes.tsx`.
 
 `routes.tsx` only puts the groups together, so a new page doesn't change it.

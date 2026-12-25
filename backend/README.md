@@ -92,8 +92,7 @@ backend/src/
 
 - Bun 1.4.5+ installed
 - Root dependencies installed (`bun install` from project root)
-- An instance config file, `config/<slug>.json`. In the unmodified template that is
-  `config/spernakit.json`. `bun run setup` or `bun run generate-keys` creates it; see
+- Optional: `bun run setup`, to choose the app's name and ports first. See
   [Configure Application](../docs/template/GETTING_STARTED.md#2-configure-application).
 
 ### Running Locally
@@ -106,9 +105,9 @@ bun run dev:backend
 bun run dev
 ```
 
-`bun run dev:backend` first runs `check-application`, which stops with `Config file not found` when the
-instance file is missing. `bun run dev` in `backend/` skips that check, and the app creates a missing
-file from the defaults when it starts.
+Both read the instance config file, `config/<slug>.json` (`config/spernakit.json` in the unmodified
+template), and create it from the defaults when it is missing. Use `bun run dev:backend` the first time:
+it generates security keys for the new file, while `bun run dev` in `backend/` leaves placeholders in it.
 
 The API will be available at `http://localhost:3331`.
 

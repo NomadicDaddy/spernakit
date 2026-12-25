@@ -351,32 +351,21 @@ bun run generate-keys
 
 ### **Production Configuration**
 
-Create a production-specific JSON config file:
+The app always reads `config/<slug>.json` from its own directory. It never picks a file by environment, so
+names such as `<slug>.production.json` are ignored. Give production its own directory with its own
+`config/<slug>.json`, as in [Production](#production-self-hosted-instance), where
+`bun run deploy:local-prod` writes the file for you. If you write it by hand, set:
 
-```bash
-# Copy your development config as a starting point
-cp config/myapp.json config/myapp.production.json
-
-# Edit production settings
-# Set NODE_ENV=production in your deployment environment
-
-# Update values in JSON:
-# - server.frontendUrl / server.backendUrl
-# - cors.allowedOrigins
-# - database.url (SQLite/libSQL)
-```
+- `server.nodeEnv` to `production`. The `NODE_ENV` environment variable doesn't set it.
+- `security.cookieSecure` to `true`. The app doesn't start in production without it.
+- `server.frontendUrl` and `server.backendUrl`
+- `cors.allowedOrigins`
+- `database.url` (SQLite/libSQL)
 
 ### **Security Best Practices**
 
-```bash
-# Generate secure secrets for production
-bun run generate-keys
-
-# Use environment-specific config files
-config/myapp.json            # Development settings
-config/myapp.production.json # Production settings
-config/myapp.staging.json    # Staging settings
-```
+Generate separate keys for each environment by running `bun run generate-keys` against its own
+`config/<slug>.json`. Never copy a development or staging config with its keys to production.
 
 **Configuration Management:**
 
