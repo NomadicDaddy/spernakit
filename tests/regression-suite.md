@@ -121,7 +121,7 @@ parameter survives, and the Data panel's page does not.
 
 Role: SYSOP. Typing into Log Retention, first `1` and then `14`, stores nothing: after a second
 page load the saved 30 is still there. Leaving with the typed value asks first: Cancel stays on the
-page with the 14, and Confirm leaves. Saving 14 with the Save button stores it. A memory degraded
+page with the 14, and Leave without saving leaves. Saving 14 with the Save button stores it. A memory degraded
 threshold above the unhealthy one is refused with its message and stores nothing. The visit to the
 dashboard between the typing and the reload gives any write the typing sent time to land, so a
 page that saved while the operator typed is caught reading `1` or `14`.
@@ -139,7 +139,7 @@ page that saved while the operator typed is caught reading `1` or `14`.
 		{ "click": { "name": "Cancel", "role": "button" } },
 		{ "expectValue": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "14" },
 		{ "click": { "name": "Home", "role": "link" } },
-		{ "click": { "name": "Confirm", "role": "button" } },
+		{ "click": { "name": "Leave without saving", "role": "button" } },
 		{ "expectUrl": "/dashboard" },
 		{ "goto": "/settings/system-health" },
 		{ "expectValue": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "30" },

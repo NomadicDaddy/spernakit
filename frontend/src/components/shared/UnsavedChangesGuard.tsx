@@ -25,6 +25,7 @@ function UnsavedChangesGuard({ isDirty }: UnsavedChangesGuardProps) {
 
 	return (
 		<ConfirmAlertDialog
+			confirmText="Leave without saving"
 			description="You have unsaved changes. Are you sure you want to leave?"
 			isOpen={blocker.state === 'blocked'}
 			onConfirm={() => blocker.proceed?.()}
