@@ -88,40 +88,46 @@ function TaskScheduleCell({ task }: { task: TaskInfo }) {
 		if (!isSaving) setDraft(null);
 	}
 
+	function handleChange(value: string) {
+		setDraft((current) => current && { ...current, value });
+	}
+
 	if (draft) {
 		return (
-			<div className="flex flex-wrap items-center gap-1">
-				<Input
-					aria-label={`Edit schedule for ${taskLabel(task.name)}`}
-					autoComplete="off"
-					className="h-7 w-24 font-mono text-xs"
-					onChange={(e) => setDraft({ ...draft, value: e.target.value })}
-					onKeyDown={(e) => {
-						if (e.key === 'Enter') handleSave();
-						if (e.key === 'Escape') handleCancel();
-					}}
-					readOnly={isSaving}
-					value={draft.value}
-				/>
-				<Button
-					aria-label="Save schedule"
-					disabled={isSaving}
-					onClick={handleSave}
-					size="icon"
-					title="Save"
-					variant="ghost">
-					<Check className="size-3.5 text-success" />
-				</Button>
-				<Button
-					aria-label="Cancel edit"
-					disabled={isSaving}
-					onClick={handleCancel}
-					size="icon"
-					title="Cancel"
-					variant="ghost">
-					<X className="size-3.5 text-destructive" />
-				</Button>
-				<span className="basis-full text-xs text-muted-foreground" role="status">
+			<div>
+				<div className="flex items-center gap-1">
+					<Input
+						aria-label={`Edit schedule for ${taskLabel(task.name)}`}
+						autoComplete="off"
+						className="h-7 min-w-0 flex-1 font-mono text-xs"
+						onChange={(e) => handleChange(e.target.value)}
+						onKeyDown={(e) => {
+							if (e.key === 'Enter') handleSave();
+							if (e.key === 'Escape') handleCancel();
+						}}
+						readOnly={isSaving}
+						value={draft.value}
+					/>
+					<Button
+						aria-label="Save schedule"
+						disabled={isSaving}
+						onClick={handleSave}
+						size="icon-xs"
+						title="Save"
+						variant="ghost">
+						<Check className="size-3.5 text-success" />
+					</Button>
+					<Button
+						aria-label="Cancel edit"
+						disabled={isSaving}
+						onClick={handleCancel}
+						size="icon-xs"
+						title="Cancel"
+						variant="ghost">
+						<X className="size-3.5 text-destructive" />
+					</Button>
+				</div>
+				<span className="block text-xs text-muted-foreground" role="status">
 					{isSaving ? 'Saving schedule…' : ''}
 				</span>
 			</div>
