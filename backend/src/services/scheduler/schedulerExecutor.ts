@@ -8,17 +8,26 @@ import { log as logAudit } from '../auditService.ts';
 import { tasks } from './schedulerRegistry.ts';
 
 /**
- * Create an execution record for a task that is about to run.
+ * Create an execution record for a task that is about to run. A failed write is logged and the task
+ * runs without a record: the health check has to run when the database can't be written.
  * @param taskName
  * @param startedAt
- * @returns Execution record ID
+ * @returns Execution record ID, or null when it could not be stored
  */
-function createExecution(taskName: string, startedAt: Date): number {
-	return getDb()
-		.insert(scheduledTaskExecutions)
-		.values({ startedAt, status: 'running', taskName })
-		.returning({ id: scheduledTaskExecutions.id })
-		.get().id;
+function createExecution(taskName: string, startedAt: Date): null | number {
+	try {
+		return getDb()
+			.insert(scheduledTaskExecutions)
+			.values({ startedAt, status: 'running', taskName })
+			.returning({ id: scheduledTaskExecutions.id })
+			.get().id;
+	} catch (err) {
+		logScheduler('error', 'Could not record the task run; running it anyway', {
+			err,
+			taskName,
+		});
+		return null;
+	}
 }
 
 /**
@@ -28,9 +37,10 @@ function createExecution(taskName: string, startedAt: Date): number {
  * @param startedAt
  * @returns Duration in milliseconds
  */
-function completeExecution(id: number, result: unknown, startedAt: Date): number {
+function completeExecution(id: null | number, result: unknown, startedAt: Date): number {
 	const completedAt = new Date();
 	const durationMs = completedAt.getTime() - startedAt.getTime();
+	if (id === null) return durationMs;
 	getDb()
 		.update(scheduledTaskExecutions)
 		.set({
@@ -51,9 +61,10 @@ function completeExecution(id: number, result: unknown, startedAt: Date): number
  * @param startedAt
  * @returns Duration in milliseconds
  */
-function failExecution(id: number, error: string, startedAt: Date): number {
+function failExecution(id: null | number, error: string, startedAt: Date): number {
 	const completedAt = new Date();
 	const durationMs = completedAt.getTime() - startedAt.getTime();
+	if (id === null) return durationMs;
 	getDb()
 		.update(scheduledTaskExecutions)
 		.set({ completedAt, durationMs, error, status: 'failed' })

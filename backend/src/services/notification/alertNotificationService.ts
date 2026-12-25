@@ -41,7 +41,8 @@ async function sendAlertNotifications(
 		channels.push('webhook');
 	}
 	if (alerting.inApp.enabled && !skipChannels?.has('in-app')) {
-		channelPromises.push(Promise.resolve(sendInAppAlert(alert)));
+		// It writes to the database at once, so a throw has to become this channel's failed result.
+		channelPromises.push(Promise.resolve().then(() => sendInAppAlert(alert)));
 		channels.push('in-app');
 	}
 

@@ -11,6 +11,9 @@ import {
 	invalidateHealthCache,
 	runAndStoreChecks,
 } from '../../backend/src/services/health/healthChecks.ts';
+import { executeTask } from '../../backend/src/services/scheduler/schedulerExecutor.ts';
+import { healthCheckExecutionTask } from '../../backend/src/services/scheduler/schedulerMetricsExecutor.ts';
+import { registerTask } from '../../backend/src/services/scheduler/schedulerRegistry.ts';
 import { logger } from '../../backend/src/utils/logger.ts';
 import {
 	ageOpenRow,
@@ -27,6 +30,9 @@ type Assert = (condition: boolean, message: string) => void;
 
 const diskSends: { alertId: number; severity: string }[] = [];
 const errors: string[] = [];
+
+/** Longer than the 1 and 2 second waits between a failing channel's three attempts. */
+const IN_APP_RETRIES_MS = 3300;
 
 /** Disk alerts the webhook received from `run`, once its sends have settled. */
 async function webhooksBy(run: () => void): Promise<number> {
@@ -123,6 +129,79 @@ async function deliveryWriteFails(assert: Assert): Promise<void> {
 	});
 }
 
+/** Every table a scheduled health check writes to. */
+const WRITTEN_TABLES = [
+	'health_check_alerts',
+	'health_check_logs',
+	'notifications',
+	'scheduled_task_executions',
+];
+
+/** Make every insert and update a health check does fail while `run` runs, as a full disk does. */
+async function whileDiskFull(run: () => Promise<void>): Promise<void> {
+	const triggers = WRITTEN_TABLES.flatMap((table) =>
+		(['INSERT', 'UPDATE'] as const).map((write) => ({
+			name: `test_${table}_${write}`,
+			table,
+			write,
+		})),
+	);
+	for (const { name, table, write } of triggers) {
+		getDb().run(
+			`CREATE TRIGGER ${name} BEFORE ${write} ON ${table} BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
+		);
+	}
+	try {
+		await run();
+	} finally {
+		for (const { name } of triggers) getDb().run(`DROP TRIGGER ${name}`);
+	}
+}
+
+/** Disk webhooks from one scheduled health check, once the failing in-app channel's retries end. */
+async function webhooksFromSchedule(): Promise<number> {
+	const before = diskSends.length;
+	invalidateHealthCache();
+	const { status } = await executeTask('healthCheck-storage-test');
+	if (status !== 'completed') throw new Error(`the scheduled health check ${status}`);
+	await Bun.sleep(IN_APP_RETRIES_MS);
+	return diskSends.length - before;
+}
+
+/** The whole scheduled run on a full disk, with every default channel on. */
+async function scheduledRunOnFullDisk(assert: Assert): Promise<void> {
+	const { inApp } = getConfig().alerting;
+	registerTask({
+		cronExpression: '*/5 * * * *',
+		enabled: true,
+		handler: healthCheckExecutionTask,
+		name: 'healthCheck-storage-test',
+	});
+	resetDisk();
+	inApp.enabled = true;
+	setDisk('degraded');
+	await whileDiskFull(async () => {
+		const first = await webhooksFromSchedule();
+		const later = await webhooksFromSchedule();
+		assert(
+			first === 1 && later === 0,
+			`O: a scheduled check alerts once on a full disk (got ${first} then ${later})`,
+		);
+	});
+	await webhooksFromSchedule();
+	assert(onlyOpenIs('warn'), 'O: the alert is stored once writes work');
+	ageOpenRow(61);
+	await whileDiskFull(async () => {
+		const first = await webhooksFromSchedule();
+		const later = await webhooksFromSchedule();
+		assert(
+			first === 1 && later === 0,
+			`O: a stored alert's reminder is not repeated on a full disk (got ${first} then ${later})`,
+		);
+	});
+	inApp.enabled = false;
+}
+
 /** Make every read and write of `table` fail while `run` runs. */
 async function whileMissing(table: string, run: () => Promise<void>): Promise<void> {
 	getDb().run(`ALTER TABLE ${table} RENAME TO ${table}_away`);
@@ -177,7 +256,14 @@ export async function storageFailures(assert: Assert): Promise<void> {
 	);
 	logger.error = (...args: unknown[]) => void errors.push(String(args.at(-1)));
 	try {
-		for (const run of [historyWriteFails, alertWriteFails, deliveryWriteFails, readsFail]) {
+		const cases = [
+			historyWriteFails,
+			alertWriteFails,
+			deliveryWriteFails,
+			readsFail,
+			scheduledRunOnFullDisk,
+		];
+		for (const run of cases) {
 			await run(assert).catch((err: unknown) => assert(false, `${run.name} threw: ${err}`));
 		}
 	} finally {
