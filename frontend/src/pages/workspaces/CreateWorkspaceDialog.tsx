@@ -1,8 +1,8 @@
-import { useRef, useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
+import { DraftDialog } from '@/components/shared/DraftDialog';
 import { Button } from '@/components/ui/button';
 import {
-	Dialog,
 	DialogClose,
 	DialogContent,
 	DialogDescription,
@@ -52,7 +52,8 @@ export function CreateWorkspaceDialog({
 		setNameError(null);
 	});
 
-	const handleCreate = () => {
+	const handleCreate = (event: FormEvent) => {
+		event.preventDefault();
 		if (isPending) return;
 		if (!form.name.trim()) {
 			setNameError('Workspace name is required');
@@ -86,7 +87,10 @@ export function CreateWorkspaceDialog({
 		 * user landed on the dismiss control of a form they had opened to fill in. DialogContent
 		 * renders its close after `children`, which puts first focus on the name field instead.
 		 */
-		<Dialog onOpenChange={onOpenChange} open={isOpen}>
+		<DraftDialog
+			isDirty={Object.values(form).some((value) => value !== '')}
+			isOpen={isOpen}
+			onClose={() => onOpenChange(false)}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Create Workspace</DialogTitle>
@@ -100,28 +104,32 @@ export function CreateWorkspaceDialog({
 					<DialogDescription>Set up a new workspace.</DialogDescription>
 				</DialogHeader>
 				{/* No `py-4`: DialogContent's grid already supplies the 16px seam. */}
-				<div className="space-y-4">
-					<WorkspaceFormFields
-						description={form.description}
-						idPrefix="workspace"
-						name={form.name}
-						nameInputRef={nameInputRef}
-						onFieldChange={handleFieldChange}
-						slug={form.slug}
-						{...(nameError ? { nameError } : {})}
-					/>
-				</div>
-				<DialogFooter>
-					<DialogClose asChild>
-						{/* No reset here. Clearing the form belongs to the open path, which is
+				<form className="grid gap-4" noValidate onSubmit={handleCreate}>
+					<div className="space-y-4">
+						<WorkspaceFormFields
+							description={form.description}
+							idPrefix="workspace"
+							name={form.name}
+							nameInputRef={nameInputRef}
+							onFieldChange={handleFieldChange}
+							slug={form.slug}
+							{...(nameError ? { nameError } : {})}
+						/>
+					</div>
+					<DialogFooter>
+						<DialogClose asChild>
+							{/* No reset here. Clearing the form belongs to the open path, which is
 						    the one place that runs however the dialog was closed. */}
-						<Button variant="outline">Cancel</Button>
-					</DialogClose>
-					<Button disabled={isPending} onClick={handleCreate}>
-						{isPending ? 'Creating…' : 'Create'}
-					</Button>
-				</DialogFooter>
+							<Button type="button" variant="outline">
+								Cancel
+							</Button>
+						</DialogClose>
+						<Button disabled={isPending} type="submit">
+							{isPending ? 'Creating…' : 'Create'}
+						</Button>
+					</DialogFooter>
+				</form>
 			</DialogContent>
-		</Dialog>
+		</DraftDialog>
 	);
 }

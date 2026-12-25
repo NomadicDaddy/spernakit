@@ -157,3 +157,30 @@ page that saved while the operator typed is caught reading `1` or `14`.
 	]
 }
 ```
+
+## TC-008: A half-filled workspace form asks before it closes
+
+Role: SYSOP. Cancel on a typed name asks first: Keep editing returns to the form with the name still
+in it, and Create then saves it. A form with nothing typed closes without a question, so the page's
+own button can open it again.
+
+```tc
+{
+	"role": "SYSOP",
+	"steps": [
+		{ "signIn": true },
+		{ "goto": "/workspaces" },
+		{ "click": { "name": "Create Workspace", "role": "button" } },
+		{ "expectSelector": { "name": "Name", "role": "textbox" } },
+		{ "click": { "name": "Cancel", "role": "button" } },
+		{ "click": { "name": "Create Workspace", "role": "button" } },
+		{ "fill": { "name": "Name", "role": "textbox" }, "value": "rs-draft-${runId}" },
+		{ "click": { "name": "Cancel", "role": "button" } },
+		{ "expectText": "What you typed has not been saved." },
+		{ "click": { "name": "Keep editing", "role": "button" } },
+		{ "expectValue": { "name": "Name", "role": "textbox" }, "value": "rs-draft-${runId}" },
+		{ "click": { "name": "Create", "role": "button" } },
+		{ "expectText": "rs-draft-${runId}" }
+	]
+}
+```

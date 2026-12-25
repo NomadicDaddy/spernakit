@@ -42,7 +42,7 @@ export function ProfileForm({ onDirtyChange, user }: ProfileFormProps) {
 
 	useBeforeUnload(profileDirty);
 
-	const { check, reset, status: usernameStatus } = useUsernameCheck(user.username);
+	const usernameStatus = useUsernameCheck(user.username, username);
 
 	const profileMutation = useMutation({
 		mutationFn: (body: { username?: string }) =>
@@ -63,8 +63,7 @@ export function ProfileForm({ onDirtyChange, user }: ProfileFormProps) {
 				setUser(result.data);
 			}
 			onDirtyChange(false);
-			reset();
-			void queryClient.invalidateQueries({ queryKey: ['profile'] });
+			queryClient.setQueryData<DataResponse<ProfileUser>>(['profile'], result);
 		},
 	});
 
@@ -77,7 +76,7 @@ export function ProfileForm({ onDirtyChange, user }: ProfileFormProps) {
 
 	function handleProfileSubmit(e: React.FormEvent) {
 		e.preventDefault();
-		if (username === user.username) return;
+		if (!canSubmitProfile) return;
 		profileMutation.mutate({ username });
 	}
 
@@ -155,7 +154,6 @@ export function ProfileForm({ onDirtyChange, user }: ProfileFormProps) {
 									const value = e.target.value;
 									setUsername(value);
 									onDirtyChange(value !== user.username);
-									check(value);
 								}}
 								spellCheck={false}
 								value={username}

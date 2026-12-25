@@ -17,6 +17,9 @@ import { LayoutPreferences } from './LayoutPreferences';
 import { NotificationPreferences } from './NotificationPreferences';
 import { ThemePreferences } from './ThemePreferences';
 
+const PREFERENCES_KEY = ['notification-preferences'];
+const UI_SETTINGS_KEY = ['user-ui-settings'];
+
 function PreferencesTab() {
 	const queryClient = useQueryClient();
 	const themeMode = useThemeStore((s) => s.mode);
@@ -33,18 +36,23 @@ function PreferencesTab() {
 
 	const { data: prefsData, isLoading: prefsLoading } = useQuery({
 		queryFn: getNotificationPreferences,
-		queryKey: ['notification-preferences'],
+		queryKey: PREFERENCES_KEY,
 	});
 
 	const { data: uiSettingsData, isLoading: uiSettingsLoading } = useQuery({
 		queryFn: getUserUiSettings,
-		queryKey: ['user-ui-settings'],
+		queryKey: UI_SETTINGS_KEY,
 	});
 
+	/*
+	 * Both saves put the server's answer into the cache, after stopping any read that started before
+	 * them. The next change builds on that entry, so it can't bring back the value from before.
+	 */
 	const updatePrefsMutation = useMutation({
 		mutationFn: updateNotificationPreferences,
-		onSuccess: () => {
-			void queryClient.invalidateQueries({ queryKey: ['notification-preferences'] });
+		onSuccess: async (data) => {
+			await queryClient.cancelQueries({ queryKey: PREFERENCES_KEY });
+			queryClient.setQueryData(PREFERENCES_KEY, data);
 			toast.success('Notification preferences updated');
 		},
 	});
@@ -61,11 +69,10 @@ function PreferencesTab() {
 
 	const updateUiSettingsMutation = useMutation({
 		mutationFn: updateUserUiSettings,
-		onSuccess: (data) => {
-			void queryClient.invalidateQueries({ queryKey: ['user-ui-settings'] });
-			if (data?.data) {
-				syncUiSettingsToStores(data.data, uiSetters);
-			}
+		onSuccess: async (data) => {
+			await queryClient.cancelQueries({ queryKey: UI_SETTINGS_KEY });
+			queryClient.setQueryData(UI_SETTINGS_KEY, data);
+			syncUiSettingsToStores(data.data, uiSetters);
 			toast.success('UI preferences updated');
 		},
 	});
@@ -87,10 +94,7 @@ function PreferencesTab() {
 		value: UserUiSettings[K],
 	) {
 		if (!uiSettings) return;
-		updateUiSettingsMutation.mutate({
-			...uiSettings,
-			[key]: value,
-		});
+		updateUiSettingsMutation.mutate({ [key]: value });
 	}
 
 	return (

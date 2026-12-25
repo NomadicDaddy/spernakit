@@ -1,5 +1,5 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 
 import type { DataResponse, UserRole } from '@/api/types';
 
@@ -27,72 +27,42 @@ export function useProfile() {
 
 export type UsernameStatus = 'available' | 'checking' | 'idle' | 'invalid' | 'taken';
 
-export function useUsernameCheck(currentUsername: string) {
-	const [debouncedValue, setDebouncedValue] = useState('');
-	const [clientStatus, setClientStatus] = useState<'idle' | 'invalid'>('idle');
-	const timerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-	const queryClient = useQueryClient();
-
-	const queryKey = ['username-check', debouncedValue] as const;
+/**
+ * Whether the username being typed can be taken.
+ *
+ * The answer always describes `value`: until the typing has paused and the server has answered for
+ * exactly that name, the status is `checking`.
+ *
+ * @param currentUsername - The name the account has now, which needs no check.
+ * @param value - What is in the field.
+ * @returns The status for `value`; `idle` when there is nothing to check or the check failed.
+ */
+export function useUsernameCheck(currentUsername: string, value: string): UsernameStatus {
+	const [debouncedValue, setDebouncedValue] = useState(value);
+	const isChanged = value !== currentUsername && value.trim() !== '';
+	const isValid = validateUsername(value) === null;
+	const isSettled = value === debouncedValue;
 
 	const { data, isError, isFetching } = useQuery({
-		enabled:
-			debouncedValue.length >= 2 &&
-			debouncedValue !== currentUsername &&
-			clientStatus === 'idle',
+		enabled: isChanged && isValid && isSettled,
 		queryFn: () =>
 			apiClient.get<DataResponse<{ available: boolean }>>(
 				`/users/check-username/${encodeURIComponent(debouncedValue)}`,
 			),
-		queryKey,
+		queryKey: ['username-check', debouncedValue],
 		retry: false,
 		staleTime: STALE_TIME_SHORT,
 		throwOnError: false,
 	});
 
-	function check(value: string) {
-		clearTimeout(timerRef.current);
+	useEffect(() => {
+		const timer = setTimeout(() => setDebouncedValue(value), USERNAME_DEBOUNCE_MS);
+		return () => clearTimeout(timer);
+	}, [value]);
 
-		if (value === currentUsername || value.trim() === '') {
-			setDebouncedValue('');
-			setClientStatus('idle');
-			return;
-		}
-
-		if (validateUsername(value) !== null) {
-			setDebouncedValue('');
-			setClientStatus('invalid');
-			return;
-		}
-
-		setClientStatus('idle');
-		timerRef.current = setTimeout(() => {
-			setDebouncedValue(value);
-		}, USERNAME_DEBOUNCE_MS);
-	}
-
-	function reset() {
-		clearTimeout(timerRef.current);
-		setDebouncedValue('');
-		setClientStatus('idle');
-		queryClient.removeQueries({ queryKey: ['username-check'] });
-	}
-
-	useEffect(() => () => clearTimeout(timerRef.current), []);
-
-	// Derive status from client validation + query state
-	let status: UsernameStatus = 'idle';
-	if (clientStatus === 'invalid') {
-		status = 'invalid';
-	} else if (debouncedValue && debouncedValue !== currentUsername) {
-		if (isFetching) {
-			status = 'checking';
-		} else if (isError) {
-			status = 'idle';
-		} else if (data) {
-			status = data.data.available ? 'available' : 'taken';
-		}
-	}
-
-	return { check, reset, status };
+	if (!isChanged) return 'idle';
+	if (!isValid) return 'invalid';
+	if (!isSettled || isFetching) return 'checking';
+	if (isError || !data) return 'idle';
+	return data.data.available ? 'available' : 'taken';
 }

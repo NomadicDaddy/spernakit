@@ -67,19 +67,27 @@ function CreateApiKeyDialog({ onClose, open, userId }: CreateApiKeyDialogProps) 
 		createMutation.mutate();
 	}
 
-	function handleOpenChange(newOpen: boolean) {
-		if (!newOpen) {
-			setKeyName('');
-			setKeyNameError(null);
-			setKeyScope('read');
-			setCreatedResult(null);
-			onClose();
-		}
+	function close() {
+		setKeyName('');
+		setKeyNameError(null);
+		setKeyScope('read');
+		setCreatedResult(null);
+		onClose();
 	}
 
+	/*
+	 * The answer is shown once and can't be fetched again, so Escape, a click outside and the corner
+	 * button do nothing from the moment the key is asked for. Done is the way out.
+	 */
+	const isHeldOpen = createMutation.isPending || createdResult !== null;
+
 	return (
-		<Dialog onOpenChange={handleOpenChange} open={open}>
-			<DialogContent>
+		<Dialog
+			onOpenChange={(isOpen) => {
+				if (!isOpen && !isHeldOpen) close();
+			}}
+			open={open}>
+			<DialogContent showCloseButton={!isHeldOpen}>
 				<DialogHeader>
 					<DialogTitle>
 						{createdResult ? 'API Key Created' : 'Generate API Key'}
@@ -155,7 +163,7 @@ function CreateApiKeyDialog({ onClose, open, userId }: CreateApiKeyDialogProps) 
 
 				<DialogFooter>
 					{createdResult ? (
-						<Button onClick={() => handleOpenChange(false)}>Done</Button>
+						<Button onClick={close}>Done</Button>
 					) : (
 						<>
 							{/*
@@ -167,7 +175,9 @@ function CreateApiKeyDialog({ onClose, open, userId }: CreateApiKeyDialogProps) 
 							 * would suggest it can be undone.
 							 */}
 							<DialogClose asChild>
-								<Button variant="outline">Cancel</Button>
+								<Button disabled={createMutation.isPending} variant="outline">
+									Cancel
+								</Button>
 							</DialogClose>
 							<Button disabled={createMutation.isPending} onClick={handleCreate}>
 								{createMutation.isPending ? 'Creating…' : 'Generate'}

@@ -1,10 +1,10 @@
-import { useState } from 'react';
+import { type FormEvent, useRef, useState } from 'react';
 
 import type { Workspace } from '@/api/types';
 
+import { DraftDialog } from '@/components/shared/DraftDialog';
 import { Button } from '@/components/ui/button';
 import {
-	Dialog,
 	DialogClose,
 	DialogContent,
 	DialogDescription,
@@ -16,8 +16,8 @@ import {
 import { WorkspaceFormFields } from './WorkspaceFormFields';
 
 interface EditWorkspaceForm {
-	description?: string;
-	name?: string;
+	description: string;
+	name: string;
 }
 
 interface EditWorkspaceDialogProps {
@@ -39,6 +39,8 @@ export function EditWorkspaceDialog({
 		description: '',
 		name: '',
 	});
+	const nameInputRef = useRef<HTMLInputElement>(null);
+	const [nameError, setNameError] = useState<null | string>(null);
 
 	/*
 	 * Seed the form for the workspace the dialog was opened for, once per opening.
@@ -61,20 +63,32 @@ export function EditWorkspaceDialog({
 		setSeededFor(openFor);
 		if (workspace && openFor !== null) {
 			setForm({ description: workspace.description ?? '', name: workspace.name });
+			setNameError(null);
 		}
 	}
 
-	const handleUpdate = () => {
+	const isDirty =
+		form.name !== workspace?.name || form.description !== (workspace.description ?? '');
+
+	const handleUpdate = (event: FormEvent) => {
+		event.preventDefault();
+		if (isPending) return;
+		if (!form.name.trim()) {
+			setNameError('Workspace name is required');
+			nameInputRef.current?.focus();
+			return;
+		}
 		onUpdate(form);
 	};
 
 	function handleFieldChange(field: string, value: string) {
 		setForm((prev) => ({ ...prev, [field]: value }));
+		if (field === 'name' && value.trim()) setNameError(null);
 	}
 
 	return (
 		/* `Dialog`, not `AlertDialog` — see the note in CreateWorkspaceDialog. */
-		<Dialog onOpenChange={onOpenChange} open={isOpen}>
+		<DraftDialog isDirty={isDirty} isOpen={isOpen} onClose={() => onOpenChange(false)}>
 			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Edit Workspace</DialogTitle>
@@ -84,29 +98,35 @@ export function EditWorkspaceDialog({
 						Update this workspace&apos;s name and description.
 					</DialogDescription>
 				</DialogHeader>
-				<div className="space-y-4">
-					<WorkspaceFormFields
-						description={form.description ?? ''}
-						idPrefix="edit-workspace"
-						name={form.name ?? ''}
-						onFieldChange={handleFieldChange}
-					/>
-				</div>
-				<DialogFooter>
-					<DialogClose asChild>
-						<Button variant="outline">Cancel</Button>
-					</DialogClose>
-					{/*
-					 * A plain Button where AlertDialogAction used to sit, and the reason this dialog
-					 * wants one: Action closes on click, which is the wrong moment. `onUpdate` in
-					 * WorkspaceFormDialogs closes on the update's success instead, so a save that
-					 * fails leaves this form open with what the user typed still in it.
-					 */}
-					<Button disabled={isPending} onClick={handleUpdate}>
-						Save Changes
-					</Button>
-				</DialogFooter>
+				<form className="grid gap-4" noValidate onSubmit={handleUpdate}>
+					<div className="space-y-4">
+						<WorkspaceFormFields
+							description={form.description}
+							idPrefix="edit-workspace"
+							name={form.name}
+							nameInputRef={nameInputRef}
+							onFieldChange={handleFieldChange}
+							{...(nameError ? { nameError } : {})}
+						/>
+					</div>
+					<DialogFooter>
+						<DialogClose asChild>
+							<Button type="button" variant="outline">
+								Cancel
+							</Button>
+						</DialogClose>
+						{/*
+						 * A plain Button where AlertDialogAction used to sit, and the reason this dialog
+						 * wants one: Action closes on click, which is the wrong moment. `onUpdate` in
+						 * WorkspaceFormDialogs closes on the update's success instead, so a save that
+						 * fails leaves this form open with what the user typed still in it.
+						 */}
+						<Button disabled={isPending} type="submit">
+							Save Changes
+						</Button>
+					</DialogFooter>
+				</form>
 			</DialogContent>
-		</Dialog>
+		</DraftDialog>
 	);
 }

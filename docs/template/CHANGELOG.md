@@ -93,6 +93,12 @@ this release.
 - Durations on Scheduled Tasks and System Health follow the chosen language, such as "1.234 ms" in German.
 - The Backup tab's "Latest backup" shows the newest backup in its list. After a failed attempt, it used to
   show the time of that attempt.
+- On Profile > Preferences, a change made right after another no longer undoes the first one.
+- While you type a new username, the hint and Save Changes no longer describe the name from before.
+- The dialog that creates an API key stays open while the key is being made and until you choose Done, so
+  Escape or a click outside can't close it before you have copied the key.
+- Closing a workspace form with something typed in it asks first, and Enter submits it. A blank name is
+  marked at the field when you edit a workspace, too.
 - `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It
   used to report an applied migration as failed and skip the ones after it.
 - Health alerts still go out by email and webhook when the app can't write to its database, for example
