@@ -1,4 +1,4 @@
-import { useActionState, useState } from 'react';
+import { useActionState, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
 import { toast } from 'sonner';
 
@@ -24,6 +24,7 @@ function MfaVerifyPage() {
 	const location = useLocation();
 	const { completeMfaLogin, isAuthenticated } = useAuth();
 	const [useRecovery, setUseRecovery] = useState(false);
+	const codeRef = useRef<HTMLInputElement>(null);
 
 	const { fragmentToken, stateToken } = readMfaTokenTransport(location);
 	const mfaToken = stateToken;
@@ -46,6 +47,11 @@ function MfaVerifyPage() {
 				}
 				const message = getSafeErrorMessage(err, 'Verification failed');
 				toast.error(message);
+				// A refused code is no use again, and at its full length it blocks typing the next one.
+				if (codeRef.current) {
+					codeRef.current.value = '';
+					codeRef.current.focus();
+				}
 				return { error: message };
 			}
 		},
@@ -73,7 +79,7 @@ function MfaVerifyPage() {
 			<CardContent>
 				<form className="space-y-4" onSubmit={keepFormFields(submitAction)}>
 					{useRecovery ? (
-						<div className="space-y-2">
+						<div className="space-y-2" key="recovery">
 							<Label htmlFor="recoveryCode">Recovery code</Label>
 							<Input
 								autoComplete="one-time-code"
@@ -86,7 +92,7 @@ function MfaVerifyPage() {
 							/>
 						</div>
 					) : (
-						<div className="space-y-2">
+						<div className="space-y-2" key="code">
 							<Label htmlFor="code">Authenticator code</Label>
 							<Input
 								autoComplete="one-time-code"
@@ -97,6 +103,7 @@ function MfaVerifyPage() {
 								name="code"
 								pattern="[0-9]{6}"
 								placeholder="e.g. 123456…"
+								ref={codeRef}
 								required
 								spellCheck={false}
 								type="text"

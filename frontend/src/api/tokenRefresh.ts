@@ -21,6 +21,21 @@ function resetLoggingOutGuard(): void {
 	isLoggingOut = false;
 }
 
+/**
+ * Requests whose 401 refuses the credentials they carry and says nothing about a session. A wrong
+ * MFA code belongs here: treating it as an expired session sent the user back to the password page.
+ */
+const CREDENTIAL_CHECKS: readonly string[] = [
+	'/api/v1/auth/login',
+	'/api/v1/auth/mfa/verify',
+	'/api/v1/auth/mfa/verify-recovery',
+	'/api/v1/auth/refresh',
+];
+
+function isCredentialCheck(url: string): boolean {
+	return CREDENTIAL_CHECKS.some((path) => url.endsWith(path));
+}
+
 /** Name of the lock every tab of this origin takes before it refreshes. */
 const REFRESH_LOCK_NAME = 'auth-refresh';
 
@@ -152,7 +167,7 @@ async function fetchWithRefresh(
 	}
 
 	if (res.status !== 401) return res;
-	if (url.includes('/api/v1/auth/refresh') || url.includes('/api/v1/auth/login')) return res;
+	if (isCredentialCheck(url)) return res;
 
 	const outcome = await deduplicateRefresh();
 	if (outcome === 'ok') return retryWithFreshToken(url, options);
