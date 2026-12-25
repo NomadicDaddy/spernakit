@@ -33,7 +33,7 @@ function CommandPaletteLauncher() {
 			variant="outline">
 			<Search aria-hidden="true" className="size-4" />
 			<span className="text-sm text-muted-foreground">Search…</span>
-			<kbd className="ml-2 inline-flex h-5 items-center rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
+			<kbd className="ml-2 inline-flex h-5 items-center rounded border bg-muted px-1.5 font-mono text-[10px] text-foreground">
 				{modifier} K
 			</kbd>
 		</Button>

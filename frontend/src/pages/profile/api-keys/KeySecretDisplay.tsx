@@ -66,7 +66,7 @@ function KeySecretDisplay({ result }: { result: ApiKeyCreateResponse }) {
 				<Download aria-hidden="true" className="size-4" />
 				Download Credentials
 			</Button>
-			<div className="space-y-2 rounded-md border bg-muted/30 p-3 text-xs text-muted-foreground">
+			<div className="space-y-2 rounded-md border bg-muted/30 p-3 text-xs">
 				<p className="font-medium">Usage</p>
 				<p>
 					Every request must be signed - the key alone never authenticates. Send{' '}

@@ -15,12 +15,12 @@
  * half of the contract: an error that is genuinely unexpected still throws, and the boundary that
  * catches it still renders something readable and recoverable.
  *
- * It also holds what the page does with the answer to a write: the next write starts from it, and a
- * new share link is live at once. Email settings follow the same rule: a save, and a test send
- * whether it is delivered or not, ask for the status again.
+ * It also holds that the next write starts from the answer to the last one, that a new share link is
+ * live at once, that Email settings ask for the status again, and that pages say what failed to load.
  *
  * Runs in process. Nothing here touches the network, the database, or a browser.
  */
+import { pagesSayWhatIsMissing } from './lib/failed-request-cases.ts';
 import {
 	createChecks,
 	type FrontendApp,
@@ -35,7 +35,8 @@ import {
 const DASHBOARD_ID = 4242;
 const DASHBOARD_PATH = `/dashboards/${String(DASHBOARD_ID)}`;
 
-const { assert, finish, says } = createChecks('dashboard-not-found');
+const checks = createChecks('dashboard-not-found');
+const { assert, finish, says } = checks;
 
 type ApiErrorClass = new (message: string, status: number) => Error;
 
@@ -275,18 +276,17 @@ async function emailStatusIsReadAgain(app: FrontendApp): Promise<void> {
 /** Run every check and report once. */
 async function run(): Promise<void> {
 	seedBrowserGlobals(DASHBOARD_PATH);
-
 	const app = await loadFrontendApp();
 	const server = await loadFromFrontend<ServerRenderModule>('react-dom/server.node');
-	const { ApiError } = await loadFromFrontend<{ ApiError: ApiErrorClass }>(
-		'./src/api/apiError.ts',
-	);
+	type Errors = { ApiError: ApiErrorClass };
+	const { ApiError } = await loadFromFrontend<Errors>('./src/api/apiError.ts');
 	const { queryClient } = await loadFromFrontend<{ queryClient: DefaultOptionsHolder }>(
 		'./src/lib/queryClient.ts',
 	);
-
 	sharedRule(ApiError, queryClient);
 	await notFoundPage(app);
+	// Before the cases that stub a document, which these pages would take for a browser's.
+	await pagesSayWhatIsMissing(app, ApiError, checks);
 	await secondWriteKeepsTheFirst(app);
 	await shareAnswerWins(app);
 	await emailStatusIsReadAgain(app);

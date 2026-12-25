@@ -18,27 +18,20 @@
  * unexpected, a 429 is still left to the fetch layer, and 401, 403 and 404 still belong to the code
  * that already handles them.
  *
- * Runs in process against `queryErrorPolicy.ts`, which is why that module holds the rules and takes
- * a plain status rather than an `ApiError`. The two source scans cover the wiring an assertion here
- * cannot reach: that the query cache is the caller of the query-specific toast, and that the
- * mutation path is still the quiet one.
+ * The rules run in process against `queryErrorPolicy.ts`. The messages run through the application's
+ * own query client with its toasts recorded: a refused read names the filters only when the address
+ * has some, and a change that fails always says so, once.
  */
-import { readFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import {
 	type FailedResponse,
 	shouldRetryFailedQuery,
 	shouldThrowFailedQuery,
 } from '../frontend/src/lib/queryErrorPolicy.ts';
+import { createChecks, loadFromFrontend, seedBrowserGlobals } from './lib/frontend-render.ts';
 
-const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const { assert, finish, says } = createChecks('bad-request-recovery');
 
-const failures: string[] = [];
-function assert(condition: boolean, message: string): void {
-	if (!condition) failures.push(message);
-}
+type ApiErrorClass = new (message: string, status: number, code?: string) => Error;
 
 function response(status: number, code?: string): FailedResponse {
 	return { code, status };
@@ -106,67 +99,81 @@ function nothingElseChanged(): void {
 	);
 }
 
-/**
- * The toast is the whole explanation for a failed read, so the query cache has to be the one
- * asking for it. Routing the query cache through the mutation toast puts the silence back.
- */
-function theQueryCacheAsksForTheQueryToast(): void {
-	const text = readFileSync(join(repoRoot, 'frontend', 'src', 'lib', 'queryClient.ts'), 'utf8');
-	const queryCacheAt = text.indexOf('queryCache:');
-	const mutationCacheAt = text.indexOf('mutationCache:');
+interface Mutation {
+	execute: (variables: undefined) => Promise<unknown>;
+}
 
-	assert(queryCacheAt >= 0, 'queryClient.ts no longer configures a queryCache');
-	assert(mutationCacheAt >= 0, 'queryClient.ts no longer configures a mutationCache');
-	if (queryCacheAt < 0 || mutationCacheAt < 0) return;
-
-	assert(
-		text.slice(queryCacheAt).includes('showQueryErrorToast('),
-		'the query cache does not call showQueryErrorToast, so a rejected read reports nothing',
-	);
-	assert(
-		!text
-			.slice(mutationCacheAt, queryCacheAt > mutationCacheAt ? queryCacheAt : text.length)
-			.includes('showQueryErrorToast('),
-		'the mutation cache calls the query toast, which talks about the address over a form',
-	);
+interface AppClient {
+	fetchQuery: (options: object) => Promise<unknown>;
+	getMutationCache: () => { build: (client: AppClient, options: object) => Mutation };
 }
 
 /**
- * The mutation path stays quiet on 400 on purpose: a form's field-level messages say more than a
- * generic toast, and adding 400 to the shared status map would put a second, vaguer message on top
- * of every rejected submission in the application.
+ * What the application says about a failed read and a failed change.
+ *
+ * @param ApiError - The frontend's API error class.
  */
-function theMutationPathStaysQuiet(): void {
-	const text = readFileSync(join(repoRoot, 'frontend', 'src', 'api', 'errorHandling.ts'), 'utf8');
-	const mapAt = text.indexOf('const STATUS_MESSAGES');
-	assert(mapAt >= 0, 'errorHandling.ts no longer declares STATUS_MESSAGES');
-	if (mapAt < 0) return;
+async function everyFailureSaysSo(ApiError: ApiErrorClass): Promise<void> {
+	const { queryClient } = await loadFromFrontend<{ queryClient: AppClient }>(
+		'./src/lib/queryClient.ts',
+	);
+	const { toast } = await loadFromFrontend<{ toast: { error: unknown } }>('sonner');
+	let shown: string[] = [];
+	toast.error = (message: string) => shown.push(message);
+	/** Fail one request and return every message it caused, joined. */
+	const messageOf = async (request: () => Promise<unknown>): Promise<string> => {
+		shown = [];
+		await request().catch(() => undefined);
+		await Bun.sleep(5);
+		return shown.join(' | ');
+	};
+	const fail = (error: Error) => () => Promise.reject(error);
+	const change = (error: Error, options: object = {}) =>
+		messageOf(() =>
+			queryClient
+				.getMutationCache()
+				.build(queryClient, { mutationFn: fail(error), ...options })
+				.execute(undefined),
+		);
+	let reads = 0;
+	const read = (search: string) => {
+		window.location.search = search;
+		const queryKey = ['refused', (reads += 1)];
+		return messageOf(() =>
+			queryClient.fetchQuery({ queryFn: fail(new ApiError('Bad', 400)), queryKey }),
+		);
+	};
 
-	const map = text.slice(mapAt, text.indexOf(']);', mapAt));
-	assert(
-		!map.includes('[400,'),
-		'400 was added to the shared status map, which puts a generic toast over every form error',
-	);
-	assert(
-		text.includes('function showQueryErrorToast('),
-		'showQueryErrorToast is gone, so nothing reports a rejected read',
-	);
+	says(await read('?role=manager'), ['clear the filters'], [], 'a refused filter went unnamed');
+	says(await read(''), ['rejected'], ['filter'], 'a page without filters was told to clear them');
+
+	const refused = ['refused this change', 'nothing was saved'];
+	says(await change(new ApiError('Bad', 400)), refused, [], 'a refused change said nothing');
+	says(await change(new ApiError('Taken', 409)), refused, [], 'a conflict said nothing');
+	const known = await change(new ApiError('Gone', 404, 'RESOURCE_NOT_FOUND'));
+	says(known, ['was not found'], refused, 'a known code lost its own message');
+	const lost = await change(new TypeError('Failed to fetch'));
+	says(lost, ["server didn't answer", 'may not have been saved'], [], 'a lost change was silent');
+	for (const own of [{ onError: () => undefined }, { meta: { showsOwnError: true } }]) {
+		const twice = await change(new ApiError('Bad', 400), own);
+		assert(twice === '', `a change that says it itself also got: ${twice}`);
+	}
 }
 
-function run(): void {
+async function run(): Promise<void> {
 	aRejectedFilterIsNotRetried();
 	aRejectedFilterDoesNotBlankThePage();
 	nothingElseChanged();
-	theQueryCacheAsksForTheQueryToast();
-	theMutationPathStaysQuiet();
 
-	if (failures.length === 0) {
-		console.log('[OK] bad-request-recovery: a rejected filter leaves its page usable');
-		process.exit(0);
-	}
-	console.error('[FAIL] bad-request-recovery:');
-	for (const failure of failures) console.error(' -', failure);
-	process.exit(1);
+	seedBrowserGlobals('/notifications');
+	const { ApiError } = await loadFromFrontend<{ ApiError: ApiErrorClass }>(
+		'./src/api/apiError.ts',
+	);
+	await everyFailureSaysSo(ApiError);
+	finish();
 }
 
-run();
+run().catch((err: unknown) => {
+	console.error('Fatal error in test-bad-request-recovery:', err);
+	process.exit(1);
+});

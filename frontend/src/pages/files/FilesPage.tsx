@@ -6,7 +6,7 @@ import { toast } from 'sonner';
 import type { FileUploadHandle } from '@/components/shared/FileUpload';
 
 import { ApiError } from '@/api/apiError';
-import { showErrorToast } from '@/api/errorHandling';
+import { showMutationErrorToast } from '@/api/errorHandling';
 import { deleteFile, downloadFile, type FileRecord, listFiles, uploadFile } from '@/api/files';
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import { DataTable } from '@/components/shared/data-table/DataTable';
@@ -49,7 +49,7 @@ const ACCEPTED_UPLOAD_TYPES = [
 	'text/plain',
 ].join(',');
 
-/** The one status `showErrorToast` leaves to the caller. */
+/** The status an upload is refused with, with a message that says why. */
 const HTTP_BAD_REQUEST = 400;
 
 function FilesPage() {
@@ -77,28 +77,18 @@ function FilesPage() {
 	const uploadMutation = useMutation({
 		mutationFn: (file: File) => uploadFile(file),
 		/*
-		 * Upload rejections come back as 400, and 400 is the one status the app-wide handler
-		 * deliberately leaves alone: `showErrorToast` skips it so a generic message cannot bury a
-		 * field-specific one, on the understanding that the mutation supplies its own. This one
-		 * never did, so a refused upload rendered nothing at all — and `FileUpload` clears the
-		 * staged file the moment it hands it over, so the file went too. A rejection was
-		 * indistinguishable from a click that did nothing.
-		 *
-		 * The server's message is the useful part of a rejection ("MIME type 'video/mp4' is not
+		 * The server's message is the useful part of a refused upload ("MIME type 'video/mp4' is not
 		 * allowed", "File exceeds maximum size of 10MB"). It is written by the upload's own
-		 * validation and names nothing internal, so it is shown as written.
-		 *
-		 * Every other status is handed back to `showErrorToast`. Declaring `onError` at all opts
-		 * this mutation out of the MutationCache's global toast, so without this line an expired
-		 * session or a 500 during an upload would lose its app-wide wording to a local guess.
+		 * validation and names nothing internal, so it is shown as written. `FileUpload` clears the
+		 * staged file the moment it hands it over, so without a message a refusal would look like a
+		 * click that did nothing.
 		 */
 		onError: (error) => {
-			if (!(error instanceof ApiError)) {
-				toast.error('Upload failed. Please try again.');
-				return;
+			if (error instanceof ApiError && error.status === HTTP_BAD_REQUEST) {
+				toast.error(error.message);
+			} else {
+				showMutationErrorToast(error);
 			}
-			if (error.status === HTTP_BAD_REQUEST) toast.error(error.message);
-			else showErrorToast(error.status, error.code, error.details);
 		},
 		onSuccess: () => {
 			toast.success('File uploaded successfully');

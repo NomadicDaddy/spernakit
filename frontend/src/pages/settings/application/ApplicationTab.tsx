@@ -53,9 +53,6 @@ function ApplicationTab() {
 						delete next[key];
 						return next;
 					});
-					toast.error(
-						`Failed to update ${toggle.label.toLowerCase()}. Please try again.`,
-					);
 				},
 				onSuccess: () => {
 					setOptimisticFeatures((prev) => {
@@ -74,10 +71,7 @@ function ApplicationTab() {
 		saveSetting.mutate(
 			{ key: 'app.default_layout_mode', value: JSON.stringify(mode) },
 			{
-				onError: () => {
-					setOptimisticLayout(null);
-					toast.error('Failed to update default layout. Refresh the page and try again.');
-				},
+				onError: () => setOptimisticLayout(null),
 				onSuccess: () => {
 					toast.success('Default layout updated');
 					setOptimisticLayout(null);

@@ -54,6 +54,7 @@ function MfaSetupDialogInner({ isOpen, onClose, onEnabled }: MfaSetupDialogProps
 	const [acknowledgedCodes, setAcknowledgedCodes] = useState(false);
 
 	const setup = useMutation({
+		meta: { showsOwnError: true },
 		mutationFn: (password: string) => setupMfa(password),
 		onSuccess: async (data) => {
 			const { default: QRCode } = await import('qrcode');

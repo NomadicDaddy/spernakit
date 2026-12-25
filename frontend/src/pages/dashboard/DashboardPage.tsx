@@ -4,8 +4,9 @@ import { useEffect } from 'react';
 
 import type { DashboardData, DataResponse } from '@/api/types';
 
-import { apiClient } from '@/api/client';
+import { apiClient, ApiError } from '@/api/client';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { useMetricsHistory } from '@/hooks/settings/useHealthChecks';
 import { useAuthorization } from '@/hooks/useAuthorization';
@@ -75,12 +76,28 @@ function useDashboardData(enabled: boolean, canUseGlobalScope: boolean) {
 	return { ...query, hasDashboardScope };
 }
 
+function AccessRequired() {
+	return (
+		<EmptyState
+			description="Dashboard metrics require elevated permissions. Contact an administrator for access."
+			icon={ShieldAlert}
+			title="Elevated access required"
+		/>
+	);
+}
+
+/** Stands in for the current metrics when their request failed; only a 403 is about access. */
+function MetricsFailed({ error, onRetry }: { error: Error; onRetry: () => void }) {
+	if (error instanceof ApiError && error.status === 403) return <AccessRequired />;
+	return <LoadFailed onRetry={onRetry} what="the current metrics" />;
+}
+
 function DashboardPage() {
 	const { hasMinRole, isSysop } = useAuthorization();
 	const hasAccess = hasMinRole('OPERATOR');
 	const isAdmin = hasMinRole('ADMIN');
 	const canUseGlobalScope = isSysop();
-	const { data, hasDashboardScope, isError, isPending } = useDashboardData(
+	const { data, error, hasDashboardScope, isPending, refetch } = useDashboardData(
 		hasAccess,
 		canUseGlobalScope,
 	);
@@ -107,11 +124,7 @@ function DashboardPage() {
 		return (
 			<div className="space-y-6 p-6">
 				<PageHeader description="Overview of your application" title="Dashboard" />
-				<EmptyState
-					description="Dashboard metrics require elevated permissions. Contact an administrator for access."
-					icon={ShieldAlert}
-					title="Elevated access required"
-				/>
+				<AccessRequired />
 			</div>
 		);
 	}
@@ -120,49 +133,43 @@ function DashboardPage() {
 		<div className="space-y-6 p-6">
 			<PageHeader description="Overview of your application" title="Dashboard" />
 
-			{isError && !data ? (
-				<EmptyState
-					description="Dashboard metrics require elevated permissions. Contact an administrator for access."
-					icon={ShieldAlert}
-					title="Elevated access required"
-				/>
+			{error && !data ? (
+				<MetricsFailed error={error} onRetry={() => void refetch()} />
 			) : (
-				<>
-					<CurrentMetrics
-						cpuData={cpuData}
-						data={data}
-						hasScope={hasDashboardScope}
-						isLoading={isPending}
-						memoryData={memoryData}
-						metricsHours={metricsHours}
+				<CurrentMetrics
+					cpuData={cpuData}
+					data={data}
+					hasScope={hasDashboardScope}
+					isLoading={isPending}
+					memoryData={memoryData}
+					metricsHours={metricsHours}
+				/>
+			)}
+			<HistoricalTrends
+				cpuData={cpuData}
+				memoryData={memoryData}
+				metricsHours={metricsHours}
+				metricsLoading={metricsLoading}
+				onMetricsHoursChange={handleMetricsHoursChange}
+			/>
+			{/*
+			 * `grid-cols-1` below `lg` is required, not redundant. With no base column
+			 * definition this grid had a single implicit `auto` track, and an `auto` track
+			 * takes its automatic minimum from its content's min-content size — which a
+			 * definite container width does NOT clamp. The track computed to 456.6px inside
+			 * a 334px container and pushed `main` 136px past the viewport at 360px, the
+			 * largest overflow on any surface. `minmax(0,1fr)` does the same job at `lg`:
+			 * bare `1fr` is shorthand for `minmax(auto,1fr)` and carries the identical
+			 * min-content floor.
+			 */}
+			{isAdmin && (
+				<div className="grid grid-cols-1 gap-4 lg:grid-cols-[repeat(3,minmax(0,1fr))]">
+					<RecentActivity
+						canUseGlobalScope={canUseGlobalScope}
+						className="min-w-0 lg:col-span-2"
 					/>
-					<HistoricalTrends
-						cpuData={cpuData}
-						memoryData={memoryData}
-						metricsHours={metricsHours}
-						metricsLoading={metricsLoading}
-						onMetricsHoursChange={handleMetricsHoursChange}
-					/>
-					{/*
-					 * `grid-cols-1` below `lg` is required, not redundant. With no base column
-					 * definition this grid had a single implicit `auto` track, and an `auto` track
-					 * takes its automatic minimum from its content's min-content size — which a
-					 * definite container width does NOT clamp. The track computed to 456.6px inside
-					 * a 334px container and pushed `main` 136px past the viewport at 360px, the
-					 * largest overflow on any surface. `minmax(0,1fr)` does the same job at `lg`:
-					 * bare `1fr` is shorthand for `minmax(auto,1fr)` and carries the identical
-					 * min-content floor.
-					 */}
-					{isAdmin && (
-						<div className="grid grid-cols-1 gap-4 lg:grid-cols-[repeat(3,minmax(0,1fr))]">
-							<RecentActivity
-								canUseGlobalScope={canUseGlobalScope}
-								className="min-w-0 lg:col-span-2"
-							/>
-							<ActiveAlerts className="min-w-0" />
-						</div>
-					)}
-				</>
+					<ActiveAlerts className="min-w-0" />
+				</div>
 			)}
 		</div>
 	);

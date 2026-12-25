@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { BellOff, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { NOTIFICATION_TYPES } from 'spernakit-shared';
 
 import type { DataResponse, Notification, NotificationStatistics } from '@/api/types';
 
@@ -8,10 +9,15 @@ import { trackEvent } from '@/api/businessMetrics';
 import { getNotificationStatistics, notificationKeys } from '@/api/notifications';
 import { BulkActionBar } from '@/components/shared/data-table/BulkActionBar';
 import { DataTable } from '@/components/shared/data-table/DataTable';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { TableSkeleton } from '@/components/shared/skeletons/TableSkeleton';
 import { Button } from '@/components/ui/button';
 import { useNotificationColumns } from '@/hooks/notifications/useNotificationColumns';
-import { type ReadFilter, useNotifications } from '@/hooks/notifications/useNotifications';
+import {
+	type ReadFilter,
+	type TypeFilter,
+	useNotifications,
+} from '@/hooks/notifications/useNotifications';
 import { useUrlFilters } from '@/hooks/useUrlFilters';
 import { useUrlSorting } from '@/hooks/useUrlSorting';
 import { STALE_TIME_SHORT } from '@/lib/queryConfig';
@@ -22,7 +28,9 @@ import { NotificationFilters } from './NotificationFilters';
 import { NotificationPageHeader } from './NotificationPageHeader';
 import { NotificationStatsGrid } from './NotificationStatsGrid';
 
+// The API refuses any other value, so one that a stale or edited address brings counts as "all".
 const VALID_READ_FILTERS = new Set<string>(['all', 'read', 'unread']);
+const VALID_TYPE_FILTERS = new Set<string>(NOTIFICATION_TYPES);
 
 function NotificationsPage() {
 	const { getFilter, limit, page, setFilter, setFilters, setLimit, setPage } = useUrlFilters();
@@ -32,7 +40,10 @@ function NotificationsPage() {
 	const readFilter: ReadFilter = VALID_READ_FILTERS.has(readParam)
 		? (readParam as ReadFilter)
 		: 'all';
-	const typeFilter = getFilter('type', 'all');
+	const typeParam = getFilter('type', 'all');
+	const typeFilter: TypeFilter = VALID_TYPE_FILTERS.has(typeParam)
+		? (typeParam as TypeFilter)
+		: 'all';
 
 	const setReadFilter = (filter: ReadFilter) => setFilter('read', filter === 'all' ? '' : filter);
 	const setTypeFilter = (filter: string) => setFilter('type', filter === 'all' ? '' : filter);
@@ -52,9 +63,11 @@ function NotificationsPage() {
 		bulkDeleteMutation,
 		data,
 		deleteMutation,
+		hasFailed,
 		isLoading,
 		markAllReadMutation,
 		markReadMutation,
+		refetch,
 	} = useNotifications({ limit, page, readFilter, sortBy, sortDir, typeFilter });
 
 	const { data: statsResponse, isLoading: statsLoading } = useQuery<
@@ -106,9 +119,9 @@ function NotificationsPage() {
 
 			<NotificationStatsGrid stats={statsResponse?.data} />
 
-			{isLoading ? (
-				<TableSkeleton />
-			) : (
+			{isLoading && <TableSkeleton />}
+			{hasFailed && <LoadFailed onRetry={() => void refetch()} what="your notifications" />}
+			{!isLoading && !hasFailed && (
 				<DataTable
 					columns={columns}
 					data={notifications}

@@ -9,8 +9,15 @@ import {
 import { toast } from 'sonner';
 
 import type { NotificationRetentionPolicy } from '@/api/notifications';
-import type { DataResponse, Notification, PaginatedResponse, SuccessResponse } from '@/api/types';
+import type {
+	DataResponse,
+	Notification,
+	NotificationType,
+	PaginatedResponse,
+	SuccessResponse,
+} from '@/api/types';
 
+import { showMutationErrorToast } from '@/api/errorHandling';
 import {
 	bulkDeleteNotifications,
 	deleteNotification,
@@ -23,6 +30,7 @@ import {
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 
 export type ReadFilter = 'all' | 'read' | 'unread';
+export type TypeFilter = 'all' | NotificationType;
 
 /**
  * Fetch the effective notification retention policy (ADMIN+ endpoint).
@@ -49,7 +57,7 @@ interface UseNotificationsOptions {
 	sortBy: string;
 	/** `asc`, or descending for anything else. */
 	sortDir: string;
-	typeFilter: string;
+	typeFilter: TypeFilter;
 }
 
 function buildOptimisticCallbacks<TVariable>(
@@ -62,10 +70,11 @@ function buildOptimisticCallbacks<TVariable>(
 	) => PaginatedResponse<Notification>,
 ) {
 	return {
-		onError: (_err: Error, _variable: TVariable, context: MutationContext | undefined) => {
+		onError: (error: Error, _variable: TVariable, context: MutationContext | undefined) => {
 			if (context?.previousData) {
 				queryClient.setQueryData(queryKey, context.previousData);
 			}
+			showMutationErrorToast(error);
 		},
 		onMutate: async (variable: TVariable): Promise<MutationContext> => {
 			await queryClient.cancelQueries({ queryKey });
@@ -109,7 +118,7 @@ export function useNotifications({
 	};
 	const queryKey = notificationKeys.list(activeWorkspaceId, params);
 
-	const { data, isLoading } = useQuery<PaginatedResponse<Notification>>({
+	const { data, isError, isLoading, refetch } = useQuery<PaginatedResponse<Notification>>({
 		enabled: activeWorkspaceId !== null,
 		// Every filter and pagination value is in the key, so without this each change
 		// empties `data` and swaps the table for a skeleton, unmounting it and discarding
@@ -117,6 +126,8 @@ export function useNotifications({
 		placeholderData: keepPreviousData,
 		queryFn: () => listNotifications(params),
 		queryKey,
+		// The page says that the list could not be loaded, and keeps its filters.
+		throwOnError: false,
 	});
 
 	const markReadMutation = useMutation<SuccessResponse, Error, number, MutationContext>({
@@ -212,8 +223,10 @@ export function useNotifications({
 		bulkDeleteMutation,
 		data,
 		deleteMutation,
+		hasFailed: isError && !data,
 		isLoading,
 		markAllReadMutation,
 		markReadMutation,
+		refetch,
 	};
 }

@@ -2,6 +2,8 @@ import { lazyToast } from '@/lib/lazyToast';
 
 import type { ErrorCode } from './types';
 
+import { ApiError } from './apiError';
+
 const ERROR_CODE_MESSAGES: Partial<Record<ErrorCode, string>> = {
 	AUTH_ACCOUNT_DELETED: 'This account has been deleted.',
 	AUTH_ACCOUNT_LOCKED: 'Account locked due to too many failed attempts.',
@@ -72,10 +74,8 @@ const RATE_LIMIT_CODES: ErrorCode[] = ['RATE_API_LIMIT_EXCEEDED', 'RATE_LIMIT_EX
 export { getSafeErrorMessage };
 
 /**
- * HTTP 400 is intentionally omitted here: a mutation that fails validation is answering a form,
- * and that form's per-field messages say more than a generic toast can, so a toast on top of them
- * only repeats the failure less precisely. A failed query has no form behind it, which is what
- * `showQueryErrorToast` below exists to cover.
+ * HTTP 400 is intentionally omitted here: what a refusal means depends on whether it answers a read
+ * or a change. `showQueryErrorToast` and `showMutationErrorToast` below each say it in their words.
  */
 const STATUS_MESSAGES = new Map<number, string>([
 	[401, 'Session expired. Please sign in again.'],
@@ -124,8 +124,10 @@ function resolveToastMessage(
 /**
  * Show appropriate toast message based on error code or status.
  * Error codes take precedence over status codes for more specific messages.
+ *
+ * @param fallback - What to say when neither has a message; without it, nothing is shown.
  */
-function showErrorToast(status: number, code?: ErrorCode, details?: Record<string, unknown>): void {
+function showErrorToast({ code, details, status }: ApiError, fallback?: string): void {
 	if (code === 'AUTH_PASSWORD_CHANGE_REQUIRED') {
 		if (!passwordChangeToastShown) {
 			passwordChangeToastShown = true;
@@ -134,39 +136,47 @@ function showErrorToast(status: number, code?: ErrorCode, details?: Record<strin
 		return;
 	}
 
-	const message = resolveToastMessage(status, code, details);
+	const message = resolveToastMessage(status, code, details) ?? fallback;
 	if (message) lazyToast.error(message);
 }
 
 /**
- * What a failed GET says when nothing else will say anything.
+ * What a refused GET says when nothing else will say anything.
  *
  * A page reaches a 400 on a read by sending what the address told it to send, so the values worth
- * naming are the ones in the address. The message has to carry the whole explanation: the page it
- * belongs to renders its normal empty state rather than an error, which is deliberate, and that
- * empty state cannot tell a filter that matched nothing from a filter the server rejected.
+ * naming are the ones in the address, if it has any. The message has to carry the explanation: the
+ * page renders its normal empty state, which is deliberate, and that empty state cannot tell a
+ * filter that matched nothing from a filter the server rejected.
  */
-const BAD_REQUEST_QUERY_MESSAGE =
-	'The server rejected this request. A filter or page setting in the address may no longer be valid; clear the filters and try again.';
-
-/**
- * Show the toast for a failed query rather than a failed mutation.
- *
- * Identical to `showErrorToast` except for 400, which the map above leaves deliberately silent so a
- * form's own field-level messages are not drowned out by a generic one. A query has no form behind
- * it and no fields to mark, so the same silence leaves the failure completely unreported: the
- * request was refused, the page renders empty, and nothing anywhere says why.
- */
-function showQueryErrorToast(
-	status: number,
-	code?: ErrorCode,
-	details?: Record<string, unknown>,
-): void {
-	if (status === 400 && resolveToastMessage(status, code, details) === null) {
-		lazyToast.error(BAD_REQUEST_QUERY_MESSAGE);
-		return;
-	}
-	showErrorToast(status, code, details);
+function refusedReadMessage(): string {
+	return window.location.search
+		? 'The server rejected this request. A filter or page setting in the address may no longer be valid; clear the filters and try again.'
+		: 'The server rejected this request. Reload the page and try again.';
 }
 
-export { resetPasswordChangeToast, showErrorToast, showQueryErrorToast };
+/** Show the toast for a failed query, which has no form behind it that could explain a 400. */
+function showQueryErrorToast(error: ApiError): void {
+	showErrorToast(error, error.status === 400 ? refusedReadMessage() : undefined);
+}
+
+/**
+ * Show the toast for a failed change. It always says something, because a change that fails without
+ * a word reads as one that worked.
+ *
+ * Any error that is not an `ApiError` came without an answer, so whether the server carried out the
+ * change is not known.
+ */
+function showMutationErrorToast(error: Error): void {
+	if (error instanceof ApiError) {
+		showErrorToast(
+			error,
+			'The server refused this change, so nothing was saved. Reload the page and try again.',
+		);
+	} else {
+		lazyToast.error(
+			"The server didn't answer, so your change may not have been saved. Check your connection and try again.",
+		);
+	}
+}
+
+export { resetPasswordChangeToast, showMutationErrorToast, showQueryErrorToast };

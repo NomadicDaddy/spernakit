@@ -27,6 +27,8 @@ function useTokenVerification(mutateFn: (token: string) => Promise<unknown>) {
 	const processedRef = useRef(false);
 
 	const { isPending, isSuccess, mutate } = useMutation({
+		// The page says that the link did not work.
+		meta: { showsOwnError: true },
 		mutationFn: mutateFn,
 	});
 

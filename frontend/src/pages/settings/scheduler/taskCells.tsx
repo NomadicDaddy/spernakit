@@ -39,9 +39,7 @@ function useTaskUpdate(name: string) {
 		mutationFn: (payload: { cronExpression?: string; enabled?: boolean }) =>
 			updateTask(name, payload),
 		onError: () => {
-			toast.error(
-				`Failed to update ${taskLabel(name)}. Check the cron expression format and try again.`,
-			);
+			toast.error(`Couldn't update ${taskLabel(name)}. Try again.`);
 		},
 		onSuccess: () => {
 			toast.success(`Task ${taskLabel(name)} updated`);

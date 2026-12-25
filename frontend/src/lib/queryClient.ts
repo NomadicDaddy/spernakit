@@ -1,7 +1,7 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/apiError';
-import { showErrorToast, showQueryErrorToast } from '@/api/errorHandling';
+import { showMutationErrorToast, showQueryErrorToast } from '@/api/errorHandling';
 import {
 	type FailedResponse,
 	shouldRetryFailedQuery,
@@ -42,7 +42,8 @@ function shouldThrowOnError(error: Error): boolean {
  *   the fetch layer already handles GET-only 5xx retry
  * - refetchOnWindowFocus: Disabled to prevent unnecessary network traffic
  * - Global error toasts fire from the caches (once per failure, after retries);
- *   mutations with their own onError handler suppress the global toast
+ *   mutations with their own onError handler, or with `meta: { showsOwnError: true }`, say it
+ *   themselves
  *
  * TanStack Query automatically deduplicates in-flight requests with the same query key.
  */
@@ -62,20 +63,15 @@ const queryClient = new QueryClient({
 	},
 	mutationCache: new MutationCache({
 		onError: (error, _variables, _context, mutation) => {
-			// Mutations with a local onError handler own their user-facing messaging.
-			if (mutation.options.onError) return;
-			if (error instanceof ApiError) {
-				showErrorToast(error.status, error.code, error.details);
-			}
+			// Mutations with a local onError handler own their user-facing messaging, and so do
+			// those whose page or dialog shows the error itself.
+			if (mutation.options.onError || mutation.options.meta?.showsOwnError) return;
+			showMutationErrorToast(error);
 		},
 	}),
 	queryCache: new QueryCache({
 		onError: (error) => {
-			// The query path, not the mutation path: a failed GET has no form behind it, so it
-			// needs the toast to say something even where a mutation would stay quiet.
-			if (error instanceof ApiError) {
-				showQueryErrorToast(error.status, error.code, error.details);
-			}
+			if (error instanceof ApiError) showQueryErrorToast(error);
 		},
 	}),
 });
