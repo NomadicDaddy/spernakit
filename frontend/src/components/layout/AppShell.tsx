@@ -171,7 +171,7 @@ function AppShellContent() {
 	const layoutMode = useLayoutStore((s) => s.layoutMode);
 	const containerWidth = useLayoutStore((s) => s.containerWidth);
 	const isLayoutKnown = useLayoutStore((s) => s.isLayoutKnown);
-	const { failureCount } = useUserUiSettings();
+	const { errorUpdateCount, failureCount } = useUserUiSettings();
 	const { features: appFeatures } = useAppFeatures();
 
 	useKeyboardShortcuts();
@@ -205,7 +205,10 @@ function AppShellContent() {
 
 	// On the first visit in this browser, wait for the user's own layout, so that the page doesn't
 	// switch from sidebar to top bar. If the settings can't be read, the built-in layout has to do.
-	if (!isLayoutKnown && failureCount === 0) return null;
+	// `failureCount` goes back to 0 at every new attempt, which a component of the layout may start
+	// by appearing; `errorUpdateCount` doesn't, so the layout stays once it is there.
+	const isWaiting = failureCount === 0 && errorUpdateCount === 0;
+	if (!isLayoutKnown && isWaiting) return null;
 
 	const mainClasses = cn(
 		'flex-1 overflow-y-auto',

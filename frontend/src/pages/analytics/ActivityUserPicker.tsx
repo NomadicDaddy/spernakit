@@ -109,9 +109,13 @@ interface UserListProps {
 }
 
 function UserList({ onSelect, selectedId }: UserListProps) {
-	const { hasFailed, isFetching, page, pageCount, retry, search, setPage, setSearch, users } =
-		useUserSearch();
-	const [highlighted, setHighlighted] = useHighlightedUser(users);
+	const list = useUserSearch();
+	const [highlighted, setHighlighted] = useHighlightedUser(list.users);
+
+	const pick = ({ id, username }: User): void => {
+		// Enter right after typing would take a user of the list before.
+		if (!list.isOutdated) onSelect({ id, username });
+	};
 
 	// Command takes every Enter inside it for the highlighted user, so the buttons are outside.
 	return (
@@ -123,20 +127,20 @@ function UserList({ onSelect, selectedId }: UserListProps) {
 				value={highlighted}>
 				<CommandInput
 					aria-label="Search users"
-					onValueChange={setSearch}
+					onValueChange={list.setSearch}
 					placeholder="Search by username or email…"
-					value={search}
+					value={list.search}
 				/>
-				{!hasFailed && (
+				{!list.hasFailed && (
 					<CommandList>
-						<CommandEmpty>{isFetching ? 'Loading…' : 'No matching users'}</CommandEmpty>
+						<CommandEmpty>
+							{list.isFetching ? 'Loading…' : 'No matching users'}
+						</CommandEmpty>
 						<CommandGroup>
-							{users.map((user) => (
+							{list.users.map((user) => (
 								<CommandItem
 									key={user.id}
-									onSelect={() =>
-										onSelect({ id: user.id, username: user.username })
-									}
+									onSelect={() => pick(user)}
 									value={String(user.id)}>
 									<UserOption isSelected={user.id === selectedId} user={user} />
 								</CommandItem>
@@ -145,8 +149,12 @@ function UserList({ onSelect, selectedId }: UserListProps) {
 					</CommandList>
 				)}
 			</Command>
-			{hasFailed && <LoadFailed headingLevel="h4" onRetry={retry} what="the users" />}
-			{pageCount > 1 && <Pager onPage={setPage} page={page} pageCount={pageCount} />}
+			{list.hasFailed && (
+				<LoadFailed headingLevel="h4" onRetry={list.retry} what="the users" />
+			)}
+			{list.pageCount > 1 && (
+				<Pager onPage={list.setPage} page={list.page} pageCount={list.pageCount} />
+			)}
 		</>
 	);
 }

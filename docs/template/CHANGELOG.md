@@ -184,7 +184,7 @@ this release.
   to ask for a higher role. When the whole server is down, both pages stay and say what is missing, and so
   does the list at the bell.
 - When the app opens and the server can't say whether you are still signed in, the page says so and offers Try
-  again. Without an answer at all, it used to sign you out.
+  again. It used to show the sign-in page, and without an answer at all it also signed you out.
 - In a new browser, the navigation follows the layout you saved. The application's default could replace it.
   A new default applies to accounts that sign in for the first time after the change.
 - With the top bar, the workspace switcher shows the workspace's name also when the sidebar was last

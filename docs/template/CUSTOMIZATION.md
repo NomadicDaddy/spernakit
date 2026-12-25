@@ -1019,7 +1019,7 @@ const navItems: NavItem[] = [
 | `useAppFeatures`        | Application feature flags and capabilities    |
 | `useSyncUiSettings`     | Sync UI settings with backend                 |
 | `useSessionCheck`       | Whether the stored session is still good      |
-| `useUserSettings`       | User preferences                              |
+| `useUserUiSettings`     | User preferences                              |
 
 ### Command Palette
 

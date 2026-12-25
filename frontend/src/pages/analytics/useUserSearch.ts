@@ -11,7 +11,7 @@ function useUserSearch() {
 	const [page, setPage] = useState(1);
 	const term = useDeferredValue(search.trim());
 
-	const { data, isError, isFetching, refetch } = useQuery({
+	const { data, isError, isFetching, isPlaceholderData, refetch } = useQuery({
 		meta: { showsOwnError: true },
 		placeholderData: keepPreviousData,
 		queryFn: () =>
@@ -27,6 +27,8 @@ function useUserSearch() {
 	return {
 		hasFailed: isError && data === undefined,
 		isFetching,
+		/** The list still shows another page or search than the one asked for. */
+		isOutdated: isPlaceholderData || term !== search.trim(),
 		page,
 		pageCount: Math.max(1, Math.ceil((data?.total ?? 0) / USERS_PER_PAGE)),
 		retry: () => void refetch(),

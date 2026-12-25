@@ -1223,7 +1223,7 @@ Update own profile (cannot change role).
 }
 ```
 
-Returns the list of OAuth providers enabled in the server configuration.
+Returns the OAuth providers that somebody can sign in with now: those that are enabled and fully configured, on Settings > Authentication or in the config file.
 
 ---
 
