@@ -7,6 +7,7 @@ import {
 	checkDraft,
 	editField,
 	editsAfterSave,
+	hasUnsavedEdits,
 	type NumericHealthConfig,
 	viewOf,
 } from '../../frontend/src/pages/settings/health/healthConfigDraft.ts';
@@ -125,9 +126,29 @@ function pendingKeyCases(expect: Expect, opened: NumericHealthConfig): void {
 	);
 }
 
-/** Run cases 11 to 13 against the config the page opened with. */
+/** 14. The page guards an edit until it is stored: while a save is in flight and after a refusal. */
+function unsavedCases(expect: Expect, opened: NumericHealthConfig): void {
+	const edits = { logRetentionDays: '14' };
+	const saved = { ...opened, logRetentionDays: 14 };
+	expect(!hasUnsavedEdits({}, opened, []), '14: an untouched form has nothing to lose');
+	expect(hasUnsavedEdits(edits, opened, []), '14: a typed value is unsaved');
+	expect(
+		hasUnsavedEdits(edits, saved, ['logRetentionDays']),
+		'14: a value in a save that is still in flight is unsaved',
+	);
+	expect(hasUnsavedEdits(edits, opened, []), '14: a refused save leaves its value unsaved');
+	expect(
+		!hasUnsavedEdits(editsAfterSave(edits, edits), saved, []),
+		'14: a stored value is no longer unsaved',
+	);
+	const undone = editField(edits, 'logRetentionDays', '30', opened, []);
+	expect(!hasUnsavedEdits(undone, opened, []), '14: typing the saved value back is not an edit');
+}
+
+/** Run cases 11 to 14 against the config the page opened with. */
 export function runEditCases(expect: Expect, opened: NumericHealthConfig): void {
 	undoCases(expect, opened);
 	rollbackCases(expect, opened);
 	pendingKeyCases(expect, opened);
+	unsavedCases(expect, opened);
 }

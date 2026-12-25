@@ -159,6 +159,23 @@ export function editedKeys(edits: DraftEdits, config: NumericHealthConfig): Nume
 	);
 }
 
+/**
+ * Whether leaving the page would lose an edit. A save that is still in flight counts: its fields
+ * already show the new values, but a refused save hands them back to the operator to retry.
+ *
+ * @param edits - The operator's edits.
+ * @param config - The latest saved configuration (optimistic for the pending keys).
+ * @param pendingKeys - The fields in the save that is in flight; empty when none is.
+ * @returns True while any edit is not stored yet.
+ */
+export function hasUnsavedEdits(
+	edits: DraftEdits,
+	config: NumericHealthConfig,
+	pendingKeys: readonly NumericKey[],
+): boolean {
+	return pendingKeys.length > 0 || editedKeys(edits, config).length > 0;
+}
+
 /** The value an edited field's text stands for, or the message that refuses it. */
 function parseField(key: NumericKey, text: string): { error: string } | { value: number } {
 	const whole = wholeNumber(text);

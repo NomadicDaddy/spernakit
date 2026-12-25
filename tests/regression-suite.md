@@ -120,7 +120,8 @@ parameter survives, and the Data panel's page does not.
 ## TC-007: System Health saves its numbers only on Save
 
 Role: SYSOP. Typing into Log Retention, first `1` and then `14`, stores nothing: after a second
-page load the saved 30 is still there. Saving 14 with the Save button stores it. A memory degraded
+page load the saved 30 is still there. Leaving with the typed value asks first: Cancel stays on the
+page with the 14, and Confirm leaves. Saving 14 with the Save button stores it. A memory degraded
 threshold above the unhealthy one is refused with its message and stores nothing. The visit to the
 dashboard between the typing and the reload gives any write the typing sent time to land, so a
 page that saved while the operator typed is caught reading `1` or `14`.
@@ -133,7 +134,13 @@ page that saved while the operator typed is caught reading `1` or `14`.
 		{ "goto": "/settings/system-health" },
 		{ "fill": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "1" },
 		{ "fill": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "14" },
-		{ "goto": "/dashboard" },
+		{ "click": { "name": "Home", "role": "link" } },
+		{ "expectText": "You have unsaved changes." },
+		{ "click": { "name": "Cancel", "role": "button" } },
+		{ "expectValue": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "14" },
+		{ "click": { "name": "Home", "role": "link" } },
+		{ "click": { "name": "Confirm", "role": "button" } },
+		{ "expectUrl": "/dashboard" },
 		{ "goto": "/settings/system-health" },
 		{ "expectValue": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "30" },
 		{ "fill": { "name": "Log Retention (Days)", "role": "spinbutton" }, "value": "14" },
@@ -144,6 +151,7 @@ page that saved while the operator typed is caught reading `1` or `14`.
 		{ "fill": { "name": "Memory Degraded Threshold (%)", "role": "spinbutton" }, "value": "96" },
 		{ "click": { "name": "Save Health Configuration", "role": "button" } },
 		{ "expectText": "Memory degraded threshold must be less than the unhealthy threshold." },
+		{ "fill": { "name": "Memory Degraded Threshold (%)", "role": "spinbutton" }, "value": "85" },
 		{ "goto": "/settings/system-health" },
 		{ "expectValue": { "name": "Memory Degraded Threshold (%)", "role": "spinbutton" }, "value": "85" }
 	]

@@ -30,8 +30,10 @@
  * 13. Only the pending patch's keys are held: during a memory-only save, retention typed 14 and back
  *    to 30 still clears, so a later refetch of 90 is not reverted; and a pending field typed back
  *    to its pre-save value (30 during a save of 14) stays as the operator's edit.
+ * 14. hasUnsavedEdits: an edit counts as unsaved while its save is in flight and after a refused
+ *    save, and no longer once it is stored or typed back to the saved value.
  * Cases 1 to 8 pass whole drafts; a field equal to what the saved config shows counts as unedited.
- * Cases 11 to 13 live in scripts/lib/health-config-draft-edit-cases.ts.
+ * Cases 11 to 14 live in scripts/lib/health-config-draft-edit-cases.ts.
  */
 import { exit } from 'node:process';
 

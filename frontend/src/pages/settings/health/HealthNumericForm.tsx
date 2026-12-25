@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { type SyntheticEvent, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import type { HealthCheckConfig } from '@/api/health';
 
+import { UnsavedChangesGuard } from '@/components/shared/UnsavedChangesGuard';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,6 +13,7 @@ import {
 	type DraftEdits,
 	editField,
 	editsAfterSave,
+	hasUnsavedEdits,
 	type NumericKey,
 	RETENTION_MAX_DAYS,
 	RETENTION_MIN_DAYS,
@@ -99,7 +101,8 @@ function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMuta
 	const [errors, setErrors] = useState<Partial<Record<NumericKey, string>>>({});
 	const inputs = useRef<Partial<Record<NumericKey, HTMLInputElement | null>>>({});
 
-	function save() {
+	function save(event: SyntheticEvent) {
+		event.preventDefault();
 		const result = checkDraft(edits, config);
 		setErrors(result.errors);
 		if (result.firstInvalid !== null) {
@@ -124,7 +127,8 @@ function useNumericDraft(config: HealthCheckConfig, { mutate }: HealthConfigMuta
 	const setField = (key: NumericKey, text: string) => {
 		setEdits((prev) => editField(prev, key, text, config, pendingKeys));
 	};
-	return { draft: viewOf(edits, config), errors, inputs, save, setField };
+	const isDirty = hasUnsavedEdits(edits, config, pendingKeys);
+	return { draft: viewOf(edits, config), errors, inputs, isDirty, save, setField };
 }
 
 /** One labelled number field, with its inline error tied to it by aria-describedby. */
@@ -185,15 +189,13 @@ export function HealthNumericForm({
 	config: HealthCheckConfig;
 	updateConfigMutation: HealthConfigMutation;
 }) {
-	const { draft, errors, inputs, save, setField } = useNumericDraft(config, updateConfigMutation);
+	const { draft, errors, inputs, isDirty, save, setField } = useNumericDraft(
+		config,
+		updateConfigMutation,
+	);
 	return (
-		<form
-			className="space-y-4"
-			noValidate
-			onSubmit={(event) => {
-				event.preventDefault();
-				save();
-			}}>
+		<form className="space-y-4" noValidate onSubmit={save}>
+			<UnsavedChangesGuard isDirty={isDirty} />
 			{/* One grid for all five numeric fields, so none stretches across the whole card. */}
 			<div className="grid gap-4 md:grid-cols-2">
 				{fields.map((field) => (
