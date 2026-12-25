@@ -26,6 +26,19 @@ type ResetConfirmState = {
 };
 
 /** Password reset confirmation page that accepts a new password via a token-validated link. */
+/** A field's message in a live region that is always on the page, so a screen reader announces it. */
+function FieldMessage({ id, message }: { id: string; message: null | string }) {
+	return (
+		<div aria-live="polite">
+			{message ? (
+				<p className="mt-2 text-sm text-destructive" id={id}>
+					{message}
+				</p>
+			) : null}
+		</div>
+	);
+}
+
 function ResetPasswordConfirmPage() {
 	const [searchParams] = useSearchParams();
 	const [token] = useState(() => searchParams.get('token') ?? '');
@@ -99,8 +112,10 @@ function ResetPasswordConfirmPage() {
 		<AuthPageLayout description="Enter your new password below." title="Set New Password">
 			<CardContent>
 				<form className="space-y-4" onSubmit={keepFormFields(submitAction)}>
-					<div className="space-y-2">
-						<Label htmlFor="password">New Password</Label>
+					<div>
+						<Label className="mb-2" htmlFor="password">
+							New Password
+						</Label>
 						<Input
 							aria-describedby={passwordError ? 'password-error' : undefined}
 							autoComplete="new-password"
@@ -113,14 +128,12 @@ function ResetPasswordConfirmPage() {
 							type="password"
 							{...(passwordError ? { 'aria-invalid': true } : {})}
 						/>
-						{passwordError ? (
-							<p className="text-sm text-destructive" id="password-error">
-								{passwordError}
-							</p>
-						) : null}
+						<FieldMessage id="password-error" message={passwordError} />
 					</div>
-					<div className="space-y-2">
-						<Label htmlFor="confirm-password">Confirm Password</Label>
+					<div>
+						<Label className="mb-2" htmlFor="confirm-password">
+							Confirm Password
+						</Label>
 						<Input
 							aria-describedby={confirmError ? 'confirm-password-error' : undefined}
 							autoComplete="new-password"
@@ -133,11 +146,7 @@ function ResetPasswordConfirmPage() {
 							type="password"
 							{...(confirmError ? { 'aria-invalid': true } : {})}
 						/>
-						{confirmError ? (
-							<p className="text-sm text-destructive" id="confirm-password-error">
-								{confirmError}
-							</p>
-						) : null}
+						<FieldMessage id="confirm-password-error" message={confirmError} />
 					</div>
 					<Button className="w-full" disabled={isPending} type="submit">
 						{isPending && <Spinner size={16} />}
