@@ -3261,6 +3261,27 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"bun.lock",
+						"frontend/src/api/errorHandling.ts",
+						"frontend/src/lib/lazyToast.ts",
+						"scripts/lib/auth-ordering-fixture.ts",
+						"scripts/lib/disposable-env.ts",
+						"scripts/lib/fixture-teardown.ts",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-backup-route-contract.ts",
+						"shared/src/**"
+					]
+				},
+				"description": "A failed restore answers 500 with the standard error, the code SERVER_RESTORE_FAILED and the reason, and the page shows that reason instead of a general server error",
+				"name": "test:backup-route-contract",
+				"run": ["bun", "run", "test:backup-route-contract"]
+			},
+			{
+				"cache": {
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/lib/backup-export-cases.ts",
 						"scripts/lib/backup-export.ts",
 						"scripts/lib/backup-name-cases.ts",

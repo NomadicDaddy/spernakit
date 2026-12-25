@@ -10,6 +10,7 @@ import {
 	UNAUTHORIZED_EXAMPLE,
 } from '../../constants/responseExamples.ts';
 import { authPlugin } from '../../plugins/auth.ts';
+import { requestIdPlugin } from '../../plugins/requestId.ts';
 import {
 	createBackup,
 	getBackupDirectory,
@@ -18,12 +19,34 @@ import {
 } from '../../services/backupService.ts';
 import { dataResponse } from '../../utils/apiResponse.ts';
 import { setCacheHeaders } from '../../utils/caching.ts';
+import { internalError, SERVER_ERROR_CODES } from '../../utils/errorResponse.ts';
+
+const RESTORE_FAILED_EXAMPLE = {
+	content: {
+		'application/json': {
+			examples: {
+				restoreFailed: {
+					summary: 'The restore failed and the previous database is back',
+					value: {
+						code: SERVER_ERROR_CODES.SERVER_RESTORE_FAILED,
+						error: 'Internal server error',
+						message:
+							'Restored database integrity check failed; the database was rolled ' +
+							'back to how it was before the restore',
+					},
+				},
+			},
+		},
+	},
+	description: 'The restore failed.',
+};
 
 const systemBackupRoutes = new Elysia({
 	detail: { tags: ['System'] },
 	prefix: '/system',
 })
 	.use(authPlugin)
+	.use(requestIdPlugin)
 	.get(
 		'/backup/status',
 		({ set }) => {
@@ -112,11 +135,16 @@ const systemBackupRoutes = new Elysia({
 	)
 	.post(
 		'/backup/restore',
-		async ({ body, set }) => {
+		async ({ body, requestId, set }) => {
 			const fullPath = join(getBackupDirectory(), body.backupPath);
 			const result = await restoreFromBackup(fullPath);
 			if (!result.success) {
 				set.status = HTTP_STATUS.INTERNAL_SERVER_ERROR;
+				return internalError(
+					SERVER_ERROR_CODES.SERVER_RESTORE_FAILED,
+					requestId,
+					result.error ?? undefined,
+				);
 			}
 			return dataResponse(result);
 		},
@@ -127,9 +155,11 @@ const systemBackupRoutes = new Elysia({
 			detail: {
 				description:
 					'Restores the database from a specified backup file. This is a ' +
-					'destructive operation that replaces the current database. Returns ' +
-					'500 if the restore fails. The backupPath must point to an existing ' +
-					'backup file. Requires SYSOP role (highest privilege level).',
+					'destructive operation that replaces the current database. If the ' +
+					'restore fails, returns 500 SERVER_RESTORE_FAILED with a message that ' +
+					'says why and whether the previous database is back. The backupPath ' +
+					'is the file name of a backup in the backup directory. Requires ' +
+					'SYSOP role (highest privilege level).',
 				responses: {
 					'200': {
 						content: {
@@ -146,7 +176,7 @@ const systemBackupRoutes = new Elysia({
 					'400': badRequestExample('backupPath must not be empty', 'VALIDATION_FAILED'),
 					'401': UNAUTHORIZED_EXAMPLE,
 					'403': FORBIDDEN_EXAMPLE,
-					'500': INTERNAL_ERROR_EXAMPLE,
+					'500': RESTORE_FAILED_EXAMPLE,
 				},
 				summary: 'Restore database from backup (SYSOP only)',
 			},

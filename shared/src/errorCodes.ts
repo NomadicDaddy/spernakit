@@ -171,6 +171,8 @@ const RATE_ERROR_CODES = {
 const SERVER_ERROR_CODES = {
 	/** Unexpected internal error */
 	SERVER_INTERNAL_ERROR: 'SERVER_INTERNAL_ERROR',
+	/** A database restore failed; the message says why and what state the database is in */
+	SERVER_RESTORE_FAILED: 'SERVER_RESTORE_FAILED',
 } as const;
 
 /** The values of one error-code group. */

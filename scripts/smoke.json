@@ -776,6 +776,10 @@
 					"description": "Backup decompression guard rejects high-ratio archives and cleans up"
 				},
 				{
+					"command": "bun run test:backup-route-contract",
+					"description": "A failed restore answers 500 with the standard error, the code SERVER_RESTORE_FAILED and the reason, and the page shows that reason instead of a general server error"
+				},
+				{
 					"command": "bun run test:backup-staging",
 					"description": "Every backup, restore and key rotation stages plaintext in an owner-only folder and publishes only finished archives; with encryption on only encrypted archives are listed"
 				},

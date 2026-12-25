@@ -2315,11 +2315,13 @@ Triggers an immediate database backup. Returns the backup path and size on succe
 
 ```json
 {
-	"backupPath": "data/backups/backup-2026-02-03T06-00-00.db"
+	"backupPath": "your-app.2026-04-23T02-00-00.backup.db.enc"
 }
 ```
 
-**This is a destructive operation** that replaces the current database. Returns 500 if the restore fails.
+`backupPath` is the file name of a backup in the backup directory, not a path.
+
+**This is a destructive operation** that replaces the current database. If the restore fails, the answer is 500 with the code `SERVER_RESTORE_FAILED`. Its `message` says why, whether the previous database is back, and which recovery copy to restore by hand if it isn't.
 
 ---
 

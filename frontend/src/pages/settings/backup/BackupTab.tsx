@@ -1,19 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Clock, Database, HardDrive, Plus } from 'lucide-react';
+import { Archive, CircleAlert, Clock, Database, HardDrive, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 
+import { ApiError } from '@/api/apiError';
 import { type BackupFile, getBackupStatus, restoreBackup, triggerBackup } from '@/api/backup';
+import { getSafeErrorMessage } from '@/api/errorHandling';
 import { StatCard } from '@/components/shared/charts/StatCard';
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import { DataTable } from '@/components/shared/data-table/DataTable';
 import { SectionHeader } from '@/components/shared/SectionHeader';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { useAuthorization } from '@/hooks/useAuthorization';
 import { useFormatters } from '@/hooks/useFormatters';
 import { formatBytes } from '@/lib/formatters';
 
 import { useBackupColumns } from './useBackupColumns';
+
+function describeRestoreError(err: unknown): string {
+	const fallback =
+		err instanceof ApiError
+			? 'The server refused the restore.'
+			: "The server didn't answer, so the restore may still be running. Check the app's log before you try again.";
+	return getSafeErrorMessage(err, fallback);
+}
 
 export function BackupTab() {
 	const { can } = useAuthorization();
@@ -22,6 +33,7 @@ export function BackupTab() {
 	const queryClient = useQueryClient();
 	const { formatDateTime, formatTimestamp } = useFormatters();
 	const [restoreTarget, setRestoreTarget] = useState<BackupFile | null>(null);
+	const [restoreError, setRestoreError] = useState<null | string>(null);
 
 	const { data } = useQuery({
 		enabled: canManageBackups,
@@ -47,17 +59,13 @@ export function BackupTab() {
 
 	const restoreMutation = useMutation({
 		mutationFn: (backupPath: string) => restoreBackup(backupPath),
+		// On the page, not in a toast: it can name the copy to recover from. The list isn't refetched,
+		// because after a failed rollback the server can't answer and the page would be lost.
+		onError: (err) => setRestoreError(describeRestoreError(err)),
+		onMutate: () => setRestoreError(null),
 		onSuccess: (res) => {
-			if (res.data.success) {
-				if (res.data.warnings?.length) {
-					for (const warning of res.data.warnings) {
-						toast.warning(warning);
-					}
-				}
-				toast.success('Database restored successfully. Restart may be required.');
-			} else {
-				toast.error('Restore failed. Verify the backup file is valid and try again.');
-			}
+			for (const warning of res.data.warnings ?? []) toast.warning(warning);
+			toast.success('Database restored successfully. Restart may be required.');
 		},
 	});
 
@@ -97,6 +105,16 @@ export function BackupTab() {
 				description="Restore points written by the scheduled backup task, newest first."
 				title="Database Backups"
 			/>
+
+			{restoreError !== null && (
+				<Alert variant="destructive">
+					<CircleAlert aria-hidden="true" className="size-4" />
+					<AlertTitle>Restore failed</AlertTitle>
+					<AlertDescription>
+						<p className="wrap-anywhere">{restoreError}</p>
+					</AlertDescription>
+				</Alert>
+			)}
 
 			{/*
 			 * What the strip above the list used to say was `Last backup: 08/09/2026 16:29

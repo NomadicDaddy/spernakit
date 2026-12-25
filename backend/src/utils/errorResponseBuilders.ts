@@ -102,13 +102,9 @@ function conflictError(
 function internalError(
 	code: ErrorCode = SERVER_ERROR_CODES.SERVER_INTERNAL_ERROR,
 	requestId?: string,
+	message = 'An unexpected error occurred',
 ): ErrorResponse {
-	return createErrorResponse(
-		ErrorTitle.INTERNAL_ERROR,
-		code,
-		'An unexpected error occurred',
-		requestId,
-	);
+	return createErrorResponse(ErrorTitle.INTERNAL_ERROR, code, message, requestId);
 }
 
 function serviceUnavailableError(

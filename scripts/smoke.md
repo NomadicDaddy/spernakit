@@ -469,49 +469,51 @@ Steps (in order):
      - SQLite/PG schema parity check.
 156. `bun run test:backup-compression`
      - Backup decompression guard rejects high-ratio archives and cleans up.
-157. `bun run test:backup-staging`
+157. `bun run test:backup-route-contract`
+     - A failed restore answers 500 with the standard error, the code SERVER_RESTORE_FAILED and the reason, and the page shows that reason instead of a general server error.
+158. `bun run test:backup-staging`
      - Every backup, restore and key rotation stages plaintext in an owner-only folder and publishes only finished archives; with encryption on only encrypted archives are listed.
-158. `bun run test:bundle-budget`
+159. `bun run test:bundle-budget`
      - Bundle budget stays app-owned and is only enforced with matching provenance.
-159. `bun run test:crawl-credentials`
+160. `bun run test:crawl-credentials`
      - Crawl login resolves from the seed account and never from a tracked config file.
-160. `bun run test:crawltest-empty-crawl`
+161. `bun run test:crawltest-empty-crawl`
      - A crawl that finds no routes, or whose --start-from matches none, fails; only a real route content assertion lets a crawl pass.
-161. `bun run test:critical-path-budget`
+162. `bun run test:critical-path-budget`
      - Critical-path budget stays app-owned and regenerates both recorded limits.
-162. `bun run test:lost-lines`
+163. `bun run test:lost-lines`
      - Upgrade audit reports app-authored lines the template copy deleted.
-163. `bun run test:override-deltas`
+164. `bun run test:override-deltas`
      - Override report names the template content each .templateoverrides entry withholds.
-164. `bun run test:override-ahead-expiry`
+165. `bun run test:override-ahead-expiry`
      - An AHEAD .templateoverrides entry fails the upgrade check once the selected target reaches its expiry version or blob.
-165. `bun run test:regression-suite-parser`
+166. `bun run test:regression-suite-parser`
      - The regression-suite parser refuses commented-out, unfailable, gapped, off-origin and CSS-selector cases.
-166. `bun run test:smoke-steps`
+167. `bun run test:smoke-steps`
      - Smoke step comparison names a template step a derived app's runbook lost.
-167. `bun run test:reset-packages`
+168. `bun run test:reset-packages`
      - Package reset preserves dependencies when the frozen-install preflight fails.
-168. `bun run test:clear-logs`
+169. `bun run test:clear-logs`
      - Clearing logs removes this repository's own runtime and runbook output and nothing else.
-169. `bun run test:scaffolded-hooks`
+170. `bun run test:scaffolded-hooks`
      - Scaffolded pre-push hook replays refs through both release guards.
-170. `bun run test:gate-scripts`
+171. `bun run test:gate-scripts`
      - Sanctioned gate-command mapping holds: exact forms only, drift-equal.
-171. `bun run test:template-drift`
+172. `bun run test:template-drift`
      - Drift reports build-critical structural lines and files removed by the template.
-172. `bun run format:check`
+173. `bun run format:check`
      - Format check.
-173. `bun run test:aidd-format`
+174. `bun run test:aidd-format`
      - aidd metadata format gate self-test (synthetic fixtures).
-174. `bun run check:aidd-format`
+175. `bun run check:aidd-format`
      - Tracked .aidd metadata matches the repository Prettier shape.
-175. `bun run check-deps`
+176. `bun run check-deps`
      - Check dependency versions.
-176. `bun run report:advisories`
+177. `bun run report:advisories`
      - Report each bun audit advisory with its package, locked version, path from a direct dependency and fixed version; report only, never fails.
-177. `bun run test:report-advisories`
+178. `bun run test:report-advisories`
      - The advisory report names the locked version, the path from a direct dependency and the fixed version for a known-advisory lockfile, drops a fixed one, and skips without failing when the audit cannot run.
-178. `bun run check:dead-code`
+179. `bun run check:dead-code`
      - Dead code detection (knip).
 
 App-owned steps (scripts/smokestack/smokestack.json):

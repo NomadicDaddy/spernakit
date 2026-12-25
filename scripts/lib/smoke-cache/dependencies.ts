@@ -67,6 +67,8 @@ export const UNCACHEABLE_STEPS = new Set([
 	// What it proves untouched is the gitignored config/ and data/ and the system temp folder, which
 	// no tracked glob names: a cached pass would claim isolation it never observed. It always runs.
 	'test:auth-fixture-isolation',
+	// Boots the app on a throwaway database for one refused restore; about a second, so it always runs.
+	'test:backup-route-contract',
 	// Migrates a throwaway database and runs real backups, restores and a key rotation; a few
 	// seconds, so it always runs.
 	'test:backup-staging',
