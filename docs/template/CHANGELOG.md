@@ -124,6 +124,11 @@ this release.
   turning it off allowed write queries, which the server never did.
 - `PUT /settings/:key` refuses a value the app can't use, such as `yes` for a switch, with 400. It used to
   store it, and the app then read the setting as off or as its default.
+- On a device set to dark mode, the first visit starts dark. It used to flash the light page first.
+- Primary buttons get darker under the pointer in light themes, so their label stays easy to read. They used
+  to get lighter. In dark themes they still get lighter.
+- Red, green and amber badges and the initials in an avatar have enough contrast in every light theme.
+- The background of the sign-in pages reaches the right edge of the window. A plain strip was left there.
 - `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It
   used to report an applied migration as failed and skip the ones after it.
 - Health alerts still go out by email and webhook when the app can't write to its database, for example

@@ -26,9 +26,9 @@ const badgeVariants = cva(
 		},
 		variants: {
 			variant: {
-				default: 'bg-primary text-primary-foreground [a&]:hover:bg-primary/90',
+				default: 'bg-primary text-primary-foreground [a&]:hover:bg-primary-hover',
 				destructive:
-					'border-destructive/30 bg-destructive/15 text-destructive focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/25',
+					'border-destructive/30 bg-destructive/15 text-destructive-on-tint focus-visible:ring-destructive/20 dark:focus-visible:ring-destructive/40 [a&]:hover:bg-destructive/25',
 				ghost: '[a&]:hover:bg-accent [a&]:hover:text-accent-foreground',
 				link: 'text-primary underline-offset-4 [a&]:hover:underline',
 				outline:

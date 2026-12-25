@@ -95,7 +95,7 @@ function applySecurityHeaders(headers: Record<string, string>): void {
 		const connectSrc = isDev ? "'self' ws: wss:" : "'self' wss:";
 		headers['Content-Security-Policy'] = [
 			"default-src 'self'",
-			"script-src 'self' 'sha256-Iv7srDSoOnDH3hHGa4+d2uupeV5QEc+dDe2mrrrUZZc='",
+			"script-src 'self' 'sha256-V3O0Ixrz1Y9Kg833omH4ef/fOzquc/GGMTPMfsH5KcA='",
 			"style-src 'self' 'unsafe-inline'",
 			"img-src 'self' data:",
 			`connect-src ${connectSrc}`,

@@ -75,24 +75,18 @@
 						break;
 					}
 				}
+				// Without a saved choice the store starts in system mode, and so does this.
+				var d = k && JSON.parse(localStorage.getItem(k));
+				var m = (d && d.state && d.state.mode) || 'system';
+				var dark =
+					m === 'dark' ||
+					(m === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+				if (dark) document.documentElement.classList.add('dark');
+				document
+					.querySelector('meta[name="color-scheme"]')
+					.setAttribute('content', dark ? 'dark' : 'light');
 				if (k) {
-					var d = JSON.parse(localStorage.getItem(k));
-					var m = d && d.state && d.state.mode;
 					var t = d && d.state && d.state.appTheme;
-					var dark =
-						m === 'dark' ||
-						(m === 'system' &&
-							window.matchMedia('(prefers-color-scheme: dark)').matches);
-					if (dark) {
-						document.documentElement.classList.add('dark');
-						document
-							.querySelector('meta[name="color-scheme"]')
-							.setAttribute('content', 'dark');
-					} else {
-						document
-							.querySelector('meta[name="color-scheme"]')
-							.setAttribute('content', 'light');
-					}
 					// Collapse the media-gated theme-color pair so an explicit Zustand
 					// choice overrides prefers-color-scheme. Strip media so both tags
 					// apply unconditionally and useTheme's querySelector still resolves.

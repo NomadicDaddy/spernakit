@@ -27,6 +27,7 @@
 	--color-popover-foreground: var(--popover-foreground);
 	--color-primary: var(--primary);
 	--color-primary-foreground: var(--primary-foreground);
+	--color-primary-hover: var(--primary-hover);
 	--color-secondary: var(--secondary);
 	--color-secondary-foreground: var(--secondary-foreground);
 	--color-muted: var(--muted);
@@ -34,6 +35,7 @@
 	--color-accent: var(--accent);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-destructive: var(--destructive);
+	--color-destructive-on-tint: var(--destructive-on-tint);
 	--color-border: var(--border);
 	--color-input: var(--input);
 	--color-ring: var(--ring);
@@ -64,12 +66,17 @@
 	--accent: oklch(0.968 0.007 247);
 	--accent-foreground: oklch(0.205 0.015 260);
 	--destructive: oklch(0.577 0.245 27.325);
+	/* A step away from the label's colour, so a hovered button reads better, not worse. Each theme
+	   sets --primary on the same element, so this follows it. */
+	--primary-hover: color-mix(in oklab, var(--primary) 85%, black);
+	/* Destructive text on a wash of itself: --destructive alone reaches only 3.6:1 there. */
+	--destructive-on-tint: color-mix(in oklab, var(--destructive) 78%, black);
 	/* Semantic state colours. Deliberately dark in light mode: they are used as *text* on a
 	   tinted background of themselves, so they must carry the contrast, not the fill. App
 	   themes never override these — state must not change meaning when the brand does. */
-	--success: oklch(0.5 0.14 149);
+	--success: oklch(0.47 0.14 149);
 	--success-foreground: oklch(0.985 0.005 155);
-	--warning: oklch(0.52 0.12 75);
+	--warning: oklch(0.49 0.12 75);
 	--warning-foreground: oklch(0.985 0.005 90);
 	--border: oklch(0.922 0.008 247);
 	--input: oklch(0.922 0.008 247);
@@ -110,6 +117,8 @@
 	--accent: oklch(0.269 0.015 260);
 	--accent-foreground: oklch(0.985 0.002 247);
 	--destructive: oklch(0.704 0.191 22.216);
+	--primary-hover: color-mix(in oklab, var(--primary) 85%, white);
+	--destructive-on-tint: color-mix(in oklab, var(--destructive) 75%, white);
 	--success: oklch(0.8 0.18 149);
 	--success-foreground: oklch(0.145 0.015 155);
 	--warning: oklch(0.83 0.16 86);
@@ -311,6 +320,10 @@
 	html {
 		scrollbar-gutter: stable;
 		font-feature-settings: 'cv11', 'ss01', 'ss03';
+	}
+	/* The backdrop of a sign-in page fills the window, and nothing beside it can shift. */
+	html:has([data-auth-page]) {
+		scrollbar-gutter: auto;
 	}
 	body {
 		@apply bg-background text-foreground;
