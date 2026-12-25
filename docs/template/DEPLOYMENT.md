@@ -827,7 +827,9 @@ server {
 }
 ```
 
-`172.16.0.0/12` covers Docker's default bridge networks. Add the address of each other proxy, such as `192.168.1.10/32`, and not its whole network.
+Docker usually takes its networks from `172.16.0.0/12`, but it can also use `192.168.x.x`. Check yours with `docker network inspect <network>`, and add its subnet if it's outside that range. Afterwards, sign in from another device and check that the audit log shows that device's address.
+
+Add the address of each other proxy, such as `192.168.1.10/32`, and not its whole network.
 
 After reloading nginx, verify end-to-end:
 

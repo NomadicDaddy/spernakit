@@ -166,26 +166,26 @@ export function useNotificationStream(): void {
 }
 ```
 
-> **Note:** Success responses contain only the `data` field. The `error`, `code`, and `message` fields are present only in error responses.
+> **Note:** Success responses contain only the `data` field. The `code`, `error` and `message` fields, and the optional `details` and `requestId`, are present only in error responses.
 
 ### Error Response
 
 ```json
 {
-	"error": "Error type",
-	"message": "Human-readable error message",
-	"success": false
+	"code": "RESOURCE_NOT_FOUND",
+	"error": "Not found",
+	"message": "Workspace not found"
 }
 ```
 
-The `details` field is included only when additional context is available (e.g., validation errors):
+The `details` field is an object, and is included only when additional context is available (e.g., when to try again):
 
 ```json
 {
-	"details": [ ... ],
-	"error": "Validation Error",
-	"message": "1 validation error(s) found",
-	"success": false
+	"code": "RATE_LIMIT_EXCEEDED",
+	"details": { "retryAfter": 60 },
+	"error": "Too many requests",
+	"message": "Rate limit exceeded. Try again in 60 seconds."
 }
 ```
 
@@ -241,8 +241,8 @@ When CSRF validation fails, the server returns:
 ```json
 {
 	"code": "AUTH_CSRF_TOKEN_INVALID",
-	"error": "CSRF validation failed",
-	"success": false
+	"error": "Unauthorized",
+	"message": "CSRF validation failed"
 }
 ```
 

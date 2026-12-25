@@ -97,7 +97,8 @@ this release.
 - The total request count no longer goes back to zero when the metrics task is overdue at startup.
 - The clean-up of old task runs keeps a run that hasn't finished, so its result is still recorded.
 - On Settings > Scheduled Tasks, an interval stays in its field, with "Saving schedule…" below it, until it is
-  saved, and what you typed stays when it is refused. A task you start with Run now shows that it is running.
+  saved, and what you typed stays when it is refused. The message for a refused interval no longer talks about
+  cron expressions. A task you start with Run now shows that it is running.
 - Opening the interval of a task shows the current one, also when somebody else has changed it since the page
   was loaded.
 - Durations on Scheduled Tasks and System Health follow the chosen language, such as "1.234 ms" in German.
@@ -178,12 +179,13 @@ this release.
   appeared, for example when marking a notification as read or deleting it, and a custom dashboard looked as
   if it had been saved.
 - Notifications and the dashboard say when they couldn't load and offer Try again. They used to look empty or
-  to ask for a higher role.
+  to ask for a higher role. When the whole server is down, both pages stay and say what is missing, and so
+  does the list at the bell.
 - A notification type in the address that doesn't exist shows all notifications instead of an error.
 - When a feature or the default layout on Settings > Application can't be saved, one message says so instead of two.
 - Initials on the dashboard, the shortcut in the search button and the usage notes for a new API key are easier
   to read in light mode.
-- The API reference, the database admin page and the API documentation of the backup status describe what the
+- The API reference and API standard, the database admin page and the API documentation of the backup status describe what the
   app really answers and who may ask.
 
 ## [3.53.40] - 2026-12-24

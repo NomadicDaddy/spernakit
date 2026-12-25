@@ -45,7 +45,7 @@ checks the role stored in the database rather than the one in the token.
 | GET    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Get current safe mode state                        |
 | PUT    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Toggle safe mode                                   |
 
-- **TypeBox validation:** `:tableName` as `t.String({ minLength: 1, pattern: '^[a-z_]+$' })`, `:rowId` as `t.Numeric()`, query body as `t.Object({ sql: t.String({ minLength: 1, maxLength: 4096 }) })`, data body as `t.Record(t.String(), t.Unknown())`
+- **TypeBox validation:** `:tableName` as `t.String({ minLength: 1, pattern: '^[a-z_][a-z0-9_]*$' })`, `:rowId` as `t.Numeric({ minimum: 1 })`, query body as `t.Object({ sql: t.String({ minLength: 1, maxLength: 4096 }) })`, data body as `t.Record(t.String(), t.Unknown())`
 - **Safe mode enforcement:** When enabled, POST/PUT/DELETE on `/data/` return 403 with clear message. SYSOP must explicitly disable safe mode before mutations.
 - **Audit integration:** Existing `auditPlugin` auto-captures all mutations. Database admin service adds supplementary audit entries with old/new values for data changes.
 - **Handler extraction:** Complex handlers (>30 lines) extracted as named functions per Spernakit convention.
