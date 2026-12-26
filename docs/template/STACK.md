@@ -596,5 +596,5 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the deployment guide.
 
 ### Template Version
 
-**Spernakit v3.53.40** - See [CHANGELOG.md](CHANGELOG.md) for the current baseline and future
+**Spernakit v3.53.41** - See [CHANGELOG.md](CHANGELOG.md) for the current baseline and future
 release changes.
