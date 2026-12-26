@@ -709,7 +709,7 @@ Get Core Web Vitals summary.
 
 List notifications with filtering and pagination.
 
-**Access:** VIEWER+ (users see only their own notifications unless SYSOP/ADMIN)
+**Access:** VIEWER+ (users see only their own notifications)
 
 **Query Parameters:**
 
@@ -749,11 +749,7 @@ List notifications with filtering and pagination.
 
 Get notification statistics.
 
-**Access:** VIEWER+ (users see only their own statistics unless SYSOP/ADMIN)
-
-**Query Parameters:**
-
-- `userId` (number) - Get statistics for specific user (SYSOP/ADMIN only)
+**Access:** VIEWER+ (users see only their own statistics)
 
 **Response (200):**
 
@@ -793,7 +789,7 @@ Get unread notification count.
 
 Get notification by ID.
 
-**Access:** VIEWER+ (users can only access their own notifications unless SYSOP/ADMIN)
+**Access:** VIEWER+ (users can only access their own notifications)
 
 **Response (200):**
 
@@ -819,7 +815,7 @@ Get notification by ID.
 
 ### POST /api/v1/notifications
 
-Create a new notification.
+Create a new notification for yourself.
 
 **Access:** All authenticated users
 
@@ -829,8 +825,7 @@ Create a new notification.
 {
 	"message": "The system will be updated tonight at 2 AM",
 	"title": "System Update",
-	"type": "info",
-	"userId": 1
+	"type": "info"
 }
 ```
 
@@ -887,7 +882,7 @@ Broadcast notification to all users or specific role.
 
 Mark notification as read.
 
-**Access:** VIEWER+ (users can only mark their own notifications unless SYSOP/ADMIN)
+**Access:** VIEWER+ (users can only mark their own notifications)
 
 **Response (200):**
 
@@ -917,7 +912,7 @@ Mark all unread notifications as read for the authenticated user.
 
 Delete notification.
 
-**Access:** VIEWER+ (users can only delete their own notifications unless SYSOP/ADMIN)
+**Access:** VIEWER+ (users can only delete their own notifications)
 
 **Response (200):**
 
@@ -1838,7 +1833,7 @@ Deletes a dashboard and all its widgets.
 
 **POST** `/dashboards/:id/share`
 
-**Required Role:** ADMIN+
+**Required Role:** ADMIN+ (must be owner)
 
 **Request Body:**
 
@@ -1866,8 +1861,8 @@ Deletes a dashboard and all its widgets.
 Generates a share token for read-only access via `/dashboards/shared/:token`, or returns the existing one while its link
 still works.
 
-- **GET** `/dashboards/:id/share` -- Whether a working share link exists and when it expires; the token is not returned (ADMIN+)
-- **DELETE** `/dashboards/:id/share` -- Revoke the share link (ADMIN+)
+- **GET** `/dashboards/:id/share` -- Whether a working share link exists and when it expires; the token is not returned (ADMIN+, must be owner)
+- **DELETE** `/dashboards/:id/share` -- Revoke the share link (ADMIN+, must be owner)
 
 ---
 
@@ -1975,7 +1970,7 @@ All file endpoints use the `X-Workspace-ID` header to scope file operations to a
 
 **GET** `/files/:id`
 
-**Required Role:** Authenticated user (any role)
+**Required Role:** The file's uploader or ADMIN+
 
 Returns binary file content with appropriate `Content-Type` and `Content-Disposition` headers.
 
@@ -1985,7 +1980,7 @@ Returns binary file content with appropriate `Content-Type` and `Content-Disposi
 
 **GET** `/files/:id/info`
 
-**Required Role:** Authenticated user (any role)
+**Required Role:** The file's uploader or ADMIN+
 
 Returns metadata without downloading the file content.
 
@@ -1995,7 +1990,7 @@ Returns metadata without downloading the file content.
 
 **GET** `/files/`
 
-**Required Role:** Authenticated user (any role)
+**Required Role:** Authenticated user (own files) or ADMIN+ (all files of the workspace)
 
 **Query Parameters:**
 
@@ -2033,7 +2028,7 @@ Returns metadata without downloading the file content.
 
 **DELETE** `/files/:id`
 
-**Required Role:** Authenticated user (any role)
+**Required Role:** The file's uploader or ADMIN+
 
 Soft-deletes a file (marks as deleted, preserves data).
 
