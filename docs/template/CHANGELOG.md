@@ -15,8 +15,8 @@ this release.
 
 ### Changed
 
-- The first page load leaves out the Vite polyfill for `modulepreload`. Safari before version 17 loads the same files a
-  little later instead. The build also precompresses files from 512 bytes, no longer only from 1 KB.
+- The first page load leaves out the Vite polyfill for `modulepreload`. Older browsers without `modulepreload` load the
+  same files a little later. The build also precompresses files from 512 bytes, no longer only from 1 KB.
 - Disabling MFA and replacing recovery codes on Profile > Security now ask for confirmation first and
   say what is lost.
 - Leaving Settings > System Health with unsaved numbers asks first.

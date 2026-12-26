@@ -97,7 +97,7 @@ export default defineConfig({
 	},
 	build: {
 		chunkSizeWarningLimit: 600,
-		// A browser without `modulepreload` (Safari before 17) loads the same files, a little later.
+		// Older browsers without `modulepreload` load the same files a little later.
 		// The polyfill for it would be in every first page load.
 		modulePreload: { polyfill: false },
 		sourcemap: sourcemap ? 'hidden' : false,
