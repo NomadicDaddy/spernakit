@@ -10,7 +10,8 @@
  * and that step runs where qc.steps runs it, exactly as the gate defines it. Nothing else in the
  * gate runs: no lint, typecheck, format, unrelated build, crawl or docker step. A setup step that
  * qc.steps does not run before its test fails the run before anything starts, naming it. So does
- * a test step whose `onlyIn` keeps it from running here: every selected test must execute.
+ * a test step whose `onlyIn` keeps it from running here: every selected test must execute. A test
+ * that skips itself while it runs counts as not run, with its reason.
  *
  * Started with git's hook variables for a repository (GIT_DIR, GIT_INDEX_FILE and the rest), it
  * refuses before reading anything, naming them: a test that makes scratch repositories would
@@ -116,8 +117,16 @@ export function reportTestRun(
 ): number {
 	// Selection refuses a step that would be skipped, so a skip here is a step that did not run.
 	const skipped = steps.filter((step) => skipReason(step, packageName) !== null);
+	const named = new Set(skipped.map((step) => step.name));
+	const skippedItself = (result.steps ?? [])
+		.filter((step) => step.status === 'skip' && !named.has(step.name))
+		.map((step) => `${step.name} (${step.reason ?? 'skipped itself'})`);
 	const unreached = steps.slice(steps.length - result.notRun);
-	const notRun = [...skipped, ...unreached].map((step) => step.name);
+	const notRun = [
+		...skipped.map((step) => step.name),
+		...skippedItself,
+		...unreached.map((step) => step.name),
+	];
 	const counts =
 		`${result.selected} selected, ${result.passed} passed, ` +
 		`${result.failures.length} failed, ${notRun.length} not run`;

@@ -141,6 +141,20 @@ async function runCase(): Promise<void> {
 		const code = await runSelected(root, steps, { config, signal });
 		check(code === 1, 'a failing test fails the run');
 		check(existsSync(marker), 'the run goes on past a failure and runs a cached step');
+		const said: string[] = [];
+		const { error } = console;
+		console.error = (...line: unknown[]) => said.push(line.join(' '));
+		const why = 'no database here';
+		const skips = `await Bun.write(process.env.SMOKESTACK_SKIP_REPORT, ${JSON.stringify(why)})`;
+		const alone = [step('test:skips', { run: ['bun', '-e', skips] })];
+		const skipped = await runSelected(root, alone, { config, signal }).finally(() => {
+			console.error = error;
+		});
+		check(skipped === 1, `a test that skips itself fails the run (${skipped})`);
+		check(
+			said.join('\n').includes(`[NOT RUN] test:skips (${why})`),
+			`the run names it and its reason: ${said.join(' | ')}`,
+		);
 	} finally {
 		rmSync(dir, { force: true, recursive: true });
 	}
