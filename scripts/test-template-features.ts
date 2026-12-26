@@ -20,6 +20,7 @@ import { env, exit } from 'node:process';
 import type { Roadmap } from './lib/template-features/expectations.ts';
 
 import { expectAbsentCorpus } from './lib/template-features/absent-corpus-expectations.ts';
+import { expectCompletedPlacement } from './lib/template-features/completed-expectations.ts';
 import {
 	assert,
 	assertionCount,
@@ -266,6 +267,9 @@ try {
 
 	// --- An app with no feature directory at all (every fresh gate worktree) ----------------------
 	expectAbsentCorpus(templateRoot, appRoot);
+
+	// --- A completed record never lands above the app's version ------------------------------------
+	expectCompletedPlacement(fixture.root);
 
 	console.log(`[OK] Template feature sync self-test passed (${assertionCount()} assertions).`);
 } catch (err: unknown) {

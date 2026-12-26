@@ -9,7 +9,7 @@ import type { SyncPlan } from './types.ts';
 
 import { planFeatures } from './plan.ts';
 import { mergeRoadmap, type MilestoneChoice } from './roadmap.ts';
-import { durableDirs, loadCorpus } from './source.ts';
+import { durableDirs, loadCorpus, readPackageVersion } from './source.ts';
 
 export interface SyncPlanOptions {
 	adopt: boolean;
@@ -17,7 +17,7 @@ export interface SyncPlanOptions {
 }
 
 export interface SyncOutcome {
-	/** Milestone chosen for each roadmap entry the sync would create. */
+	/** Milestone chosen for each roadmap entry the sync would create or move. */
 	created: Map<string, MilestoneChoice>;
 	/** Durable records in the template corpus — the denominator the report is read against. */
 	durable: number;
@@ -38,7 +38,12 @@ export function buildSyncPlan(
 		prune: options.prune,
 		template,
 	});
-	const merge = mergeRoadmap({ app, entries, template });
+	const merge = mergeRoadmap({
+		app,
+		appVersion: readPackageVersion(appRoot) ?? null,
+		entries,
+		template,
+	});
 
 	const errors = [...merge.errors];
 	// An app record that will not parse is reported rather than silently treated as absent, which

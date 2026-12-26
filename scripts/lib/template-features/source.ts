@@ -95,6 +95,18 @@ function readRoadmap(root: string): null | RoadmapDocument {
 	return parsed as RoadmapDocument;
 }
 
+/** The version in a repository's package.json, or undefined when it can't be read. */
+export function readPackageVersion(root: string): string | undefined {
+	try {
+		const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
+			version?: unknown;
+		};
+		return typeof version === 'string' ? version : undefined;
+	} catch {
+		return undefined;
+	}
+}
+
 export function loadCorpus(root: string): FeatureCorpus {
 	const featuresRoot = join(root, '.aidd', 'features');
 	const corpus: FeatureCorpus = {

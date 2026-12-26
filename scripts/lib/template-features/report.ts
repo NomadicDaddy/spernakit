@@ -32,7 +32,7 @@ const HEADING: Readonly<Record<SyncAction, string>> = {
 	'adopted-with-loss': 'ADOPTED WITH LOSS (unmarked app copy carrying app-authored text)',
 	'prune-blocked': 'PRUNE BLOCKED (directory holds more than feature.json)',
 	pruned: 'Pruned (a record the app must not carry)',
-	unchanged: 'Unchanged',
+	unchanged: 'Moved to the milestone of the app version (the record itself is unchanged)',
 	updated: 'Updated (template-owned fields differ)',
 };
 
@@ -42,7 +42,10 @@ function entryLabel(entry: FeaturePlanEntry, created: Map<string, MilestoneChoic
 	const parts: string[] = [];
 	if (entry.changedFields.length > 0) parts.push(entry.changedFields.join(', '));
 	const choice = created.get(entry.dirName);
-	if (choice !== undefined) parts.push(`milestone: ${choice.milestone} [${choice.rung}]`);
+	if (choice !== undefined) {
+		const from = choice.from === undefined ? '' : `${choice.from} -> `;
+		parts.push(`milestone: ${from}${choice.milestone} [${choice.rung}]`);
+	}
 	if (entry.reason !== undefined) parts.push(entry.reason);
 	return parts.join(' — ');
 }
@@ -157,8 +160,12 @@ export function printSyncReport(plan: SyncPlan, options: SyncReportOptions): num
 	console.log('');
 
 	for (const action of ORDER) {
-		if (action === 'unchanged') continue;
-		const matching = plan.entries.filter((entry) => entry.action === action);
+		// An unchanged record is worth a line only when its milestone moves.
+		const matching = plan.entries.filter(
+			(entry) =>
+				entry.action === action &&
+				(action !== 'unchanged' || options.created.has(entry.dirName)),
+		);
 		if (matching.length === 0) continue;
 		console.log(`   ${HEADING[action]}:`);
 		for (const entry of matching) {

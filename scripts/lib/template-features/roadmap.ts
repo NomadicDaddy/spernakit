@@ -13,6 +13,8 @@
  *   features.milestone    app-authoritative wherever the entry already exists. Only a brand-new
  *                         entry needs a milestone chosen, and it is resolved through a ladder whose
  *                         rung is reported, because guessing in bulk is a thing a human must see.
+ *                         A completed record is the exception, new or not: it never stays in a
+ *                         milestone above the app's version, unless the app stamped it.
  *
  * A milestone is never invented. An entry naming a milestone the app does not define makes aidd's
  * `roadmap:apply` abort the app's ENTIRE run, so an unresolvable milestone fails the sync instead.
@@ -27,9 +29,12 @@ import type {
 	RoadmapMilestone,
 } from './types.ts';
 
+import { isAboveVersion, milestoneAtVersion } from './milestone-version.ts';
 import { isEphemeralDir, isTemplateProcessDir } from './source.ts';
 
 export interface MilestoneChoice {
+	/** The milestone the app had the record in, when the sync moves it. */
+	from?: string;
 	milestone: string;
 	rung: MilestoneRung;
 }
@@ -90,13 +95,15 @@ function templateDependencies(templateEntry: RoadmapEntry): string[] | undefined
 
 export interface RoadmapMergeInput {
 	app: FeatureCorpus;
+	/** The app's own version, or null when its package.json gives none. */
+	appVersion: null | string;
 	entries: FeaturePlanEntry[];
 	template: FeatureCorpus;
 }
 
 export interface RoadmapMergeResult {
 	changed: boolean;
-	/** Milestone chosen for each roadmap entry the sync creates, with the rung it came from. */
+	/** Milestone chosen for each roadmap entry the sync creates or moves, with its rung. */
 	created: Map<string, MilestoneChoice>;
 	errors: string[];
 	roadmap: null | RoadmapDocument;
@@ -116,6 +123,27 @@ function seedRoadmap(template: RoadmapDocument, corpus: FeatureCorpus): RoadmapD
 		};
 	}
 	return seeded;
+}
+
+/**
+ * Where a completed record belongs when `milestone` is above the app's version. aidd reports such a
+ * record until someone moves it by hand, and the template can't stamp the app's own releases.
+ * @returns The move, null when the record stays, or what stops the sync
+ */
+function moveToAppVersion(
+	dirName: string,
+	milestone: string,
+	input: RoadmapMergeInput,
+	milestones: Record<string, RoadmapMilestone>,
+): MilestoneChoice | null | string {
+	if (input.template.features.get(dirName)?.['status'] !== 'completed') return null;
+	if (input.app.features.get(dirName)?.['shippedVersion'] !== undefined) return null;
+	const above = isAboveVersion(milestone, input.appVersion);
+	if (above === false) return null;
+	const target = above === null ? null : milestoneAtVersion(milestones, input.appVersion);
+	if (target !== null) return { milestone: target, rung: 'version' };
+	const version = input.appVersion ?? 'which package.json does not give';
+	return `'${dirName}' is completed, but no milestone fits it at the app's version (${version}); '${milestone}' is later.`;
 }
 
 export function mergeRoadmap(input: RoadmapMergeInput): RoadmapMergeResult {
@@ -160,9 +188,20 @@ export function mergeRoadmap(input: RoadmapMergeInput): RoadmapMergeResult {
 		const dependencies = templateDependencies(templateEntry);
 		const existing = next.features[entry.dirName];
 		if (existing !== undefined) {
+			const from = existing.milestone;
+			const move =
+				typeof from === 'string'
+					? moveToAppVersion(entry.dirName, from, input, next.milestones)
+					: null;
+			if (typeof move === 'string') {
+				errors.push(move);
+				continue;
+			}
+			if (move !== null && from !== undefined) created.set(entry.dirName, { ...move, from });
 			next.features[entry.dirName] = {
 				...existing,
 				...(dependencies === undefined ? {} : { dependencies }),
+				...(move === null ? {} : { milestone: move.milestone }),
 			};
 			continue;
 		}
@@ -178,9 +217,15 @@ export function mergeRoadmap(input: RoadmapMergeInput): RoadmapMergeResult {
 			);
 			continue;
 		}
-		created.set(entry.dirName, choice);
+		const move = moveToAppVersion(entry.dirName, choice.milestone, input, next.milestones);
+		if (typeof move === 'string') {
+			errors.push(move);
+			continue;
+		}
+		const placed = move ?? choice;
+		created.set(entry.dirName, placed);
 		next.features[entry.dirName] = {
-			milestone: choice.milestone,
+			milestone: placed.milestone,
 			...(dependencies === undefined ? {} : { dependencies }),
 		};
 	}

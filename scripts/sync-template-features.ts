@@ -35,7 +35,7 @@
  * `.aidd/features/` at all, the state of every fresh gate worktree, since apps gitignore `.aidd/`;
  * an explicit write-mode pull still bootstraps that corpus.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
 import { cwd, env, exit } from 'node:process';
 
@@ -50,7 +50,11 @@ import {
 	printSyncReport,
 } from './lib/template-features/report.ts';
 import { auditResidentRecords, printResidentDefects } from './lib/template-features/resident.ts';
-import { loadCorpus, validateTemplateCorpus } from './lib/template-features/source.ts';
+import {
+	loadCorpus,
+	readPackageVersion,
+	validateTemplateCorpus,
+} from './lib/template-features/source.ts';
 import { buildSyncPlan } from './lib/template-features/sync.ts';
 import { exitCodeOf, ExitSignal } from './lib/template/exit-signal.ts';
 import {
@@ -73,19 +77,6 @@ function skip(reason: string): never {
 	}
 	console.log(`[SKIP] ${reason}`);
 	throw new ExitSignal(0, reason);
-}
-
-function readPackageVersion(root: string): string | undefined {
-	try {
-		const parsed = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as Record<
-			string,
-			unknown
-		>;
-		const version = parsed['version'];
-		return typeof version === 'string' ? version : undefined;
-	} catch {
-		return undefined;
-	}
 }
 
 /** Plan, report and (unless `--check`) write one application. Returns its exit code. */
