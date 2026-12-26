@@ -18,6 +18,7 @@
  *    and the reporter says no route content assertion ran.
  * 5. The rule itself (TestResults): screenshots and a passing special 404 check, which record no
  *    content assertion, do not make a crawl pass; one ordinary content assertion does.
+ * 6. What the saved reports and the build stamp may claim (lib/crawl-report-cases.ts).
  */
 import { mock } from 'bun:test';
 import { argv, execPath, exit } from 'node:process';
@@ -25,6 +26,7 @@ import { argv, execPath, exit } from 'node:process';
 import type { ContentAssertionEntry } from './crawltest-types.ts';
 
 import { TestResults } from './crawltest-results.ts';
+import { checkCrawlReports } from './lib/crawl-report-cases.ts';
 
 const BASE = 'http://crawl.test';
 interface Fixture {
@@ -213,6 +215,8 @@ if (caseArg !== -1) {
 	);
 	special.addContentAssertion(assertion(`${BASE}/dashboard`, true));
 	expect(special.generateReport().summary.success, '5: one ordinary content assertion passes');
+
+	await checkCrawlReports(expect);
 
 	if (failures.length > 0) {
 		console.error(

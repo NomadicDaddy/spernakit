@@ -19,7 +19,7 @@ interface CaptureContract {
 	viewport: { height: number; width: number };
 }
 
-interface ReleaseBuild {
+export interface ReleaseBuild {
 	assets: { file: string; sha256: string }[];
 	mode: string;
 	source: null | ReleaseSource;
@@ -201,6 +201,8 @@ export async function finishReleaseCapture(
 		files.length !== report.summary.screenshotsTaken
 	)
 		failures.push('Screenshot inventory is incomplete.');
+	// The saved report carries the final verdict, because the analyzer trusts it without the manifest.
+	report.summary.success = failures.length === 0;
 	const reportText = `${JSON.stringify(report, null, '\t')}\n`;
 	writeFileSync(join(capture.directory, 'report.json'), reportText);
 	const reportSha256 = sha256(reportText);

@@ -112,11 +112,24 @@ export function parseMode(argv: string[]): string {
  * configured URL either way, so the flag is a label. Web Vitals differ enormously
  * between an unminified dev bundle and a production one, so a run that cannot say
  * which it measured produces numbers nobody can act on.
+ *
+ * Only the app's own page answers the question. An error page from a proxy or a JSON answer holds no
+ * dev client either, so anything without the root element and one of the two entry points is refused.
  */
 export async function detectServedBuild(baseUrl: string): Promise<'dev' | 'production'> {
 	const res = await fetch(baseUrl, { headers: { accept: 'text/html' } });
+	const refuse = (reason: string): never => {
+		throw new Error(`Can't tell which build ${baseUrl} is serving: ${reason}.`);
+	};
+	if (!res.ok) refuse(`it answered HTTP ${String(res.status)}`);
+	const type = res.headers.get('content-type') ?? 'no content type';
+	if (!type.includes('text/html')) refuse(`it answered with ${type}, not HTML`);
 	const html = await res.text();
-	return /\/@vite\/client|\/@react-refresh/.test(html) ? 'dev' : 'production';
+	if (html.includes('id="root"')) {
+		if (/\/@vite\/client|\/@react-refresh/.test(html)) return 'dev';
+		if (/<script[^>]+src="\/assets\/[^"]+\.js"/.test(html)) return 'production';
+	}
+	return refuse("the page isn't this app's index.html");
 }
 
 /** Git Bash MSYS2 converts /foo args to C:/Program Files/Git/foo — strip that mangling. */

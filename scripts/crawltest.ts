@@ -51,10 +51,10 @@ import {
 import { WebCrawler } from './crawltest-crawler';
 import { getVersionedScreenshotDir, printReport } from './crawltest-reporting';
 import { flushRateLimits } from './crawltest-session';
+import { publishCrawlReport } from './lib/crawl-report.ts';
 import {
 	beginReleaseCapture,
 	captureReleaseBuild,
-	finishReleaseCapture,
 	RELEASE_VIEWPORT,
 } from './lib/release-capture.ts';
 import { getFrontendUrl, loadJsonConfig } from './load-json-config';
@@ -233,34 +233,16 @@ async function run(): Promise<void> {
 		// previously read as production regressions.
 		report.servedBuild = servedBuild;
 		const reportPath = path.join(__dirname, '../logs/crawltest.json');
-		await Bun.write(reportPath, JSON.stringify(report, null, 2));
 		// Before printReport — it ends the process, so anything after it never runs.
-		if (capture) {
-			const captureReport = path.join(capture.directory, 'report.json');
-			await Bun.write(captureReport, `${JSON.stringify(report, null, '\t')}\n`);
-			const analyzer = Bun.spawnSync(
-				[
-					process.execPath,
-					'scripts/crawltest-analyze.ts',
-					'--report',
-					path.resolve(captureReport),
-				],
-				{ cwd: ROOT_DIR, stderr: 'inherit', stdout: 'inherit', windowsHide: true },
-			);
-			const failures = analyzer.exitCode === 0 ? [] : ['Crawl analyzer failed.'];
-			if (
-				!(await finishReleaseCapture(
-					ROOT_DIR,
-					baseUrl,
-					capture,
-					report,
-					failures,
-					crawler.getResults().screenshotImages,
-					buildBefore,
-				))
-			)
-				report.summary.success = false;
-		}
+		await publishCrawlReport({
+			baseUrl,
+			buildBefore,
+			capture,
+			images: crawler.getResults().screenshotImages,
+			report,
+			reportPath,
+			root: ROOT_DIR,
+		});
 		printReport(report, reportPath);
 	}
 }
