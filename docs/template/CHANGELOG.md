@@ -84,7 +84,7 @@ this release.
   mismatched password emptied most of the form.
 - When a new password is refused because of what was typed, the message is at that field and the cursor
   moves there.
-- On Profile, the email change button is no longer greyed out: it says what is wrong.
+- On Profile, the email change button is no longer grayed out: it says what is wrong.
 - A wrong MFA code at sign-in shows an error and lets you try again. It used to send you back to the
   password page.
 - The messages for a wrong MFA code, a wrong recovery code and too many tries say what to do next. On
@@ -97,12 +97,12 @@ this release.
 - With the sidebar open, a wide workspace logo keeps its proportions and uses the width the header has,
   up to 32 pixels high. It was squeezed into a 32-pixel square before.
 - A member of one workspace no longer sees an empty strip under the logo.
-- With the sidebar collapsed, the menu icons are centred, the current page is highlighted, and hover
+- With the sidebar collapsed, the menu icons are centered, the current page is highlighted, and hover
   and keyboard focus show again.
-- Lines and borders without a colour of their own use the theme's border colour again. The build dropped
-  that default, so they were drawn in the text colour: nearly white in dark themes and nearly black in
+- Lines and borders without a color of their own use the theme's border color again. The build dropped
+  that default, so they were drawn in the text color: nearly white in dark themes and nearly black in
   light ones. Placeholder text gets back its full-opacity rule, which was lost the same way.
-- `check:critical-path` fails when the built stylesheet has lost the default border colour.
+- `check:critical-path` fails when the built stylesheet has lost the default border color.
 - On Windows, `db:backup:export` creates the database with access limited to the account that runs it,
   and reports an error if it can't set or confirm those permissions. The file used to take the
   permissions of its folder, so in a shared folder others could read it.
@@ -164,7 +164,7 @@ this release.
 - Under the pointer, primary buttons get darker in light themes and lighter in dark ones, so their label
   gets easier to read. Before, it was the other way round. **Derived apps with their own `tailwind.css` add
   `--primary-hover` and `--destructive-on-tint` to it, in `@theme` and for both modes.** Without them,
-  `button.tsx` and `badge.tsx` have no background under the pointer and no colour for red labels.
+  `button.tsx` and `badge.tsx` have no background under the pointer and no color for red labels.
 - Red, green and amber badges and the initials in an avatar have enough contrast in every light theme.
 - The background of the sign-in pages reaches the right edge of the window. A plain strip was left there.
 - `db:migrate` no longer fails when it can't write `data/migration-history.json`. It warns and carries on. It
