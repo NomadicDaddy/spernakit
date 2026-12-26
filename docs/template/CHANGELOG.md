@@ -252,6 +252,11 @@ this release.
 - The third-party notices of a derived app show smokestack's MIT license. They showed the app's own terms.
 - When the test browser can't be closed, the error says why and whether it had to be killed.
 
+### Known issues
+
+- The code audits were not rerun for this release. Security and logic were last checked on 2026-12-24, before these
+  changes. The other 37 audits were last run on 2026-12-09 or earlier.
+
 ## [3.53.40] - 2026-12-24
 
 ### Security
