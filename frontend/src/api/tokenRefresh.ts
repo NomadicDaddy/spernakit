@@ -3,6 +3,7 @@ import { WebSocketManager } from '@/lib/websocket/manager';
 import { isAnonymousPath } from '@/routes/publicPaths';
 import { useAuthStore } from '@/stores/authStore';
 
+import { ApiError } from './apiError';
 import { getCommonHeaders, getCsrfHeader } from './requestHelpers';
 import { DEFAULT_API_TIMEOUT_MS, fetchWithRetry, withTimeout } from './retryHandler';
 
@@ -35,6 +36,9 @@ const CREDENTIAL_CHECKS: readonly string[] = [
 function isCredentialCheck(url: string): boolean {
 	return CREDENTIAL_CHECKS.some((path) => url.endsWith(path));
 }
+
+/** The request whose 401 is read as "no session", so it may only pass on a 401 that means that. */
+const SESSION_CHECK = '/api/v1/auth/me';
 
 /** Name of the lock every tab of this origin takes before it refreshes. */
 const REFRESH_LOCK_NAME = 'auth-refresh';
@@ -171,9 +175,12 @@ async function fetchWithRefresh(
 
 	const outcome = await deduplicateRefresh();
 	if (outcome === 'ok') return retryWithFreshToken(url, options);
+	if (outcome === 'rejected') handleSessionExpired();
+	else if (url.endsWith(SESSION_CHECK)) {
+		throw new ApiError("Couldn't check your session. Please try again.", 503);
+	}
 	// A transient failure leaves the session alone: answer the original 401 and let the next
 	// request try again.
-	if (outcome === 'rejected') handleSessionExpired();
 	return res;
 }
 

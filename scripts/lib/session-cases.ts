@@ -1,7 +1,7 @@
 /**
  * session-cases.ts
  *
- * A session nobody could check, a workspace setting that is still being saved, and what a login
+ * A session nobody could check, also after a refresh without an answer, a workspace setting that is still being saved, and what a login
  * reports, for `test-bad-request-recovery.ts`.
  */
 import {
@@ -75,6 +75,50 @@ async function uncheckedSession(
 	const ended = app.makeClient();
 	ended.setQueryData(key, false);
 	assert(draw(ended, ProtectedRoute) === '', 'an ended session drew something');
+}
+
+/** An expired token whose refresh gets no usable answer says nothing about the session. */
+async function unansweredRefresh(app: FrontendApp, { assert }: Checks): Promise<void> {
+	const getMe = await load<() => Promise<unknown>>('api/auth.ts', 'getMe');
+	const listWorkspaces = await load<() => Promise<unknown>>(
+		'api/workspaces.ts',
+		'listWorkspaces',
+	);
+	const { location } = (globalThis as unknown as { window: { location: { href: string } } })
+		.window;
+	const page = location.href;
+	/** What a request comes to when it gets a 401 and the refresh gets this. */
+	const outcome = (ask: () => Promise<unknown>, refresh: () => Promise<Response>) => {
+		stubFetch((url) =>
+			url.endsWith('/refresh')
+				? refresh()
+				: Promise.resolve(Response.json({}, { status: 401 })),
+		);
+		return ask().then(
+			(data) => (data === null ? 'no session' : 'an answer'),
+			(err: unknown) => String((err as { status?: number }).status),
+		);
+	};
+	const answer = (status: number) => () => Promise.resolve(Response.json({}, { status }));
+	const silent = () => Promise.reject(new TypeError('Failed to fetch'));
+	for (const [name, refresh] of [
+		['a 429', answer(429)],
+		['a 503', answer(503)],
+		['no answer', silent],
+	] as const) {
+		const me = await outcome(getMe, refresh);
+		assert(me === '503', `${name} to the refresh made the session check ${me}`);
+		const other = await outcome(listWorkspaces, refresh);
+		assert(other === '401', `${name} to the refresh made another request ${other}`);
+		assert(location.href === page, `${name} to the refresh left the page`);
+	}
+	for (const status of [401, 403]) {
+		const me = await outcome(getMe, answer(status));
+		assert(me === 'no session', `a refresh refused with ${String(status)} gave ${me}`);
+	}
+	assert(location.href === '/login?expired=1', `a refused refresh went to ${location.href}`);
+	location.href = page;
+	app.signInAs('OPERATOR');
 }
 
 /** A second tab can't save over the first one's change. */
@@ -173,6 +217,7 @@ export async function sessionCases(
 ): Promise<void> {
 	app.signInAs('OPERATOR');
 	await uncheckedSession(app, ApiError, checks);
+	await unansweredRefresh(app, checks);
 	await workspaceTabs(app, checks);
 	await loginEvents(app, checks);
 }
