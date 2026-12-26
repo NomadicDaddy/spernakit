@@ -110,7 +110,7 @@ not rejected on merit.
 ### Negative
 
 - No pre-merge performance score. A change that degrades runtime performance without changing build
-  shape will not be caught before it ships; it will show up in field vitals afterwards.
+  shape will not be caught before it ships; it will show up in field vitals afterward.
 - Field data requires traffic. A freshly derived application has no vitals until real users generate
   them, so early performance work is unmeasured.
 - No lab measurement of accessibility, SEO or best-practices scores either, which Lighthouse also

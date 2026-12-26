@@ -746,7 +746,7 @@ A check that goes degraded or unhealthy keeps one open alert for as long as the 
 
 The day and a number go into the name, as in `logs/app.2026-12-25.1.log`. A new file starts each day and
 at `maxSize`; that is also when old files are deleted, not at a restart. Files from before a restart count
-towards `maxFiles`, too.
+toward `maxFiles`, too.
 
 ### Data Retention (`retention`)
 

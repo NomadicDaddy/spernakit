@@ -122,7 +122,7 @@ build captures zero Web Vitals** — that is expected, not a failure.
 Two consequences worth internalising before acting on these numbers:
 
 - Every Web Vitals figure in `logs/crawltest.json` is a **dev-bundle** measurement. Dev React is
-  unminified and unoptimised; the values are not comparable to production.
+  unminified and unoptimized; the values are not comparable to production.
 - Dev additionally sets `reportAllChanges: true` for **CLS and INP only**, so those two are the worst
   intermediate value observed rather than the Core Web Vitals definitions (INP p98, CLS
   session-window maximum). They will read worse than reality and must not be compared to CWV

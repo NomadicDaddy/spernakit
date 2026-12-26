@@ -62,7 +62,7 @@ import { ErrorBoundary } from '@/components/shared/ErrorBoundary';
 Time-series area chart inside a shadcn Card. Displays metric data points with customizable color,
 units, and Y-axis domain. Uses Recharts.
 
-Pass `color` a `CHART_SERIES` entry, never a literal colour — a hard-coded hue stays the same hue
+Pass `color` a `CHART_SERIES` entry, never a literal color — a hard-coded hue stays the same hue
 through both themes. `CHART_SERIES` deliberately excludes `--chart-1/2/3`: those are the green,
 amber and red the health badges use, so a utilization series drawn in one of them asserts a status
 it has no way to know.
@@ -89,7 +89,7 @@ import { TimeRangeSelector } from '@/components/shared/charts/TimeRangeSelector'
 Reusable confirmation dialog built on AlertDialog for destructive actions.
 
 Pass `variant="destructive"` whenever the description says the action is permanent, cannot be
-undone, or deletes something — otherwise the confirm button renders in the primary colour and reads
+undone, or deletes something — otherwise the confirm button renders in the primary color and reads
 as no more consequential than the benign action next to it. Leave it at the default `"default"` for
 reversible confirmations (impersonation, bulk state changes).
 
@@ -123,7 +123,7 @@ this — give that panel a `CardHeader` with a `CardTitle`.
 
 ### RoleSelector
 
-Dropdown that lists the roles passed in its `roles` prop, labelled by `labelFn` (default: the role
+Dropdown that lists the roles passed in its `roles` prop, labeled by `labelFn` (default: the role
 name in sentence case). It applies no role hierarchy of its own.
 
 ### PasswordStrengthIndicator

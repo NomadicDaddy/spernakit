@@ -116,7 +116,7 @@ const auditRoutes = new Elysia({ detail: { tags: ['Audit'] }, prefix: '/audit-lo
 				'when the request succeeded) and `submittedUsername` (the username the request body ' +
 				'carried, which is the attempted account on a failed sign-in). ' +
 				'Sortable by createdAt, username, action, ' +
-				'resource or ipAddress via sortBy/sortDir; an unrecognised sortBy falls back to ' +
+				'resource or ipAddress via sortBy/sortDir; an unrecognized sortBy falls back to ' +
 				'createdAt descending. Date range is validated - dateTo must be ' +
 				'after dateFrom. Scoped to the workspace named by the X-Workspace-ID header; a ' +
 				'SYSOP may leave the header off to read across every workspace, and for anyone ' +

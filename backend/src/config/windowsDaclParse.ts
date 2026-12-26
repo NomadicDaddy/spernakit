@@ -51,7 +51,7 @@ interface ParsedDacl {
 function toSid(token: string): string {
 	if (token.startsWith('S-1-')) return token;
 	const sid = SDDL_ALIASES[token];
-	if (!sid) throw new Error(`Unrecognised SDDL account alias ${token}`);
+	if (!sid) throw new Error(`Unrecognized SDDL account alias ${token}`);
 	return sid;
 }
 

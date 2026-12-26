@@ -7,7 +7,7 @@ Accepted
 ## Context
 
 Vite 8 bundles with rolldown rather than rollup. Rolldown accepts a `manualChunks(id)` callback for
-backward compatibility, but only partially honours it: the callback is consulted and returns correct
+backward compatibility, but only partially honors it: the callback is consulted and returns correct
 values, while the build silently discards some groups and places modules elsewhere. Nothing warns.
 
 In the 3.25.1 build this produced three defects at once:
@@ -19,7 +19,7 @@ In the 3.25.1 build this produced three defects at once:
 - Because both the entry chunk and `react-core` therefore statically imported `grid-layout`, and
   `removeModulePreloadPlugin` stripped that chunk's `modulepreload` hint from `index.html`, React
   itself was discovered only after `react-core` had been fetched and parsed. Every page load paid a
-  serialised round trip, and every visitor downloaded `react-grid-layout` — a library used on exactly
+  serialized round trip, and every visitor downloaded `react-grid-layout` — a library used on exactly
   one page.
 
 An earlier audit (`audit-lighthouse-1777390912-grid-layout-modulepreload-pollution`) diagnosed this

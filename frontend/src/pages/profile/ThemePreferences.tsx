@@ -69,7 +69,7 @@ function ThemePreferences({
 				</PreferenceGroup>
 
 				<PreferenceGroup
-					description="The accent colour used for primary actions and highlights."
+					description="The accent color used for primary actions and highlights."
 					label="Accent"
 					labelId="pref-accent">
 					{/*

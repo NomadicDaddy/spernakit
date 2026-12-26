@@ -14,7 +14,7 @@ selectors by
 `testId` or by ARIA `role` and `name`, never CSS; same-origin paths only; at least one expect step
 per case; and `${runId}` in a value or expected text for this run's unique id.
 
-This file is about what must keep working. The natural-language catalogue of how to test the app,
+This file is about what must keep working. The natural-language catalog of how to test the app,
 `.aidd/testing-scenarios.md`, stays local with the rest of aidd's files.
 
 ## TC-001: Signing in reaches the dashboard

@@ -203,7 +203,7 @@ A development seed creates these accounts, each with the password `{username}123
 **Important**: these are development passwords. For production, set `server.nodeEnv` to `production` in
 `config/{slug}.json` before you seed a fresh database. A `NODE_ENV` shell variable doesn't select it. The
 seed then creates the same five accounts with generated 24-character passwords. It shows them once, only
-in an interactive terminal, and they can't be recovered afterwards.
+in an interactive terminal, and they can't be recovered afterward.
 
 The seed also reads **Require Password Change on First Login** (Settings > Authentication). In a fresh
 database it is off, so nobody is asked to change a seeded password, and turning it on later doesn't change

@@ -47,7 +47,7 @@ function rejectUnknownRefreshToken(set: RefreshContext['set']) {
 	clearAuthCookies(set, getConfig().security);
 	setCacheHeaders(set, 'NO_CACHE');
 	set.status = HTTP_STATUS.UNAUTHORIZED;
-	return unauthorizedError('Refresh token not recognised', AUTH_ERROR_CODES.AUTH_TOKEN_INVALID);
+	return unauthorizedError('Refresh token not recognized', AUTH_ERROR_CODES.AUTH_TOKEN_INVALID);
 }
 
 /**
@@ -199,7 +199,7 @@ const authRefreshRoutes = new Elysia({ detail: { tags: ['Auth'] }, prefix: '/aut
 									value: {
 										code: 'AUTH_TOKEN_INVALID',
 										error: 'Unauthorized',
-										message: 'Refresh token not recognised',
+										message: 'Refresh token not recognized',
 									},
 								},
 								tokenMissing: {
