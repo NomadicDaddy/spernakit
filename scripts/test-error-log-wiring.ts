@@ -135,8 +135,8 @@ async function waitFor(check: () => boolean): Promise<boolean> {
 
 /** Spawn the probe the way start.ts spawns a server: the log files are the child's descriptors. */
 async function runViaDescriptors(logsDir: string, name: string, args: string[]): Promise<void> {
-	const pid = spawnBackground(logsDir, name, 'bun', [PROBE, ...args], ROOT);
-	if (pid === null) throw new Error(`spawnBackground refused to start the ${name} probe`);
+	const probe = spawnBackground(logsDir, name, 'bun', [PROBE, ...args], ROOT);
+	if (probe === null) throw new Error(`spawnBackground refused to start the ${name} probe`);
 
 	const errorLog = join(logsDir, `${name}.error.log`);
 	const marker = args[1] ?? '';
@@ -153,7 +153,7 @@ async function runViaDescriptors(logsDir: string, name: string, args: string[]):
 	});
 	// The probe exits once its transport has drained, so waiting for it to go also covers the
 	// targets this function does not read, such as the rotated file.
-	await waitFor(() => !isRunning(pid));
+	await waitFor(() => !isRunning(probe.pid));
 }
 
 /** Spawn the probe the way dev-with-logs.ts does: streams piped, stripped, and written on. */

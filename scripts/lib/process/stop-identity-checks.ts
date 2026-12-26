@@ -4,10 +4,13 @@
  * Process numbers are handed out again, and a reboot makes every saved one stale, so a PID file can
  * name a program that has nothing to do with this app.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import { isProcessAlive, killProcessByPidFile, writePidFile } from './pid-files.ts';
+import { isProcessAlive, writePidFile } from './pid-files.ts';
+import { waitForPort } from './ports.ts';
+import { spawnBackground } from './spawn-background.ts';
+import { stopLaunched } from './stop-launched.ts';
 import { stopService } from './stop-service.ts';
 
 export interface StopIdentityContext {
@@ -23,6 +26,39 @@ function bystander(): Bun.Subprocess {
 		stdout: 'ignore',
 		windowsHide: true,
 	});
+}
+
+/**
+ * What start.ts does when a service misses its wait: the server is a child of the process it
+ * launched, and it has to end too.
+ */
+export async function checkFailedStart({ assert, logsDir, port }: StopIdentityContext) {
+	const pidOut = join(logsDir, 'server.txt');
+	const server =
+		"require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setTimeout(() => {}, 60000)";
+	const launched = spawnBackground(logsDir, 'frontend', 'bun', ['-e', server, pidOut], logsDir);
+	assert(typeof launched?.start === 'string', 'the launch must record when its process started');
+	if (launched === null) return;
+	const wait = await waitForPort(port, 'Slow frontend', {
+		isAlive: () => isProcessAlive(launched.pid) && !existsSync(pidOut),
+		timeoutMs: 20_000,
+	});
+	assert(wait === 'exited', `the server must start without listening, got ${wait}`);
+	await Bun.sleep(100);
+	const serverPid = Number(readFileSync(pidOut, 'utf8'));
+	assert(
+		serverPid !== launched.pid && isProcessAlive(serverPid),
+		'control: the server is a live process of its own',
+	);
+	assert(stopLaunched(logsDir, launched), 'the failed start must be reported as stopped');
+	const deadline = Date.now() + 5_000;
+	while (isProcessAlive(serverPid) && Date.now() < deadline) await Bun.sleep(100);
+	assert(!isProcessAlive(serverPid), 'the server under the launched process must end too');
+	assert(!isProcessAlive(launched.pid), 'the launched process must end');
+	assert(!existsSync(join(logsDir, 'frontend.pid')), 'its PID file must be removed');
+	for (const file of ['frontend.log', 'frontend.error.log', 'server.txt']) {
+		rmSync(join(logsDir, file), { force: true });
+	}
 }
 
 export async function checkStopIdentity(context: StopIdentityContext): Promise<void> {
@@ -53,8 +89,14 @@ export async function checkStopIdentity(context: StopIdentityContext): Promise<v
 		assert(isProcessAlive(other.pid), 'a reused process number must not end its new owner');
 		assert(reused.stalePid && !reused.killed, 'a reused number must be reported as stale');
 
-		writeFileSync(pidFile, String(other.pid));
-		killProcessByPidFile(logsDir, 'backend');
+		assert(
+			stopLaunched(logsDir, { name: 'backend', pid: other.pid, start: '1' }),
+			'a launched process that is gone counts as stopped',
+		);
+		assert(
+			!stopLaunched(logsDir, { name: 'backend', pid: other.pid, start: null }),
+			'a process that may not be the launched one must not be reported as stopped',
+		);
 		await Bun.sleep(200);
 		assert(isProcessAlive(other.pid), 'a failed start must not end an unrelated process');
 

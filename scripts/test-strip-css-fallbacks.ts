@@ -4,12 +4,14 @@
  * search matched the tail of that list, so plain `.bg-primary` took the 5% `color-mix` rule meant
  * for `.bg-primary\/5`. These fixtures drive the plugin's real generateBundle hook.
  *
- * It also holds that no `.env` file changes a build or a command (lib/dotenv-cases.ts).
+ * It also holds that no `.env` file changes a build or a command (lib/dotenv-cases.ts), and that the
+ * dev and preview servers take their ports from the app's own config (lib/vite-server-cases.ts).
  */
 
 import { stripCssFallbacksPlugin } from '../frontend/vite-plugins/stripCssFallbacks.ts';
 import { evaluateBaseStyles } from './lib/base-style-output.ts';
 import { checkDotenvIsIgnored } from './lib/dotenv-cases.ts';
+import { checkViteServer } from './lib/vite-server-cases.ts';
 
 type CssBundle = Record<string, { source: string; type: 'asset' }>;
 type BundleHook = (this: unknown, options: unknown, bundle: CssBundle) => void;
@@ -165,5 +167,6 @@ expectOutput(
 );
 
 await checkDotenvIsIgnored(assert);
+await checkViteServer(assert);
 
 console.log(`test:strip-css-fallbacks: ${checks} assertions passed`);

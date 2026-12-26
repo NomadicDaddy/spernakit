@@ -15,9 +15,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { isProcessAlive, killProcessByPidFile, readPidFile } from './lib/process/pid-files.ts';
+import { isProcessAlive, readPidFile } from './lib/process/pid-files.ts';
 import { PORT_CHECK_TIMEOUT_MS, type PortWaitResult, waitForPort } from './lib/process/ports.ts';
 import { spawnBackground } from './lib/process/spawn-background.ts';
+import { type LaunchedService, stopLaunched } from './lib/process/stop-launched.ts';
 import { loadJsonConfig } from './load-json-config.ts';
 
 const rootDir = path.resolve(import.meta.dirname, '..');
@@ -76,6 +77,12 @@ if (stopResult.exitCode !== 0) {
 console.log(`\n🚀 Starting ${appSlug} in background mode...`);
 console.log(`   Logs directory: ${logsDir}`);
 
+/** Stop what this run launched, and leave with a failure. Each one says how it went. */
+function giveUp(...launched: LaunchedService[]): never {
+	for (const service of launched) stopLaunched(logsDir, service);
+	process.exit(1);
+}
+
 /**
  * Explain why a service never listened. A crash and a slow start used to share one message, and
  * the slow case killed a healthy process before it had written a log line, so its empty logs
@@ -90,7 +97,7 @@ function reportStartFailure(
 		console.error(`   ❌ ${serviceName} exited before it started listening`);
 	} else {
 		console.error(
-			`   ❌ ${serviceName} was still starting after ${String(PORT_CHECK_TIMEOUT_MS / 1000)}s and has been stopped`,
+			`   ❌ ${serviceName} was still starting after ${String(PORT_CHECK_TIMEOUT_MS / 1000)}s; stopping it`,
 		);
 		console.error(
 			'   (Its logs can be empty: nothing is written until its modules finish loading.)',
@@ -100,7 +107,7 @@ function reportStartFailure(
 }
 
 // Start backend
-const backendPid = spawnBackground(
+const backend = spawnBackground(
 	logsDir,
 	'backend',
 	'bun',
@@ -108,25 +115,24 @@ const backendPid = spawnBackground(
 	path.join(rootDir, 'backend'),
 );
 
-if (!backendPid) {
+if (!backend) {
 	console.error('   ❌ Failed to spawn backend process');
 	process.exit(1);
 }
 
-console.log(`   ✓ Backend spawned (PID: ${backendPid}, port: ${backendPort})`);
+console.log(`   ✓ Backend spawned (PID: ${backend.pid}, port: ${backendPort})`);
 console.log(`   Waiting for backend to be ready...`);
 
 const backendWait = await waitForPort(backendPort, 'Backend', {
-	isAlive: () => isProcessAlive(backendPid),
+	isAlive: () => isProcessAlive(backend.pid),
 });
 if (backendWait !== 'listening') {
 	reportStartFailure('Backend', backendWait, `${logsDir}/backend.error.log`);
-	killProcessByPidFile(logsDir, 'backend');
-	process.exit(1);
+	giveUp(backend);
 }
 
 // Start frontend
-const frontendPid = spawnBackground(
+const frontend = spawnBackground(
 	logsDir,
 	'frontend',
 	'bun',
@@ -136,23 +142,20 @@ const frontendPid = spawnBackground(
 	path.join(rootDir, 'frontend'),
 );
 
-if (!frontendPid) {
+if (!frontend) {
 	console.error('   ❌ Failed to spawn frontend process');
-	killProcessByPidFile(logsDir, 'backend');
-	process.exit(1);
+	giveUp(backend);
 }
 
-console.log(`   ✓ Frontend spawned (PID: ${frontendPid}, port: ${frontendPort})`);
+console.log(`   ✓ Frontend spawned (PID: ${frontend.pid}, port: ${frontendPort})`);
 console.log(`   Waiting for frontend to be ready...`);
 
 const frontendWait = await waitForPort(frontendPort, 'Frontend', {
-	isAlive: () => isProcessAlive(frontendPid),
+	isAlive: () => isProcessAlive(frontend.pid),
 });
 if (frontendWait !== 'listening') {
 	reportStartFailure('Frontend', frontendWait, `${logsDir}/frontend.error.log`);
-	killProcessByPidFile(logsDir, 'frontend');
-	killProcessByPidFile(logsDir, 'backend');
-	process.exit(1);
+	giveUp(frontend, backend);
 }
 
 console.log(`\n✅ ${appSlug} is running in the background.`);

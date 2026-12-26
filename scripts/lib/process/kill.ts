@@ -1,5 +1,5 @@
 /**
- * Process termination helpers used by stop.ts.
+ * Process termination helpers used by stop.ts and start.ts.
  *
  * Extracted from scripts/stop.ts.
  */
@@ -64,8 +64,11 @@ export function killProcess(pid: number | string, label: string): boolean {
 		}
 		console.log(`   ✓ Stopped process ${pidStr} (${label})`);
 		return true;
-	} catch {
+	} catch (err) {
 		console.log(`   ⚠ Could not stop process ${pidStr} (${label})`);
+		// taskkill names each process of the tree that it could not end.
+		const detail = (err as { stderr?: Buffer }).stderr?.toString().trim();
+		if (detail) console.log(`     ${detail}`);
 		return false;
 	}
 }

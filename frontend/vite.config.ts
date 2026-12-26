@@ -1,7 +1,7 @@
 import babel from '@rolldown/plugin-babel';
 import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { visualizer } from 'rollup-plugin-visualizer';
@@ -11,6 +11,7 @@ import { compression } from 'vite-plugin-compression2';
 import { releaseBuildPlugin } from './releaseBuildPlugin.ts';
 import { lucideDirectImportsPlugin } from './vite-plugins/lucideDirectImports.ts';
 import { backendProxyAuthority } from './vite-plugins/proxyTarget.ts';
+import { readServerSettings } from './vite-plugins/serverSettings.ts';
 import { stripCssFallbacksPlugin } from './vite-plugins/stripCssFallbacks.ts';
 
 const analyze = process.env.ANALYZE === 'true';
@@ -26,8 +27,9 @@ const sourcemap = process.env.SOURCEMAP === 'true';
 const configDir = dirname(fileURLToPath(import.meta.url));
 
 /**
- * Read app metadata and dev server ports from defaults.json so derived apps
- * use configured values without requiring setup-time regex replacements.
+ * Read app metadata from defaults.json so derived apps use configured values without requiring
+ * setup-time regex replacements. The host and the ports also follow config/<app>.json, as the
+ * backend and start.ts do.
  */
 function getDefaultsMeta(): {
 	appName: string;
@@ -38,36 +40,37 @@ function getDefaultsMeta(): {
 	csrfCookieName: string;
 	frontendPort: number;
 } {
-	try {
-		const defaultsPath = resolve(configDir, '..', 'backend', 'src', 'config', 'defaults.json');
+	const rootDir = resolve(configDir, '..');
+	const defaultsPath = resolve(rootDir, 'backend', 'src', 'config', 'defaults.json');
+	if (existsSync(defaultsPath)) {
 		const defaults = JSON.parse(readFileSync(defaultsPath, 'utf8')) as {
 			app?: { name?: string; slug?: string };
 			security?: { csrfCookieName?: string };
 			server?: { backendPort?: number; frontendPort?: number; host?: string };
 		};
-		const packagePath = resolve(configDir, '..', 'package.json');
+		const packagePath = resolve(rootDir, 'package.json');
 		const pkg = JSON.parse(readFileSync(packagePath, 'utf8')) as { version?: string };
 		const slug = defaults.app?.slug ?? 'app';
+		const server = readServerSettings(rootDir, slug, defaults.server);
 		return {
 			appName: defaults.app?.name ?? 'Application',
 			appSlug: slug,
 			appVersion: pkg.version ?? '0.0.0',
-			backendHost: defaults.server?.host ?? '127.0.0.1',
-			backendPort: defaults.server?.backendPort ?? 3331,
+			backendHost: server.host ?? '127.0.0.1',
+			backendPort: server.backendPort ?? 3331,
 			csrfCookieName: defaults.security?.csrfCookieName ?? `${slug}_csrf`,
-			frontendPort: defaults.server?.frontendPort ?? 3330,
-		};
-	} catch {
-		return {
-			appName: 'Application',
-			appSlug: 'app',
-			appVersion: '0.0.0',
-			backendHost: '127.0.0.1',
-			backendPort: 3331,
-			csrfCookieName: 'app_csrf',
-			frontendPort: 3330,
+			frontendPort: server.frontendPort ?? 3330,
 		};
 	}
+	return {
+		appName: 'Application',
+		appSlug: 'app',
+		appVersion: '0.0.0',
+		backendHost: '127.0.0.1',
+		backendPort: 3331,
+		csrfCookieName: 'app_csrf',
+		frontendPort: 3330,
+	};
 }
 
 const { appName, appSlug, appVersion, backendHost, backendPort, csrfCookieName, frontendPort } =
@@ -244,6 +247,7 @@ export default defineConfig({
 	// In production nginx performs this proxying (docker/nginx.conf).
 	preview: {
 		port: frontendPort,
+		strictPort: true,
 		proxy: {
 			'/api': {
 				changeOrigin: true,
@@ -263,6 +267,8 @@ export default defineConfig({
 	},
 	server: {
 		port: frontendPort,
+		// The next free port can be the backend of another app, and start.ts waits on this one.
+		strictPort: true,
 		proxy: {
 			'/api': {
 				changeOrigin: true,

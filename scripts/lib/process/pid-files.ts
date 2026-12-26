@@ -32,11 +32,13 @@ function startPath(logsDir: string, name: string): string {
 /**
  * Write a PID file for later process management, and beside it when that process started. The PID
  * file itself holds only the number, because other tools read it as one.
+ * @returns The start, or null when it can't be read
  */
-export function writePidFile(logsDir: string, name: string, pid: number): void {
+export function writePidFile(logsDir: string, name: string, pid: number): null | string {
 	const start = processStart(pid);
 	fs.writeFileSync(startPath(logsDir, name), start === null ? '' : `${pid} ${start}`, 'utf8');
 	fs.writeFileSync(path.join(logsDir, `${name}.pid`), String(pid), 'utf8');
+	return start;
 }
 
 /**
@@ -100,20 +102,5 @@ export function readPidFileOrCleanup(logsDir: string, name: string): null | numb
 		return pid;
 	} catch {
 		return null;
-	}
-}
-
-/**
- * Kill a process by PID file if it exists (used by start.ts failure cleanup).
- */
-export function killProcessByPidFile(logsDir: string, name: string): void {
-	const pid = readPidFile(logsDir, name);
-	if (pid) {
-		try {
-			if (isRecordedProcess(logsDir, name, pid)) process.kill(pid, 'SIGTERM');
-		} catch {
-			// Process already dead
-		}
-		removePidFile(logsDir, name);
 	}
 }

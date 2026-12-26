@@ -6,6 +6,8 @@
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 
+import type { LaunchedService } from './stop-launched.ts';
+
 import { writePidFile } from './pid-files.ts';
 import { scrubbedChildPath } from './scrubbed-child.ts';
 
@@ -64,7 +66,7 @@ export function spawnBackground(
 	command: string,
 	args: string[],
 	cwd: string,
-): null | number {
+): LaunchedService | null {
 	const repoRoot = path.resolve(import.meta.dirname, '../../..');
 	const proc = spawn('bun', [scrubbedChildPath, repoRoot, logsDir, name, cwd, command, ...args], {
 		cwd,
@@ -82,7 +84,5 @@ export function spawnBackground(
 	// Detach from parent — parent can exit without killing children
 	proc.unref();
 
-	writePidFile(logsDir, name, proc.pid);
-
-	return proc.pid;
+	return { name, pid: proc.pid, start: writePidFile(logsDir, name, proc.pid) };
 }
