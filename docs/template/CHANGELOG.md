@@ -76,6 +76,7 @@ this release.
   too, so that a `.env.production` could change a production build. The Docker build no longer sees them either.
 - Sessions are signed with a `jsonwebtoken` that uses `semver` 7.8.6, which fixes a slow version check (GHSA-rfgr-cjwv-66j6).
   Nothing a visitor sends ever reached that check.
+- The SQL tab also hides the stored value of an encrypted setting when a query joins two settings rows.
 
 ### Fixed
 
