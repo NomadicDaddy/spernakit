@@ -1574,7 +1574,7 @@ Returns 403 if they may not read it, and 404 if this workspace has no such file.
 
 **DELETE** `/workspaces/:id`
 
-**Required Role:** Global ADMIN+
+**Required Role:** Workspace ADMIN, or a signed-in SYSOP session (a SYSOP's API key does not count as one)
 
 Soft-deletes a workspace (marks as deleted, preserves data).
 
@@ -1621,7 +1621,7 @@ workspace or has any other format, SVG included.
 
 **POST** `/workspaces/:id/members`
 
-**Required Role:** Global ADMIN+
+**Required Role:** Workspace ADMIN, or a signed-in SYSOP session (a SYSOP's API key does not count as one)
 
 **Request Body:**
 
@@ -1645,7 +1645,7 @@ workspace or has any other format, SVG included.
 
 **DELETE** `/workspaces/:id/members/:userId`
 
-**Required Role:** Global ADMIN+
+**Required Role:** Workspace ADMIN, or a signed-in SYSOP session (a SYSOP's API key does not count as one)
 
 ---
 
@@ -1653,7 +1653,7 @@ workspace or has any other format, SVG included.
 
 **PUT** `/workspaces/:id/members/:userId/role`
 
-**Required Role:** Global ADMIN+
+**Required Role:** Workspace ADMIN, or a signed-in SYSOP session (a SYSOP's API key does not count as one)
 
 **Request Body:**
 
@@ -1669,7 +1669,7 @@ workspace or has any other format, SVG included.
 
 **POST** `/workspaces/:id/members/bulk`
 
-**Required Role:** Global ADMIN+
+**Required Role:** Workspace ADMIN, or a signed-in SYSOP session (a SYSOP's API key does not count as one)
 
 **Maximum Batch Size:** 100 items
 
@@ -1706,7 +1706,7 @@ workspace or has any other format, SVG included.
 
 **POST** `/workspaces/:id/members/bulk-delete`
 
-**Required Role:** Global ADMIN+
+**Required Role:** Workspace ADMIN, or a signed-in SYSOP session (a SYSOP's API key does not count as one)
 
 **Maximum Batch Size:** 100 items
 
