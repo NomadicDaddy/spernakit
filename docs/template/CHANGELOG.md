@@ -255,6 +255,8 @@ this release.
 - On Windows, a config file from an elevated terminal stays readable when the app makes it private. Since
   3.47.1, the app could lock its own account out of such a file. If that has happened to you, get it back in an
   elevated terminal: `icacls <file> /grant <account>:F`.
+- The settings guide, the API reference and the role guide match the app again: roles, defaults, addresses and
+  missing endpoints.
 
 ### Known issues
 
