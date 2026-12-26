@@ -102,7 +102,7 @@ Manage all system users with a searchable, paginated data table.
 | Username   | User's login name                                       |
 | Email      | Email address                                           |
 | Role       | Assigned role (SYSOP, ADMIN, MANAGER, OPERATOR, VIEWER) |
-| Status     | Active, inactive or locked (shown as a badge)           |
+| Status     | Active, the number of failed logins, or Locked          |
 | Created    | Account creation date                                   |
 | Last Login | Most recent login timestamp                             |
 | Actions    | Menu with the actions listed under Row Actions          |
