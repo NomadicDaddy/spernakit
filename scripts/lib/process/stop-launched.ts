@@ -1,6 +1,6 @@
 /** Stop a service that this run of start.ts launched and that never came up. */
 import { killProcess } from './kill.ts';
-import { removePidFile } from './pid-files.ts';
+import { isUncollected, removePidFile } from './pid-files.ts';
 import { processStart } from './process-start.ts';
 
 /** What spawnBackground started. Kept in memory, so no PID file can point it at anything else. */
@@ -11,11 +11,11 @@ export interface LaunchedService {
 	start: null | string;
 }
 
-/** Only "no such process" proves that it is gone; a process we may not signal is still there. */
+/** Gone: no such process, or an ended one nobody collected. One we may not signal is still there. */
 function isGone(pid: number): boolean {
 	try {
 		process.kill(pid, 0);
-		return false;
+		return isUncollected(pid);
 	} catch (err) {
 		return (err as NodeJS.ErrnoException).code === 'ESRCH';
 	}

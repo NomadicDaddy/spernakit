@@ -50,7 +50,12 @@ export async function checkFailedStart({ assert, logsDir, port }: StopIdentityCo
 		serverPid !== launched.pid && isProcessAlive(serverPid),
 		'control: the server is a live process of its own',
 	);
+	const stopping = Date.now();
 	assert(stopLaunched(logsDir, launched), 'the failed start must be reported as stopped');
+	assert(
+		Date.now() - stopping < 10_000,
+		'an ended process must not be waited out to a forced kill',
+	);
 	const deadline = Date.now() + 5_000;
 	while (isProcessAlive(serverPid) && Date.now() < deadline) await Bun.sleep(100);
 	assert(!isProcessAlive(serverPid), 'the server under the launched process must end too');

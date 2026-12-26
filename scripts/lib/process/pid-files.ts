@@ -18,7 +18,23 @@ export function isProcessAlive(pid: number): boolean {
 	if (!Number.isSafeInteger(pid) || pid <= 0) return false;
 	try {
 		process.kill(pid, 0);
-		return true;
+		return !isUncollected(pid);
+	} catch {
+		return false;
+	}
+}
+
+/**
+ * Whether a process has ended and only waits for its parent to collect it (state Z). Linux still
+ * answers signal 0 for one, and a parent that waits without returning to its event loop, as
+ * waitForExit does, never collects it.
+ */
+export function isUncollected(pid: number): boolean {
+	if (process.platform !== 'linux') return false;
+	try {
+		const stat = fs.readFileSync(`/proc/${String(pid)}/stat`, 'utf8');
+		// The command name can hold spaces and parentheses, so read the state after its closing one.
+		return stat.slice(stat.lastIndexOf(')') + 2).startsWith('Z');
 	} catch {
 		return false;
 	}
