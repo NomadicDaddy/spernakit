@@ -185,6 +185,10 @@ The full `smoke:qc` runs it after the build:
    path; a later run clears it once it is an hour old. The step is cached on the tracked tree, the build and the fingerprint, so an unchanged tree
    replays its pass.
 
+After the cases in the file it runs one of the template's own, `nav-preload`: a navigation link loads its page
+on hover and on keyboard focus, before the click. It takes the links from the running app and the pages from
+`frontend/src/routes/preload.ts`.
+
 To run it by hand, build first, then:
 
 ```bash

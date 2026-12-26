@@ -7,6 +7,8 @@ this release.
 
 ### Added
 
+- `test:regression-suite` also checks that navigation links load their page on hover and on keyboard focus, before
+  the click. An app needs no case of its own for it.
 - The keyboard shortcuts dialog has a switch that turns off the plain-key shortcuts, such as `?` and `g d`,
   for people who press them by accident. The browser remembers it, also after signing out. Ctrl+/ (Cmd+/ on
   a Mac) opens the dialog too, and shortcuts with Ctrl or Cmd always work.
@@ -166,6 +168,8 @@ this release.
   names in the configuration guide, production seeding in Getting Started, the secrets file and the
   production config in the deployment guide, what `config:validate` checks, running an audit, adding a
   page, and starting the backend.
+- `bun run test` exits 1 and names the test when one of them skips itself, for example because something it needs
+  is missing. It used to pass.
 - `test:openapi-health-examples` passes in an app that has other routes ending in `/health`.
 - `test:gate-skip-reports` passes in an app whose `configUtils.ts` imports a file of its own.
 - A notification sent to everybody is stored for all of them or for nobody. When it failed part-way, some
@@ -188,7 +192,8 @@ this release.
   to ask for a higher role. When the whole server is down, both pages stay and say what is missing, and so
   does the list at the bell.
 - When the app opens and the server can't say whether you are still signed in, the page says so and offers Try
-  again. It used to show the sign-in page, and without an answer at all it also signed you out.
+  again. It used to show the sign-in page, and without an answer at all it also signed you out. The same now
+  holds when your session is due to be renewed and the server is too busy to do it.
 - In a new browser, the navigation follows the layout you saved. The application's default could replace it.
   A new default applies to accounts that sign in for the first time after the change.
 - With the top bar, the workspace switcher shows the workspace's name also when the sidebar was last
