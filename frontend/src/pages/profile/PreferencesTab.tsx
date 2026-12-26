@@ -9,7 +9,6 @@ import {
 import { getUserUiSettings, updateUserUiSettings, type UserUiSettings } from '@/api/userSettings';
 import { syncUiSettingsToStores } from '@/hooks/useSyncUiSettings';
 import { useLayoutStore } from '@/stores/layoutStore';
-import { useSidebarStore } from '@/stores/sidebarStore';
 import { useThemeStore } from '@/stores/themeStore';
 
 import { DisplayPreferences } from './DisplayPreferences';
@@ -23,16 +22,9 @@ const UI_SETTINGS_KEY = ['user-ui-settings'];
 function PreferencesTab() {
 	const queryClient = useQueryClient();
 	const themeMode = useThemeStore((s) => s.mode);
-	const setThemeMode = useThemeStore((s) => s.setMode);
 	const appTheme = useThemeStore((s) => s.appTheme);
-	const setAppTheme = useThemeStore((s) => s.setAppTheme);
-	const setSidebarCollapsed = useSidebarStore((s) => s.setCollapsed);
 	const layoutMode = useLayoutStore((s) => s.layoutMode);
-	const setLayoutMode = useLayoutStore((s) => s.setLayoutMode);
 	const containerWidth = useLayoutStore((s) => s.containerWidth);
-	const setContainerWidth = useLayoutStore((s) => s.setContainerWidth);
-	const setDensity = useLayoutStore((s) => s.setDensity);
-	const setItemsPerPage = useLayoutStore((s) => s.setItemsPerPage);
 
 	const { data: prefsData, isLoading: prefsLoading } = useQuery({
 		queryFn: getNotificationPreferences,
@@ -57,22 +49,12 @@ function PreferencesTab() {
 		},
 	});
 
-	const uiSetters = {
-		setAppTheme,
-		setContainerWidth,
-		setDensity,
-		setItemsPerPage,
-		setLayoutMode,
-		setSidebarCollapsed,
-		setThemeMode,
-	};
-
 	const updateUiSettingsMutation = useMutation({
 		mutationFn: updateUserUiSettings,
 		onSuccess: async (data) => {
 			await queryClient.cancelQueries({ queryKey: UI_SETTINGS_KEY });
 			queryClient.setQueryData(UI_SETTINGS_KEY, data);
-			syncUiSettingsToStores(data.data, uiSetters);
+			syncUiSettingsToStores(data.data);
 			toast.success('UI preferences updated');
 		},
 	});

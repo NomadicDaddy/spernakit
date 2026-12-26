@@ -113,8 +113,7 @@ function sizeOf(assetName: string): CriticalAsset {
 	const raw = join(ASSETS_DIR, assetName);
 	const br = `${raw}.br`;
 	const rawBytes = statSync(raw).size;
-	// Fall back to raw: vite-plugin-compression2 skips files under its 1 KB threshold,
-	// and nginx compresses those on the fly instead.
+	// Fall back to raw: vite-plugin-compression2 skips files under its threshold (vite.config.ts).
 	const brotliBytes = existsSync(br) ? statSync(br).size : rawBytes;
 	const gz = `${raw}.gz`;
 	const gzipBytes = existsSync(gz)

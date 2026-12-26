@@ -168,7 +168,7 @@ async function testFrontendBuildCompression(root: string): Promise<BuildResult> 
 	// Matches the `threshold` passed to vite-plugin-compression2 in frontend/vite.config.ts.
 	// Files below this size are intentionally not precompressed — compression overhead on
 	// tiny chunks (lucide icon files, skeleton components) outweighs any transfer-size win.
-	const COMPRESSION_THRESHOLD_BYTES = 1024;
+	const COMPRESSION_THRESHOLD_BYTES = 512;
 
 	const result: BuildResult = { compressedFiles: 0, ok: true, skippedFiles: 0 };
 
