@@ -62,13 +62,15 @@ function isCurrentIdentity(identity: string, username: string): boolean {
 
 function secureWindowsPath(filePath: string, kind: SecretPathKind): void {
 	const username = userInfo().username;
+	const permission = kind === 'directory' ? '(OI)(CI)F' : '(F)';
+	// First, because this account may have nothing but inherited access (an elevated terminal created
+	// the file): once that is gone, no later step could give it back.
+	runIcacls([filePath, '/grant:r', `${username}:${permission}`]);
 	runIcacls([filePath, '/inheritance:r']);
 	const existing = aclIdentities(filePath, runIcacls([filePath]));
 	for (const identity of existing) {
 		if (!isCurrentIdentity(identity, username)) runIcacls([filePath, '/remove', identity]);
 	}
-	const permission = kind === 'directory' ? '(OI)(CI)F' : '(F)';
-	runIcacls([filePath, '/grant:r', `${username}:${permission}`]);
 	const remaining = aclIdentities(filePath, runIcacls([filePath]));
 	if (remaining.length === 0 || remaining.some((entry) => !isCurrentIdentity(entry, username))) {
 		throw new Error(`Secret path permissions remain broader than owner-only: ${filePath}`);

@@ -161,19 +161,18 @@ function testFailClosed(): void {
 	);
 }
 
+function grantOnWindows(path: string, entry: string): void {
+	const granted = spawnSync('icacls', [path, '/grant', entry], { windowsHide: true });
+	if (granted.status !== 0) throw new Error(`Could not grant ${entry} on the fixture ${path}`);
+}
+
 function testRepairOnThisOs(): void {
 	const temp = mkdtempSync(join(tmpdir(), 'spernakit-secret-acl-'));
 	const secretPath = join(temp, 'fixture.secrets.json');
 	writeFileSync(secretPath, '{"token":"fixture-only"}', 'utf8');
 
 	if (process.platform === 'win32') {
-		const broad = spawnSync('icacls', [secretPath, '/grant', '*S-1-1-0:(R)'], {
-			encoding: 'utf8',
-			windowsHide: true,
-		});
-		if (broad.status !== 0) {
-			throw new Error(`Could not create broad ACL fixture at ${secretPath}`);
-		}
+		grantOnWindows(secretPath, '*S-1-1-0:(R)');
 	} else {
 		chmodSync(temp, 0o755);
 		chmodSync(secretPath, 0o644);
@@ -192,6 +191,30 @@ function testRepairOnThisOs(): void {
 		rmSync(temp, { force: true, recursive: true });
 	} catch {
 		// A Windows scanner can briefly retain a handle; the fixture contains no operator secret.
+	}
+}
+
+/**
+ * A file from an elevated terminal belongs to Administrators, and the current account has only the
+ * access it inherits from the folder. Removing that first would lock the account out for good. Here
+ * an OWNER RIGHTS entry takes the owner's implicit rights away, which needs no elevation.
+ */
+function testRepairOfAFileOwnedByAnotherAccount(): void {
+	if (process.platform !== 'win32') return;
+	const temp = mkdtempSync(join(tmpdir(), 'spernakit-secret-owner-'));
+	const secretPath = join(temp, 'elevated.json');
+	try {
+		secureSecretPath(temp, 'directory');
+		writeFileSync(secretPath, '{"token":"fixture-only"}', 'utf8');
+		grantOnWindows(secretPath, '*S-1-3-4:(R)');
+		secureSecretPath(secretPath, 'file');
+		assert(
+			readFileSync(secretPath, 'utf8') === '{"token":"fixture-only"}',
+			'a file owned by another account stays readable',
+		);
+		assert(isOwnerOnly(secretPath), 'a file owned by another account is made owner-only');
+	} finally {
+		rmSync(temp, { force: true, recursive: true });
 	}
 }
 
@@ -268,6 +291,7 @@ testMountTableParsing();
 testTrustedMountAllowance();
 testFailClosed();
 testRepairOnThisOs();
+testRepairOfAFileOwnedByAnotherAccount();
 testBrokenFilesStayPrivate();
 console.log(
 	`[OK] secret paths repair to owner-only on this OS and only the ${TRUSTED_CONFIG_MOUNT} mount ` +

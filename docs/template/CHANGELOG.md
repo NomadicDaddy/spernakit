@@ -251,6 +251,9 @@ this release.
   notes short.
 - The third-party notices of a derived app show smokestack's MIT license. They showed the app's own terms.
 - When the test browser can't be closed, the error says why and whether it had to be killed.
+- On Windows, a config file from an elevated terminal stays readable when the app makes it private. The app
+  used to lock its own account out of such a file. If that has happened to you, get it back in an elevated terminal:
+  `icacls <file> /grant <account>:F`.
 
 ### Known issues
 
