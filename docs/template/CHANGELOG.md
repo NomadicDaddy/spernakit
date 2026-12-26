@@ -8,7 +8,7 @@ this release.
 ### Added
 
 - `test:regression-suite` also checks that navigation links load their page on hover and on keyboard focus, before
-  the click. An app needs no case of its own for it.
+  the click. An app needs no case of its own for it, only a sidebar page listed in `routes/preload.ts`.
 - The keyboard shortcuts dialog has a switch that turns off the plain-key shortcuts, such as `?` and `g d`,
   for people who press them by accident. The browser remembers it, also after signing out. Ctrl+/ (Cmd+/ on
   a Mac) opens the dialog too, and shortcuts with Ctrl or Cmd always work.

@@ -91,7 +91,8 @@ render of the dashboard Alert List. The full gate remains required before releas
 run on the exact merge tree (team rule R22), and `bun run test` is that run. It runs every `test:`
 step in the full gate's `qc.steps`, once each and in order, plus only the setup those tests need
 (the frontend build and browser fingerprint the regression suite uses). It replays nothing from the
-step cache, runs to the end, and names every test that failed or did not run. Its list is
+step cache, runs to the end, and names every test that failed or did not run. A test that skips itself
+counts as not run, and the run exits 1. Its list is
 `qc.steps` itself, so a new test step joins it with no second list to update, and a derived app's
 own test steps run too; derived apps receive the script through their next template upgrade. The
 dev and preview auth-reset tests run only in their own smoke modes and are outside it. A merge

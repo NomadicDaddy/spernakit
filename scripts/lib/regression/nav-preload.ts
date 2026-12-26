@@ -5,7 +5,9 @@
  * notices. This case checks the rendered links of all four places that carry them against the built
  * app: the page's own chunk is requested on hover and on focus, while the address stays the same.
  * The links and their pages are read from the running app and from `routes/preload.ts`, so a derived
- * app's own navigation is what gets checked.
+ * app's own navigation is what gets checked. An app whose pages all fit in the top bar has no More
+ * menu, and either part of the top bar may show only pages `preload.ts` doesn't list: such a place
+ * is left out, and the run says so.
  */
 import type { Page } from 'puppeteer';
 
@@ -35,8 +37,13 @@ interface Surface {
 
 const MAIN = 'nav[aria-label="Main navigation"]';
 const TOP_BAR = `header ${MAIN}`;
-const SURFACES: readonly Surface[] = [
-	{ layoutMode: 'sidebar', links: `${MAIN}:not(header *) a`, name: 'Sidebar', width: 1440 },
+const SIDEBAR: Surface = {
+	layoutMode: 'sidebar',
+	links: `${MAIN}:not(header *) a`,
+	name: 'Sidebar',
+	width: 1440,
+};
+const OTHER_SURFACES: readonly Surface[] = [
 	{ layoutMode: 'topbar', links: `${TOP_BAR} > a`, name: 'TopBar', width: 1440 },
 	{
 		layoutMode: 'topbar',
@@ -111,16 +118,36 @@ async function saveLayout(page: Page, layoutMode: Surface['layoutMode']): Promis
 		throw new Error(`saving the ${layoutMode} layout answered ${String(status)}.`);
 }
 
-/** The start page in this surface's layout, freshly loaded, with its links on show. */
-async function open({ origin, page }: StepContext, surface: Surface): Promise<void> {
+/** Where the links on show lead. */
+function shownPaths(page: Page, links: string): Promise<string[]> {
+	return page.$$eval(links, (found) => found.map((link) => link.getAttribute('href') ?? ''));
+}
+
+/**
+ * The start page in this surface's layout, freshly loaded, with its links on show. False when the
+ * top bar shows all `pageCount` pages the sidebar does, so that there is no menu to open; a menu
+ * missing with pages left over is a failure.
+ */
+async function open(
+	{ origin, page }: StepContext,
+	surface: Surface,
+	pageCount: number,
+): Promise<boolean> {
 	await saveLayout(page, surface.layoutMode);
 	await page.setViewport({ height: 900, width: surface.width });
 	await page.goto(`${origin}${START}`, { timeout: WAIT_MS * 2, waitUntil: 'networkidle2' });
+	if (surface.name === 'TopBarOverflowMenu') {
+		await page.waitForSelector(`${TOP_BAR} > a`, { timeout: WAIT_MS, visible: true });
+		const inBar = await shownPaths(page, `${TOP_BAR} > a`);
+		if (inBar.length >= pageCount && (await page.$(surface.opener ?? '')) === null)
+			return false;
+	}
 	if (surface.opener !== undefined) {
 		await page.waitForSelector(surface.opener, { timeout: WAIT_MS, visible: true });
 		await page.$eval(surface.opener, (button) => (button as HTMLElement).click());
 	}
 	await page.waitForSelector(surface.links, { timeout: WAIT_MS, visible: true });
+	return true;
 }
 
 /** Whether the page has asked for this chunk, waiting for it up to `timeout`. */
@@ -137,19 +164,20 @@ async function isRequested(page: Page, chunk: string, timeout: number): Promise<
 	}
 }
 
-/** The first shown link whose page can be preloaded and isn't loaded yet. */
+/** The first shown link whose page can be preloaded and isn't loaded yet; null if none can be. */
 async function pickLink(
 	page: Page,
 	surface: Surface,
 	pages: Map<string, string>,
-): Promise<{ chunk: string; path: string }> {
-	const paths = await page.$$eval(surface.links, (links) =>
-		links.map((link) => link.getAttribute('href') ?? ''),
-	);
-	for (const path of paths) {
-		const chunk = pages.get(path);
-		if (chunk !== undefined && !(await isRequested(page, chunk, 0))) return { chunk, path };
+): Promise<{ chunk: string; path: string } | null> {
+	const paths = await shownPaths(page, surface.links);
+	const known = paths.filter((path) => pages.has(path));
+	for (const path of known) {
+		const chunk = pages.get(path) ?? '';
+		if (!(await isRequested(page, chunk, 0))) return { chunk, path };
 	}
+	// The sidebar and the phone menu show every page, so one of theirs must be known.
+	if (known.length === 0 && surface.name.startsWith('TopBar')) return null;
 	throw new Error(`${surface.name} shows no link that preloads a page: ${paths.join(', ')}.`);
 }
 
@@ -172,35 +200,42 @@ async function silence(page: Page, how: Trigger): Promise<void> {
 	}, how);
 }
 
+interface Check {
+	how: Trigger;
+	pageCount: number;
+	pages: Map<string, string>;
+}
+
+/** Check one place by one trigger. Answers why it was left out, or null when it was checked. */
 async function checkTrigger(
 	ctx: StepContext,
-	{ how, pages, surface }: { how: Trigger; pages: Map<string, string>; surface: Surface },
-): Promise<void> {
+	surface: Surface,
+	{ how, pageCount, pages }: Check,
+): Promise<null | string> {
 	const { page } = ctx;
 	const what = `${surface.name} on ${how === 'focusin' ? 'focus' : 'hover'}`;
-	await open(ctx, surface);
-	const { chunk, path } = await pickLink(page, surface, pages);
-	const link = `${surface.links}[href="${path}"]`;
-	await trigger(page, link, how);
+	if (!(await open(ctx, surface, pageCount))) return 'the top bar shows every page';
+	const picked = await pickLink(page, surface, pages);
+	if (picked === null) return 'routes/preload.ts lists none of its pages';
+	const { chunk, path } = picked;
+	await trigger(page, `${surface.links}[href="${path}"]`, how);
 	if (!(await isRequested(page, chunk, WAIT_MS))) {
 		throw new Error(`${what} did not load the page of ${path} (${chunk}).`);
 	}
 	const at = new URL(page.url()).pathname;
 	if (at !== START) throw new Error(`${what} left for ${at} before any click.`);
+	return null;
 }
 
 /** Without the handler the check must fail; otherwise it proves nothing. */
-async function checkControl(
-	ctx: StepContext,
-	{ how, pages }: { how: Trigger; pages: Map<string, string> },
-): Promise<void> {
-	const surface = SURFACES[0] as Surface;
-	await open(ctx, surface);
-	const { chunk, path } = await pickLink(ctx.page, surface, pages);
+async function checkControl(ctx: StepContext, { how, pageCount, pages }: Check): Promise<void> {
+	await open(ctx, SIDEBAR, pageCount);
+	const picked = await pickLink(ctx.page, SIDEBAR, pages);
+	if (picked === null) throw new Error('the control has no link to try.');
 	await silence(ctx.page, how);
-	await trigger(ctx.page, `${surface.links}[href="${path}"]`, how);
-	if (await isRequested(ctx.page, chunk, QUIET_MS)) {
-		throw new Error(`${path} was loaded although its ${how} never reached the link.`);
+	await trigger(ctx.page, `${SIDEBAR.links}[href="${picked.path}"]`, how);
+	if (await isRequested(ctx.page, picked.chunk, QUIET_MS)) {
+		throw new Error(`${picked.path} was loaded although its ${how} never reached the link.`);
 	}
 }
 
@@ -213,8 +248,16 @@ export async function playNavPreload(ctx: StepContext): Promise<void> {
 	await ctx.signIn();
 	// A page in the background gets no focus events.
 	await ctx.page.emulateFocusedPage(true);
+	await open(ctx, SIDEBAR, 0);
+	const pageCount = (await shownPaths(ctx.page, SIDEBAR.links)).length;
+	const leftOut = new Map<string, string>();
 	for (const how of ['mouseover', 'focusin'] as const) {
-		for (const surface of SURFACES) await checkTrigger(ctx, { how, pages, surface });
-		await checkControl(ctx, { how, pages });
+		const check = { how, pageCount, pages };
+		for (const surface of [SIDEBAR, ...OTHER_SURFACES]) {
+			const why = await checkTrigger(ctx, surface, check);
+			if (why !== null) leftOut.set(surface.name, why);
+		}
+		await checkControl(ctx, check);
 	}
+	for (const [name, why] of leftOut) console.log(`   nav-preload leaves out ${name}: ${why}`);
 }

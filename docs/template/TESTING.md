@@ -187,7 +187,9 @@ The full `smoke:qc` runs it after the build:
 
 After the cases in the file it runs one of the template's own, `nav-preload`: a navigation link loads its page
 on hover and on keyboard focus, before the click. It takes the links from the running app and the pages from
-`frontend/src/routes/preload.ts`.
+`frontend/src/routes/preload.ts`. The sidebar must show at least one page from that file. The More menu is left out
+when all pages fit in the top bar, and so is a part of the top bar that shows no page from that file; the run says
+so. With `--suite`, only the cases in the given file run.
 
 To run it by hand, build first, then:
 
