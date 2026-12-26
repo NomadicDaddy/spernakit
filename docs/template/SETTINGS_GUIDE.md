@@ -102,7 +102,7 @@ Manage all system users with a searchable, paginated data table.
 | Username   | User's login name                                       |
 | Email      | Email address                                           |
 | Role       | Assigned role (SYSOP, ADMIN, MANAGER, OPERATOR, VIEWER) |
-| Status     | Active or inactive (shown as a badge)                   |
+| Status     | Active, inactive or locked (shown as a badge)           |
 | Created    | Account creation date                                   |
 | Last Login | Most recent login timestamp                             |
 | Actions    | Menu with the actions listed under Row Actions          |
@@ -114,16 +114,20 @@ Manage all system users with a searchable, paginated data table.
 
 Both filters reset pagination to page 1.
 
+### Several Users at Once
+
+Select rows to get **Change Role** and **Delete Selected** for all of them.
+
 ### Creating a User
 
 Click the **Create User** button. Required fields:
 
-| Field    | Requirements                     |
-| -------- | -------------------------------- |
-| Username | Unique, required                 |
-| Email    | Valid email, required            |
-| Password | Minimum 8 characters             |
-| Role     | Select from the 5-tier hierarchy |
+| Field    | Requirements                                                                                                         |
+| -------- | -------------------------------------------------------------------------------------------------------------------- |
+| Username | Unique, required                                                                                                     |
+| Email    | Valid email, required                                                                                                |
+| Password | At least 8 characters, with a lowercase letter, an uppercase letter and a number, and by default a special character |
+| Role     | Select from the 5-tier hierarchy                                                                                     |
 
 ### Row Actions
 

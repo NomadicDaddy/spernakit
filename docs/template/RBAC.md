@@ -80,7 +80,7 @@ The template uses a five-tier role-based access control system. Each role has it
 - Workspace member management
 - Assign roles within workspace
 - Full data operations access
-- Advanced reporting and analytics
+- The same reports as OPERATOR
 - User data export capabilities
 
 **Use Cases:**
@@ -111,7 +111,7 @@ The template uses a five-tier role-based access control system. Each role has it
 **Level 1 - Read-Only Access**
 
 - View-only permissions
-- Dashboard access
+- Custom dashboards, read only
 - View own notifications
 - Update own profile
 - Read workspace data
@@ -163,6 +163,10 @@ Effective permissions:
 | VIEWER (1)     | (none)                           |
 
 Note: `canModifyRole()` is the role-comparison rule only. Route-level access to user management additionally requires `requireRoleFresh('ADMIN')`, so in practice the MANAGER/OPERATOR rows never come into play for user CRUD.
+
+### System Settings (Limited)
+
+ADMIN reads and changes the general settings. Authentication, Email, Backup, Database and Runtime Config need SYSOP.
 
 ### Audit & Security (Limited)
 
