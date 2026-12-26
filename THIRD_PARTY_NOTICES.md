@@ -2295,7 +2295,7 @@ MIT License
     SOFTWARE
 ```
 
-### @types/d3-shape@3.1.8
+### @types/d3-shape@3.2.0
 
 License: MIT
 
@@ -3849,7 +3849,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### immer@11.1.16
+### immer@11.2.26
 
 License: MIT
 

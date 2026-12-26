@@ -39,6 +39,9 @@ this release.
   the old names are no longer deleted by the app, so delete them once yourself.
 - The Data Viewer no longer edits the settings of scheduled tasks. The running scheduler didn't notice such a
   change; Settings > Scheduled Tasks applies it at once.
+- `bun.lock` holds newer versions of packages the app only gets through others, inside the ranges it already had, so
+  an app that takes the template's lockfile no longer goes back to an older one. Of these, only `immer` 11.2.26 reaches the
+  running app; the rest are build and test tools.
 
 ### Security
 
