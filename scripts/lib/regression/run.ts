@@ -26,11 +26,19 @@ import {
 	removeRun,
 	type Run,
 } from './instance.ts';
-import { guardOrigin, runStep } from './steps.ts';
+import { guardOrigin, runStep, type StepContext } from './steps.ts';
 
 export interface CaseResult {
 	error?: string;
 	id: string;
+	title: string;
+}
+
+/** A flow to play against its own instance: a case of the suite, or one of the gate's own. */
+export interface Scenario {
+	id: string;
+	play: (ctx: StepContext) => Promise<void>;
+	role: string;
 	title: string;
 }
 
@@ -64,7 +72,7 @@ async function release(browser: Browser | null, backend: Backend | null): Promis
 
 async function runCase(
 	run: Run,
-	testCase: TestCase,
+	scenario: Scenario,
 	index: number,
 	frontend: ReturnType<typeof startFrontendProxy>,
 ): Promise<CaseResult> {
@@ -78,7 +86,6 @@ async function runCase(
 		browser = await launchManaged();
 		const page: Page = await browser.newPage();
 		await page.setViewport({ height: 900, width: 1440 });
-		const leftOrigin = guardOrigin(page, frontend.origin);
 		const session: CrawlSession = {
 			browser,
 			isLoggedIn: false,
@@ -97,7 +104,7 @@ async function runCase(
 			testBug: false,
 			timeout: 30_000,
 		};
-		const credential = signInAs(testCase.role);
+		const credential = signInAs(scenario.role);
 		const ctx = {
 			origin: frontend.origin,
 			page,
@@ -109,7 +116,7 @@ async function runCase(
 			},
 			runId: run.id,
 			signIn: async (): Promise<void> => {
-				const shot = `${run.dir}/${testCase.id}-login-error.png` as const;
+				const shot = `${run.dir}/${scenario.id}-login-error.png` as const;
 				await loginSession(
 					session,
 					new TestResults(),
@@ -120,26 +127,37 @@ async function runCase(
 				);
 			},
 		};
-		for (const [step, at] of testCase.steps.map((s, i) => [s, i + 1] as const)) {
-			try {
-				await runStep(step, ctx);
-				leftOrigin();
-			} catch (err) {
-				return {
-					error: `step ${String(at)}: ${err instanceof Error ? err.message : String(err)}`,
-					id: testCase.id,
-					title: testCase.title,
-				};
-			}
+		const { id, title } = scenario;
+		try {
+			await scenario.play(ctx);
+		} catch (err) {
+			return { error: err instanceof Error ? err.message : String(err), id, title };
 		}
-		return { id: testCase.id, title: testCase.title };
+		return { id, title };
 	} finally {
 		await release(browser, backend);
 	}
 }
 
-/** Run every case in order and report each one; teardown always runs. */
-export async function runSuite(cases: TestCase[]): Promise<CaseResult[]> {
+/** A case of the suite file, step by step. The page may not leave its origin in any of them. */
+export function suiteScenario({ id, role, steps, title }: TestCase): Scenario {
+	const play = async (ctx: StepContext): Promise<void> => {
+		const leftOrigin = guardOrigin(ctx.page, ctx.origin);
+		for (const [index, step] of steps.entries()) {
+			try {
+				await runStep(step, ctx);
+				leftOrigin();
+			} catch (err) {
+				const why = err instanceof Error ? err.message : String(err);
+				throw new Error(`step ${String(index + 1)}: ${why}`, { cause: err });
+			}
+		}
+	};
+	return { id, play, role, title };
+}
+
+/** Run every scenario in order and report each one; teardown always runs. */
+export async function runSuite(scenarios: Scenario[]): Promise<CaseResult[]> {
 	const kept = removeAbandonedRuns();
 	if (kept.length > 0)
 		console.log(`   Left in place (not provably abandoned): ${kept.join(', ')}`);
@@ -159,8 +177,8 @@ export async function runSuite(cases: TestCase[]): Promise<CaseResult[]> {
 		await stopBackend(seed);
 		freezeSnapshot(run, 'seed.db');
 		const results: CaseResult[] = [];
-		for (const [index, testCase] of cases.entries()) {
-			const result = await runCase(run, testCase, index, frontend);
+		for (const [index, scenario] of scenarios.entries()) {
+			const result = await runCase(run, scenario, index, frontend);
 			console.log(
 				result.error === undefined
 					? `[PASS] ${result.id}: ${result.title}`

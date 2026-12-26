@@ -11,7 +11,11 @@
  * gate. A repository on a template version that requires the suite and doesn't carry one fails
  * too (lib/regression/presence.ts).
  *
- * `--suite <path>` runs another suite file, which is how the tests prove a broken case fails.
+ * After the application's own cases, one of the template's: navigation links load their page before
+ * the click (lib/regression/nav-preload.ts).
+ *
+ * `--suite <path>` runs another suite file and nothing else, which is how the tests prove a broken
+ * case fails.
  */
 import { readFileSync } from 'node:fs';
 import { exit } from 'node:process';
@@ -19,9 +23,18 @@ import { parseArgs } from 'node:util';
 
 import { currentFingerprint, readFingerprint, serialize } from './lib/regression/browser.ts';
 import { REPO_ROOT } from './lib/regression/instance.ts';
+import { playNavPreload } from './lib/regression/nav-preload.ts';
 import { suitePresence } from './lib/regression/presence.ts';
-import { runSuite } from './lib/regression/run.ts';
+import { runSuite, type Scenario, suiteScenario } from './lib/regression/run.ts';
 import { parseSuite, SuiteError } from './lib/regression/suite.ts';
+
+/** Runs with every application's own suite. */
+const NAV_PRELOAD: Scenario = {
+	id: 'nav-preload',
+	play: playNavPreload,
+	role: 'SYSOP',
+	title: 'Navigation links load their page before the click',
+};
 
 export async function runRegressionSuite(suitePath?: string): Promise<number> {
 	let path = suitePath;
@@ -59,7 +72,8 @@ export async function runRegressionSuite(suitePath?: string): Promise<number> {
 		return 1;
 	}
 	console.log(`Running ${String(cases.length)} regression case(s) from ${path}...`);
-	const results = await runSuite(cases);
+	const own = suitePath === undefined ? [NAV_PRELOAD] : [];
+	const results = await runSuite([...cases.map((testCase) => suiteScenario(testCase)), ...own]);
 	const failed = results.filter((result) => result.error !== undefined);
 	if (failed.length > 0) {
 		console.error(
