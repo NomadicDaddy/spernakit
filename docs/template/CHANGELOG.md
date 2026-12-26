@@ -71,6 +71,8 @@ this release.
   explains how to narrow `server.trustedProxies` to your own proxies.
 - `.env` files are really ignored now: `env = false` was in the wrong place in `bunfig.toml`, and Vite read them
   too, so that a `.env.production` could change a production build. The Docker build no longer sees them either.
+- Sessions are signed with a `jsonwebtoken` that uses `semver` 7.8.6, which fixes a slow version check (GHSA-rfgr-cjwv-66j6).
+  Nothing a visitor sends ever reached that check.
 
 ### Fixed
 
