@@ -60,7 +60,6 @@ this release.
   explains how to narrow `server.trustedProxies` to your own proxies.
 - `.env` files are really ignored now: `env = false` was in the wrong place in `bunfig.toml`, and Vite read them
   too, so that a `.env.production` could change a production build. The Docker build no longer sees them either.
-- The access log leaves the token of a shared dashboard link out of the path.
 
 ### Fixed
 
@@ -213,7 +212,8 @@ this release.
 - The SQL tab never answers with more than 1,000 rows. A comment at the end, a `LIMIT` inside the statement or a
   larger one used to lift that cap.
 - Switching off a health check closes its open alert at the next check. It used to stay open for good.
-- Every API request is in the access log, once, with its status and duration. Successful requests were missing.
+- Every API request is in the access log, once, with its status and duration. Before, none was. The token of a
+  shared dashboard link is left out.
 - `logging.file.maxFiles` counts log files from before a restart, too. They used to pile up.
 - The onboarding step "Add team members" stays done when a seeded account is deleted.
 - Analytics counts a sign-in with a password once. It was counted twice.

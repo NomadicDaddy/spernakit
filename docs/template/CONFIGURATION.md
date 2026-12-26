@@ -726,7 +726,7 @@ Controls how health-check alerts are delivered.
 }
 ```
 
-A check that goes degraded or unhealthy keeps one open alert for as long as the condition lasts. The first alert is sent at once. After that, `cooldownMinutes` sets how often a reminder is sent from that same alert, measured from its last successful delivery, so with `cooldownMinutes: 60` a check that stays degraded sends a reminder about once an hour. Set it to `0` to turn reminders off: each alert is then sent once and not again until it resolves, though a send that no channel delivered is still retried. Checks run every 5 minutes, so reminders land on the first check after the cooldown passes. A send that no channel delivered is retried at the next check. A check that goes from degraded to unhealthy closes its warning and opens a critical alert, sent at once. One that falls back from unhealthy to degraded keeps the critical alert, with no extra notice, and reminds at critical on the same rhythm. A check that reports healthy again resolves its open alert, so if it degrades later the new alert is sent at once. Resolving an alert in System Health, or running the alert cleanup, has the same effect while the check is still failing: the next check opens a fresh alert and sends it at once. A result below the health alert threshold (System Health's alert setting) neither opens an alert nor sends a reminder, so raising the threshold quiets an open warning until the check recovers, which resolves it. A different check is never held back by another's alert. When the database can't be read or written, a failing check is still sent by email and webhook, once per cooldown. If the alert itself can't be stored, the webhook carries `alertId` 0. It is then recorded at the first check that still fails once the database works again. If it was already delivered, admins get no in-app notice until the next reminder, or none at all if `cooldownMinutes` is `0`, but System Health shows the alert.
+A check that goes degraded or unhealthy keeps one open alert for as long as the condition lasts. The first alert is sent at once. After that, `cooldownMinutes` sets how often a reminder is sent from that same alert, measured from its last successful delivery, so with `cooldownMinutes: 60` a check that stays degraded sends a reminder about once an hour. Set it to `0` to turn reminders off: each alert is then sent once and not again until it resolves, though a send that no channel delivered is still retried. Checks run every 5 minutes, so reminders land on the first check after the cooldown passes. A send that no channel delivered is retried at the next check. A check that goes from degraded to unhealthy closes its warning and opens a critical alert, sent at once. One that falls back from unhealthy to degraded keeps the critical alert, with no extra notice, and reminds at critical on the same rhythm. A check that reports healthy again resolves its open alert, so if it degrades later the new alert is sent at once. Switching a check off closes its open alert at the next run of the checks. Resolving an alert in System Health, or running the alert cleanup, has the same effect while the check is still failing: the next check opens a fresh alert and sends it at once. A result below the health alert threshold (System Health's alert setting) neither opens an alert nor sends a reminder, so raising the threshold quiets an open warning until the check recovers, which resolves it. A different check is never held back by another's alert. When the database can't be read or written, a failing check is still sent by email and webhook, once per cooldown. If the alert itself can't be stored, the webhook carries `alertId` 0. It is then recorded at the first check that still fails once the database works again. If it was already delivered, admins get no in-app notice until the next reminder, or none at all if `cooldownMinutes` is `0`, but System Health shows the alert.
 
 ### Logging (`logging`)
 
@@ -735,7 +735,7 @@ A check that goes degraded or unhealthy keeps one open alert for as long as the 
 	"logging": {
 		"file": {
 			"enabled": true, // Write logs to a rotating file
-			"maxFiles": 10, // Number of old files to keep, beside the current one
+			"maxFiles": 10, // Keep at most this many old files, beside the current one
 			"maxSize": "10M", // Max size per file before rotation
 			"path": "./logs/app.log" // Folder and name; see below
 		},
@@ -745,7 +745,8 @@ A check that goes degraded or unhealthy keeps one open alert for as long as the 
 ```
 
 The day and a number go into the name, as in `logs/app.2026-12-25.1.log`. A new file starts each day and
-at `maxSize`. Files from before a restart count towards `maxFiles`, too.
+at `maxSize`; that is also when old files are deleted, not at a restart. Files from before a restart count
+towards `maxFiles`, too.
 
 ### Data Retention (`retention`)
 

@@ -85,6 +85,15 @@ function checkSandboxRowCap(assert: Assert): void {
 				.length === 4,
 		`the second of two secret columns is redacted too, got ${JSON.stringify(twinSecrets)}`,
 	);
+	const joined = executeReadOnlyQuery(
+		"SELECT a.value, a.is_encrypted, b.value, b.is_encrypted FROM (SELECT 'plain' AS value, 0 AS is_encrypted) a, (SELECT 'cipher' AS value, 1 AS is_encrypted) b",
+	);
+	assert(
+		joined.success &&
+			JSON.stringify(Object.values(joined.data.rows[0] ?? {})) ===
+				'["[REDACTED]",0,"[REDACTED]",1]',
+		`one set flag of two redacts both values, got ${JSON.stringify(joined)}`,
+	);
 }
 
 /** Every case of the sandbox. */

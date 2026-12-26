@@ -40,8 +40,11 @@ const SENSITIVE_VALUE_PATTERNS: RegExp[] = [
 
 const REDACTED = '[REDACTED]';
 
-/** The value column of a settings row; SQLite calls a second one in the same result `value:1`. */
-const VALUE_COLUMN = /^value(?::\d+)?$/;
+/**
+ * What SQLite adds to the name of a second column of the same name in one result: `value:1`.
+ * The rules below go by the name without it.
+ */
+const REPEATED_COLUMN_SUFFIX = /:\d+$/;
 
 /**
  * Exact base-schema column names that contain a pattern above but hold no secret: the settings
@@ -52,15 +55,19 @@ const VALUE_COLUMN = /^value(?::\d+)?$/;
  */
 const NON_SECRET_COLUMNS: ReadonlySet<string> = new Set(['is_encrypted', 'reset_token_expires_at']);
 
+function baseColumnName(columnName: string): string {
+	return columnName.replace(REPEATED_COLUMN_SUFFIX, '').toLowerCase();
+}
+
 /**
  * Check whether a column name matches a sensitive pattern.
  * @param columnName
  * @returns True if the column name matches a sensitive pattern.
  */
 function isSensitiveColumn(columnName: string): boolean {
-	const lower = columnName.toLowerCase();
-	if (NON_SECRET_COLUMNS.has(lower)) return false;
-	return SENSITIVE_COLUMN_PATTERNS.some((pattern) => lower.includes(pattern));
+	const name = baseColumnName(columnName);
+	if (NON_SECRET_COLUMNS.has(name)) return false;
+	return SENSITIVE_COLUMN_PATTERNS.some((pattern) => name.includes(pattern));
 }
 
 /**
@@ -75,18 +82,21 @@ function isSensitiveValue(value: unknown): boolean {
 
 /**
  * Redact sensitive column values from a single data row.
- * Also masks encrypted settings values (is_encrypted = true → value = '[REDACTED]').
+ * Also masks encrypted settings values (is_encrypted = true → value = '[REDACTED]'). A result that
+ * joins two settings rows has two of each, and one set flag masks both values.
  * @param row
  * @returns Row with sensitive values replaced by '[REDACTED]'.
  */
 function redactRow(row: Record<string, unknown>): Record<string, unknown> {
 	const result: Record<string, unknown> = {};
-	const isEncryptedRow = row.is_encrypted === 1 || row.is_encrypted === true;
+	const isEncryptedRow = Object.entries(row).some(
+		([key, value]) => baseColumnName(key) === 'is_encrypted' && (value === 1 || value === true),
+	);
 
 	for (const [key, value] of Object.entries(row)) {
 		if (isSensitiveColumn(key) && value !== null) {
 			result[key] = REDACTED;
-		} else if (VALUE_COLUMN.test(key) && isEncryptedRow && value !== null) {
+		} else if (baseColumnName(key) === 'value' && isEncryptedRow && value !== null) {
 			result[key] = REDACTED;
 		} else if (isSensitiveValue(value)) {
 			result[key] = REDACTED;
