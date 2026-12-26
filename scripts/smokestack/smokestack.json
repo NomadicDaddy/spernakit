@@ -52,6 +52,9 @@
 			{
 				"cache": {
 					"inputs": [
+						"backend/src/config/defaults.json",
+						"bunfig.toml",
+						"frontend/vite.config.ts",
 						"frontend/vite-plugins/stripCssFallbacks.ts",
 						"scripts/lib/base-style-output.ts",
 						"scripts/test-strip-css-fallbacks.ts",
@@ -1466,6 +1469,7 @@
 					"inputs": [
 						"frontend/src/components/ui/**/*.tsx",
 						"licenses/BUN-LICENSE.md",
+						"licenses/SMOKESTACK-MIT.txt",
 						"licenses/shadcn-ui-MIT.txt",
 						"licenses/vendored-materials.json",
 						"scripts/lib/third-party-licenses/runtime-materials.ts",
@@ -2154,9 +2158,9 @@
 						".claude/**"
 					],
 					"inputs": [
-						"frontend/src/api/errorHandling.ts",
-						"frontend/src/lib/queryClient.ts",
-						"frontend/src/lib/queryErrorPolicy.ts",
+						"backend/src/config/defaults.json",
+						"frontend/src/**/*.ts",
+						"frontend/src/**/*.tsx",
 						"scripts/test-bad-request-recovery.ts"
 					]
 				},
@@ -3038,6 +3042,9 @@
 						"backend/tsconfig.json",
 						"frontend/src/**/*.ts",
 						"frontend/src/**/*.tsx",
+						"frontend/releaseBuildPlugin.ts",
+						"frontend/vite.config.ts",
+						"frontend/vite-plugins/*.ts",
 						"frontend/package.json",
 						"frontend/tsconfig.json",
 						"frontend/tsconfig.app.json",
@@ -3147,9 +3154,9 @@
 					],
 					"outputs": ["frontend/dist/index.html"]
 				},
-				"description": "Build",
-				"name": "build",
-				"run": ["bun", "run", "build"]
+				"description": "Build the frontend bundle; the typecheck step has checked its types",
+				"name": "build:bundle",
+				"run": ["bun", "run", "build:bundle"]
 			},
 			{
 				"cache": {
@@ -3773,6 +3780,11 @@
 			{
 				"cache": {
 					"inputs": [
+						"Dockerfile",
+						"backend/package.json",
+						"frontend/package.json",
+						"package.json",
+						"scripts/smokestack/smokestack.json",
 						"scripts/smokestack/check-script-targets.ts",
 						"scripts/lib/gate-scripts.ts",
 						"scripts/lib/setup/file-updates.ts",

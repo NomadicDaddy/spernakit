@@ -59,7 +59,7 @@ const VERSION_REFS = 'check:version-refs';
 const STACK = 'docs/template/STACK.md';
 
 const EXPECTED: Record<string, string[]> = {
-	build: ['frontend/public/og-image.svg'],
+	'build:bundle': ['frontend/public/og-image.svg'],
 	// check:feature-integration reads app.ts for the WebSocket mount with readFileSync (Roger #73762).
 	// It also walks every frontend source file; main.tsx is one that no component or page imports.
 	'check:feature-integration': ['backend/src/app.ts', 'frontend/src/main.tsx'],
@@ -74,8 +74,14 @@ const EXPECTED: Record<string, string[]> = {
 		'scripts/smokestack/smokestack.lock',
 	],
 	'check:version-refs': [STACK],
+	// It loads the app's modules by name.
+	'test:bad-request-recovery': ['frontend/src/api/tokenRefresh.ts', 'frontend/src/main.tsx'],
+	'test:gate-scripts': ['Dockerfile', 'frontend/package.json', 'package.json'],
+	'test:strip-css-fallbacks': ['bunfig.toml', 'frontend/vite.config.ts'],
 	// test:vendored-licenses reads the Bun notice's Source line at run time.
-	'test:vendored-licenses': ['licenses/BUN-LICENSE.md'],
+	'test:vendored-licenses': ['licenses/BUN-LICENSE.md', 'licenses/SMOKESTACK-MIT.txt'],
+	// frontend/tsconfig.node.json compiles both; no page imports them.
+	typecheck: ['frontend/releaseBuildPlugin.ts', 'frontend/vite.config.ts'],
 	...Object.fromEntries(MIGRATING.map((name) => [name, migrations])),
 };
 
@@ -206,6 +212,23 @@ async function gateConventionsFixture(): Promise<void> {
 	}
 }
 await gateConventionsFixture();
+
+/** A Vite plugin nothing imports yet is compiled all the same, so it must be keyed. */
+async function typecheckFixture(): Promise<void> {
+	const plugin = 'frontend/vite-plugins/unimported.ts';
+	const step = config.qc.steps.find((s) => s.name === 'typecheck');
+	if (!step) return; // already reported as a missing step above
+	const fixture = mkdtempSync(join(tmpdir(), 'runtime-cache-inputs-types-'));
+	try {
+		mkdirSync(join(fixture, 'frontend/vite-plugins'), { recursive: true });
+		writeFileSync(join(fixture, plugin), 'export {};\n');
+		const { failures: missed } = await checkSteps(fixture, [step], { typecheck: [plugin] });
+		failures.push(...missed.map((failure) => `on a fixture root, ${failure}`));
+	} finally {
+		rmSync(fixture, { force: true, recursive: true });
+	}
+}
+await typecheckFixture();
 
 /**
  * A derived app's config, where template sync marks check:version-refs onlyIn spernakit: on a

@@ -69,7 +69,7 @@ jobs:
             # comparison inputs are absent in the isolated CI checkout.
             #
             # This subsumes the former separate `Build` job: smoke.json's qc mode runs
-            # `bun run build` (backend + frontend) and then the checks that read its
+            # `bun run typecheck`, `bun run build:bundle` and then the checks that read its
             # output, in that order, so they no longer need a job of their own —
             #   - verify-minification  reads frontend/dist for the bundle size budget
             #   - check:critical-path  guards the SHAPE of the first load, not just its

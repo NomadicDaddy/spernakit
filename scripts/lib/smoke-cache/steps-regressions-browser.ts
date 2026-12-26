@@ -30,9 +30,10 @@ export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependenci
 	'test:bad-request-recovery': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
-			'frontend/src/api/errorHandling.ts',
-			'frontend/src/lib/queryClient.ts',
-			'frontend/src/lib/queryErrorPolicy.ts',
+			// It loads the app's modules by name and renders its pages.
+			'backend/src/config/defaults.json',
+			'frontend/src/**/*.ts',
+			'frontend/src/**/*.tsx',
 			'scripts/test-bad-request-recovery.ts',
 		],
 	},

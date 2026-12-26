@@ -241,6 +241,7 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'frontend/src/components/ui/**/*.tsx',
 			'licenses/BUN-LICENSE.md',
+			'licenses/SMOKESTACK-MIT.txt',
 			'licenses/shadcn-ui-MIT.txt',
 			'licenses/vendored-materials.json',
 			'scripts/lib/third-party-licenses/runtime-materials.ts',

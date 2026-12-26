@@ -114,7 +114,7 @@ that changes the gate pipeline still takes one full `bun run smoke:qc`.
 14. `bun run check:docs` - Documentation link check
 15. `bun run typecheck` - Verify TypeScript types
 16. `bun run lint` - ESLint rules
-17. `bun run build` - Production build validation
+17. `bun run build:bundle` - Production build of the frontend. `bun run build` also checks the types, which the gate has done by then
 18. `bun run check:api-types` - API type contract validation (OpenAPI spec vs frontend types)
 19. `bun run check:feature-integration` - Route and page reachability (no unwired routes or orphan pages)
 20. `bun run check:schema-parity` - SQLite/PG schema structural parity (no column or index drift)

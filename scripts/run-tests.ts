@@ -51,7 +51,7 @@ const EXIT_INTERRUPTED = 130;
 /** The qc steps each test needs run before it. They run as qc.steps defines them. */
 export const TEST_SETUP: Readonly<Record<string, readonly string[]>> = {
 	// It serves frontend/dist and checks the browser fingerprint that step records.
-	'test:regression-suite': ['build', 'regression:fingerprint'],
+	'test:regression-suite': ['build:bundle', 'regression:fingerprint'],
 };
 
 export type Selection =

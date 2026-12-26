@@ -455,8 +455,8 @@ Steps (in order):
      - Typecheck.
 149. `bun run lint`
      - Lint.
-150. `bun run build`
-     - Build.
+150. `bun run build:bundle`
+     - Build the frontend bundle; the typecheck step has checked its types.
 151. `bun run verify-minification`
      - Verify bundle minification and total size budget.
 152. `bun run regression:fingerprint`

@@ -58,6 +58,7 @@
 		"audit:lost-lines": "bun scripts/audit-lost-lines.ts",
 		"build": "bun run build:backend && bun run build:frontend",
 		"build:backend": "bun run --cwd backend build",
+		"build:bundle": "bun run --cwd frontend build:bundle",
 		"build:frontend": "bun run --cwd frontend build",
 		"check-application": "bun scripts/check-application.ts",
 		"check-deps": "bun scripts/check-deps.ts",

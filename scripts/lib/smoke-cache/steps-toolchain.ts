@@ -20,7 +20,7 @@ import {
 import { type StepDependencies } from './types.ts';
 
 export const TOOLCHAIN_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
-	build: {
+	'build:bundle': {
 		directoryGlobs: APPLICATION_CHECK_DIRECTORY_GLOBS,
 		excludes: [...COMMON_EXCLUDES, 'data/**'],
 		globs: [
@@ -137,6 +137,9 @@ export const TOOLCHAIN_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'backend/tsconfig.json',
 			'frontend/src/**/*.ts',
 			'frontend/src/**/*.tsx',
+			'frontend/releaseBuildPlugin.ts',
+			'frontend/vite.config.ts',
+			'frontend/vite-plugins/*.ts',
 			'frontend/package.json',
 			'frontend/tsconfig.json',
 			'frontend/tsconfig.app.json',

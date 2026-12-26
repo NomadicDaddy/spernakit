@@ -119,6 +119,11 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		// and the json-files writer) all decide the verdict (v3.47.6; Morticia #16625).
 		excludes: COMMON_EXCLUDES,
 		globs: [
+			'Dockerfile',
+			'backend/package.json',
+			'frontend/package.json',
+			'package.json',
+			'scripts/smokestack/smokestack.json',
 			'scripts/smokestack/check-script-targets.ts',
 			'scripts/lib/gate-scripts.ts',
 			'scripts/lib/setup/file-updates.ts',

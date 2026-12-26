@@ -6,6 +6,9 @@
  * the template's gate commands (and qc:status) to smoke.ts before pruning absent script targets. Once
  * delivered, the app uses the runner. Both sanctioned forms normalize together for drift;
  * unrelated commands remain visible (Roger 88317845).
+ *
+ * It also checks that the gate builds the bundle without a second type check, and that every other
+ * build still has one.
  */
 import { readFileSync } from 'node:fs';
 import { exit } from 'node:process';
@@ -146,6 +149,55 @@ if (!('not-a-task' in scaffoldScripts)) {
 if ('not-a-task' in scaffoldScripts) {
 	failures.push('a task naming an absent file must still be pruned');
 }
+/** The `tsc` commands a package script comes to, each with the package it runs in. */
+function typeChecks(task: string, dir = ''): string[] {
+	const file = new URL(`../${dir}package.json`, import.meta.url);
+	const { scripts } = JSON.parse(readFileSync(file, 'utf8')) as {
+		scripts: Record<string, string>;
+	};
+	return (scripts[task] ?? '').split(' && ').flatMap((command) => {
+		const [, child, name = ''] = /^bun run (?:--cwd (\S+) )?(\S+)$/u.exec(command) ?? [];
+		if (name !== '') return typeChecks(name, child === undefined ? dir : `${child}/`);
+		return command.startsWith('bunx tsc') ? [`${dir}${command}`] : [];
+	});
+}
+
+const BACKEND_TYPES = 'backend/bunx tsc';
+const FRONTEND_TYPES = 'frontend/bunx tsc -p tsconfig.build.json';
+const checkedByGate = typeChecks('typecheck');
+for (const [task, expected] of Object.entries({
+	build: [BACKEND_TYPES, FRONTEND_TYPES],
+	'build:backend': [BACKEND_TYPES],
+	'build:bundle': [],
+	'build:frontend': [FRONTEND_TYPES],
+})) {
+	const found = typeChecks(task);
+	if (found.join() !== expected.join()) {
+		failures.push(`${task} type-checks [${found.join(', ')}], not [${expected.join(', ')}]`);
+	}
+	for (const command of expected) {
+		if (!checkedByGate.includes(command)) failures.push(`typecheck leaves out ${command}`);
+	}
+}
+const gateSteps = (
+	JSON.parse(readFileSync(new URL('./smokestack/smokestack.json', import.meta.url), 'utf8')) as {
+		qc: { steps: { name: string }[] };
+	}
+).qc.steps.map((step) => step.name);
+const typesAt = gateSteps.indexOf('typecheck');
+if (typesAt === -1 || typesAt > gateSteps.indexOf('build:bundle')) {
+	failures.push('the gate must run typecheck, and then build:bundle');
+}
+const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+for (const command of [
+	'RUN bunx tsc\n',
+	'RUN bunx tsc -p tsconfig.build.json && bunx vite build\n',
+]) {
+	if (!dockerfile.replaceAll('\r\n', '\n').includes(command)) {
+		failures.push(`the Dockerfile no longer has: ${command.trim()}`);
+	}
+}
+
 if (failures.length > 0) {
 	console.error('[FAIL] gate script mapping:');
 	for (const failure of failures) console.error(`  - ${failure}`);

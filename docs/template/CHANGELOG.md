@@ -25,6 +25,13 @@ this release.
 - `deploy:local-prod` takes the backend port from the config it keeps, and refuses a `--backend-port` that differs.
   Before, a rerun without that flag sent nginx to port 3331 whatever the config said. Without a config, the
   default is the port in `defaults.json`.
+- `smoke:qc` checks the types once. Its build step is now `bun run build:bundle`, which only bundles the frontend.
+  `bun run build`, `build:frontend` and the Dockerfile still check the types themselves. **Derived apps rename the
+  `build` step to `build:bundle` in `scripts/smoke.json` and `scripts/smokestack/smokestack.json`, and take the two new
+  scripts in `package.json` and `frontend/package.json`.**
+- `smoke:qc` runs its type check again after a change to `frontend/vite.config.ts` or `releaseBuildPlugin.ts`. It used
+  to reuse the last pass. **Derived apps add the new `inputs` of `typecheck` and of four tests to their
+  `smokestack.json`;** `test:runtime-cache-inputs` names the ones that are missing.
 - The Traefik example uses v3.8. Traefik no longer supports v3.4, which it named before.
 - Log files have the day in their name, such as `app.2026-12-25.1.log` instead of `app.1.log`. Old files under
   the old names are no longer deleted by the app, so delete them once yourself.

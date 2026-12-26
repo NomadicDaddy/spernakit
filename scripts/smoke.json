@@ -747,8 +747,8 @@
 					"description": "Lint"
 				},
 				{
-					"command": "bun run build",
-					"description": "Build"
+					"command": "bun run build:bundle",
+					"description": "Build the frontend bundle; the typecheck step has checked its types"
 				},
 				{
 					"command": "bun run verify-minification",
