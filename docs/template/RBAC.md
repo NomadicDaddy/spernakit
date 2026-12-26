@@ -99,7 +99,6 @@ The template uses a five-tier role-based access control system. Each role has it
 - Standard reporting
 - File uploads
 - View system health details
-- View settings
 
 **Use Cases:**
 
@@ -174,6 +173,12 @@ Note: `canModifyRole()` is the role-comparison rule only. Route-level access to 
 - History is bounded only by the retention policy (`retention.auditLogsDays`, default 90 days; `0` keeps audit rows forever) - there is no per-role time cap
 - Rows written under SYSOP impersonation carry `impersonatedBy` (the operator) alongside `userId` (the impersonated account) and render as "username via operator" in the viewer
 
+### Reporting (Limited)
+
+- OPERATOR and above read the system dashboard, the system metrics and the business metrics
+- Only ADMIN and SYSOP read the activity of a single user
+- VIEWER has no access to any of these
+
 ### Planned / Not Yet Implemented
 
 The following restrictions are design intentions that are **not** enforced by the current implementation:
@@ -181,41 +186,33 @@ The following restrictions are design intentions that are **not** enforced by th
 - ADMIN audit access capped to the last 30 days, or filtered to exclude SYSOP user activities
 - Per-role API rate limits (rate limiting is global per-IP via the `rateLimit` config section, plus a stricter auth-endpoint limiter)
 - Data export quotas (per-day export limits, per-export record caps, or field-level export filtering for OPERATOR)
-
-### Reporting (Limited)
-
-**OPERATOR/VIEWER Limited Reporting:**
-
-- Can Access: Standard reports (user counts, role distribution, basic metrics)
-- Cannot Access: Advanced analytics, detailed audit reports, performance metrics
-- Data Scope: Aggregated data only (no individual user details)
-- Time Range: Last 7 days for OPERATOR, last 3 days for VIEWER
+- Shorter reporting periods for lower roles (7 days for OPERATOR, 3 days for VIEWER)
 
 ---
 
 ## Permission Matrix
 
-| Resource             | Permission | SYSOP | ADMIN   | MANAGER | OPERATOR | VIEWER  |
-| -------------------- | ---------- | ----- | ------- | ------- | -------- | ------- |
-| **User Management**  |            |       |         |         |          |         |
-|                      | Create     | Full  | Limited | -       | -        | -       |
-|                      | Read       | Full  | Full    | -       | -        | -       |
-|                      | Update     | Full  | Limited | -       | -        | -       |
-|                      | Delete     | Full  | Limited | -       | -        | -       |
-| **System Settings**  |            |       |         |         |          |         |
-|                      | Read       | Full  | Full    | Limited | -        | -       |
-|                      | Update     | Full  | Full    | -       | -        | -       |
-| **Audit & Security** |            |       |         |         |          |         |
-|                      | Read       | Full  | Limited | -       | -        | -       |
-| **Data Operations**  |            |       |         |         |          |         |
-|                      | Create     | Full  | Full    | Full    | Full     | -       |
-|                      | Read       | Full  | Full    | Full    | Full     | Read    |
-|                      | Update     | Full  | Full    | Full    | Own      | -       |
-|                      | Delete     | Full  | Full    | Full    | Own      | -       |
-| **Data Export**      |            |       |         |         |          |         |
-|                      | Read       | Full  | Full    | Full    | Limited  | -       |
-| **Reporting**        |            |       |         |         |          |         |
-|                      | Read       | Full  | Full    | Full    | Limited  | Limited |
+| Resource             | Permission | SYSOP | ADMIN   | MANAGER | OPERATOR | VIEWER |
+| -------------------- | ---------- | ----- | ------- | ------- | -------- | ------ |
+| **User Management**  |            |       |         |         |          |        |
+|                      | Create     | Full  | Limited | -       | -        | -      |
+|                      | Read       | Full  | Full    | -       | -        | -      |
+|                      | Update     | Full  | Limited | -       | -        | -      |
+|                      | Delete     | Full  | Limited | -       | -        | -      |
+| **System Settings**  |            |       |         |         |          |        |
+|                      | Read       | Full  | Limited | -       | -        | -      |
+|                      | Update     | Full  | Limited | -       | -        | -      |
+| **Audit & Security** |            |       |         |         |          |        |
+|                      | Read       | Full  | Limited | -       | -        | -      |
+| **Data Operations**  |            |       |         |         |          |        |
+|                      | Create     | Full  | Full    | Full    | Full     | -      |
+|                      | Read       | Full  | Full    | Full    | Full     | Read   |
+|                      | Update     | Full  | Full    | Full    | Own      | -      |
+|                      | Delete     | Full  | Full    | Full    | Own      | -      |
+| **Data Export**      |            |       |         |         |          |        |
+|                      | Read       | Full  | Full    | Full    | Limited  | -      |
+| **Reporting**        |            |       |         |         |          |        |
+|                      | Read       | Full  | Full    | Limited | Limited  | -      |
 
 ---
 

@@ -2,7 +2,8 @@
 
 This guide covers all settings pages available in the Spernakit admin interface at `/settings`.
 
-Settings are organized into tabs in a horizontal navigation bar. Access requires authentication; some tabs require elevated roles.
+Settings are organized into tabs in a horizontal navigation bar. The whole area needs the ADMIN role. Tabs that
+need SYSOP are hidden from everybody else.
 
 ---
 
@@ -11,16 +12,17 @@ Settings are organized into tabs in a horizontal navigation bar. Access requires
 **Route:** `/settings/application`
 **Required Role:** ADMIN or higher
 
-Configure the application's identity and branding.
+Choose what appears in the navigation and the layout new users start with. Every change applies at once; there is
+no Save button. The application's name and description are not set here. They come from the config file.
 
-**Fields:**
+### Interface Features
 
-| Field            | Description                                                      |
-| ---------------- | ---------------------------------------------------------------- |
-| Application Name | Display name shown in the sidebar, browser title, and login page |
-| Description      | Brief description of the application                             |
+One switch for each item: Workspaces, Files, Custom Dashboards, Analytics (authorized users only), Notifications,
+Onboarding (admin users only) and the bug report button in the header. A change applies to all users.
 
-Changes take effect immediately after saving. The save button is disabled until a field is modified.
+### Default Layout
+
+Sidebar or Top Bar for new users. Users can choose their own under Profile > Preferences.
 
 ---
 
@@ -29,25 +31,60 @@ Changes take effect immediately after saving. The save button is disabled until 
 **Route:** `/settings/authentication`
 **Required Role:** SYSOP only
 
-Configure password policies and account lockout rules. Non-SYSOP users see a read-only notice.
+The first four groups below share one form with **Save** and **Discard**. The other groups save on their own.
 
 ### Account Lockout
 
 | Field                      | Range  | Default | Description                                |
 | -------------------------- | ------ | ------- | ------------------------------------------ |
-| Enable Account Lockout     | Toggle | On      | Lock accounts after repeated failed logins |
-| Max Failed Login Attempts  | 1-100  | 5       | Number of failed attempts before lockout   |
-| Lockout Duration (minutes) | 1-1440 | 15      | How long accounts remain locked            |
+| Enable account lockout     | Toggle | On      | Lock accounts after repeated failed logins |
+| Max Failed Login Attempts  | 1-100  | 11      | Failed attempts before the account locks   |
+| Lockout Duration (minutes) | 1-1440 | 15      | How long the account stays locked          |
 
-The lockout duration and max attempts fields only appear when account lockout is enabled.
+The two numbers appear only while account lockout is on.
 
 ### Password Policy
 
-| Field                         | Range  | Default | Description                                       |
-| ----------------------------- | ------ | ------- | ------------------------------------------------- |
-| Password Expiry (days)        | 0-365  | 0       | Days until passwords expire (0 = never)           |
-| Require Change on First Login | Toggle | Off     | Force password change after account creation      |
-| Minimum Password Age (days)   | 0-365  | 0       | Minimum days before password can be changed again |
+| Field                                  | Range  | Default | Description                                               |
+| -------------------------------------- | ------ | ------- | --------------------------------------------------------- |
+| Password Expiry (days)                 | 0-365  | 0       | Days until a password expires (0 = never)                 |
+| Password History Depth                 | 0-100  | 5       | How many earlier passwords can't be reused (0 = no check) |
+| Minimum Password Age (days)            | 0-365  | 1       | Days before a password can be changed again (0 = anytime) |
+| Require password change on first login | Toggle | Off     | Force a new password at the first login                   |
+| Require special character in passwords | Toggle | On      | Passwords need at least one special character             |
+
+### Self-Registration
+
+**Allow self-registration** (default: on) lets visitors create their own accounts. When it is off, the registration
+page is disabled and only admins can create accounts.
+
+### Auth Rate Limiting
+
+Limits login, registration and password reset requests from one IP address.
+
+| Field                     | Range  | Default | Description                      |
+| ------------------------- | ------ | ------- | -------------------------------- |
+| Enable auth rate limiting | Toggle | On      | Turns the limit on or off        |
+| Max Requests per Window   | 1-1000 | 10      | Requests one IP address may make |
+| Window (minutes)          | 1-1440 | 15      | Length of the rolling window     |
+
+It works only while `rateLimit.authEnabled` is `true` in the config file; the page says so when it is not.
+
+### OAuth / SSO Providers
+
+For each provider: a switch, the client ID, the client secret and an optional callback URL. A field is saved when you
+leave it. Of a stored secret, only the last four characters are shown. **Test Connection** checks whether an enabled
+provider can be reached.
+
+### Backup Encryption Key Rotation
+
+**Re-encrypt backups under current key** rewrites every backup file with the current key, after a confirmation. First
+set the old key as `security.backupEncryptionKeyPrevious` and the new one as `security.backupEncryptionKey` in the
+config, and restart the app. [DEVELOPMENT.md](DEVELOPMENT.md) has the full procedure under Key Rotation.
+
+### Security Health
+
+Lists the accounts that don't meet the security rules, with the issues of each.
 
 ---
 
@@ -68,7 +105,7 @@ Manage all system users with a searchable, paginated data table.
 | Status     | Active or inactive (shown as a badge)                   |
 | Created    | Account creation date                                   |
 | Last Login | Most recent login timestamp                             |
-| Actions    | Edit and Delete options via dropdown menu               |
+| Actions    | Menu with the actions listed under Row Actions          |
 
 ### Filtering
 
@@ -79,7 +116,7 @@ Both filters reset pagination to page 1.
 
 ### Creating a User
 
-Click the **Create User** button (bottom-right). Required fields:
+Click the **Create User** button. Required fields:
 
 | Field    | Requirements                     |
 | -------- | -------------------------------- |
@@ -88,9 +125,15 @@ Click the **Create User** button (bottom-right). Required fields:
 | Password | Minimum 8 characters             |
 | Role     | Select from the 5-tier hierarchy |
 
-### Editing and Deleting
+### Row Actions
 
-Use the actions dropdown on each table row to edit user details or delete the account (with confirmation dialog).
+| Action         | Shown                                       |
+| -------------- | ------------------------------------------- |
+| Edit           | Always                                      |
+| Impersonate    | To a SYSOP, for every account but their own |
+| Reset Password | For every account but your own              |
+| Unlock Account | When the account is locked                  |
+| Delete         | Always; asks for confirmation               |
 
 ---
 
@@ -126,35 +169,36 @@ Each role card shows the current count of users assigned to that role.
 ## Notifications
 
 **Route:** `/settings/notifications`
-**Required Role:** Any authenticated user
+**Required Role:** ADMIN or higher
 
-View delivery settings and manage your own notification preferences. Preferences are per-user: each user configures their own delivery channels.
+Settings for all users. Everybody sets their own preferences under Profile > Preferences. A change applies at once.
 
 ### Notification Delivery
 
-| Channel             | Status  |
-| ------------------- | ------- |
-| Email notifications | Enabled |
-| Push notifications  | Enabled |
-| System alerts       | Enabled |
+| Switch              | Default | Description                                         |
+| ------------------- | ------- | --------------------------------------------------- |
+| Email notifications | On      | Send notification emails to users                   |
+| Push notifications  | On      | Show notifications at once over the live connection |
+| System alerts       | On      | Send alerts for health, tasks and errors            |
 
-### Retention Policy
+**Send Broadcast** sends one message to users, with a title, a text and a type (Info, Warning, Error or Success).
 
-| Setting                     | Value   |
-| --------------------------- | ------- |
-| Read notification retention | 90 days |
-| Deleted notification purge  | 30 days |
+### Notification Retention
+
+Read-only. Shows after how many days deleted notifications are removed for good (default: 30). Read notifications are
+not removed automatically.
 
 ### Default Preferences
 
-Shows which notification types are enabled by default for new users. Individual users can override these in their profile preferences.
+What new users start with, until they change it: email notifications, push notifications, security alerts and system
+alerts are on, marketing emails are off.
 
 ---
 
 ## Email
 
 **Route:** `/settings/email`
-**Required Role:** SYSOP for configuration; any authenticated user can send test emails
+**Required Role:** SYSOP only
 
 Configure SMTP email delivery and verify it works with a test email.
 
@@ -162,17 +206,17 @@ Configure SMTP email delivery and verify it works with a test email.
 
 Displays the current SMTP configuration status and the result of the last test email (success/failed with timestamp).
 
-### SMTP Configuration (SYSOP only)
+### SMTP Configuration
 
-| Field         | Required | Description                                     |
-| ------------- | -------- | ----------------------------------------------- |
-| SMTP Host     | Yes      | Mail server hostname (e.g., `smtp.gmail.com`)   |
-| SMTP Port     | Yes      | Mail server port (default: 587, range: 1-65535) |
-| Use SSL/TLS   | No       | Toggle encryption (enable for port 465)         |
-| SMTP Username | Yes      | Authentication username                         |
-| SMTP Password | Yes      | Authentication password (stored encrypted)      |
-| From Email    | Yes      | Sender email address                            |
-| From Name     | No       | Sender display name                             |
+| Field         | Required | Description                                   |
+| ------------- | -------- | --------------------------------------------- |
+| SMTP Host     | Yes      | Mail server hostname (e.g., `smtp.gmail.com`) |
+| SMTP Port     | Yes      | Mail server port (range: 1-65535)             |
+| Use SSL/TLS   | No       | Toggle encryption (enable for port 465)       |
+| SMTP Username | Yes      | Authentication username                       |
+| SMTP Password | Yes      | Authentication password (stored encrypted)    |
+| From Email    | Yes      | Sender email address                          |
+| From Name     | No       | Sender display name                           |
 
 ### Test Email
 
@@ -191,66 +235,73 @@ The test form is disabled until SMTP is configured. All configuration changes ar
 ## System Health
 
 **Route:** `/settings/system-health`
-**Required Role:** OPERATOR or higher
+**Required Role:** ADMIN or higher; saving the configuration needs SYSOP
 
-Monitor system health, configure thresholds, run manual checks, and review historical metrics.
-
-### Health Check Configuration
-
-| Field                      | Description                                                   |
-| -------------------------- | ------------------------------------------------------------- |
-| Memory Unhealthy Threshold | Heap usage percentage that triggers unhealthy status (0-100%) |
-| Memory Degraded Threshold  | Heap usage percentage that triggers degraded status (0-100%)  |
-| Log Retention (days)       | How long health check logs are kept (minimum 1 day)           |
-| Database Check             | Toggle database connectivity monitoring                       |
-| Memory Check               | Toggle memory usage monitoring                                |
-| Filesystem Check           | Toggle filesystem availability monitoring                     |
+Monitor system health, run checks, handle alerts and set thresholds. **Refresh** at the top updates everything.
 
 ### Health Checks
 
-Lists each enabled check with its current status. Click **Run** to manually trigger an individual check.
+The database, disk, filesystem and memory checks with their last result. **Run** starts one check at once.
 
 ### Active Alerts
 
-Shows unresolved health alerts that need attention. Alerts can be acknowledged and resolved.
+Alerts that aren't resolved yet. Each can be acknowledged and resolved.
 
-### Cleanup
+### Health Check Configuration
 
-| Action         | Description                                             |
-| -------------- | ------------------------------------------------------- |
-| Cleanup Logs   | Purge health check logs older than the retention period |
-| Cleanup Alerts | Purge resolved alerts older than the retention period   |
+| Field                                   | Range  | Description                                                             |
+| --------------------------------------- | ------ | ----------------------------------------------------------------------- |
+| Memory Degraded Threshold (%)           | 0-100  | Share of the memory limit in use above which memory counts as degraded  |
+| Memory Unhealthy Threshold (%)          | 0-100  | Share of the memory limit in use above which memory counts as unhealthy |
+| Disk Free-Space Degraded Threshold (%)  | 0-100  | Free disk space below which the disk counts as degraded                 |
+| Disk Free-Space Unhealthy Threshold (%) | 0-100  | Free disk space below which the disk counts as unhealthy                |
+| Log Retention (Days)                    | 1-3650 | Older health check logs are deleted automatically                       |
+| Alerting                                | Toggle | When it is off, checks still run but raise no alerts                    |
+| Alert Threshold                         | Choice | Raise an alert from "Degraded" on, or only for "Unhealthy"              |
+| Enabled Checks                          | Toggle | One switch for each check                                               |
 
-### Resource Trends
+### Cleanup Actions
 
-Select a time range to view historical CPU and memory usage charts. Use the **Refresh** button at the top to update all data.
+| Action               | Description                                                                |
+| -------------------- | -------------------------------------------------------------------------- |
+| Cleanup Old Logs     | Deletes health check logs older than the log retention                     |
+| Resolve Stale Alerts | Marks alerts as resolved that have been open longer than the log retention |
+
+### History and Trends
+
+The page also shows the recent check history, a timeline, Core Web Vitals of the last 24 hours (measured in production
+builds only), and charts of CPU and memory usage.
 
 ---
 
 ## Backup
 
 **Route:** `/settings/backup`
-**Required Role:** ADMIN or higher (SYSOP required for restore)
+**Required Role:** SYSOP only
 
-Manage database backups and restore operations.
+Create database backups and restore from them. Three cards show the latest backup, the number of restore points and
+their total size.
 
 ### Create Backup
 
-Click the **Create Backup** button to trigger a new database backup. The backup includes all application data and is saved to the `backups/` directory.
+**Create Backup** makes a new backup of the database. The `database-backup` task makes them on a schedule, too.
 
 ### Backup List
 
-| Column   | Description                         |
-| -------- | ----------------------------------- |
-| Filename | Backup file name with timestamp     |
-| Size     | Backup file size                    |
-| Created  | Date and time the backup was made   |
-| Actions  | Download or restore from the backup |
+Search by file name, and sort by file name, creation time or size.
 
-### Actions
+| Column   | Description                       |
+| -------- | --------------------------------- |
+| Filename | Backup file name with timestamp   |
+| Created  | Date and time the backup was made |
+| Size     | Backup file size                  |
+| Actions  | Menu with **Restore this backup** |
 
-- **Download**: Download a backup file to your local machine
-- **Restore** (SYSOP only): Restore the database from a selected backup. A confirmation dialog is shown before restoring, as this operation replaces the current database.
+**Restore this backup** replaces the current database after a confirmation. If it fails, the page says what
+is known: that the restore failed, or that its result is unknown.
+
+There is no download here. To take a copy off the server, use `bun run db:backup:export`; see
+[DEPLOYMENT.md](DEPLOYMENT.md).
 
 ---
 
@@ -302,7 +353,8 @@ Search and review all system activity logs for security auditing and troubleshoo
 
 ### Search
 
-Enter text to filter by action, resource, or username. Press Enter or click Search. Click **Clear** to reset the search and pagination.
+The list filters as you type. Search covers the action, the resource, the user name and the details of an entry.
+Two more filters narrow the list by method (DELETE, PATCH, POST or PUT) and by outcome (Failed or Succeeded).
 
 ### Log Table
 
@@ -329,3 +381,35 @@ Enter text to filter by action, resource, or username. Press Enter or click Sear
 Click the expand chevron on any row to see the full JSON payload, including before/after values for mutations.
 
 Pagination supports configurable page sizes. Results are sorted by most recent first.
+
+---
+
+## Database
+
+**Route:** `/settings/database`
+**Required Role:** SYSOP only
+
+Four panels to look into the database: Schema, ERD, Data and SQL. They work only with SQLite, and only when
+`databaseAdmin.enabled` is `true` in the config file; the default is `false`. [ADMIN_DB.md](ADMIN_DB.md) describes
+them.
+
+---
+
+## Runtime Config
+
+**Route:** `/settings/runtime-config`
+**Required Role:** SYSOP only
+
+Read-only view of the configuration the app started with: the config file merged with the defaults. A filter finds
+sections and keys. Keys, secrets and credentials are redacted. To change a value, edit the config file and restart.
+
+---
+
+## Bug Reports
+
+**Route:** `/settings/bugs`
+**Required Role:** ADMIN or higher
+
+Bug reports and feature requests that users sent with the bug report button. Search them, or filter by status (open, in
+progress, resolved or closed) and by kind (bug or feature). Change a status right in
+the list. Open a report to read it in full or to mark it as superseded by another one. Superseded reports are hidden until you turn on their switch.

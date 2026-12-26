@@ -988,7 +988,7 @@ List all system settings.
 
 Get specific setting by key.
 
-**Access:** OPERATOR+
+**Access:** ADMIN+
 
 **Response (200):**
 
@@ -1704,7 +1704,7 @@ workspace or has any other format, SVG included.
 
 ### Bulk Remove Workspace Members
 
-**DELETE** `/workspaces/:id/members/bulk`
+**POST** `/workspaces/:id/members/bulk-delete`
 
 **Required Role:** Global ADMIN+
 
@@ -1771,7 +1771,7 @@ Returns a dashboard with all its widget configurations.
 
 **POST** `/dashboards/`
 
-**Required Role:** Authenticated user (any role)
+**Required Role:** OPERATOR+
 
 **Request Body:**
 
@@ -1818,7 +1818,7 @@ Returns a dashboard with all its widget configurations.
 
 **PUT** `/dashboards/:id`
 
-**Required Role:** Authenticated user (must be owner)
+**Required Role:** OPERATOR+ (must be owner)
 
 Same body schema as Create. Providing widgets replaces all existing widgets.
 
@@ -1828,7 +1828,7 @@ Same body schema as Create. Providing widgets replaces all existing widgets.
 
 **DELETE** `/dashboards/:id`
 
-**Required Role:** Authenticated user (must be owner)
+**Required Role:** OPERATOR+ (must be owner)
 
 Deletes a dashboard and all its widgets.
 
@@ -1863,7 +1863,11 @@ Deletes a dashboard and all its widgets.
 }
 ```
 
-Generates a share token for read-only access via `/dashboards/shared/:token`.
+Generates a share token for read-only access via `/dashboards/shared/:token`, or returns the existing one while its link
+still works.
+
+- **GET** `/dashboards/:id/share` -- Whether a working share link exists and when it expires; the token is not returned (ADMIN+)
+- **DELETE** `/dashboards/:id/share` -- Revoke the share link (ADMIN+)
 
 ---
 
@@ -1901,7 +1905,7 @@ Returns available dashboard templates for quick setup.
 
 **POST** `/dashboards/from-template`
 
-**Required Role:** Authenticated user (any role)
+**Required Role:** OPERATOR+
 
 **Request Body:**
 
@@ -1919,7 +1923,7 @@ Returns available dashboard templates for quick setup.
 
 **POST** `/dashboards/import`
 
-**Required Role:** Authenticated user (any role)
+**Required Role:** OPERATOR+
 
 **Request Body:**
 
@@ -2521,22 +2525,56 @@ The following endpoints exist in the codebase but are not fully documented above
 - **POST** `/api/v1/auth/verify-email` -- Verify email address with token
 - **GET** `/api/v1/auth/registration-status` -- Check if self-registration is enabled and read effective public password-policy flags (public)
 - **GET** `/api/v1/auth/security-health` -- Security health overview (ADMIN+)
+- **POST** `/api/v1/auth/confirm-email-change` -- Confirm a new email address with the token sent to it; ends all
+  sessions of the account (public)
+- **GET** `/api/v1/auth/demo-accounts` -- Demo sign-ins, in development only; answers 403 in production (public)
+
+### Two-Step Sign-In (MFA)
+
+[POST /api/v1/auth/mfa/verify](#post-apiv1authmfaverify) is described above. The others:
+
+- **GET** `/api/v1/auth/mfa/status` -- Whether MFA is on for your account
+- **POST** `/api/v1/auth/mfa/setup` -- Start the setup (requires current password)
+- **POST** `/api/v1/auth/mfa/verify-setup` -- Finish the setup with a code from the app
+- **POST** `/api/v1/auth/mfa/verify-recovery` -- Sign in with a recovery code instead of a code from the app; each works once
+- **POST** `/api/v1/auth/mfa/disable` -- Turn MFA off (requires a code)
+- **POST** `/api/v1/auth/mfa/recovery-codes` -- Replace the recovery codes (requires a code); the old ones stop working
 
 ### User Profile
 
 - **PUT** `/api/v1/users/me` -- Update own profile (username, email)
 - **PUT** `/api/v1/users/me/password` -- Change own password (requires current password)
+- **POST** `/api/v1/users/me/email-change` -- Request a new email address (requires current password); it takes effect
+  once the link sent to it is confirmed
 - **GET** `/api/v1/users/check-username/:username` -- Check username availability
+
+### User Administration
+
+- **POST** `/api/v1/users/:id/unlock` -- Unlock a locked account (ADMIN+)
+- **POST** `/api/v1/users/:id/reset-password` -- Reset another user's password (ADMIN+; a SYSOP's only by a SYSOP)
+- **POST** `/api/v1/users/:id/impersonate` -- Act as another user (SYSOP)
+- **POST** `/api/v1/users/impersonate/stop` -- Go back to your own account
 
 ### Notifications
 
 - **PUT** `/api/v1/notifications/read-all` -- Mark all notifications as read
 - **GET** `/api/v1/notifications/preferences` -- Get notification preferences
 - **PUT** `/api/v1/notifications/preferences` -- Update notification preferences
+- **GET** `/api/v1/notifications/retention-policy` -- After how many days deleted notifications are removed (ADMIN+)
 
 ### Settings
 
-- **GET** `/api/v1/settings/app-features` -- Get application feature flags
+- **GET** `/api/v1/settings/app/features` -- Get application feature flags (any authenticated user)
+- **GET** `/api/v1/settings/runtime-config` -- Effective startup configuration, with secrets redacted (SYSOP)
+- **GET** `/api/v1/settings/oauth-providers` -- OAuth provider settings (SYSOP)
+- **PATCH** `/api/v1/settings/oauth-providers/:provider` -- Update `enabled`, `clientId`, `clientSecret` or
+  `callbackUrlOverride` of a provider (SYSOP)
+- **POST** `/api/v1/settings/oauth-providers/:provider/test` -- Check whether a provider can be reached (SYSOP)
+- **POST** `/api/v1/settings/auth-security/rotate-backup-key` -- Re-encrypt all backups under the current key (SYSOP)
+
+### Tasks
+
+- **PATCH** `/api/v1/tasks/:name` -- Turn a task on or off, or change its interval (ADMIN+)
 
 ### Bugs
 
@@ -2544,13 +2582,18 @@ The following endpoints exist in the codebase but are not fully documented above
 - **GET** `/api/v1/bugs` -- List bug reports, newest first, paginated (ADMIN+). Optional
   `status`, `kind` (`bug` \| `feature`), and free-text `search` over the description. Every filter
   is applied in SQL, so the returned total counts the filtered set rather than the whole inbox.
+  Superseded reports are left out unless `includeSuperseded` is set.
+- **GET** `/api/v1/bugs/:id` -- Read one report (its reporter or ADMIN+)
 - **PATCH** `/api/v1/bugs/:id` -- Update a report's triage status (ADMIN+); writes a
   `bug.status.updated` audit entry
+- **PUT** `/api/v1/bugs/:id/superseded-by` -- Set the report that replaces this one with `reportId`, or remove the link
+  with `null` (its reporter or ADMIN+)
 
 ### Other
 
-- `/api/v1/onboarding` -- Onboarding flow endpoints
-- `/api/v1/database-admin` -- Database administration endpoints (SYSOP)
+- **GET** `/api/v1/onboarding/status` -- Onboarding progress
+- **POST** `/api/v1/onboarding/complete` and `/api/v1/onboarding/reset` -- Complete or restart the onboarding (ADMIN+)
+- `/api/v1/database-admin` -- Database administration endpoints (SYSOP); see [ADMIN_DB.md](ADMIN_DB.md)
 
 ---
 
