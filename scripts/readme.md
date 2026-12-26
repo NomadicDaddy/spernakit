@@ -235,7 +235,7 @@ If you run scripts in a derived application repo, ensure:
     - Smoke test caching system for spernakit.
     - Provides fast change detection to skip unchanged QC steps by tracking file hashes and execution results.
     - Stores cache in `scripts/smoke-cache.json`.
-    - Caches every step that has an entry in `STEP_DEPENDENCIES` (`scripts/lib/smoke-cache/dependencies.ts`), including `build`, `check-application`, `check-deps`, `format:check`, `lint` and `typecheck`. Steps in `UNCACHEABLE_STEPS` always run.
+    - Caches every step that has an entry in `STEP_DEPENDENCIES` (`scripts/lib/smoke-cache/dependencies.ts`), including `build:bundle`, `check-application`, `check-deps`, `format:check`, `lint` and `typecheck`. Steps in `UNCACHEABLE_STEPS` always run.
 - **Used by**
     - `smoke.ts`, to skip unchanged steps during quality checks.
 

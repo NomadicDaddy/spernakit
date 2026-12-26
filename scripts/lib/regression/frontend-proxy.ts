@@ -54,7 +54,7 @@ function distFile(pathname: string): null | string {
 export function startFrontendProxy(): FrontendProxy {
 	if (!existsSync(join(DIST_DIR, 'index.html'))) {
 		throw new Error(
-			'frontend/dist/index.html is missing. The full gate builds it first (step "build").',
+			'frontend/dist/index.html is missing. The full gate builds it first (step "build:bundle").',
 		);
 	}
 	let backend = '';
