@@ -16,6 +16,24 @@ export function stripV(tag: string): string {
 }
 
 /**
+ * The release before `tag` among the version tags on origin. A tag that is only in a clone was
+ * never published, so readers can't compare against it and its changes still belong in the notes.
+ * The order is by version and not by date: a patch tagged after a later minor would otherwise be
+ * picked as the predecessor and silently widen the range.
+ * @param refs What git ls-remote --tags printed, newest version first.
+ * @param tag The release tag, which origin may not have yet.
+ * @returns The preceding tag, or null when there is none.
+ */
+export function precedingVersionTag(refs: string, tag: string): null | string {
+	const tags = refs
+		.split('\n')
+		.map((line) => line.split('refs/tags/')[1]?.trim() ?? '')
+		.filter((name) => /^v?\d+\.\d+\.\d+/.test(name));
+	// A tag that isn't there yet is the next release, so the newest one precedes it.
+	return tags[tags.indexOf(tag) + 1] ?? null;
+}
+
+/**
  * The changelog sections a release carries: from the tagged version's heading down to, but not
  * including, the predecessor's, with headings and text unchanged and in order. The changelog's
  * dated headings are the release's record (R5), so a change shipped under a build- or chore-typed

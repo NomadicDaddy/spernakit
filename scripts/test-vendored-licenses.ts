@@ -1,8 +1,9 @@
 #!/usr/bin/env bun
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { renderNotices } from './lib/third-party-licenses/notices-doc.ts';
 import { bunLicenseTagError } from './lib/third-party-licenses/runtime-materials.ts';
 import { collectVendoredMaterials } from './lib/third-party-licenses/vendored.ts';
 
@@ -47,7 +48,12 @@ mkdirSync(join(lockRoot, 'licenses'), { recursive: true });
 mkdirSync(join(lockRoot, 'scripts', 'smokestack'), { recursive: true });
 writeFileSync(join(lockRoot, 'frontend', 'src', 'components', 'ui', 'button.tsx'), 'export {};');
 writeFileSync(join(lockRoot, 'licenses', 'MIT.txt'), 'MIT fixture');
-writeFileSync(join(lockRoot, 'LICENSE'), 'MIT License fixture');
+// As in a derived app, whose LICENSE setup replaces with the owner's own terms.
+writeFileSync(join(lockRoot, 'LICENSE'), 'Example Owner. All rights reserved.');
+writeFileSync(
+	join(lockRoot, 'licenses', 'SMOKESTACK-MIT.txt'),
+	readFileSync('licenses/SMOKESTACK-MIT.txt', 'utf8'),
+);
 const lockCommit = 'b'.repeat(40);
 const lock = (owner: string) => ({
 	commit: lockCommit,
@@ -61,9 +67,12 @@ writeFileSync(
 	join(lockRoot, 'scripts/smokestack/smokestack.lock'),
 	JSON.stringify(lock('smokestack')),
 );
+const shipped = (await Bun.file('licenses/vendored-materials.json').json()) as {
+	materials: { licenseFile: string; name: string }[];
+};
 const smokestackRow = {
 	copyright: 'fixture',
-	licenseFile: 'LICENSE',
+	licenseFile: shipped.materials.find((m) => m.name === 'smokestack')?.licenseFile ?? '',
 	localModificationPolicy: 'fixture policy',
 	lockFile: 'scripts/smokestack/smokestack.lock',
 	name: 'smokestack',
@@ -98,6 +107,26 @@ if (
 		'The smokestack row did not take its revision, version and paths from the lock',
 	);
 }
+const notices = renderNotices({
+	closure: [],
+	elsewhere: [],
+	intro: 'fixture',
+	title: 'fixture',
+	vendoredMaterials: [attributed],
+});
+if (
+	!/Copyright \(c\) \d{4} Phillip Beazley/.test(notices) ||
+	!notices.includes('Permission is hereby granted, free of charge') ||
+	notices.includes('All rights reserved')
+) {
+	throw new Error(`The smokestack notice is not its own MIT text:\n${notices}`);
+}
+rmSync(join(lockRoot, 'licenses', 'SMOKESTACK-MIT.txt'));
+await fails('SMOKESTACK-MIT.txt', 'A missing smokestack notice did not fail');
+writeFileSync(
+	join(lockRoot, 'licenses', 'SMOKESTACK-MIT.txt'),
+	readFileSync('licenses/SMOKESTACK-MIT.txt', 'utf8'),
+);
 writeFileSync(
 	join(lockRoot, 'scripts/smokestack/smokestack.lock'),
 	JSON.stringify(lock('someone-else')),

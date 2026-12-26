@@ -37,8 +37,8 @@
 		},
 		{
 			"copyright": "Copyright (c) 2026 Phillip Beazley",
-			"licenseFile": "LICENSE",
-			"localModificationPolicy": "Delivered into scripts/smokestack/ by its owner and pinned by checksum in the lock; never edited in place, because the lock check fails. Smokestack and Spernakit share their owner, and the delivered files are under Spernakit's MIT licence.",
+			"licenseFile": "licenses/SMOKESTACK-MIT.txt",
+			"localModificationPolicy": "Delivered into scripts/smokestack/ by its owner and pinned by checksum in the lock; never edited in place, because the lock check fails. Smokestack and Spernakit share their owner, and the delivered files are under the MIT licence. Its text has a file of its own because a derived app replaces LICENSE.",
 			"lockFile": "scripts/smokestack/smokestack.lock",
 			"name": "smokestack",
 			"spdx": "MIT"

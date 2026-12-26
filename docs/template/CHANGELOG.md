@@ -218,6 +218,20 @@ this release.
 - The onboarding step "Add team members" stays done when a seeded account is deleted.
 - Analytics counts a sign-in with a password once. It was counted twice.
 - `wait-for-http` gives up at its timeout also while a request is hanging, and no longer takes a late answer.
+- The dev and preview servers take the backend's address and their own port from `config/<app>.json`, as the
+  backend and `bun run start` do, and so does the backend port in a build. With ports of its own, a second
+  checkout used to send its API requests to the first one's backend. When the port is taken, they stop and
+  say so instead of moving to the next one.
+- When `bun run start` gives up on a service, it ends everything it launched for it, or names what may still
+  be running. On Windows the server itself used to stay.
+- `template:sync-features` puts a completed record in the milestone of the app's own version when it would
+  otherwise sit in a later one, and lists each move.
+- A crawl no longer takes an error page or a JSON answer for a production build, and a crawl that fails over
+  its screenshots says so in its saved reports, too.
+- `release:notes` compares with the previous release on GitHub. A tag that was never pushed could cut the
+  notes short.
+- The third-party notices of a derived app show smokestack's MIT license. They showed the app's own terms.
+- When the test browser can't be closed, the error says why and whether it had to be killed.
 
 ## [3.53.40] - 2026-12-24
 

@@ -128,7 +128,11 @@ equal(
 	false,
 	'The configured webhook URL is censored anywhere in a log line',
 );
-equal(line.includes(otherUrl), true, 'A url under an unregistered path is left as it was');
+equal(
+	(JSON.parse(line) as { link?: string }).link,
+	otherUrl,
+	'A url under an unregistered path is left as it was',
+);
 
 // The SSRF validator (webhook-ssrf-ipv6-hardening). Literal IPs only, so nothing here resolves DNS.
 const bare = new URL('https://hooks.example.com/x');

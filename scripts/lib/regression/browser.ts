@@ -57,40 +57,53 @@ export async function managedExecutable(): Promise<string> {
 	return puppeteer.executablePath();
 }
 
-const CLOSE_DEADLINE_MS = 10_000;
+const DEADLINES = { closeMs: 10_000, killMs: 5_000 };
 
-const KILL_DEADLINE_MS = 5_000;
-
-/**
- * Close a browser within a deadline. A close that rejects or does not settle in time kills the
- * browser process, waits (bounded) until it has exited, and then fails, so no caller waits forever
- * and no Chrome outlives a failed close.
- */
-export async function closeBounded(browser: Browser): Promise<void> {
-	const chrome = browser.process();
-	const closed = await Promise.race([
+/** What closing the browser came to: nothing when it closed, else why not, with the close's error. */
+async function closeFailure(
+	browser: Browser,
+	closeMs: number,
+): Promise<{ cause?: unknown; reason: string } | null> {
+	return await Promise.race([
 		browser.close().then(
-			() => true,
-			() => false,
+			() => null,
+			(err: unknown) => ({
+				cause: err,
+				reason: `the browser's close failed (${err instanceof Error ? err.message : String(err)})`,
+			}),
 		),
-		Bun.sleep(CLOSE_DEADLINE_MS).then(() => false),
+		Bun.sleep(closeMs).then(() => ({
+			reason: `the browser did not close within ${String(closeMs)} ms`,
+		})),
 	]);
-	if (closed) return;
-	if (chrome === null)
-		throw new Error('the browser did not close, and it has no process to kill.');
+}
+
+/** Make sure the browser's process is gone, and say how that went. */
+async function endProcess(browser: Browser, killMs: number): Promise<string> {
+	const chrome = browser.process();
+	if (chrome === null) return 'it has no process to kill';
+	const name = `browser process ${String(chrome.pid)}`;
 	const gone = (): boolean => chrome.exitCode !== null || chrome.signalCode !== null;
+	if (gone()) return `${name} had already exited`;
 	const exited = new Promise<boolean>((resolve) => {
 		chrome.once('exit', () => resolve(true));
 	});
-	if (!gone()) chrome.kill('SIGKILL');
-	const confirmed =
-		gone() || (await Promise.race([exited, Bun.sleep(KILL_DEADLINE_MS).then(() => false)]));
-	if (!confirmed) {
-		throw new Error(`browser process ${String(chrome.pid)} did not exit after SIGKILL.`);
-	}
-	throw new Error(
-		`the browser did not close within ${String(CLOSE_DEADLINE_MS)} ms or its close failed; killed it.`,
-	);
+	chrome.kill('SIGKILL');
+	const confirmed = gone() || (await Promise.race([exited, Bun.sleep(killMs).then(() => false)]));
+	return confirmed ? `killed ${name}` : `${name} did not exit after SIGKILL`;
+}
+
+/**
+ * Close a browser within a deadline. A close that rejects or does not settle in time kills the
+ * browser process if it still runs, waits (bounded) until it has exited, and then fails, so no
+ * caller waits forever and no Chrome outlives a failed close. The error says which of the two it
+ * was, keeps the close's own error as its cause, and names a kill only when there was one.
+ */
+export async function closeBounded(browser: Browser, deadlines = DEADLINES): Promise<void> {
+	const failure = await closeFailure(browser, deadlines.closeMs);
+	if (failure === null) return;
+	const ended = await endProcess(browser, deadlines.killMs);
+	throw new Error(`${failure.reason}; ${ended}.`, { cause: failure.cause });
 }
 
 /**

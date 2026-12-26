@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argv, exit } from 'node:process';
 
-import { renderChangelogRange } from './lib/release-changelog.ts';
+import { precedingVersionTag, renderChangelogRange } from './lib/release-changelog.ts';
 
 /** Published sections, in the order they appear in the notes. */
 const SECTIONS: readonly { heading: string; type: string }[] = [
@@ -56,6 +56,8 @@ function git(...args: string[]): string {
 	return execFileSync('git', args, {
 		encoding: 'utf8',
 		stdio: ['ignore', 'pipe', 'pipe'],
+		// Only the read of origin can wait on anything.
+		timeout: 60_000,
 		windowsHide: true,
 	}).trim();
 }
@@ -70,19 +72,28 @@ function refExists(ref: string): boolean {
 	}
 }
 
-/**
- * The release preceding `tag` in version order. Sorting by `-v:refname` rather than by date is
- * deliberate: a patch tagged after a later minor would otherwise be picked as the predecessor
- * and silently widen the range.
- */
+function fail(message: string): never {
+	console.error(`release-notes: ${message}`);
+	exit(1);
+}
+
+/** The release before `tag` on origin. A missing one is an error here, where its name is known. */
 function previousTag(tag: string): null | string {
-	const tags = git('tag', '--list', '--sort=-v:refname')
-		.split('\n')
-		.map((line) => line.trim())
-		.filter(Boolean);
-	const index = tags.indexOf(tag);
-	if (index === -1) return tags.find((candidate) => candidate !== tag) ?? null;
-	return tags[index + 1] ?? null;
+	let refs: string;
+	try {
+		refs = git('ls-remote', '--tags', '--refs', '--sort=-v:refname', 'origin');
+	} catch {
+		return fail(
+			"can't read the tags of origin to find the previous release. Name it with --prev <tag>, or use --no-previous for the first one.",
+		);
+	}
+	const previous = precedingVersionTag(refs, tag);
+	if (previous && !refExists(previous)) {
+		fail(
+			`the previous release ${previous} is on origin but not in this clone. Fetch it with: git fetch origin tag ${previous}`,
+		);
+	}
+	return previous;
 }
 
 function parseCommits(range: string): ParsedCommit[] {
@@ -253,22 +264,16 @@ function main(): void {
 		(arg, index) => !arg.startsWith('--') && !VALUE_FLAGS.has(args[index - 1] ?? ''),
 	);
 	if (!tag) {
-		console.error(
-			'usage: bun scripts/release-notes.ts <tag> [--prev <tag> | --no-previous] [--out <file>]',
-		);
-		exit(1);
+		fail('usage: release-notes.ts <tag> [--prev <tag> | --no-previous] [--out <file>]');
 	}
 	if (noPrevious && prevFlag !== -1) {
-		console.error('release-notes: --prev and --no-previous cannot be used together.');
-		exit(1);
+		fail('--prev and --no-previous cannot be used together.');
 	}
 	if (prevFlag !== -1 && !args[prevFlag + 1]) {
-		console.error('release-notes: --prev requires a tag.');
-		exit(1);
+		fail('--prev requires a tag.');
 	}
 	if (outFlag !== -1 && !args[outFlag + 1]) {
-		console.error('release-notes: --out requires a file path.');
-		exit(1);
+		fail('--out requires a file path.');
 	}
 
 	const previous = noPrevious
@@ -279,8 +284,7 @@ function main(): void {
 
 	const unpublishedTemplateBaseline = noPrevious && isSpernakitTemplate();
 	if (!refExists(tag) && !unpublishedTemplateBaseline) {
-		console.error(`release-notes: tag "${tag}" does not resolve in this clone.`);
-		exit(1);
+		fail(`tag "${tag}" does not resolve in this clone.`);
 	}
 
 	const notes = buildNotes(tag, previous);

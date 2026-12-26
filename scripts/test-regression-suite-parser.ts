@@ -9,9 +9,13 @@
  *
  * It also pins how the template hands the suite over: init copies it into a new app, and drift and
  * upgrades leave it alone from then on, because the cases are the app's own.
+ *
+ * The last check is of the suite's browser: a failed close says what happened
+ * (lib/regression/browser-close-cases.ts).
  */
 import { strict as assert } from 'node:assert';
 
+import { checkBrowserClose } from './lib/regression/browser-close-cases.ts';
 import { parseSuite, SuiteError, urlMatches, withRunId } from './lib/regression/suite.ts';
 import { isFileExcluded, isInitExcluded } from './lib/template/exclusions.ts';
 
@@ -223,5 +227,7 @@ assert.equal(isInitExcluded('tests/regression-suite.md'), false, 'init copies th
 assert.equal(isFileExcluded('tests/regression-suite.md'), true, 'drift ignores the suite');
 // Control: the exclusion names that one file, not tests/ as a whole.
 assert.equal(isFileExcluded('tests/other.md'), false, 'other files under tests/ stay compared');
+
+await checkBrowserClose();
 
 console.log('[OK] regression suite parser test passed.');

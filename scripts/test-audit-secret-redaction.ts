@@ -27,7 +27,7 @@
  *     and its connection can't write whatever the statement check lets through. An answer has at
  *     most 1000 rows (lib/sql-sandbox-cases.ts).
  */
-import { randomBytes } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -52,7 +52,7 @@ function assert(condition: boolean, message: string): void {
 /** A random alphanumeric run, so every sentinel is unique to this run and found nowhere else. */
 function token(length: number): string {
 	const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
-	return [...randomBytes(length)].map((byte) => alphabet[byte % alphabet.length]).join('');
+	return Array.from({ length }, () => alphabet[randomInt(alphabet.length)]).join('');
 }
 
 const marker = token(10);
@@ -175,9 +175,11 @@ async function run(): Promise<void> {
 	assert(firstText.includes('Quarterly report'), 'an ordinary name survives');
 	assert(firstText.includes('Rotate the key'), 'the rest of a title survives around the key');
 	assert(firstText.includes('/api/v1/items/7'), 'the request path survives');
+	const location = URL.parse(/"location":"([^"]+)"/.exec(firstText)?.[1] ?? '');
 	assert(
-		firstText.includes('https://hooks.example.com/services/team-alerts'),
-		'a URL keeps its scheme, host and path',
+		location?.origin === 'https://hooks.example.com' &&
+			location.pathname === '/services/team-alerts',
+		`a URL keeps its scheme, host and path, got ${String(location)}`,
 	);
 	assert(firstText.includes('"statusCode":201'), 'a status code survives as a number');
 	assert(secondText.includes('"durationMs":42'), 'a duration survives as a number');

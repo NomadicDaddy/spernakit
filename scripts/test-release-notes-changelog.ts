@@ -18,6 +18,9 @@
  *     tag each fail with a clear message and no notes file.
  *  4. The unpublished baseline (--no-previous) still renders the complete entry.
  *  5. A derived app (package name not spernakit) still gets commit-based notes.
+ *  6. The predecessor is the newest earlier version on origin: a tag that is only in the clone is
+ *     passed over, one that is only on origin asks for a fetch, and without origin the two flags
+ *     still work.
  */
 import { spawnSync } from 'node:child_process';
 import {
@@ -95,6 +98,11 @@ function setPackage(dir: string, name: string): void {
 	writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name, repository: REPO_URL })}\n`);
 }
 
+/** Beside the clone's own files, which git status doesn't matter for here. */
+function originOf(dir: string): string {
+	return `${dir}-origin`.replaceAll('\\', '/');
+}
+
 function makeFixture(): string {
 	const dir = mkdtempSync(join(tmpdir(), 'spernakit-release-notes-'));
 	mkdirSync(join(dir, 'scripts/lib'), { recursive: true });
@@ -116,6 +124,11 @@ function makeFixture(): string {
 	commit(dir, 'docs: no changelog entry', undefined, 'later\n');
 	git(dir, 'tag', 'v1.0.4');
 	git(dir, 'tag', 'v0.9.0', 'v1.0.0');
+	git(dir, 'init', '-q', '--bare', originOf(dir));
+	git(dir, 'remote', 'add', 'origin', originOf(dir));
+	git(dir, 'push', '-q', 'origin', '--tags');
+	// Published nowhere, and newer than the real predecessor of v1.0.3.
+	git(dir, 'tag', 'v1.0.2', 'v1.0.3~2');
 	return dir;
 }
 
@@ -140,7 +153,7 @@ function checkTemplateRange(dir: string): void {
 			'- A new feature.\n- An uncommitted local edit.',
 		),
 	);
-	const expected = `${`${S103}\n${S102}\n${S101}`.trim()}\n\n**Full Changelog**: ${REPO_URL}/compare/v1.0.0...v1.0.3\n`;
+	const expected = `${`${S103}\n${S102}\n${S101}`.trim()}\n\n**Full Changelog**: ${originOf(dir)}/compare/v1.0.0...v1.0.3\n`;
 	const result = notes(dir, 'v1.0.3');
 	assert(
 		result.status === 0,
@@ -207,13 +220,40 @@ function checkBaselineAndDerived(dir: string): void {
 	assert(!text.includes('## [1.0.3]'), "a derived app's notes don't use the template changelog");
 }
 
+function checkPredecessor(dir: string): void {
+	const local = notes(dir, 'v1.0.3', '--prev', 'v1.0.2');
+	assert(
+		local.status === 0 && !(local.file ?? '').includes('## [1.0.2]'),
+		`--prev takes a tag that is only in the clone (got ${String(local.status)}: ${local.stderr})`,
+	);
+	git(dir, 'tag', '-d', 'v1.0.0');
+	const unfetched = notes(dir, 'v1.0.3');
+	assert(
+		unfetched.status !== 0 && unfetched.stderr.includes('git fetch origin tag v1.0.0'),
+		`a predecessor only on origin asks for a fetch (got ${unfetched.stderr})`,
+	);
+	git(dir, 'fetch', '-q', 'origin', 'tag', 'v1.0.0');
+	git(dir, 'remote', 'remove', 'origin');
+	const offline = notes(dir, 'v1.0.3');
+	assert(
+		offline.status !== 0 &&
+			offline.stderr.includes('--prev') &&
+			offline.stderr.includes('--no-previous') &&
+			offline.file === null,
+		`without origin the error names both flags (got ${offline.stderr})`,
+	);
+	assert(notes(dir, 'v1.0.3', '--prev', 'v1.0.0').status === 0, '--prev needs no origin');
+}
+
 const fixture = makeFixture();
 try {
 	checkTemplateRange(fixture);
 	checkFailures(fixture);
+	checkPredecessor(fixture);
 	checkBaselineAndDerived(fixture);
 } finally {
 	rmSync(fixture, { force: true, recursive: true });
+	rmSync(originOf(fixture), { force: true, recursive: true });
 }
 
 if (failures.length === 0) {
