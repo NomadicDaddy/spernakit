@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { type FixtureOptions, startFixture } from './auth-ordering-fixture.ts';
-import { removalState } from './fixture-teardown.ts';
+import { removalState, removeTempRoot } from './fixture-teardown.ts';
 
 type Fail = (message: string) => void;
 
@@ -272,7 +272,10 @@ async function expectLeakCheckSeesOnlyItsOwn(repoRoot: string, fail: Fail): Prom
 		reason,
 	);
 	const left = rootsNamed(rootPrefix);
-	for (const root of left) rmSync(join(tmpdir(), root), { force: true, recursive: true });
+	for (const root of left) {
+		const state = await removeTempRoot(join(tmpdir(), root));
+		if (state !== 'gone') fail(`the control's own root ${root} was ${state}`);
+	}
 	const [report = ''] = reports;
 	if (left.length !== 1 || reports.length !== 1 || !report.endsWith(`leaked: ${left[0] ?? ''}`)) {
 		fail(

@@ -77,4 +77,4 @@ async function teardown(priorCwd: string, tmpDir: string, keepRoot = false): Pro
 	return keepRoot ? removalState(tmpDir) : removeTempRoot(tmpDir);
 }
 
-export { removalState, teardown };
+export { removalState, removeTempRoot, teardown };
