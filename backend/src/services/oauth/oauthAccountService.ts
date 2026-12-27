@@ -15,6 +15,7 @@ import { generateSecurePassword } from '../../utils/auth/passwordGenerator.ts';
 import { encrypt } from '../../utils/encryption.ts';
 import { OAuthRefusalError } from '../../utils/errorTypes.ts';
 import { logger } from '../../utils/logger.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 import { getAuthSettings } from '../auth/authSecurityService.ts';
 import { hashPassword } from '../authService.ts';
 import { addMemberToDefaultWorkspace, isMemberOfDefaultWorkspace } from '../workspaceService.ts';
@@ -151,7 +152,7 @@ function createNewOAuthUser(
 	const created = tx
 		.insert(users)
 		.values({
-			email: profile.email,
+			email: normalizeEmail(profile.email),
 			emailVerified: TRUSTED_EMAIL_PROVIDERS.has(provider) ? profile.emailVerified : false,
 			passwordHash,
 			role: 'VIEWER',
@@ -223,7 +224,11 @@ async function linkAccountOrCreateUser(
 			return handleExistingOAuthAccount(tx, existingOauth, encryptedTokens);
 		}
 
-		const existingUser = tx.select().from(users).where(eq(users.email, profile.email)).get();
+		const existingUser = tx
+			.select()
+			.from(users)
+			.where(eq(users.email, normalizeEmail(profile.email)))
+			.get();
 
 		if (existingUser) {
 			// Refuse auto-linking to prevent account takeover via email collision.

@@ -11,6 +11,7 @@ import { endAllRefreshSessions } from '../../utils/auth/refreshSessions.ts';
 import { revokeAllUserTokens } from '../../utils/auth/tokenBlacklist.ts';
 import { isRawUniqueViolation } from '../../utils/errorResponse.ts';
 import { logAuth } from '../../utils/logger.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 import { invalidateUserProfileCache } from '../user/userCrudHelpers.ts';
 import { verifyPassword } from './authCore.ts';
 import { cancelPendingEmailChanges } from './pendingCredentialTokens.ts';
@@ -66,9 +67,9 @@ async function requestEmailChange(
 		return { reason: SERVICE_ERRORS.INVALID_PASSWORD, success: false };
 	}
 
-	const normalizedNewEmail = newEmail.toLowerCase().trim();
+	const normalizedNewEmail = normalizeEmail(newEmail);
 
-	if (normalizedNewEmail === user.email.toLowerCase()) {
+	if (normalizedNewEmail === user.email) {
 		return { reason: SERVICE_ERRORS.EMAIL_TAKEN, success: false };
 	}
 

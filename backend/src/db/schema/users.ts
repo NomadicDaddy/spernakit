@@ -29,6 +29,9 @@ const ROLE_IN_LIST = ROLES.map((role) => `'${role}'`).join(', ');
  * - OPERATOR (2): Standard operations, data entry
  * - VIEWER (1): Read-only access
  *
+ * Email addresses are stored as normalizeEmail (utils/validation.ts) returns them, so the unique
+ * index and every lookup ignore letter case.
+ *
  * Soft-delete + unique constraint note:
  * Soft-deleted users retain their email and username in the unique indexes. This is
  * intentional — it prevents new registrations from claiming a deleted user's identity,

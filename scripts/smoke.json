@@ -445,6 +445,10 @@
 					"description": "Refresh and logout have their own rate-limit bucket, keyed by the verified refresh-token user or else the IP, so a burst of failed logins from one address cannot answer that address's sessions 429 on refresh"
 				},
 				{
+					"command": "bun run test:email-normalization",
+					"description": "An email address is stored and matched in lowercase by registration, sign-in, password reset, administrator edits, OAuth and the seed; the migration lowercases stored addresses and, when two accounts would share one, fails without changing anything"
+				},
+				{
 					"command": "bun run test:password-change-guard",
 					"description": "An account that must change its password can read /health, as a visitor can, and is still refused everywhere else, and a reset by email link or by an administrator changes that at once"
 				},

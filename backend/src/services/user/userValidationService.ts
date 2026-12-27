@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/index.ts';
 import { users } from '../../db/schema/users.ts';
 import { ROLE_HIERARCHY, type UserRole } from '../../types/roles.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 
 /**
  * Generic helper to check if a value exists in a specific column.
@@ -45,14 +46,14 @@ function usernameExists(username: string, excludeUserId?: number): boolean {
 }
 
 /**
- * Check if an email already exists in the database.
+ * Check if an email already exists in the database, whatever its letter case.
  *
  * @param email - Email to check
  * @param excludeUserId - Optional user ID to exclude (for updates)
  * @returns True if email exists
  */
 function emailExists(email: string, excludeUserId?: number): boolean {
-	return valueExists(users.email, email, excludeUserId);
+	return valueExists(users.email, normalizeEmail(email), excludeUserId);
 }
 
 /**

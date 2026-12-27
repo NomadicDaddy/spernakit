@@ -44,6 +44,7 @@ import {
 	VALIDATION_ERROR_CODES,
 } from '../../utils/errorResponse.ts';
 import { logger } from '../../utils/logger.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 
 const resetStore = createRateLimitStore();
 
@@ -76,7 +77,7 @@ async function handleForgotPassword({ body, request, set }: ForgotPasswordContex
 			);
 		}
 
-		const normalizedEmail = body.email.toLowerCase().trim();
+		const normalizedEmail = normalizeEmail(body.email);
 		const emailResult = checkRouteLimit(
 			resetStore,
 			`pwd-reset-email:${normalizedEmail}`,

@@ -64,6 +64,13 @@
       "when": 1795902572516,
       "tag": "20261128214932_slippery_miss_america",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798333912567,
+      "tag": "20261227011152_lowercase_user_emails",
+      "breakpoints": true
     }
   ]
 }

@@ -31,6 +31,7 @@ import {
 	USER_LIST_FIELDS,
 	validateFields,
 } from '../../utils/fieldSelection.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 
 /* ------------------------------------------------------------------ */
 /*  CRUD handlers                                                      */
@@ -160,11 +161,12 @@ function handleUpdateUser({
 	}
 
 	const roleChanged = body.role !== undefined && body.role !== targetUser.role;
-	const emailChanged = body.email !== undefined && body.email !== targetUser.email;
+	const email = body.email === undefined ? undefined : normalizeEmail(body.email);
+	const emailChanged = email !== undefined && email !== targetUser.email;
 
 	try {
 		const updated = updateUser(Number(params.id), {
-			...(body.email !== undefined ? { email: body.email } : {}),
+			...(email !== undefined ? { email } : {}),
 			...(body.role !== undefined ? { role: body.role } : {}),
 			...(body.username !== undefined ? { username: body.username } : {}),
 			updatedBy: authUser.id,
@@ -190,7 +192,7 @@ function handleUpdateUser({
 			action: 'USER_UPDATE',
 			details: {
 				changes: {
-					...(body.email !== undefined ? { email: body.email } : {}),
+					...(email !== undefined ? { email } : {}),
 					...(body.role !== undefined ? { role: body.role } : {}),
 					...(body.username !== undefined ? { username: body.username } : {}),
 				},

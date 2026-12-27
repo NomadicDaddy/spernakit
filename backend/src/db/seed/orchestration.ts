@@ -2,6 +2,7 @@ import { eq } from 'drizzle-orm';
 
 import type { CreatedUser, SeedDb, SeedUser } from './types.ts';
 
+import { normalizeEmail } from '../../utils/validation.ts';
 import { users } from '../schema/users.ts';
 import { workspaceRoleMap } from './constants.ts';
 import { addUsersToDefaultWorkspace, createDefaultWorkspace, seedUsersIfEmpty } from './index.ts';
@@ -37,7 +38,7 @@ async function executeSeedOrchestration(
 		if (config.crawlEmail) {
 			tx.update(users)
 				.set({ requiresPasswordChange: false })
-				.where(eq(users.email, config.crawlEmail))
+				.where(eq(users.email, normalizeEmail(config.crawlEmail)))
 				.run();
 		}
 

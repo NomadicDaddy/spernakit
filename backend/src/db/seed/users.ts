@@ -4,6 +4,7 @@ import type { CreatedUser, SeedDb, SeedUser } from './types.ts';
 
 import { getAuthSettings } from '../../services/authService.ts';
 import { logDatabase } from '../../utils/logger.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 import { users } from '../schema/users.ts';
 
 async function seedUsersIfEmpty(
@@ -34,7 +35,7 @@ async function seedUsersIfEmpty(
 		const result = db
 			.insert(users)
 			.values({
-				email: seedUser.email,
+				email: normalizeEmail(seedUser.email),
 				emailVerified: true,
 				passwordHash,
 				requiresPasswordChange,

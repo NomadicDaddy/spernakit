@@ -1705,6 +1705,31 @@
 						"backend/drizzle/**",
 						"backend/src/**",
 						"scripts/lib/auth-ordering-fixture.ts",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-email-normalization.ts"
+					]
+				},
+				"description": "An email address is stored and matched in lowercase by registration, sign-in, password reset, administrator edits, OAuth and the seed; the migration lowercases stored addresses and, when two accounts would share one, fails without changing anything",
+				"name": "test:email-normalization",
+				"run": ["bun", "run", "test:email-normalization"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/auth-ordering-fixture.ts",
 						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-password-change-guard.ts"
 					]

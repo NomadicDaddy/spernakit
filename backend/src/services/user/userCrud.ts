@@ -10,6 +10,7 @@ import {
 	ResourceProtectedError,
 	UniqueConstraintError,
 } from '../../utils/errorResponse.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 import { cancelPendingEmailChanges } from '../auth/pendingCredentialTokens.ts';
 import { hashPassword } from '../authService.ts';
 import { bulkDeleteUsers, bulkUpdateUserRoles } from './userBatchService.ts';
@@ -68,7 +69,7 @@ async function createUser(input: CreateInput): Promise<UserPublic> {
 			tx.insert(users)
 				.values({
 					...(input.createdBy ? { createdBy: input.createdBy } : {}),
-					email: input.email,
+					email: normalizeEmail(input.email),
 					passwordHash,
 					role: input.role,
 					username: input.username,
@@ -95,13 +96,18 @@ async function createUser(input: CreateInput): Promise<UserPublic> {
 }
 
 /**
- * Update an existing user.
+ * Update an existing user. An email that differs from the stored one only in letter case is no
+ * change of address.
  *
  * @param id - User ID
- * @param input - Fields to update
+ * @param changes - Fields to update
  * @returns Updated user or null if not found
  */
-function updateUser(id: number, input: UpdateInput): null | UserPublic {
+function updateUser(id: number, changes: UpdateInput): null | UserPublic {
+	const input =
+		changes.email === undefined
+			? changes
+			: { ...changes, email: normalizeEmail(changes.email) };
 	const db = getDb();
 	const userCache = getUserCache();
 

@@ -15,6 +15,19 @@ function isValidDateString(value: string): boolean {
 }
 
 /**
+ * The form an email address is stored and compared in: trimmed, with A to Z in lowercase.
+ *
+ * Only ASCII letters are folded, because SQLite's `lower()` in the migration of the stored
+ * addresses folds no others. An address must come out of both the same, or its owner is locked out.
+ *
+ * @param value - Email address as typed or as a provider sent it
+ * @returns The address to store or look up
+ */
+function normalizeEmail(value: string): string {
+	return value.trim().replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+}
+
+/**
  * Parse and validate a numeric ID from a route parameter.
  * Returns the parsed integer if valid, or null if invalid.
  *
@@ -80,4 +93,4 @@ function parseSettingsJson<T>(
 	return { ...defaults, ...validated } as T;
 }
 
-export { isValidDateString, parseSettingsJson, parseWorkspaceId };
+export { isValidDateString, normalizeEmail, parseSettingsJson, parseWorkspaceId };

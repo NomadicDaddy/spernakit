@@ -97,6 +97,11 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 		excludes: COMMON_EXCLUDES,
 		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-auth-session-rate-limit.ts'],
 	},
+	// Boots the API on a temp database, and runs the migrations and the seed on others.
+	'test:email-normalization': {
+		excludes: COMMON_EXCLUDES,
+		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-email-normalization.ts'],
+	},
 	// Runs in-process against a temp SQLite file (like `test:retention-zero`), so its world is the
 	// backend source plus the migrations it applies; a change anywhere in backend/src re-runs it.
 	'test:impersonation-audit': {

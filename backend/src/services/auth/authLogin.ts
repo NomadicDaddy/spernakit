@@ -8,6 +8,7 @@ import { getDb } from '../../db/index.ts';
 import { users } from '../../db/schema/users.ts';
 import { validateUserRole } from '../../types/roles.ts';
 import { logAuth } from '../../utils/logger.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 import { hashPassword, verifyPassword } from './authCore.ts';
 import { getAuthSettings, isPasswordExpired } from './authSecurityService.ts';
 
@@ -217,7 +218,7 @@ function recordSuccessfulLogin(userId: number, ip: string): void {
  * - 'invalid': User not found or wrong password (intentionally indistinguishable)
  * - 'locked': Account is temporarily locked due to too many failed attempts
  *
- * @param usernameOrEmail - Username or email address
+ * @param usernameOrEmail - Username, or email address in any letter case
  * @param password - Plaintext password
  * @param ip - Client IP address for login tracking
  * @returns LoginResponse with success payload or failure reason
@@ -234,7 +235,7 @@ async function login(
 		.from(users)
 		.where(
 			usernameOrEmail.includes('@')
-				? eq(users.email, usernameOrEmail)
+				? eq(users.email, normalizeEmail(usernameOrEmail))
 				: eq(users.username, usernameOrEmail),
 		)
 		.get();

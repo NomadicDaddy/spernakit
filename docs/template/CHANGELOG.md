@@ -3,6 +3,26 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- Capital letters in an email address no longer matter. Someone who registered as `Alice@Example.com` couldn't sign in
+  or reset a password as `alice@example.com`, and that form could register a second account. Every address is now
+  stored in lowercase, and the migration `lowercase_user_emails` converts the stored ones, deleted accounts included.
+  **Before upgrading, look for accounts whose addresses differ only in capital letters or in spaces around them:**
+
+    ```sql
+    SELECT lower(trim(email)) AS address, group_concat(id) AS user_ids
+    FROM users GROUP BY lower(trim(email)) HAVING count(*) > 1;
+    ```
+
+    If it lists any, give all but one of them another address first. Otherwise the migration fails, changes nothing, and
+    the app doesn't start; no account is merged or renamed on its own.
+
+- An administrator's edit that changes only capital letters in an email address no longer clears the verification,
+  cancels the reset link or signs the user out.
+
 ## [3.53.41] - 2026-12-26
 
 ### Added

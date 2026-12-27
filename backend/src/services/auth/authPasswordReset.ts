@@ -9,6 +9,7 @@ import { users } from '../../db/schema/users.ts';
 import { revokeAllUserTokens } from '../../utils/auth/tokenBlacklist.ts';
 import { logAuth } from '../../utils/logger.ts';
 import { invalidatePasswordChangeCache } from '../../utils/passwordChangeCache.ts';
+import { normalizeEmail } from '../../utils/validation.ts';
 import { hashPassword, isPasswordInHistory } from './authCore.ts';
 import { consumeResetToken } from './authPasswordResetConsume.ts';
 
@@ -39,7 +40,7 @@ interface PasswordResetRequestResult {
  * Returns the token on success, or null if the email is not found.
  * Always returns null without leaking whether the email exists.
  *
- * @param email - User email address
+ * @param email - User email address, in any letter case
  * @returns PasswordResetRequestResult or null
  */
 function requestPasswordReset(email: string): null | PasswordResetRequestResult {
@@ -49,7 +50,7 @@ function requestPasswordReset(email: string): null | PasswordResetRequestResult 
 	const user = db
 		.select()
 		.from(users)
-		.where(and(eq(users.email, email), eq(users.emailVerified, true)))
+		.where(and(eq(users.email, normalizeEmail(email)), eq(users.emailVerified, true)))
 		.get();
 
 	if (!user || user.isDeleted) {
