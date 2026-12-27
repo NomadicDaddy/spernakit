@@ -8,6 +8,9 @@
  * own runtime writes — expands every array unconditionally, so a sync built on it would leave every
  * file it touched failing the destination's own format gate.
  *
+ * Prettier is still given that expanded text, not the value on one line. It keeps an object on one
+ * line when its source was, and `aidd records` refuses every change to a file laid out that way.
+ *
  * The config is resolved from the destination path rather than from this repository, because the
  * destination is what `check:aidd-format` will be run against.
  */
@@ -25,7 +28,7 @@ export async function formatJsonFor(destPath: string, value: unknown): Promise<s
 	}
 
 	try {
-		return await format(JSON.stringify(value), {
+		return await format(JSON.stringify(value, null, '\t'), {
 			...config,
 			filepath: destPath,
 			parser: 'json',

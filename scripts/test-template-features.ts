@@ -173,6 +173,11 @@ try {
 		'A blocked prune must delete nothing.',
 	);
 
+	const roadmapText = readText(appRoot, '.aidd/roadmap.json');
+	assert(
+		roadmapText !== null && !/\{[ \t]*[^\s}]/u.test(roadmapText),
+		'Every roadmap object spans several lines: `aidd records` refuses a file with one on a line.',
+	);
 	const roadmap = roadmapOf();
 	assert(
 		Bun.deepEquals(roadmap.milestones, savedRoadmap['milestones']),
