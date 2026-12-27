@@ -25,6 +25,8 @@ this release.
   newest first. Of the expired and revoked ones it returns the newest 100, and the new `hasMore` says whether there are
   more.
 - `GET /api/v1/database-admin/schema` says for each table in `mutable` whether the Data Viewer may change it.
+- semver 6.3.2 replaces 6.3.1 under Babel, which fixes the slow version-range check `bun audit` reported
+  (GHSA-rfgr-cjwv-66j6). Only the build uses it; no page and no server code loads it.
 
 ### Fixed
 
