@@ -285,7 +285,7 @@ graph TD
 
 #### Frontend API Client
 
-- **apiClient** (`api/client.ts`): Base API client with automatic auth token handling, CSRF, 5xx retry with exponential backoff (GET by default, opt-in for mutations), and error interception
+- **apiClient** (`api/client.ts`): Base API client with automatic auth token handling, CSRF, retry of 429 and 5xx with exponential backoff (GET by default, opt-in for mutations), and error interception
 
 #### WebSocket Architecture
 
@@ -404,7 +404,7 @@ Key files:
 #### Route Protection
 
 - **Frontend**: `ProtectedRoute` component with role requirements
-- **Backend**: `requireRoleFresh()` guard with hierarchical permission checking (re-validates role from database)
+- **Backend**: `requireRole` route option from `authPlugin`, backed by `requireRoleFresh()`, with hierarchical permission checking (re-validates role from database)
 - **API endpoints**: Every endpoint validates authentication and authorization
 
 #### Data Security
@@ -593,6 +593,8 @@ See [DEPLOYMENT.md](DEPLOYMENT.md) for the deployment guide.
 - **The root `overrides.esbuild` is 0.25.12.** It forces one esbuild across `drizzle-kit`, `tsx` and
   `@esbuild-kit/core-utils`. Lift it when the pinned `drizzle-kit` no longer depends on
   `@esbuild-kit/esm-loader`, and remove the override in the same change.
+- **`elysia` is pinned to 1.4.32 with a patch** (`patches/elysia@1.4.32.patch`). It copies Bun's native
+  route parameters before Elysia applies defaults; without it, routes with a numeric parameter answer 500. Remove the patch when an upstream release handles those parameters.
 
 ### Template Version
 

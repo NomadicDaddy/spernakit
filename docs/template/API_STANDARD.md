@@ -17,7 +17,7 @@
 ## Backend alignment
 
 - Backend returns explicit HTTP status codes on all success paths.
-- Client-side code should not special-case `200` vs `201` unless business logic requires it; use `*WithStatus` in those cases only.
+- Client-side code should not special-case `200` vs `201` unless business logic requires it; `apiClient.postWithResponse` returns the raw `Response` for those cases.
 
 ## Consistency
 
@@ -27,95 +27,94 @@
 
 ### Cache Configuration
 
-All TanStack Query cache settings are centralized in `config/cacheConfig.ts`:
+The defaults for every query and mutation are set once, in the `QueryClient` in `lib/queryClient.ts`: data is fresh for 5 minutes, unused data is kept for 10, `refetchOnWindowFocus` is off, and mutations are never retried. `lib/queryErrorPolicy.ts` decides which failed queries are retried. Do not repeat these values in a hook.
+
+For data that changes often, use the shared shorter time:
 
 ```typescript
-import { CACHE_CONFIG } from '@/config/cacheConfig';
+import { STALE_TIME_SHORT } from '@/lib/queryConfig'; // 30 seconds
 ```
 
-`refetchOnWindowFocus` is disabled globally in the `QueryClient` default options (`App.tsx`) and per-query via `CACHE_CONFIG.REFETCH_ON_WINDOW_FOCUS`.
+### API Modules
 
-### API Service Layer
-
-Create service modules in `services/` that use the centralized API client:
+Create one module per domain in `api/`, with plain functions that use the centralized API client. A request body goes in `body`, and query parameters go in `params` as strings:
 
 ```typescript
-// services/resourceService.ts
-import type { ApiResponse, Resource } from '@/types';
-import { apiClient } from '@/api/client';
+// api/resources.ts
+import type { DataResponse, PaginatedResponse, SuccessResponse } from './types';
 
-export const resourceService = {
-	async list(page: number, limit: number) {
-		return apiClient.get<ApiResponse<ResourceListResponse>>('/resources', { page, limit });
-	},
+import { apiClient } from './client';
 
-	async create(payload: CreateResourceInput) {
-		return apiClient.post<ApiResponse<{ resource: Resource }>>('/resources', payload);
-	},
+interface Resource {
+	id: number;
+	name: string;
+}
 
-	async update(id: number, payload: UpdateResourceInput) {
-		return apiClient.put<ApiResponse<{ resource: Resource }>>(`/resources/${id}`, payload);
-	},
+interface ResourceInput {
+	name: string;
+}
 
-	async remove(id: number) {
-		return apiClient.delete<ApiResponse<{ id: number }>>(`/resources/${id}`);
-	},
-};
+function listResources(page: number, limit: number): Promise<PaginatedResponse<Resource>> {
+	return apiClient.get<PaginatedResponse<Resource>>('/resources', {
+		params: { limit: String(limit), page: String(page) },
+	});
+}
+
+function createResource(input: ResourceInput): Promise<DataResponse<Resource>> {
+	return apiClient.post<DataResponse<Resource>>('/resources', { body: input });
+}
+
+function updateResource(id: number, input: ResourceInput): Promise<DataResponse<Resource>> {
+	return apiClient.put<DataResponse<Resource>>(`/resources/${id}`, { body: input });
+}
+
+function deleteResource(id: number): Promise<SuccessResponse> {
+	return apiClient.delete<SuccessResponse>(`/resources/${id}`);
+}
+
+export { createResource, deleteResource, listResources, updateResource };
+export type { Resource, ResourceInput };
 ```
 
 ### Custom Hooks
 
-Create React Query hooks in `hooks/` that wrap service calls:
+Create TanStack Query hooks in `hooks/` that wrap these functions. Put every input of the request in the query key:
 
 ```typescript
-// hooks/useResourcesList.ts
-import { type UseQueryResult, useQuery } from '@tanstack/react-query';
-import { CACHE_CONFIG } from '@/config/cacheConfig';
-import { resourceService } from '@/services/resourceService';
+// hooks/useResources.ts
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-export function useResourcesList(params: {
-	page: number;
-	limit: number;
-	enabled: boolean;
-}): UseQueryResult<ResourceListResponse | undefined, unknown> {
-	const { page, limit, enabled } = params;
+import { createResource, listResources } from '@/api/resources';
 
-	return useQuery<ResourceListResponse | undefined>({
-		enabled,
-		queryFn: async () => {
-			const response = await resourceService.list(page, limit);
-			return response.data;
-		},
-		queryKey: ['resources', page, limit],
-		refetchOnWindowFocus: CACHE_CONFIG.REFETCH_ON_WINDOW_FOCUS,
-		staleTime: CACHE_CONFIG.DEFAULT_STALE_TIME,
+function useResources(page: number, limit: number) {
+	return useQuery({
+		queryFn: () => listResources(page, limit),
+		queryKey: ['resources', { limit, page }],
 	});
 }
-```
 
-Mutation hooks use `useMutation` with `invalidateQueries` on success:
-
-```typescript
-export function useCreateResource() {
+function useCreateResource() {
 	const queryClient = useQueryClient();
 
 	return useMutation({
-		mutationFn: resourceService.create,
+		mutationFn: createResource,
 		onSuccess: () => {
-			queryClient.invalidateQueries({ queryKey: ['resources'] });
+			void queryClient.invalidateQueries({ queryKey: ['resources'] });
 		},
 	});
 }
+
+export { useCreateResource, useResources };
 ```
 
 ### Component Usage
 
 ```typescript
 // components/ResourceList.tsx
-const { data, isLoading, error } = useResourcesList({ page, limit, enabled: true });
+const { data, error, isLoading } = useResources(page, limit); // data.data is the list, data.total the count
 const createMutation = useCreateResource();
 
-const handleCreate = async (formData: CreateResourceInput) => {
+const handleCreate = async (formData: ResourceInput) => {
 	await createMutation.mutateAsync(formData);
 };
 ```
@@ -124,34 +123,35 @@ const handleCreate = async (formData: CreateResourceInput) => {
 
 - `useWebSocket` is a side-effect-only hook (returns `void`) called once in AppShell; it manages a `WebSocketManager` singleton that auto-connects when authenticated and auto-reconnects with exponential backoff
 - Connection state is read via `useWsStore` (Zustand), not from the hook return value
-- Dedicated stream hooks (e.g., `useNotificationStream`) subscribe to events and invalidate TanStack Query caches
+- Two hooks, also called once in AppShell, turn messages into cache updates: `useCrudSocket` for shared data and `useNotificationSocket` for notifications
 - Auto-refetch on window focus: **disabled** globally
-- Event names use dot-separated format (e.g., `notification.new`, `notification.status`)
+- CRUD events are named in `WS_CRUD_EVENTS` in `spernakit-shared` (e.g., `user-created`) and arrive on the `*` channel; notifications arrive on `user:<id>` with the type `notification`
 
-**Pattern**:
+**Pattern**: to refresh a query when another client changes its data, add the event to the map in `hooks/useCrudSocket.ts`. No new subscription is needed:
 
 ```typescript
-// hooks/useNotificationStream.ts - subscribes to WS events and invalidates caches
-import { wsClient } from '../services/wsClient';
+// hooks/useCrudSocket.ts
+const CRUD_EVENT_INVALIDATION_MAP: Record<string, readonly string[]> = {
+	// ... existing events
+	[WS_CRUD_EVENTS.WORKSPACE_UPDATED]: ['workspaces'], // event: query key prefixes to invalidate
+};
+```
 
-export function useNotificationStream(): void {
-	const queryClient = useQueryClient();
+For anything else, subscribe through the store and unsubscribe on cleanup:
 
-	useEffect(() => {
-		const unsubNew = wsClient.subscribe('notification.new', () => {
-			void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-		});
+```typescript
+const subscribe = useWsStore((s) => s.subscribe);
+const unsubscribe = useWsStore((s) => s.unsubscribe);
+const connectionState = useWsStore((s) => s.connectionState);
 
-		const unsubStatus = wsClient.subscribe('notification.status', () => {
-			void queryClient.invalidateQueries({ queryKey: ['notifications'] });
-		});
-
-		return () => {
-			unsubNew();
-			unsubStatus();
-		};
-	}, [queryClient]);
-}
+useEffect(() => {
+	if (connectionState !== 'connected') return;
+	const handler: WsMessageHandler = (message) => {
+		// Check the message's type before using its data
+	};
+	subscribe(channel, handler);
+	return () => unsubscribe(channel, handler);
+}, [channel, connectionState, subscribe, unsubscribe]);
 ```
 
 ## Response Format Standards

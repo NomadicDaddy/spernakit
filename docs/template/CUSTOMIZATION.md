@@ -207,11 +207,13 @@ Follow the template's established patterns for services. Simple services are fla
 
 ```typescript
 // backend/src/services/productService.ts
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
+
+import type { AuthPayload } from '../plugins/auth.ts';
 
 import { getDb } from '../db/index.ts';
 import { products } from '../db/schema/products.ts';
-import { logCreate, logDelete } from './auditService.ts';
+import { actorFields, log } from './auditService.ts';
 
 interface CreateInput {
 	category: string;
@@ -220,24 +222,25 @@ interface CreateInput {
 	price: number;
 }
 
-function createProduct(data: CreateInput, userId: number) {
+function createProduct(data: CreateInput, actor: AuthPayload) {
 	const db = getDb();
 
 	const product = db
 		.insert(products)
 		.values({
 			...data,
-			createdBy: userId,
+			createdBy: actor.id,
 		})
 		.returning()
 		.get();
 
 	// Template pattern: Always log audit trail
-	logCreate({
-		newValues: data,
-		resourceId: product.id,
-		resourceType: 'PRODUCT',
-		userId,
+	log({
+		action: 'PRODUCT_CREATE',
+		details: data,
+		entityId: String(product.id),
+		entityType: 'product',
+		...actorFields(actor),
 	});
 
 	return product;
@@ -247,37 +250,37 @@ function getProducts(includeDeleted = false) {
 	const db = getDb();
 	const conditions = includeDeleted ? undefined : eq(products.isDeleted, false);
 
-	return db
-		.select()
-		.from(products)
-		.where(conditions)
-		.orderBy(sql`${products.createdAt} DESC`)
-		.all();
+	return db.select().from(products).where(conditions).orderBy(desc(products.createdAt)).all();
 }
 
 // Template pattern: Always use soft delete
-function deleteProduct(id: number, userId: number) {
+function deleteProduct(id: number, actor: AuthPayload) {
 	const db = getDb();
 
-	const existing = db.select().from(products).where(eq(products.id, id)).get();
-	if (!existing) throw new Error('Product not found');
+	const existing = db
+		.select()
+		.from(products)
+		.where(and(eq(products.id, id), eq(products.isDeleted, false)))
+		.get();
+	if (!existing) return undefined;
 
 	const deleted = db
 		.update(products)
 		.set({
 			deletedAt: new Date(),
-			deletedBy: userId,
+			deletedBy: actor.id,
 			isDeleted: true,
 		})
 		.where(eq(products.id, id))
 		.returning()
 		.get();
 
-	logDelete({
-		oldValues: existing,
-		resourceId: id,
-		resourceType: 'PRODUCT',
-		userId,
+	log({
+		action: 'PRODUCT_DELETE',
+		details: { name: existing.name },
+		entityId: String(id),
+		entityType: 'product',
+		...actorFields(actor),
 	});
 
 	return deleted;
@@ -288,38 +291,30 @@ export { createProduct, deleteProduct, getProducts };
 
 #### **4. Routes**
 
-Spernakit v3 uses Elysia routes directly; there is no separate controllers directory. Business logic goes in services, and route handlers stay thin:
+Spernakit v3 uses Elysia routes directly; there is no separate controllers directory. Business logic goes in services, and route handlers stay thin. Protect a route with the `requireAuth` or `requireRole` option from `authPlugin`: it runs before the request body is validated, so a caller without access never learns what the route expects.
 
 ```typescript
 // backend/src/routes/products.ts
 import { Elysia, t } from 'elysia';
 
-import { assertUser, requireRole } from '../guards/role.ts';
+import { HTTP_STATUS } from '../constants/httpStatus.ts';
+import { assertUser } from '../guards/role.ts';
 import { authPlugin } from '../plugins/auth.ts';
 import { createProduct, deleteProduct, getProducts } from '../services/productService.ts';
 import { dataResponse, successResponse } from '../utils/apiResponse.ts';
+import { notFoundError } from '../utils/errorResponse.ts';
 
 const productRoutes = new Elysia({ detail: { tags: ['Products'] }, prefix: '/products' })
 	.use(authPlugin)
-	.get(
-		'/',
-		({ set, user }) => {
-			const guard = requireRole('VIEWER')({ set, user });
-			if (guard) return guard;
-
-			return dataResponse(getProducts());
-		},
-		{ detail: { summary: 'List all products' } },
-	)
+	.get('/', () => dataResponse(getProducts()), {
+		detail: { summary: 'List all products' },
+		requireRole: 'VIEWER',
+	})
 	.post(
 		'/',
 		({ body, set, user }) => {
-			const guard = requireRole('OPERATOR')({ set, user });
-			if (guard) return guard;
-			assertUser(user);
-
-			const product = createProduct(body, user.id);
-			set.status = 201;
+			const product = createProduct(body, assertUser(user));
+			set.status = HTTP_STATUS.CREATED;
 			return dataResponse(product);
 		},
 		{
@@ -330,21 +325,22 @@ const productRoutes = new Elysia({ detail: { tags: ['Products'] }, prefix: '/pro
 				price: t.Number({ minimum: 0 }),
 			}),
 			detail: { summary: 'Create a product' },
+			requireRole: 'OPERATOR',
 		},
 	)
 	.delete(
 		'/:id',
 		({ params, set, user }) => {
-			const guard = requireRole('MANAGER')({ set, user });
-			if (guard) return guard;
-			assertUser(user);
-
-			deleteProduct(Number(params.id), user.id);
+			if (!deleteProduct(params.id, assertUser(user))) {
+				set.status = HTTP_STATUS.NOT_FOUND;
+				return notFoundError('Product');
+			}
 			return successResponse();
 		},
 		{
 			detail: { summary: 'Soft-delete a product' },
-			params: t.Object({ id: t.String() }),
+			params: t.Object({ id: t.Numeric({ minimum: 1 }) }),
+			requireRole: 'MANAGER',
 		},
 	);
 
@@ -447,12 +443,13 @@ export type { CreateProductData, Product };
 // frontend/src/hooks/useProducts.ts
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { createProduct, getProducts, type CreateProductData, type Product } from '@/api/products';
+import { createProduct, getProducts, type CreateProductData } from '@/api/products';
 
 export function useProducts() {
 	return useQuery({
-		queryFn: () => getProducts(),
+		queryFn: getProducts,
 		queryKey: ['products'],
+		select: (response) => response.data,
 	});
 }
 
@@ -477,14 +474,13 @@ import { ShoppingBag } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { useCreateProduct, useProducts } from '../../hooks/useProducts';
-import { useAuth } from '../../hooks/useAuth';
-import { hasPermission } from '../../utils/permissions';
+import { useAuthorization } from '../../hooks/useAuthorization';
 import type { CreateProductData } from '../../types/product';
 
 export function ProductsPage() {
 	const { data: products = [], error, isLoading: loading } = useProducts();
 	const createProductMutation = useCreateProduct();
-	const { user } = useAuth();
+	const { hasMinRole } = useAuthorization();
 	const [showCreateForm, setShowCreateForm] = useState(false);
 
 	const handleCreateProduct = async (productData: CreateProductData) => {
@@ -492,7 +488,7 @@ export function ProductsPage() {
 		setShowCreateForm(false);
 	};
 
-	const canCreateProducts = hasPermission(user?.role, 'OPERATOR');
+	const canCreateProducts = hasMinRole('OPERATOR');
 
 	return (
 		<div className="container mx-auto p-6">

@@ -64,6 +64,8 @@ this release.
   a row that breaks a foreign key, were already undone.
 - `bun run db:migrate --rollback` keeps the rows of related tables when a rollback file rebuilds a table with foreign
   keys off. Before, dropping the old table could delete them.
+- The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
+  `log` for the audit trail, and API modules in `api/`. The old examples named functions and files that don't exist.
 
 ## [3.53.41] - 2026-12-26
 

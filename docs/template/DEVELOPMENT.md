@@ -171,18 +171,21 @@ Derived applications inherit template-managed files from spernakit. Over time, t
 - **Pure** - Must be byte-identical to template. Any difference is drift and **fails** the gate.
 - **Branded** - Has app-specific substitutions (name, slug, ports). Normalized before comparison; residual difference fails.
 - **Infrastructure** - Expected to have domain extensions. Reported as an informational **WARNING only** (never fails).
-- **Security-infrastructure** - Security-critical template files (auth routes, security config schema, `create-api-app`). Unlike advisory infrastructure, their drift **or removal fails `check:drift` in derived apps**, so a gutted or emptied auth route cannot pass the gate silently. This runs during normal `smoke:qc` - no `DRIFT_REQUIRED=1` opt-in needed. The set is the `SECURITY_INFRASTRUCTURE_FILES` constant in `scripts/lib/template/classify.ts` (and takes precedence over a file's `infrastructure` listing). It lives in the checker rather than the manifest so the security gate can harden without reclassifying the template manifest.
+- **Security-infrastructure** - Security-critical template files (auth routes, security config schema, `create-api-app`). Unlike advisory infrastructure, their drift **or removal fails `check:drift` in derived apps**, so a gutted or emptied auth route cannot pass the gate silently. This runs during normal `smoke:qc` - no `DRIFT_REQUIRED=1` opt-in needed. The set is the `SECURITY_INFRASTRUCTURE_FILES` constant in `scripts/lib/template/security.ts` (and takes precedence over a file's `infrastructure` listing). It lives in the checker rather than the manifest so the security gate can harden without reclassifying the template manifest.
 
 **Acknowledging an intentional security-infrastructure change**: If a derived app genuinely must diverge from the template's security baseline, record the change in that app's `.templateoverrides` (a `SKIP` or `KEEP` entry with a reason). The file then reports as `suppressed` instead of failing - the divergence stays explicit and auditable rather than silently green. (`DRIFT_REQUIRED=1` is unrelated: it only turns precondition _skips_, e.g. a missing template repo, into failures for dance runs.)
 
-**Maintaining the manifest**: When adding, removing, or reclassifying template-managed files in spernakit, update `scripts/template-manifest.json` in the same commit. To mark a new file security-critical, add it to `SECURITY_INFRASTRUCTURE_FILES` in `scripts/lib/template/classify.ts` (not the manifest). Nothing at a template release checks it: the dance's Phase 0 validates every path in the manifest against the filesystem before it upgrades any app.
+**Maintaining the manifest**: When adding, removing, or reclassifying template-managed files in spernakit, update `scripts/template-manifest.json` in the same commit. To mark a new file security-critical, add it to `SECURITY_INFRASTRUCTURE_FILES` in `scripts/lib/template/security.ts` (not the manifest). Nothing at a template release checks it: the dance's Phase 0 validates every path in the manifest against the filesystem before it upgrades any app.
 
 ### Feature Integration Check
 
-When adding a new backend route plugin or frontend page, the feature integration check ensures it is actually wired into the app. It catches two classes of drift:
+When adding a new backend route plugin or frontend page, the feature integration check ensures it is actually wired into the app. It fails on five things:
 
-- **Backend**: A route plugin exported from `backend/src/routes/` that is not `.use()`'d in `create-api-app.ts`.
-- **Frontend**: A `*Page.tsx` component under `frontend/src/pages/` that is not imported in `frontend/src/routes/lazyPages.ts`.
+- **Backend route**: An Elysia instance exported from `backend/src/routes/` that `create-api-app.ts` does not reach through `.use()` calls. Mount your own groups through `routes/domain.ts`.
+- **Frontend page**: A `*Page.tsx` component under `frontend/src/pages/` that is not imported in `frontend/src/routes/lazyPages.ts`.
+- **Skeleton imports**: A page or component that imports a shared skeleton from `@/components/shared/<Name>` instead of `@/components/shared/skeletons/<Name>`.
+- **Shared code that depends on a page**: A module under `components/`, `hooks/`, `lib/` or `stores/` that imports from `pages/`.
+- **Manual memoization**: `useMemo`, `useCallback` or `memo` in a file without a `'use no memo'` directive.
 
 **Running**: `bun run check:feature-integration` (also runs as part of `smoke:qc` and CI)
 
@@ -365,7 +368,7 @@ The monorepo uses ES Modules throughout:
 - **Indentation**: Tabs (4-space width for display)
 - **Line Length**: 100 characters
 - **Quotes**: Single quotes
-- **Trailing Commas**: ES5
+- **Trailing Commas**: All (Prettier `trailingComma: "all"`)
 
 **Import Organization** (enforced by `eslint-plugin-perfectionist`):
 
@@ -537,7 +540,7 @@ Spernakit has two configuration mechanisms. Each has a clear purpose - do not mi
 2. If it requires a restart to take effect (ports, keys, DB path) → config.json
 3. Never store the same setting in both places - pick one source of truth
 4. New runtime-editable settings go in the database via `settingsService`
-5. New static infrastructure settings go in `config/configSchemas/` with a TypeBox schema
+5. New static infrastructure settings go in `backend/src/config/configSchemas/` with a TypeBox schema
 6. After modifying config schemas, run `bun run config:schema` to regenerate `config/config-schema.json`
 7. Config files support `"$schema": "./config-schema.json"` for VS Code intellisense
 8. **`defaults.json` must contain every section registered in `configSchema.ts`.** When a TypeBox schema is wrapped with `withEmptyDefault()` and the section is absent from `defaults.json`, the config relies entirely on implicit schema defaults - invisible to anyone reading the JSON. Every section in `configSchema.ts` must have a matching entry in `defaults.json` with all default values explicitly stated. Derived apps with custom schemas must also add their custom sections to `defaults.json`.
@@ -549,23 +552,29 @@ Spernakit has two configuration mechanisms. Each has a clear purpose - do not mi
 ```typescript
 // backend/src/services/productService.ts
 import { eq } from 'drizzle-orm';
+
+import type { AuthPayload } from '../plugins/auth.ts';
+
 import { getDb } from '../db/index.ts';
 import { products } from '../db/schema/products.ts';
-import { logAuditEvent } from './auditService.ts';
+import { actorFields, log } from './auditService.ts';
 
-export function createProduct(data: { name: string; price: number }, userId: number) {
+export function createProduct(
+	data: { category: string; name: string; price: number },
+	actor: AuthPayload,
+) {
 	const db = getDb();
 	const result = db
 		.insert(products)
-		.values({ ...data, createdBy: userId })
+		.values({ ...data, createdBy: actor.id })
 		.returning()
 		.get();
 
-	logAuditEvent({
-		action: 'PRODUCT_CREATED',
-		resource: 'product',
-		resourceId: String(result.id),
-		userId,
+	log({
+		action: 'PRODUCT_CREATE',
+		entityId: String(result.id),
+		entityType: 'product',
+		...actorFields(actor),
 	});
 
 	return result;
@@ -582,32 +591,29 @@ export function getProducts() {
 ```typescript
 // backend/src/routes/products.ts
 import { Elysia, t } from 'elysia';
-import { requireRoleFresh } from '../guards/role.ts';
+
+import { HTTP_STATUS } from '../constants/httpStatus.ts';
+import { assertUser } from '../guards/role.ts';
+import { authPlugin } from '../plugins/auth.ts';
 import { createProduct, getProducts } from '../services/productService.ts';
 import { dataResponse } from '../utils/apiResponse.ts';
 
 const productRoutes = new Elysia({ prefix: '/products' })
-	.get(
-		'/',
-		({ user }) => {
-			return dataResponse(getProducts());
-		},
-		{
-			beforeHandle: ({ set, user }) => requireRoleFresh('VIEWER')({ set, user }),
-		},
-	)
+	.use(authPlugin)
+	.get('/', () => dataResponse(getProducts()), { requireRole: 'VIEWER' })
 	.post(
 		'/',
 		({ body, set, user }) => {
-			set.status = 201;
-			return dataResponse(createProduct(body, user!.id));
+			set.status = HTTP_STATUS.CREATED;
+			return dataResponse(createProduct(body, assertUser(user)));
 		},
 		{
-			beforeHandle: ({ set, user }) => requireRoleFresh('OPERATOR')({ set, user }),
 			body: t.Object({
+				category: t.String({ minLength: 1 }),
 				name: t.String({ minLength: 1 }),
 				price: t.Number({ minimum: 0 }),
 			}),
+			requireRole: 'OPERATOR',
 		},
 	);
 
@@ -651,7 +657,7 @@ Confirm the new endpoint is reachable from a user-facing path:
 - [ ] If new enum/union types are introduced, they are validated by `bun run check:api-types`
 - [ ] `bun run check:feature-integration` passes (no unwired routes or orphan pages)
 
-> **Cathedral Warning**: A feature with passing tests and clean code but no user-facing path is worse than no feature - it adds maintenance burden with zero user value. See `.aidd/audits/FEATURE_INTEGRATION.md` for the full detection methodology.
+> **Cathedral Warning**: A feature with passing tests and clean code but no user-facing path is worse than no feature - it adds maintenance burden with zero user value. aidd's `FEATURE_INTEGRATION` audit has the full method.
 
 ### **Handler Extraction**
 
@@ -680,9 +686,9 @@ async function handleCreateUser({
 
 // Route definition stays thin
 const routes = new Elysia({ prefix: '/users' }).use(authPlugin).post('/', handleCreateUser, {
-	beforeHandle: ({ set, user }) => requireRoleFresh('ADMIN')({ set, user }),
 	body: t.Object({/* schema */}),
 	detail: {/* OpenAPI docs */},
+	requireRole: 'ADMIN',
 });
 ```
 
@@ -756,7 +762,6 @@ frontend/src/
 │   └── ...            # Domain API modules (users.ts, settings.ts, etc.)
 ├── components/        # Shared/reusable UI components only
 │   ├── auth/          # Authentication components (LoginForm, etc.)
-│   ├── dashboard/     # Dashboard presentational components
 │   ├── layout/        # Layout components (Sidebar, TopBar, AppShell)
 │   ├── shared/        # Shared domain components
 │   ├── ui/            # shadcn/ui primitives
@@ -945,7 +950,7 @@ Confirm the new page is accessible to users:
 
 - [ ] Route is registered in `routes/routeGroups.tsx` and lazy-imported in `routes/lazyPages.ts` (Step 4 above)
 - [ ] Navigation link added to sidebar or relevant menu component
-- [ ] Backend API endpoints called by the page are registered in `create-api-app.ts`
+- [ ] Backend API endpoints called by the page are mounted through `routes/domain.ts`
 - [ ] Page is accessible by navigating the UI (not just by direct URL entry)
 
 ### **Correlation IDs**
@@ -1056,7 +1061,7 @@ Spernakit v3 runs on SQLite. Keep `database.dialect` set to `sqlite`.
 - **Schema management (development)**: `db:generate` followed by `db:migrate`
 - **Schema management (production)**: `db:migrate` via custom `scripts/migrate.ts` with transaction-wrapped migrations
 - **Runner safety (both runners)**: the startup runner and `db:migrate` refuse to run when a `.sql` file is missing from `_journal.json`, or when `__drizzle_migrations` holds a hash that matches no journal tag. `db:migrate` checks integrity and foreign keys inside each migration's transaction, before it commits, so a failed check rolls back the migration and its journal row. The startup runner checks foreign keys before commit only after a migration that turns them off, then checks integrity and foreign keys across the whole database once every pending migration is applied. Both runners record each migration's `content_hash`, and both warn when an applied file has changed since. If the post-migration check fails on startup, the server refuses to start, and the error says whether a pre-migration backup was restored, failed to restore, or did not exist.
-- **Pre-migration backups**: `db:migrate` takes a `VACUUM INTO` copy beside the database (`<db>.pre-migrate-<time>.bak`) only when migrations are pending, then keeps that copy plus the four newest older timestamped copies (regular files only, either naming) and deletes the rest, including the per-start `<db>.pre-migrate.<14 digits>.bak` files older container images left. The startup runner keeps one fixed-name `<db>.pre-migrate.bak`, overwritten each time. The container entrypoint no longer copies the database on every start.
+- **Pre-migration backups**: `db:migrate` takes a `VACUUM INTO` copy beside the database (`<db>.pre-migrate-<time>.bak`) only when migrations are pending, then keeps that copy plus the four newest older timestamped copies (regular files only, either naming) and deletes the rest, including the per-start `<db>.pre-migrate.<14 digits>.bak` files older container images left. The startup runner writes one fixed-name `<db>.pre-migrate.bak` and deletes it once its migrations succeed. If that file is still there on a later start, the runner checks the database first and refuses to start while it fails. The container entrypoint no longer copies the database on every start.
 
 ---
 
@@ -1075,16 +1080,17 @@ Spernakit implements a 5-tier role system:
 ### **Backend Route Protection**
 
 ```typescript
-// Require authentication and specific role via beforeHandle guard
+// Require a minimum role with the route option from authPlugin
 .get('/admin-only', ({ user }) => {
-	// Handler logic - user is guaranteed non-null by the guard
+	const authUser = assertUser(user); // Narrows the type; the option already refused anyone else
 	return dataResponse({ /* ... */ });
 }, {
-	beforeHandle: ({ set, user }) => requireRoleFresh('ADMIN')({ set, user }),
+	requireRole: 'ADMIN',
 })
 
-// Role hierarchy: requireRoleFresh('MANAGER') allows MANAGER, ADMIN, and SYSOP
-// requireRoleFresh re-validates the user's role from the database (not just JWT claims)
+// requireRole: 'MANAGER' allows MANAGER, ADMIN, and SYSOP.
+// It reads the user's role from the database again, not just from the JWT claims.
+// Use requireAuth: true for a route that any signed-in user may call.
 ```
 
 ### **Frontend Route Protection**
@@ -1141,7 +1147,9 @@ The endpoint refuses to run unless `backupEncryptionKeyPrevious` is set (400 `BA
 
 ```typescript
 // Backend error handling (Elysia - return values, set status via set.status)
-import { dataResponse, internalError } from '../utils/errorResponse.ts';
+import { HTTP_STATUS } from '../constants/httpStatus.ts';
+import { dataResponse } from '../utils/apiResponse.ts';
+import { internalError } from '../utils/errorResponse.ts';
 import { logger } from '../utils/logger.ts';
 
 // In route handlers, return response objects directly:
@@ -1155,16 +1163,12 @@ try {
 }
 
 // Frontend error handling with TanStack Query
-// GET requests: apiClient retries 5xx up to 2x with backoff, then TanStack Query retries 3x
-// Mutations: no apiClient retry by default; TanStack Query retries once
+// GET requests: apiClient retries 429 and 5xx up to 2x with backoff. TanStack Query then retries
+// up to 3x, but never a 400, 404 or 429 (lib/queryErrorPolicy.ts), so a query needs no own `retry`.
+// Mutations: no retry at either level by default.
 const { data, error, isLoading } = useQuery({
 	queryKey: ['data'],
 	queryFn: () => apiClient.get<DataResponse<Item>>('/items'),
-	retry: (failureCount, error) => {
-		// Don't retry client errors (4xx)
-		if (error instanceof ApiError && error.status < 500) return false;
-		return failureCount < 3;
-	},
 });
 ```
 
@@ -1183,7 +1187,7 @@ const handleSubmit = async (e: React.FormEvent) => {
 	e.preventDefault();
 
 	try {
-		await apiClient.post('/users', formData);
+		await apiClient.post('/users', { body: formData });
 		toast.success('User created successfully');
 		setFormData({ name: '', email: '' });
 	} catch (err) {

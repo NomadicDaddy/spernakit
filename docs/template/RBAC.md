@@ -421,38 +421,34 @@ function isSysop(user: AuthPayload | null): boolean;
 
 ### Route Protection
 
+Protect a route with one of two route options from `authPlugin` (`backend/src/plugins/auth.ts`):
+
+- `requireRole: 'ADMIN'` refuses anyone below that role. It calls `requireRoleFresh`, so the role comes from the database.
+- `requireAuth: true` refuses anyone who is not signed in.
+
+Both run before the request is validated, so a caller without access gets a 401 or 403 and never a 400 that describes the route's fields. A guard called in `beforeHandle` or in the handler runs after validation and loses that.
+
 ```typescript
 // backend/src/routes/example.ts
-import { Elysia } from 'elysia';
-import { assertUser, requireRoleFresh } from '../../guards/role.ts';
+import { Elysia, t } from 'elysia';
 
-export const exampleRoutes = new Elysia({ prefix: '/example' })
+import { assertUser } from '../guards/role.ts';
+import { authPlugin } from '../plugins/auth.ts';
+
+const exampleRoutes = new Elysia({ prefix: '/example' })
+	.use(authPlugin)
 	// OPERATOR and above can view
-	.get('/', ({ set, user }) => {
-		const guard = requireRoleFresh('OPERATOR')({ set, user });
-		if (guard) return guard;
-		const authedUser = assertUser(user);
-		return getData(authedUser);
-	})
-
+	.get('/', ({ user }) => getData(assertUser(user)), { requireRole: 'OPERATOR' })
 	// ADMIN and above can manage
-	.post('/', ({ set, user, body }) => {
-		const guard = requireRoleFresh('ADMIN')({ set, user });
-		if (guard) return guard;
-		const authedUser = assertUser(user);
-		return createData(body, authedUser);
+	.post('/', ({ body, user }) => createData(body, assertUser(user)), {
+		body: t.Object({ name: t.String({ minLength: 1 }) }),
+		requireRole: 'ADMIN',
 	});
+
+export { exampleRoutes };
 ```
 
-### Using beforeHandle
-
-For routes using Elysia's `beforeHandle` hook pattern:
-
-```typescript
-.get('/admin-data', handler, {
-	beforeHandle: ({ set, user }) => requireRoleFresh('ADMIN')({ set, user }),
-})
-```
+Call a guard function directly only where the check depends on the request itself, such as a role that differs per target user.
 
 ---
 
