@@ -494,7 +494,7 @@ Only one other file reads `process.env`: `backend/src/config/configLogger.ts` re
 
 | Section        | Purpose                                                                                           |
 | -------------- | ------------------------------------------------------------------------------------------------- |
-| `app`          | Application identity (slug, name, description)                                                    |
+| `app`          | Application identity (slug, name, description, security contact)                                  |
 | `server`       | Ports, URLs, host binding, timezone, trusted proxies                                              |
 | `database`     | SQLite path, `dialect` (`sqlite` only), migration, backup, integrity checks, vacuum; `ssl` unused |
 | `security`     | JWT ES256 key pairs, encryption keys, bcrypt rounds, CSRF cookie name                             |
@@ -504,6 +504,7 @@ Only one other file reads `process.env`: `backend/src/config/configLogger.ts` re
 | `rateLimit`    | API rate limiting configuration                                                                   |
 | `websocket`    | WebSocket connection parameters                                                                   |
 | `alerting`     | Alert channels (email, webhook, in-app) and cooldown                                              |
+| `apiKeys`      | API key limit per user (maxPerUser)                                                               |
 | `audit`        | Audit logging enable/disable and IP whitelist                                                     |
 | `dashboards`   | Dashboard feature limits (maxPerUser, sharing)                                                    |
 | `logging`      | Log file rotation, path, and level                                                                |

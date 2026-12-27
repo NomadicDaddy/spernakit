@@ -10,8 +10,8 @@ this release.
 - `POST /api/v1/users/:id/resend-verification` (ADMIN+), and `emailVerified` on every user the users API returns.
 - `app.securityContact` in the config: where `/.well-known/security.txt` sends people who found a security problem.
   **Derived apps set their own at the upgrade,** a `mailto:` address or an `https:` page, in
-  `backend/src/config/defaults.json` and `config/example.json`, or leave it empty. `check:drift` fails while one of them
-  still names Spernakit's. Setup leaves it empty in a new app.
+  `backend/src/config/defaults.json` and `config/example.json`, or leave it empty. `check:drift` fails while one of them,
+  or the app's own `config/<slug>.json`, still names Spernakit's. Setup leaves it empty in a new app.
 
 ### Changed
 
@@ -53,8 +53,8 @@ this release.
 - "Generate API Key" offers only the scopes your role may have. A VIEWER could choose Write or Admin and was refused.
 - The Data Viewer shows "Read-only table" and no insert, edit or delete for the tables the server never lets it change,
   such as `users` and `audit_logs`. Before, it offered all three, and each one failed.
-- A mail server that accepts the connection and then says nothing ends an attempt after 10 seconds, no longer 30.
-  A connection that goes silent later is given up after 30 seconds instead of 10 minutes.
+- A mail server that can't be reached, or that accepts the connection and then says nothing, ends an attempt after 10
+  seconds. Before, that took up to 2 minutes, or 30 seconds. A connection that goes silent later is given up after 30 seconds instead of 10 minutes.
 - `/.well-known/security.txt` named `security@<slug>.local`, an address that can't receive mail, and nginx refused the
   path with 403 in production. It now names `app.securityContact` and an end date 180 days ahead, and answers 404 when
   there is no contact.

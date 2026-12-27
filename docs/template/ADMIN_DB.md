@@ -32,18 +32,18 @@
 Every endpoint is SYSOP only, reads included. The guard is the `requireRole: 'SYSOP'` route option, which
 checks the role stored in the database rather than the one in the token.
 
-| Method | Path                                     | Guard                  | Description                                        |
-| ------ | ---------------------------------------- | ---------------------- | -------------------------------------------------- |
-| GET    | `/database-admin/schema`                 | `requireRole: 'SYSOP'` | List all tables with column/row counts             |
-| GET    | `/database-admin/schema/:tableName`      | `requireRole: 'SYSOP'` | Detailed table metadata (columns/FKs/ix)           |
-| GET    | `/database-admin/schema/relationships`   | `requireRole: 'SYSOP'` | All FK relationships for ERD rendering             |
-| GET    | `/database-admin/data/:tableName`        | `requireRole: 'SYSOP'` | Paginated table rows (page, limit, includeDeleted) |
-| POST   | `/database-admin/data/:tableName`        | `requireRole: 'SYSOP'` | Insert new row (safe mode enforced)                |
-| PUT    | `/database-admin/data/:tableName/:rowId` | `requireRole: 'SYSOP'` | Update row by PK (safe mode enforced)              |
-| DELETE | `/database-admin/data/:tableName/:rowId` | `requireRole: 'SYSOP'` | Soft/hard delete row (safe mode enforced)          |
-| POST   | `/database-admin/query`                  | `requireRole: 'SYSOP'` | Execute read-only SELECT query                     |
-| GET    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Get current safe mode state                        |
-| PUT    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Toggle safe mode                                   |
+| Method | Path                                     | Guard                  | Description                                                            |
+| ------ | ---------------------------------------- | ---------------------- | ---------------------------------------------------------------------- |
+| GET    | `/database-admin/schema`                 | `requireRole: 'SYSOP'` | List all tables with column/row counts and whether each may be changed |
+| GET    | `/database-admin/schema/:tableName`      | `requireRole: 'SYSOP'` | Detailed table metadata (columns/FKs/ix)                               |
+| GET    | `/database-admin/schema/relationships`   | `requireRole: 'SYSOP'` | All FK relationships for ERD rendering                                 |
+| GET    | `/database-admin/data/:tableName`        | `requireRole: 'SYSOP'` | Paginated table rows (page, limit, includeDeleted)                     |
+| POST   | `/database-admin/data/:tableName`        | `requireRole: 'SYSOP'` | Insert new row (safe mode enforced)                                    |
+| PUT    | `/database-admin/data/:tableName/:rowId` | `requireRole: 'SYSOP'` | Update row by PK (safe mode enforced)                                  |
+| DELETE | `/database-admin/data/:tableName/:rowId` | `requireRole: 'SYSOP'` | Soft/hard delete row (safe mode enforced)                              |
+| POST   | `/database-admin/query`                  | `requireRole: 'SYSOP'` | Execute read-only SELECT query                                         |
+| GET    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Get current safe mode state                                            |
+| PUT    | `/database-admin/safe-mode`              | `requireRole: 'SYSOP'` | Toggle safe mode                                                       |
 
 - **TypeBox validation:** `:tableName` as `t.String({ minLength: 1, pattern: '^[a-z_][a-z0-9_]*$' })`, `:rowId` as `t.Numeric({ minimum: 1 })`, query body as `t.Object({ sql: t.String({ minLength: 1, maxLength: 4096 }) })`, data body as `t.Record(t.String(), t.Unknown())`
 - **Protected tables:** Users, API keys, revoked tokens, audit logs, and the settings and runs of scheduled tasks can be read here but never changed, whatever safe mode says. Change a task on Settings > Scheduled Tasks, where the running scheduler takes over the new value.

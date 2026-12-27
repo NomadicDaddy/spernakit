@@ -455,7 +455,7 @@ schema changes). See `docs/template/STACK.md` "Secrets file pattern" for the inl
 ```
 
 `/.well-known/security.txt` tells people where to report a security problem with your app. Set `securityContact` to a
-`mailto:` address that receives mail or to an `https:` page. An address under `.local` is refused at startup. When it's
+`mailto:` address that receives mail or to an `https:` page. Any other value, and an address under `.local`, stops the app at startup. When it's
 empty or missing, the app serves no such file and the path answers 404. Setup leaves it empty in a new app, because
 Spernakit's own contact would send reports about your app to Spernakit; `check:drift` fails while a derived app still has
 that one.
@@ -522,6 +522,16 @@ authentication, proxy, and production configuration described in
 		"allowNoOrigin": false, // Allow requests with no Origin header
 		"allowedOrigins": [], // Additional allowed origins
 		"frontendDevOrigins": ["http://localhost:3330"] // Dev server origins
+	}
+}
+```
+
+### API Keys (`apiKeys`)
+
+```json
+{
+	"apiKeys": {
+		"maxPerUser": 10 // Max working API keys per user (minimum 1); expired and revoked keys don't count
 	}
 }
 ```
