@@ -867,6 +867,29 @@
 						"backend/drizzle/**",
 						"backend/src/**",
 						"scripts/lib/temp-db-app.ts",
+						"scripts/test-smtp-silent-server.ts"
+					]
+				},
+				"description": "A mail server that accepts and never greets fails the send within 15 seconds",
+				"name": "test:smtp-silent-server",
+				"run": ["bun", "run", "test:smtp-silent-server"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/temp-db-app.ts",
 						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-smtp-config-masked.ts"
 					]

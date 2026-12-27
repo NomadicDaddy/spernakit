@@ -6,8 +6,7 @@ interface SendEmailInput {
 }
 
 type SendEmailResult =
-	| { error?: Error; reason: 'not_configured'; success: false }
-	| { error?: Error; reason: 'send_failed'; success: false }
+	| { reason: 'not_configured' | 'send_failed'; success: false }
 	| { reason: 'sent'; success: true };
 
 export type { SendEmailInput, SendEmailResult };

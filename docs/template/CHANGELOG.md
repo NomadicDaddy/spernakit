@@ -35,6 +35,8 @@ this release.
   be sent, the account is still created or changed, and nothing tells the administrator; the resend does.
 - A mail that can't be sent no longer puts the recipient's address in the log. The mail server's reply often quotes it,
   so only the reply's codes are logged.
+- A mail server that accepts the connection and then says nothing ends an attempt after 10 seconds, no longer 30.
+  A connection that goes silent later is given up after 30 seconds instead of 10 minutes.
 
 ## [3.53.41] - 2026-12-26
 

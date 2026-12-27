@@ -193,6 +193,7 @@
 		"test:audit-plugin-lifecycle": "bun scripts/test-audit-plugin-lifecycle.ts",
 		"test:audit-secret-redaction": "bun scripts/test-audit-secret-redaction.ts",
 		"test:temp-db-teardown": "bun scripts/test-temp-db-teardown.ts",
+		"test:smtp-silent-server": "bun scripts/test-smtp-silent-server.ts",
 		"test:smtp-config-masked": "bun scripts/test-smtp-config-masked.ts",
 		"test:db-admin-redaction": "bun scripts/test-db-admin-redaction.ts",
 		"test:release-notes-changelog": "bun scripts/test-release-notes-changelog.ts",

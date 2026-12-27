@@ -216,6 +216,16 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-smtp-config-masked.ts',
 		],
 	},
+	// Sends through the real transport to a local server that accepts and never greets.
+	'test:smtp-silent-server': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'scripts/lib/temp-db-app.ts',
+			'scripts/test-smtp-silent-server.ts',
+		],
+	},
 	'test:static-delivery-probe': {
 		excludes: COMMON_EXCLUDES,
 		globs: [

@@ -28,6 +28,14 @@ function loggableFailure(err: unknown): Record<string, unknown> {
 	return { code, command, responseCode, ...(response ? {} : { message: err.message }) };
 }
 
+/** A mail server that says nothing must not hold a send; nodemailer's own limits reach 10 minutes. */
+const TIME_LIMITS = {
+	connectionTimeout: 10_000,
+	dnsTimeout: 10_000,
+	greetingTimeout: 10_000,
+	socketTimeout: 30_000,
+};
+
 /**
  * Send an email using configured SMTP settings.
  * Returns a typed result indicating whether the email was sent, SMTP was not configured, or sending failed.
@@ -46,8 +54,10 @@ async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
 
 		const configKey = `${smtpConfig.host}:${smtpConfig.port}:${smtpConfig.user}:${smtpConfig.secure}`;
 		if (!cachedTransporter || configKey !== cachedConfigKey) {
+			// Loopback and private relays are allowed on purpose: only a SYSOP sets the SMTP server.
 			cachedTransporter = nodemailer.createTransport({
 				auth: { pass: smtpConfig.password, user: smtpConfig.user },
+				...TIME_LIMITS,
 				host: smtpConfig.host,
 				pool: true,
 				port: smtpConfig.port,
@@ -69,11 +79,7 @@ async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
 		logger.error(loggableFailure(err), 'Failed to send email');
 		cachedTransporter = null;
 		cachedConfigKey = '';
-		return {
-			error: err instanceof Error ? err : new Error(String(err)),
-			reason: 'send_failed',
-			success: false,
-		};
+		return { reason: 'send_failed', success: false };
 	}
 }
 
