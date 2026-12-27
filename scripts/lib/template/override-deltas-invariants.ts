@@ -118,7 +118,7 @@ function compare(template: string, app: string): OverrideDelta | undefined {
 /**
  * Only the same text is safe to delete.
  *
- * quorumail's scripts/smoke.json added `"templateOnly": true` to four steps, a line the template has
+ * One app's scripts/smoke.json added `"templateOnly": true` to four steps, a line the template has
  * sixteen times. A comparison that only asks whether a line is there somewhere saw no difference,
  * and the report called the entry safe to delete; check:drift then failed without it.
  */

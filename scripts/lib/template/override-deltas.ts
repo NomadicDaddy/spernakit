@@ -113,7 +113,7 @@ function normalizeForComparison(
  * The lines `from` holds more often than `other` does, each named once.
  *
  * It counts where `findRemovedLines` only looks for the line anywhere: an app that adds a second
- * copy of a line the template already has did change the file, and quorumail's four extra
+ * copy of a line the template already has did change the file, and one app's four extra
  * `"templateOnly": true` lines were once reported as nothing at all.
  */
 function findExtraLines(from: string, other: string): string[] {
