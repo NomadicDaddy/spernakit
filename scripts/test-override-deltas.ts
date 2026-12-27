@@ -37,6 +37,7 @@ import {
 	WITHHELD_SCAFFOLD_LINE,
 } from './lib/template/override-deltas-fixture.ts';
 import {
+	assertOnlySameTextIsEmpty,
 	assertOrdering,
 	assertSecurityRanking,
 	assertSupersetIsNotEmpty,
@@ -242,6 +243,17 @@ EXPOSE 3330
 	assertSecurityRanking(assert, DOCKERFILE);
 	assertOrdering(assert);
 	assertSupersetIsNotEmpty(assert);
+	assertOnlySameTextIsEmpty(assert);
+
+	// ===== 15. A moved line alone gets its own heading, never "safe to delete". =====
+	const [first = '', ...rest] = TARGET_NGINX.trimEnd().split('\n');
+	fixture.write(NGINX, `${[...rest, first].join('\n')}\n`);
+	const moved = fixture.run(['--target-version', '9.1.0', '--fail-on-delta']);
+	const heading = moved.output.indexOf('REARRANGED (1,');
+	assert(
+		moved.exitCode === 0 && heading !== -1 && moved.output.indexOf(NGINX) > heading,
+		`A copy with a moved line must be reported as rearranged:\n${moved.output}`,
+	);
 
 	console.log(`Override delta report test passed (${checks} assertions).`);
 } catch (err) {

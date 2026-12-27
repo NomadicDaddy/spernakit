@@ -35,13 +35,15 @@ import type {
 import { normalizeBranding } from './branding.ts';
 import { classifyFile, toTemplatePath } from './classify.ts';
 import { isSecurityRelevantPath } from './security.ts';
-import { findRemovedLines, normalizeLineEndings } from './text.ts';
+import { normalizeLine, normalizeLineEndings } from './text.ts';
 import { TEMPLATE_BRANDING } from './types.ts';
 
 /**
  * - `delta`       the target version has content this entry withholds
- * - `empty`       the two copies agree line for line — a candidate for deletion
+ * - `empty`       the two copies are the same text to check:drift — a candidate for deletion
  * - `superset`    the entry withholds nothing but the app copy adds lines of its own
+ * - `rearranged`  the lines agree but not the text: a line moved, or only commas or blank lines
+ *                 differ. Without the entry, check:drift would report the path
  * - `presence`    a `DELETED` entry, listed but not compared
  * - `unavailable` the comparison could not be made; the report fails closed rather than guess
  *
@@ -51,7 +53,8 @@ import { TEMPLATE_BRANDING } from './types.ts';
  * was written to suppress. Collapsing both into `empty` told deeper's v3.38.0 upgrade that 21
  * entries were "safe to delete" when every one of them had app-authored additions behind it.
  */
-export type OverrideDeltaStatus = 'delta' | 'empty' | 'presence' | 'superset' | 'unavailable';
+export type OverrideDeltaStatus =
+	'delta' | 'empty' | 'presence' | 'rearranged' | 'superset' | 'unavailable';
 
 export interface OverrideDelta {
 	action: TemplateOverrideAction;
@@ -106,6 +109,35 @@ function normalizeForComparison(
 	return normalizeLineEndings(content);
 }
 
+/**
+ * The lines `from` holds more often than `other` does, each named once.
+ *
+ * It counts where `findRemovedLines` only looks for the line anywhere: an app that adds a second
+ * copy of a line the template already has did change the file, and quorumail's four extra
+ * `"templateOnly": true` lines were once reported as nothing at all.
+ */
+function findExtraLines(from: string, other: string): string[] {
+	const available = new Map<string, number>();
+	for (const line of other.split('\n').map(normalizeLine)) {
+		available.set(line, (available.get(line) ?? 0) + 1);
+	}
+	const extra = new Map<string, string>();
+	for (const line of from.split('\n')) {
+		const normalized = normalizeLine(line);
+		if (normalized.trim() === '') continue;
+		const left = available.get(normalized) ?? 0;
+		if (left > 0) available.set(normalized, left - 1);
+		else if (!extra.has(normalized)) extra.set(normalized, line.trimEnd());
+	}
+	return [...extra.values()];
+}
+
+function statusOf(withheld: string[], appOnly: string[], isSameText: boolean): OverrideDeltaStatus {
+	if (withheld.length > 0) return 'delta';
+	if (appOnly.length > 0) return 'superset';
+	return isSameText ? 'empty' : 'rearranged';
+}
+
 /** Compare one KEEP/SKIP entry against the target version. */
 function compareEntry(
 	appPath: string,
@@ -146,12 +178,12 @@ function compareEntry(
 		branded ? TEMPLATE_BRANDING : null,
 	);
 	const app = normalizeForComparison(appContent, appPath, branded ? input.appBranding : null);
-	const withheld = findRemovedLines(template, app);
-	const appOnly = findRemovedLines(app, template);
+	const withheld = findExtraLines(template, app);
+	const appOnly = findExtraLines(app, template);
 	return {
 		...base,
 		appOnly,
-		status: withheld.length > 0 ? 'delta' : appOnly.length > 0 ? 'superset' : 'empty',
+		status: statusOf(withheld, appOnly, template === app),
 		withheld,
 	};
 }

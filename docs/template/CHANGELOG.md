@@ -74,6 +74,9 @@ this release.
   keys off. Before, dropping the old table could delete them.
 - `check:drift` names the `package.json` scripts that run a file it tells an app to delete. Deleting only the file left
   a script that pointed at nothing, and the app's gate failed on it.
+- `check:override-deltas` no longer calls an override "safe to delete" when the app has added or removed a copy of a line
+  the template has several times. An override whose file only has moved lines, or other commas or blank lines, is listed
+  as "Rearranged".
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
   `log` for the audit trail, and API modules in `api/`. The old examples named functions and files that don't exist.
 

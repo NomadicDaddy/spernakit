@@ -50,6 +50,24 @@ function printDelta(entry: OverrideDelta, targetVersion: string): void {
 	console.log('');
 }
 
+/** Same lines, another text: nothing is withheld, but the entry is still needed. */
+function printRearranged(entries: OverrideDelta[], targetVersion: string): void {
+	if (entries.length === 0) return;
+	console.log(`   REARRANGED (${entries.length}, KEEP — same lines, not the same text):`);
+	for (const entry of entries) {
+		console.log(`     ${entry.appPath} ${tags(entry)}`);
+		printReason(entry);
+	}
+	console.log(
+		`     These hold the lines of v${targetVersion}, but in another order or with other`,
+	);
+	console.log(
+		'     commas or blank lines. Do NOT delete the entry alone: check:drift would then',
+	);
+	console.log("     fail on the path. Take the template's file first, then delete the entry.");
+	console.log('');
+}
+
 /**
  * Render the report and return what it found.
  *
@@ -103,6 +121,11 @@ export function printOverrideDeltas(
 		console.log('     drift detection on the path at no cost.');
 		console.log('');
 	}
+
+	printRearranged(
+		entries.filter((e) => e.status === 'rearranged'),
+		targetVersion,
+	);
 
 	// Withholds nothing, but is not redundant: the app has extended the file. The entry is doing the
 	// job it was written for, and deleting it would make `check:drift` report this path forever.
