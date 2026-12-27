@@ -53,7 +53,7 @@ function AccountActions({ actions, user }: UserRowMenuProps) {
 			{canResendVerification && (
 				<DropdownMenuItem onClick={() => actions.onResendVerification(user)}>
 					<MailCheck aria-hidden="true" className="size-4" />
-					Resend verification email
+					Resend Verification Email
 				</DropdownMenuItem>
 			)}
 			{isUserLocked(user) && (

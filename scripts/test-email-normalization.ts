@@ -89,7 +89,7 @@ async function accountCases(app: App): Promise<void> {
 	}
 }
 
-/** Edit Alice's email as an administrator and return the row afterwards. */
+/** Edit Alice's email as an administrator and return the row afterward. */
 async function edit(app: App, email: string): Promise<undefined | UserRow> {
 	const admin: Claim = { id: seedUserId('ADMIN'), role: 'ADMIN' };
 	const id = byName('alice')?.id;

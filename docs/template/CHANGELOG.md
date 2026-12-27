@@ -30,8 +30,9 @@ this release.
   The change is refused and says so, and your sessions and links stay as they are.
 - Someone whose account an administrator created, or whose email address an administrator changed, now gets a mail with a
   verification link. Before, such an address could never be verified, so "Forgot password" never sent that person a
-  mail. For accounts that already exist, use "Resend verification email" in the row menu under Settings > Users; it
-  shows only while the address isn't verified, and it replaces the link sent before.
+  mail. For accounts that already exist, use "Resend Verification Email" in the row menu under Settings > Users; it
+  shows only while the address isn't verified, and it replaces the link sent before. If mail isn't configured or can't
+  be sent, the account is still created or changed, and nothing tells the administrator; the resend does.
 - A mail that can't be sent no longer puts the recipient's address in the log. The mail server's reply often quotes it,
   so only the reply's codes are logged.
 

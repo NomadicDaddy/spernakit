@@ -131,13 +131,14 @@ Click the **Create User** button. Required fields:
 
 ### Row Actions
 
-| Action         | Shown                                       |
-| -------------- | ------------------------------------------- |
-| Edit           | Always                                      |
-| Impersonate    | To a SYSOP, for every account but their own |
-| Reset Password | For every account but your own              |
-| Unlock Account | When the account is locked                  |
-| Delete         | Always; asks for confirmation               |
+| Action                    | Shown                                                                      |
+| ------------------------- | -------------------------------------------------------------------------- |
+| Edit                      | Always                                                                     |
+| Impersonate               | To a SYSOP, for every account but their own                                |
+| Reset Password            | For every account but your own                                             |
+| Resend Verification Email | When the address isn't verified and the user's role is lower than your own |
+| Unlock Account            | When the account is locked                                                 |
+| Delete                    | Always; asks for confirmation                                              |
 
 ---
 

@@ -188,7 +188,7 @@ graph TD
 - **Hierarchical permissions**: Higher roles inherit lower role permissions
 - **Guard-based protection**: Both route and component-level security
 - **JWT in HTTP-only cookies** with automatic token validation
-- **Account security**: Failed login tracking, configurable account locking (via database settings), password reset flows, email verification on registration, password expiry and minimum age enforcement, optional forced password change via `requiresPasswordChange` flag, self-registration toggle
+- **Account security**: Failed login tracking, configurable account locking (via database settings), password reset flows, email verification on registration and when an administrator creates an account or changes its address, password expiry and minimum age enforcement, optional forced password change via `requiresPasswordChange` flag, self-registration toggle
 - **JWT token revocation**: Database-backed SHA-256 blacklist with scheduled cleanup for immediate token invalidation on logout (persists across restarts)
 - **Refresh compromise**: Token reuse or an ambiguous rotation collision revokes the user's sessions
   and clears auth cookies. Registration, reset, and password changes also reject passwords that
