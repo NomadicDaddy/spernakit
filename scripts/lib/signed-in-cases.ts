@@ -25,6 +25,15 @@ interface Store {
 	setState: (state: Record<string, unknown>) => void;
 }
 
+type Flags = Record<string, boolean>;
+
+/** What the cases read of a navigation entry. Each app has its own entries. */
+interface NavItem {
+	featureFlag?: string;
+	label: string;
+	minRole?: string;
+}
+
 /** Set a store's state where a static render reads it as well. */
 function setStore(store: Store, state: Record<string, unknown>): void {
 	store.setState(state);
@@ -55,25 +64,36 @@ async function loadShell(): Promise<void> {
 
 /** Navigation, palette and switcher each follow their own setting. */
 async function navigationSettings(app: FrontendApp, { assert, says }: Checks): Promise<void> {
-	type Pages = (
-		flags: object | undefined,
-		can: (role?: string) => boolean,
-	) => { label: string }[];
+	type Pages = (flags: Flags | undefined, can: (role?: string) => boolean) => { label: string }[];
 	const getPalettePages = await load<Pages>(
 		'components/layout/commandPalettePages.ts',
 		'getPalettePages',
 	);
+	const navigation = 'components/layout/navConfig.tsx';
+	const navItems = await load<NavItem[]>(navigation, 'navItems');
+	const getVisibleNavItems = await load<
+		(can: (role?: string) => boolean, flags: Flags) => NavItem[]
+	>(navigation, 'getVisibleNavItems');
 	const operator = (role?: string) => role === undefined || ['OPERATOR', 'VIEWER'].includes(role);
-	const offered = (flags: object | undefined) =>
-		` ${getPalettePages(flags, operator)
-			.map(({ label }) => label)
-			.join(' | ')} `;
-	const HOME = ' Home ';
-	const FILES = ' Files ';
-	const on = offered({ filesEnabled: true });
-	says(on, [HOME, FILES, 'Profile'], ['Settings'], 'an operator with files');
-	says(offered({ filesEnabled: false }), [HOME], [FILES, 'Settings'], 'files switched off');
-	says(offered(undefined), [HOME], [FILES, 'Settings'], 'flags that are not known yet');
+	const spaced = ({ label }: { label: string }) => ` ${label} `;
+	const offered = (flags: Flags | undefined) =>
+		getPalettePages(flags, operator).map(spaced).join('|');
+	const adminOnly = navItems.filter(({ minRole }) => !operator(minRole)).map(spaced);
+	const flagged = navItems.filter(({ featureFlag, minRole }) => featureFlag && operator(minRole));
+	const always = getVisibleNavItems(operator, {}).map(spaced);
+	assert(always.length > 0, 'the navigation offers an operator nothing without a flag');
+	for (const item of flagged) {
+		const others = flagged.filter(({ featureFlag }) => featureFlag !== item.featureFlag);
+		says(
+			offered({ [item.featureFlag as string]: true }),
+			[...always, spaced(item), ' Profile '],
+			[...adminOnly, ...others.map(spaced), ' Settings: '],
+			`an operator with ${item.label} switched on`,
+		);
+	}
+	const hidden = [...adminOnly, ...flagged.map(spaced), ' Settings: '];
+	says(offered({}), always, hidden, 'every flag switched off');
+	says(offered(undefined), always, hidden, 'flags that are not known yet');
 
 	const { createElement: h } = app.react;
 	const Switcher = await load<Component>(
@@ -92,7 +112,7 @@ async function navigationSettings(app: FrontendApp, { assert, says }: Checks): P
 	}
 	const icon = app.render(client, h(Switcher, { presentation: 'icon' }));
 	assert(visibleText(icon) === '', 'the narrow switcher shows a name');
-	assert(icon.includes('aria-label="Workspace: Beta"'), 'the narrow switcher has no name');
+	assert(/aria-label="[^"]*Beta"/.test(icon), 'the narrow switcher has no name');
 
 	const Badge = await load<Component>(
 		'pages/settings/users/UserStatusBadge.tsx',
@@ -120,7 +140,8 @@ async function firstVisit(app: FrontendApp, { assert, says }: Checks): Promise<v
 	setStore(layout, { isLayoutKnown: false });
 	assert((await draw()) === '', 'a layout was drawn before the settings arrived');
 	const failed = visibleText(await draw(() => Promise.reject(new Error('Down'))));
-	says(failed, ['Home'], [], 'settings that cannot be read left an empty page');
+	const [first] = await load<NavItem[]>('components/layout/navConfig.tsx', 'navItems');
+	says(failed, [String(first?.label)], [], 'settings that cannot be read left an empty page');
 	(layout.getState().setLayoutMode as (mode: string) => void)('sidebar');
 	Object.assign(layout.getInitialState(), layout.getState());
 	assert((await draw()).includes('Collapse sidebar'), 'the default replaced the saved sidebar');

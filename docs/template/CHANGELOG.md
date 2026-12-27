@@ -97,6 +97,8 @@ this release.
   and list it opens; until now they all stayed open while it clicked on.
 - `crawltest --bug` no longer writes the layout setting into the local database. It finds the button in either layout,
   and the report it submits is its only write.
+- `test:bad-request-recovery` takes menu names, flags and roles from the app's own `navConfig.tsx`. It expected the
+  template's "Home" and "Files", so it failed in an app that names its pages differently.
 - `test:auth-fixture-isolation` no longer reports another app's temp folder as its own leak. Once two apps have this fix,
   this test no longer stands in the way of running their gates side by side.
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
