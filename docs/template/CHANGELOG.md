@@ -19,7 +19,7 @@ this release.
 - The registration page lists the password rules before you type and marks each one as it is met. The hint in the field
   no longer says "12+ characters", because 8 are enough.
 - "Forgot password" names the app and speaks of a "password reset link" throughout. A reset link that lost its token now
-  leads to a new request first, and then to the sign-in page.
+  offers a new request, and a way back to the sign-in page below it.
 - `GET /api/v1/users/:id/api-keys` returns the keys that still work first, then expired ones, then revoked ones, each
   newest first. Of the expired and revoked ones it returns the newest 100, and the new `hasMore` says whether there are
   more.
@@ -83,14 +83,15 @@ this release.
   template. The check now takes about 2 seconds, down from a minute or more.
 - `smoke:qc:fast` also builds the bundle and checks its size (`build:bundle`, `verify-minification` and
   `check:critical-path`), about 12 seconds more when something changed. A bundle over its budget now fails at the
-  commit. **An app with its own list of fast steps adds `check:drift` and these three to it, in this order.**
+  commit. The build replaces `frontend/dist` in that folder, so an app that serves its pages from there shows the new
+  ones right after the commit. **An app with its own list of fast steps adds `check:drift` and these three to it, in this order.**
 - `test:gate-scripts` is no longer marked `templateOnly` in `scripts/smoke.json`, because it checks something every app
   needs. **Derived apps take the step at the upgrade** and drop the mark from their own copy of the file.
   `test:runtime-cache-inputs` now fails while the mark is there.
 - `crawltest --bug` no longer writes the layout setting into the local database. It finds the button in either layout,
   and the report it submits is its only write.
 - `test:auth-fixture-isolation` no longer reports another app's temp folder as its own leak. Once two apps have this fix,
-  their gates may run side by side.
+  this test no longer stands in the way of running their gates side by side.
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
   `log` for the audit trail, and API modules in `api/`. The old examples named functions and files that don't exist.
 
