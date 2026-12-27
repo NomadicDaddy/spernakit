@@ -64,16 +64,17 @@ async function removeTempRoot(tmpDir: string): Promise<string> {
  *
  * @param priorCwd - The working directory to return to.
  * @param tmpDir - The fixture's own temp root.
+ * @param keepRoot - Skip the removal, for the control that proves the leak check.
  * @returns The temp root's removalState, so callers can report exhaustion instead of hiding it.
  */
-async function teardown(priorCwd: string, tmpDir: string): Promise<string> {
+async function teardown(priorCwd: string, tmpDir: string, keepRoot = false): Promise<string> {
 	try {
 		await closeDatabase();
 	} catch {
 		// A close error must not prevent the working-directory restore or the temp removal.
 	}
 	process.chdir(priorCwd);
-	return removeTempRoot(tmpDir);
+	return keepRoot ? removalState(tmpDir) : removeTempRoot(tmpDir);
 }
 
 export { removalState, teardown };

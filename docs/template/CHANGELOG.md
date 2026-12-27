@@ -81,6 +81,8 @@ this release.
   It took them for the same, so ten apps kept the broken text.
 - `crawltest --bug` no longer writes the layout setting into the local database. It finds the button in either layout,
   and the report it submits is its only write.
+- `test:auth-fixture-isolation` no longer reports another app's temp folder as its own leak. Once two apps have this fix,
+  their gates may run side by side.
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
   `log` for the audit trail, and API modules in `api/`. The old examples named functions and files that don't exist.
 

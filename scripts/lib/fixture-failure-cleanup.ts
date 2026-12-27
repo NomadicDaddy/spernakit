@@ -27,9 +27,16 @@ import { removalState } from './fixture-teardown.ts';
 
 type Fail = (message: string) => void;
 
-/** Temp roots the fixture creates, by the prefix they all share. */
-function fixtureRoots(): string[] {
-	return readdirSync(tmpdir()).filter((entry) => entry.startsWith('spernakit-auth-ordering-'));
+/**
+ * A root name no other boot can have. The system temp folder is shared, and another app's gate may
+ * boot its own fixture there at the same moment, so a check must look for its own roots only.
+ */
+function ownRootPrefix(): string {
+	return `spernakit-auth-ordering-${String(process.pid)}-${crypto.randomUUID().slice(0, 8)}-`;
+}
+
+function rootsNamed(prefix: string): string[] {
+	return readdirSync(tmpdir()).filter((entry) => entry.startsWith(prefix));
 }
 
 /** One line naming an error by its type, code and message, for matching and for reports. */
@@ -56,10 +63,10 @@ async function expectBootRefused(
 	options: FixtureOptions,
 	expected: RegExp,
 ): Promise<void> {
-	const rootsBefore = fixtureRoots();
+	const rootPrefix = options.rootPrefix ?? ownRootPrefix();
 	const expectedCwd = process.cwd();
 	try {
-		const booted = await startFixture(repoRoot, { disposable: true, ...options });
+		const booted = await startFixture(repoRoot, { disposable: true, ...options, rootPrefix });
 		fail(`${label}: the boot was expected to fail but succeeded`);
 		await booted.dispose();
 	} catch (err) {
@@ -69,7 +76,7 @@ async function expectBootRefused(
 	if (process.cwd() !== expectedCwd) {
 		fail(`${label}: a failed fixture boot must restore the original working directory`);
 	}
-	const leaked = fixtureRoots().filter((entry) => !rootsBefore.includes(entry));
+	const leaked = rootsNamed(rootPrefix);
 	if (leaked.length > 0) {
 		fail(
 			`${label}: a failed fixture boot must remove its own temp root, leaked: ${leaked.join(', ')}`,
@@ -227,10 +234,58 @@ async function expectSecretsRoutingHolds(
 	}
 }
 
+/**
+ * Prove the leak check itself. A root another process makes while a boot is failing is not this
+ * run's leak; a root the failed boot leaves behind is, and the report names it.
+ *
+ * @param repoRoot - The repository root.
+ * @param fail - The gate's failure collector.
+ */
+async function expectLeakCheckSeesOnlyItsOwn(repoRoot: string, fail: Fail): Promise<void> {
+	const forced = { failAfterInit: true };
+	const reason = /forced post-init failure$/;
+
+	const beside: string[] = [];
+	const boot = expectBootRefused(
+		repoRoot,
+		(message) => beside.push(message),
+		'a foreign root',
+		forced,
+		reason,
+	);
+	// The boot has made its root by now and is still running, so this one appears in the middle.
+	const foreign = mkdtempSync(join(tmpdir(), 'spernakit-auth-ordering-'));
+	try {
+		await boot;
+	} finally {
+		rmSync(foreign, { force: true, recursive: true });
+	}
+	if (beside.length > 0) fail(`another process's root is no leak, got: ${beside.join('; ')}`);
+
+	const rootPrefix = ownRootPrefix();
+	const reports: string[] = [];
+	await expectBootRefused(
+		repoRoot,
+		(message) => reports.push(message),
+		'a root left behind',
+		{ ...forced, keepFailedRoot: true, rootPrefix },
+		reason,
+	);
+	const left = rootsNamed(rootPrefix);
+	for (const root of left) rmSync(join(tmpdir(), root), { force: true, recursive: true });
+	const [report = ''] = reports;
+	if (left.length !== 1 || reports.length !== 1 || !report.endsWith(`leaked: ${left[0] ?? ''}`)) {
+		fail(
+			`a root left behind must be reported by name, got: ${reports.join('; ') || 'nothing'}`,
+		);
+	}
+}
+
 export { captureProjectPaths, expectProjectPathsUntouched } from './project-path-metadata.ts';
 export {
 	expectCheckoutConfigRefused,
 	expectFailureCleanupHolds,
+	expectLeakCheckSeesOnlyItsOwn,
 	expectRootRemoved,
 	expectSecretsRoutingHolds,
 };

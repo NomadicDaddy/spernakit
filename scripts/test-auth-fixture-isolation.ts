@@ -11,6 +11,7 @@
  *  3. seedUserId finds each seeded role and refuses one the seed does not carry.
  *  4. After dispose: the working directory is restored and the temp root is gone.
  *  5. A boot failed at the slug read, config load, migration and after init cleans up each time.
+ *     Only this run's own temp roots count: one that another app's gate makes meanwhile doesn't.
  *  6. Split-secret routing works from the overridden directory with generated material only.
  *  7. The project's config/ and non-database data/ files are metadata-identical before and after,
  *     read live on every run (the step is uncached); an unreadable directory fails.
@@ -27,6 +28,7 @@ import {
 	captureProjectPaths,
 	expectCheckoutConfigRefused,
 	expectFailureCleanupHolds,
+	expectLeakCheckSeesOnlyItsOwn,
 	expectProjectPathsUntouched,
 	expectRootRemoved,
 	expectSecretsRoutingHolds,
@@ -109,6 +111,7 @@ expectRootRemoved(fixture.tmpDir, fail);
 
 // 5 to 7.
 await expectFailureCleanupHolds(repoRoot, fail);
+await expectLeakCheckSeesOnlyItsOwn(repoRoot, fail);
 await expectSecretsRoutingHolds(repoRoot, slug, fail);
 expectProjectPathsUntouched(projectBefore, repoRoot, fail);
 

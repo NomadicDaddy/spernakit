@@ -47,6 +47,10 @@ interface FixtureOptions {
 	disposable?: boolean;
 	/** Test-only: throw once the database and app exist, the latest point a boot can fail. */
 	failAfterInit?: boolean;
+	/** Test-only: leave the temp root of a failed boot behind, to prove the leak check sees it. */
+	keepFailedRoot?: boolean;
+	/** What the temp root's name starts with, so a check can tell its own roots from others'. */
+	rootPrefix?: string;
 }
 
 interface Fixture {
@@ -191,7 +195,7 @@ async function startFixture(repoRoot: string, options: FixtureOptions = {}): Pro
 	if (options.configDir !== undefined) assertScratchConfigDir(repoRoot, options.configDir);
 	const isolated = options.disposable === true || options.configDir !== undefined;
 	const priorCwd = process.cwd();
-	const tmpDir = mkdtempSync(join(tmpdir(), 'spernakit-auth-ordering-'));
+	const tmpDir = mkdtempSync(join(tmpdir(), options.rootPrefix ?? 'spernakit-auth-ordering-'));
 	const configDir = options.configDir ?? (isolated ? join(tmpDir, 'config') : undefined);
 	let app: App;
 	let slug: string;
@@ -218,7 +222,7 @@ async function startFixture(repoRoot: string, options: FixtureOptions = {}): Pro
 		app = createApiApp();
 		if (options.failAfterInit) throw new Error('forced post-init failure');
 	} catch (err) {
-		await teardown(priorCwd, tmpDir);
+		await teardown(priorCwd, tmpDir, options.keepFailedRoot);
 		throw err;
 	}
 
