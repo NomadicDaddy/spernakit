@@ -140,7 +140,7 @@
 			"steps": [
 				{
 					"command": "bun run check:drift",
-					"description": "Template drift check"
+					"description": "Template drift check. A skip means that nothing was compared, because the template repository or its tag is missing"
 				},
 				{
 					"command": "bun run check:lucide-imports",

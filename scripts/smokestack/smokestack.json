@@ -2,6 +2,7 @@
 	"fast": {
 		"steps": [
 			"check:smoke-steps",
+			"check:drift",
 			"check:max-lines",
 			"check:gate-conventions",
 			"check:destructive-confirmation",
@@ -18,7 +19,7 @@
 				"cache": {
 					"uncacheable": "no smoke-cache classification exists for this step"
 				},
-				"description": "Template drift check",
+				"description": "Template drift check. A skip means that nothing was compared, because the template repository or its tag is missing",
 				"name": "check:drift",
 				"run": ["bun", "run", "check:drift"]
 			},

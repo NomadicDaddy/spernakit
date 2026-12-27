@@ -60,6 +60,7 @@ import {
 	printReport,
 	printRetainedDeletions,
 	readSpernakitVersion,
+	readTemplateContents,
 	resolveSpernakitPath,
 	scanTemplateDeletions,
 } from './template-shared.js';
@@ -180,12 +181,12 @@ async function report(options: TemplateDriftOptions): Promise<number> {
 	const appBranding = loadAppBrandingValues(repoRoot);
 	const results: FileResult[] = [];
 
+	const templateContents = readTemplateContents(spernakitPath, version, templateFiles);
 	for (const filePath of templateFiles) {
 		const category = classifyFile(filePath, overrides);
 		results.push(
 			checkFile(
-				spernakitPath,
-				version,
+				templateContents.get(filePath),
 				filePath,
 				category,
 				appBranding,

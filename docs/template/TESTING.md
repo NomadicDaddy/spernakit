@@ -54,7 +54,7 @@ The fast inner-loop subset is a different, much shorter chain:
 bun run smoke:qc:fast
 ```
 
-It runs the four cached static checks (`check:max-lines`, `typecheck`, `format:check`, `lint`) and
+It runs two comparisons with the template (`check:smoke-steps` and `check:drift`), the four cached static checks (`check:max-lines`, `typecheck`, `format:check`, `lint`) and
 two in-memory tests that need no browser or server, `test:crawltest-empty-crawl` and
 `test:alert-list-widget`, and is what the pre-commit hook (`scripts/smokestack/hooks/pre-commit`) invokes. Run the full
 `smoke:qc` once before committing.

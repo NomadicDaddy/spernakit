@@ -1,5 +1,5 @@
 // The derived-app fast static subset (`bun run smoke:qc:fast`, also what pre-commit runs):
-// smoke-step parity, line-limit, types, formatting, and lint — no build, crawl, or slow project
+// smoke-step parity, template drift, line-limit, types, formatting, and lint — no build, crawl, or slow project
 // checks. It stops at the first failure. Spernakit itself uses the matching fast list in
 // `scripts/smokestack/smokestack.json`; a full `smoke:qc` runs for an approved public release.
 //
@@ -30,8 +30,11 @@
 // uncacheable-by-design and the hook keeps it as a direct call ahead of `smoke:qc:fast`.
 // check:smoke-steps goes first: three local template runs took 0.28–0.39s on 2026-11-14, and a
 // missing template step must fail before cached checks. Its failure rate is not in the old sample.
+// check:drift follows it: about 2s in every derived app on 2026-12-26. It catches a dependency
+// changed away from the template, which none of the other steps sees.
 export const FAST_QC_COMMANDS = [
 	'bun run check:smoke-steps',
+	'bun run check:drift',
 	'bun run check:max-lines',
 	'bun run typecheck',
 	'bun run format:check',

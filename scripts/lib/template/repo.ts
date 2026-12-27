@@ -115,6 +115,42 @@ export function getTemplateFileAtVersion(
 	return result.stdout.toString();
 }
 
+/**
+ * The text of many template files at `v<version>`, by path, read in one git process: starting one
+ * for each of some 1,500 files took most of a minute. A path the version doesn't have is left out.
+ */
+export function getTemplateFilesAtVersion(
+	spernakitPath: string,
+	version: string,
+	filePaths: string[],
+): Map<string, string> {
+	const result = Bun.spawnSync(['git', '-C', spernakitPath, 'cat-file', '--batch'], {
+		stderr: 'pipe',
+		stdin: Buffer.from(filePaths.map((filePath) => `v${version}:${filePath}\n`).join('')),
+		stdout: 'pipe',
+		windowsHide: true,
+	});
+	if (result.exitCode !== 0) {
+		throw new Error(
+			`git cat-file failed in ${spernakitPath}: ${result.stderr.toString().trim()}`,
+		);
+	}
+	const files = new Map<string, string>();
+	const out = result.stdout;
+	let at = 0;
+	for (const filePath of filePaths) {
+		// One answer per path, in order: `<id> blob <size>\n<bytes>\n`, or `<name> missing\n`.
+		const lineEnd = out.indexOf('\n', at);
+		if (lineEnd === -1) throw new Error(`git cat-file stopped before ${filePath}`);
+		const size = / blob (\d+)$/.exec(out.toString('utf8', at, lineEnd))?.[1];
+		at = lineEnd + 1;
+		if (size === undefined) continue;
+		files.set(filePath, out.toString('utf8', at, at + Number(size)));
+		at += Number(size) + 1;
+	}
+	return files;
+}
+
 /** The git blob id of `filePath` in the template at `v<version>`, or null when it has none. */
 export function getTemplateBlobAtVersion(
 	spernakitPath: string,

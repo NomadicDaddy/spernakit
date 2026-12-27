@@ -79,6 +79,9 @@ this release.
   as "Rearranged".
 - The template feature sync corrects app records that hold the two characters `\n` where Spernakit's have a line break.
   It took them for the same, so ten apps kept the broken text.
+- `smoke:qc:fast` runs `check:drift` too, so an app's commit hook catches a dependency that was changed away from the
+  template. The check now takes about 2 seconds, down from a minute or more. **An app with its own list of fast steps
+  adds `check:drift` to it.**
 - `test:gate-scripts` is no longer marked `templateOnly` in `scripts/smoke.json`, because it checks something every app
   needs. **Derived apps take the step at the upgrade** and drop the mark from their own copy of the file.
   `test:runtime-cache-inputs` now fails while the mark is there.

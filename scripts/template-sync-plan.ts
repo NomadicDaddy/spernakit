@@ -28,6 +28,7 @@ import {
 	normalizeLineEndings,
 	readLocalFile,
 	readSpernakitVersion,
+	readTemplateContents,
 } from './template-shared.ts';
 
 interface Args {
@@ -188,11 +189,11 @@ function main(): void {
 
 	const appBranding = loadAppBrandingValues(args.appPath);
 	const templateFiles = enumerateTemplateFiles(spernakitPath, toVersion);
+	const templateContents = readTemplateContents(spernakitPath, toVersion, templateFiles);
 	const results = applyTemplateOverrides(
 		templateFiles.map((filePath) =>
 			checkFile(
-				spernakitPath,
-				toVersion,
+				templateContents.get(filePath),
 				filePath,
 				classifyFile(filePath, overridesResult.overrides),
 				appBranding,

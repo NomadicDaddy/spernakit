@@ -158,7 +158,7 @@ bun scripts/smoke.ts --mode qc
 Steps (in order):
 
 1. `bun run check:drift`
-    - Template drift check.
+    - Template drift check. A skip means that nothing was compared, because the template repository or its tag is missing.
 2. `bun run check:lucide-imports`
     - Named lucide-react imports resolve to icons the installed package ships.
 3. `bun run test:lucide-names`

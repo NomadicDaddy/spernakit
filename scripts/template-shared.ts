@@ -16,7 +16,7 @@ export {
 	loadClassificationOverrides,
 } from './lib/template/classify.ts';
 export { type DeletionScan, scanTemplateDeletions } from './lib/template/deletions.ts';
-export { checkFile } from './lib/template/drift.ts';
+export { checkFile, readTemplateContents } from './lib/template/drift.ts';
 export { applyTemplateOverrides, loadTemplateOverrides } from './lib/template/overrides.ts';
 export {
 	gitTagExists,

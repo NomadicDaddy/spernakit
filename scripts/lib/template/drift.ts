@@ -3,7 +3,7 @@
  */
 import { normalizeBranding } from './branding.ts';
 import { isScaffoldMapped, toTemplatePath } from './classify.ts';
-import { getTemplateFileAtVersion, readLocalFile } from './repo.ts';
+import { getTemplateFilesAtVersion, readLocalFile } from './repo.ts';
 import { findRemovedLines, normalizeLineEndings } from './text.ts';
 import {
 	type BrandingValues,
@@ -12,9 +12,32 @@ import {
 	TEMPLATE_BRANDING,
 } from './types.ts';
 
-export function checkFile(
+/**
+ * The template's text for each app path at `v<version>`. An app's ignore files and hooks are compared
+ * against scaffolding/, not against spernakit's own copies — those are the published-repo versions
+ * and are deliberately the opposite of an app's.
+ */
+export function readTemplateContents(
 	spernakitPath: string,
 	version: string,
+	filePaths: string[],
+): Map<string, string> {
+	const byTemplatePath = getTemplateFilesAtVersion(
+		spernakitPath,
+		version,
+		filePaths.map(toTemplatePath),
+	);
+	const contents = new Map<string, string>();
+	for (const filePath of filePaths) {
+		const content = byTemplatePath.get(toTemplatePath(filePath));
+		if (content !== undefined) contents.set(filePath, content);
+	}
+	return contents;
+}
+
+/** Compare one app file with `templateContent`, its text from readTemplateContents. */
+export function checkFile(
+	templateContent: string | undefined,
 	filePath: string,
 	category: DriftCategory,
 	appBranding: BrandingValues | null,
@@ -23,13 +46,6 @@ export function checkFile(
 ): FileResult {
 	const classifyResult = (result: FileResult): FileResult =>
 		buildCritical ? { ...result, severity: 'build-critical' } : result;
-	// An app's ignore files and hooks are compared against scaffolding/, not against spernakit's own
-	// copies — those are the published-repo versions and are deliberately the opposite of an app's.
-	const templateContent = getTemplateFileAtVersion(
-		spernakitPath,
-		version,
-		toTemplatePath(filePath),
-	);
 	const localContent = readLocalFile(repoRoot, filePath);
 
 	if (!templateContent) {

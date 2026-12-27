@@ -82,7 +82,7 @@ Spernakit separates concerns across three layers - shared code, frontend, and ba
 Run `bun run smoke:qc` when preparing an approved public release or before merging a change to the
 gate pipeline itself. The QC pipeline runs these steps automatically:
 
-During implementation, `bun run smoke:qc:fast` checks template smoke-step parity, then runs the
+During implementation, `bun run smoke:qc:fast` checks template smoke-step parity and template drift, then runs the
 cached max-lines, typecheck, format, and lint subset, plus two in-memory tests of a second or two
 each: `test:crawltest-empty-crawl`, a crawler fixture test, and `test:alert-list-widget`, a static
 render of the dashboard Alert List. The full gate remains required before release.
@@ -98,7 +98,7 @@ own test steps run too; derived apps receive the script through their next templ
 dev and preview auth-reset tests run only in their own smoke modes and are outside it. A merge
 that changes the gate pipeline still takes one full `bun run smoke:qc`.
 
-1. `bun run check:drift` - Template drift check
+1. `bun run check:drift` - Template drift check; a skip means that nothing was compared
 2. `bun run check:config` - Config invariants check
 3. `bun run check:schema-drift` - Config schema artifact drift check
 4. `bun run config:validate` - Config schema validation (defaults + example + instance)
