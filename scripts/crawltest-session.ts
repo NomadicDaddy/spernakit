@@ -77,7 +77,10 @@ export async function launchSession(
 		headless: true,
 		protocolTimeout: 120_000,
 	});
-	session.page = await session.browser.newPage();
+	// A private window, because Chrome's password manager is off there. In a normal one it steps in
+	// after the first sign-in, and from then on the tab takes no typing and no clicks.
+	const context = await session.browser.createBrowserContext();
+	session.page = await context.newPage();
 	await session.page.setViewport(
 		opts.screenshotDir ? RELEASE_VIEWPORT : { height: 1080, width: 1920 },
 	);
