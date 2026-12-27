@@ -1,7 +1,8 @@
-// The derived-app fast static subset (`bun run smoke:qc:fast`, also what pre-commit runs):
-// smoke-step parity, template drift, line-limit, types, formatting, and lint — no build, crawl, or slow project
-// checks. It stops at the first failure. Spernakit itself uses the matching fast list in
-// `scripts/smokestack/smokestack.json`; a full `smoke:qc` runs for an approved public release.
+// The derived-app fast subset (`bun run smoke:qc:fast`, also what pre-commit runs): smoke-step
+// parity, template drift, line-limit, types, formatting, lint, and the bundle with its two size
+// checks — no crawl or slow project checks. It stops at the first failure. Spernakit itself uses the
+// matching fast list in `scripts/smokestack/smokestack.json`; a full `smoke:qc` runs for an approved
+// public release.
 //
 // These are `smoke.json` commands rather than step names because that file is the single source of
 // truth for what a qc step is; `selectFastQcSteps` throws if any entry here stops matching, so the
@@ -32,6 +33,9 @@
 // missing template step must fail before cached checks. Its failure rate is not in the old sample.
 // check:drift follows it: about 2s in every derived app on 2026-12-26. It catches a dependency
 // changed away from the template, which none of the other steps sees.
+//
+// The bundle and its size checks come last, in the full gate's order: a dependency can grow the
+// bundle past its budget while every step above passes. Together they took 12s on 2026-12-26.
 export const FAST_QC_COMMANDS = [
 	'bun run check:smoke-steps',
 	'bun run check:drift',
@@ -39,4 +43,7 @@ export const FAST_QC_COMMANDS = [
 	'bun run typecheck',
 	'bun run format:check',
 	'bun run lint',
+	'bun run build:bundle',
+	'bun run verify-minification',
+	'bun run check:critical-path',
 ] as const;
