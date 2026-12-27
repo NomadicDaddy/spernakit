@@ -866,6 +866,36 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"config/example.json",
+						"docker/nginx.conf",
+						"scripts/lib/config-validation.ts",
+						"scripts/lib/crypto-keys.ts",
+						"scripts/lib/regression/**",
+						"scripts/lib/setup/**",
+						"scripts/lib/template/types.ts",
+						"scripts/test-security-txt.ts",
+						"shared/src/**"
+					]
+				},
+				"description": "security.txt names a contact that reaches somebody, or answers 404",
+				"name": "test:security-txt",
+				"run": ["bun", "run", "test:security-txt"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/lib/temp-db-app.ts",
 						"scripts/test-smtp-silent-server.ts"
 					]

@@ -10,6 +10,7 @@ import path from 'node:path';
 import type { SecurityKeys } from './keys.ts';
 
 import { secureSecretPath } from '../../../backend/src/config/secretPermissions.ts';
+import { TEMPLATE_SECURITY_CONTACT } from '../template/types.ts';
 import { updateJsonFile } from './json-files.ts';
 
 export interface SetupSettings {
@@ -19,6 +20,14 @@ export interface SetupSettings {
 	appVersion: string;
 	backendPort: string;
 	frontendPort: string;
+}
+
+/** Reports about this app don't belong with Spernakit; a contact the app chose stays. */
+function applyIdentity(app: Record<string, unknown>, s: SetupSettings): void {
+	Object.assign(app, { description: s.appDescription, name: s.appName, slug: s.appSlug });
+	if (s.appSlug !== 'spernakit' && app['securityContact'] === TEMPLATE_SECURITY_CONTACT) {
+		app['securityContact'] = '';
+	}
 }
 
 /**
@@ -43,8 +52,7 @@ function applyBranding(config: Record<string, unknown>, s: SetupSettings): void 
 		config[key] as Record<string, unknown> | undefined;
 
 	const app = section('app');
-	if (app)
-		Object.assign(app, { description: s.appDescription, name: s.appName, slug: s.appSlug });
+	if (app) applyIdentity(app, s);
 
 	const server = section('server');
 	if (server) {

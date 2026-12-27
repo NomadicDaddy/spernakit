@@ -16,6 +16,7 @@ import {
 	collectServerIssues,
 	validateDemoCredentials,
 	validateJwtExpiryFormat,
+	validateSecurityContact,
 	warnAllowNoOrigin,
 	warnAuditWhitelistProxy,
 	warnDisabledAuthRateLimit,
@@ -65,6 +66,7 @@ function validateSecurityRequirements(validated: AppConfig): void {
 	warnFrontendDevOriginsInProduction(nodeEnv, validated.cors.frontendDevOrigins);
 	warnAuditWhitelistProxy(validated.server.trustProxy, validated.audit.ipWhitelist);
 	validateJwtExpiryFormat(nodeEnv, validated.security);
+	validateSecurityContact(validated.app.securityContact);
 	warnWebhookUrlSsrf(validated.alerting.webhook.url);
 }
 

@@ -204,6 +204,23 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-secret-permissions.ts',
 		],
 	},
+	// Starts the real backend twice, and runs setup's config step on copies of the tracked files.
+	'test:security-txt': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'config/example.json',
+			'docker/nginx.conf',
+			'scripts/lib/config-validation.ts',
+			'scripts/lib/crypto-keys.ts',
+			'scripts/lib/regression/**',
+			'scripts/lib/setup/**',
+			'scripts/lib/template/types.ts',
+			'scripts/test-security-txt.ts',
+			'shared/src/**',
+		],
+	},
 	// Drives the real SMTP config routes through the API app on a migrated temp database, so its
 	// world is the migrations, the backend sources, the two helpers and the gate.
 	'test:smtp-config-masked': {

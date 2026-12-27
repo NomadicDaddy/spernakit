@@ -31,6 +31,8 @@ export const RUNS_DIR = join(REPO_ROOT, 'data', 'regression-suite');
 const ABANDONED_AFTER_MS = 60 * 60 * 1000;
 
 export interface Run {
+	/** Values for the config's app section that differ from the defaults. */
+	app?: Record<string, unknown>;
 	configDir: string;
 	dir: string;
 	id: string;
@@ -111,6 +113,7 @@ export function writeConfig(run: Run, port: number, frontendOrigin: string, dbFi
 	const relativeDb = `./data/regression-suite/${run.id}/${dbFile}`;
 	const config = {
 		...defaults,
+		app: { ...defaults.app, ...run.app },
 		cors: { ...defaults.cors, allowedOrigins: [], frontendDevOrigins: [frontendOrigin] },
 		database: {
 			...defaults.database,

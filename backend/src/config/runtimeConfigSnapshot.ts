@@ -65,6 +65,7 @@ function getRedactedConfigSnapshot(): RuntimeConfigSnapshot {
 		app: {
 			description: c.app.description,
 			name: c.app.name,
+			securityContact: c.app.securityContact,
 			slug: c.app.slug,
 		},
 		audit: {

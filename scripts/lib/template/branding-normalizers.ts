@@ -65,6 +65,8 @@ export function normalizeDefaultsJson(
 			app['slug'] = '{{SLUG}}';
 			app['name'] = '{{NAME}}';
 			app['description'] = '{{DESCRIPTION}}';
+			// The app's own, or none at all; security-contact.ts reports one that is still Spernakit's.
+			delete app['securityContact'];
 		}
 
 		// Normalize server section

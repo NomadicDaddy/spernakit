@@ -8,6 +8,10 @@ this release.
 ### Added
 
 - `POST /api/v1/users/:id/resend-verification` (ADMIN+), and `emailVerified` on every user the users API returns.
+- `app.securityContact` in the config: where `/.well-known/security.txt` sends people who found a security problem.
+  **Derived apps set their own at the upgrade,** a `mailto:` address or an `https:` page, in
+  `backend/src/config/defaults.json` and `config/example.json`, or leave it empty. `check:drift` fails while one of them
+  still names Spernakit's. Setup leaves it empty in a new app.
 
 ### Changed
 
@@ -51,6 +55,9 @@ this release.
   such as `users` and `audit_logs`. Before, it offered all three, and each one failed.
 - A mail server that accepts the connection and then says nothing ends an attempt after 10 seconds, no longer 30.
   A connection that goes silent later is given up after 30 seconds instead of 10 minutes.
+- `/.well-known/security.txt` named `security@<slug>.local`, an address that can't receive mail, and nginx refused the
+  path with 403 in production. It now names `app.securityContact` and an end date 180 days ahead, and answers 404 when
+  there is no contact.
 
 ## [3.53.41] - 2026-12-26
 

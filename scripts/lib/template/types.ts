@@ -51,6 +51,10 @@ export interface BrandingValues {
 
 // ===== CONSTANTS =====
 
+/** Where Spernakit's own security reports go. A derived app must never name it as its contact. */
+export const TEMPLATE_SECURITY_CONTACT =
+	'https://github.com/NomadicDaddy/spernakit/security/advisories/new';
+
 // Template defaults (the values in the spernakit template before setup.ts runs)
 export const TEMPLATE_BRANDING: BrandingValues = {
 	backendPort: '3331',

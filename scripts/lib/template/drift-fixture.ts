@@ -3,6 +3,8 @@
  * as the template and as a derived app would carry them. Kept apart so the test stays under the
  * line cap; the values are unchanged.
  */
+import { TEMPLATE_SECURITY_CONTACT } from './types.ts';
+
 export const DOCKERFILE = 'Dockerfile';
 export const MISSING_INSTRUCTION = 'COPY scripts/require-bun.ts scripts/';
 export const TEMPLATE_DOCKERFILE = [
@@ -22,10 +24,15 @@ const FRONTEND_PORT = 3330;
 const BACKEND_PORT = 3331;
 
 /** The branded subset of config/example.json: identity, cookies, database path, ports, origins. */
-function exampleConfig(slug: string, name: string, description: string): string {
+function exampleConfig(
+	slug: string,
+	name: string,
+	description: string,
+	contact: { securityContact?: string } = {},
+): string {
 	return `${JSON.stringify(
 		{
-			app: { description, name, slug },
+			app: { description, name, ...contact, slug },
 			cors: { frontendDevOrigins: [`http://localhost:${FRONTEND_PORT}`] },
 			database: { url: `file:./data/${slug}.db` },
 			security: {
@@ -49,5 +56,11 @@ export const TEMPLATE_EXAMPLE = exampleConfig(
 	'spernakit',
 	'Spernakit v3',
 	'Self-Hosted Multi-User Application Template',
+	{ securityContact: TEMPLATE_SECURITY_CONTACT },
 );
-export const APP_EXAMPLE = exampleConfig('fixture-app', 'Fixture App', 'Fixture application');
+/** The app's example config with this security contact, or with none in it. */
+export function appExample(securityContact?: string): string {
+	const contact = securityContact === undefined ? {} : { securityContact };
+	return exampleConfig('fixture-app', 'Fixture App', 'Fixture application', contact);
+}
+export const APP_EXAMPLE = appExample();

@@ -14,6 +14,7 @@ import {
 	APP_DOCKERFILE,
 	APP_EXAMPLE,
 	APP_README,
+	appExample,
 	DOCKERFILE,
 	EXAMPLE_CONFIG,
 	MISSING_INSTRUCTION,
@@ -21,6 +22,7 @@ import {
 	TEMPLATE_EXAMPLE,
 	TEMPLATE_README,
 } from './lib/template/drift-fixture.ts';
+import { TEMPLATE_SECURITY_CONTACT } from './lib/template/types.ts';
 
 // This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
 // or a fixture's deliberate skip would mark the whole step skipped.
@@ -228,6 +230,22 @@ try {
 		brandedExample.exitCode === 0,
 		`A correctly branded example config must not drift:\n${brandedExample.output}`,
 	);
+
+	// The security contact is the app's own: APP_EXAMPLE above has none, and only Spernakit's fails.
+	for (const contact of ['', 'mailto:security@example.com']) {
+		writeApp(EXAMPLE_CONFIG, appExample(contact));
+		const own = runDrift();
+		assert(own.exitCode === 0, `The contact "${contact}" must not drift:\n${own.output}`);
+	}
+	writeApp(EXAMPLE_CONFIG, appExample(TEMPLATE_SECURITY_CONTACT));
+	const borrowed = runDrift();
+	assert(
+		borrowed.exitCode !== 0 &&
+			borrowed.output.includes("SECURITY CONTACT IS STILL SPERNAKIT'S") &&
+			borrowed.output.includes('app.securityContact'),
+		`Spernakit's contact in an app must fail and name the setting:\n${borrowed.output}`,
+	);
+	writeApp(EXAMPLE_CONFIG, APP_EXAMPLE);
 
 	// Scaffold-time advisory mode continues to make every branded drift non-failing.
 	writeApp(DOCKERFILE, missingDockerfile);

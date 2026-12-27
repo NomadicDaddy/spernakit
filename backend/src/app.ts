@@ -12,6 +12,7 @@ import { runAutoMigrations } from './db/autoMigrate.ts';
 import { resetDevPasswordsIfDev, runAutoSeed } from './db/autoSeed.ts';
 import { closeDatabase, initializeDatabase, validatePgConnection } from './db/index.ts';
 import { stopRateLimitCleanup } from './plugins/rateLimit/index.ts';
+import { securityTxtRoutes } from './routes/securityTxt.ts';
 import { seedAppFeatureDefaults } from './routes/settings/app-features.ts';
 import { setBunServer, validateWsMaxPayload, wsRoutes } from './routes/ws/index.ts';
 import { closeReadOnlyClient } from './services/databaseAdminService.ts';
@@ -172,13 +173,7 @@ async function createApp(
 			logger.error({ err: error }, 'Root-level unhandled error');
 			return internalError(SERVER_ERROR_CODES.SERVER_INTERNAL_ERROR);
 		})
-		.get('/.well-known/security.txt', ({ set }) => {
-			set.headers['content-type'] = 'text/plain; charset=utf-8';
-			return [
-				`Contact: mailto:security@${config.app.slug}.local`,
-				`Preferred-Languages: en`,
-			].join('\n');
-		})
+		.use(securityTxtRoutes)
 		.use(wsRoutes)
 		.listen({ hostname: config.server.host, port: config.server.backendPort });
 

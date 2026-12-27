@@ -21,6 +21,9 @@ repository) to open a confidential advisory. Include:
 - affected version(s) and environment,
 - any suggested remediation.
 
+`/.well-known/security.txt` on a running Spernakit points to the same page. An app built from the
+template names its own contact there, in `app.securityContact`, or serves no such file.
+
 We aim to acknowledge a report within a few days and to keep you updated as we investigate and
 prepare a fix. We will credit reporters in the release notes unless you prefer to remain anonymous.
 

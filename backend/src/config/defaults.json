@@ -22,6 +22,7 @@
 	"app": {
 		"description": "Self-Hosted Multi-User Application Template",
 		"name": "Spernakit v3",
+		"securityContact": "https://github.com/NomadicDaddy/spernakit/security/advisories/new",
 		"slug": "spernakit"
 	},
 	"audit": {

@@ -99,6 +99,24 @@ function checkFrontendDevOrigins(
 	];
 }
 
+/** An https: page, or a mailto: link to one address. */
+const SECURITY_CONTACT = /^(?:https:\/\/[^\s/]\S*|mailto:[^\s@?]+@[^\s@?]+(?:\?\S*)?)$/i;
+/** A name that exists only inside a network, so mail to it never arrives. */
+const LOCAL_ADDRESS = /^mailto:[^?]*\.local\.?(?:\?|$)/i;
+
+/** Refuse a security contact that reaches nobody. Empty is fine: the app then serves none. */
+function checkSecurityContact(contact: string): ValidationIssue[] {
+	const reaches = SECURITY_CONTACT.test(contact) && !LOCAL_ADDRESS.test(contact);
+	if (contact === '' || reaches) return [];
+	return [
+		{
+			field: 'app.securityContact',
+			level: 'error',
+			message: 'must be empty, an https: page or a mailto: address that is not under .local',
+		},
+	];
+}
+
 function checkWebhookUrlSsrf(webhookUrl: string): ValidationIssue[] {
 	if (!webhookUrl) return [];
 
@@ -157,6 +175,7 @@ export {
 	checkEmptyAllowedOrigins,
 	checkFrontendDevOrigins,
 	checkPostgresSsl,
+	checkSecurityContact,
 	checkTrustProxy,
 	checkWebhookUrlSsrf,
 };

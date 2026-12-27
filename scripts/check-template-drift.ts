@@ -44,6 +44,7 @@ import { parseArgs } from 'node:util';
 import { skipReportWriter, type SkipReportWriter } from './lib/skip-report.ts';
 import { exitCodeOf, ExitSignal, skip } from './lib/template/exit-signal.ts';
 import { hasSmokestackHooksPath } from './lib/template/hooks-path.ts';
+import { reportTemplateSecurityContact } from './lib/template/security-contact.ts';
 import {
 	applyTemplateOverrides,
 	checkFile,
@@ -238,7 +239,9 @@ async function report(options: TemplateDriftOptions): Promise<number> {
 					hasSmokestackHooksPath(repoRoot),
 				);
 
-	return totalDrift + retained > 0 ? 1 : 0;
+	const contacts = reportTemplateSecurityContact(repoRoot, appBranding?.slug);
+
+	return totalDrift + retained + contacts > 0 ? 1 : 0;
 }
 
 /** `onSkip` is told why when the drift check could not run; only the entry below passes it. */

@@ -100,6 +100,7 @@ use its own slug in every command in this guide that names `config/spernakit.jso
 	"app": {
 		"description": "My awesome application",
 		"name": "My Application",
+		"securityContact": "",
 		"slug": "myapp"
 	},
 
@@ -447,10 +448,17 @@ schema changes). See `docs/template/STACK.md` "Secrets file pattern" for the inl
 	"app": {
 		"description": "...", // Application description
 		"name": "My Application", // Display name
+		"securityContact": "mailto:security@example.com", // Where to report a security problem; may be empty
 		"slug": "myapp" // URL-safe identifier (lowercase, no spaces)
 	}
 }
 ```
+
+`/.well-known/security.txt` tells people where to report a security problem with your app. Set `securityContact` to a
+`mailto:` address that receives mail or to an `https:` page. An address under `.local` is refused at startup. When it's
+empty or missing, the app serves no such file and the path answers 404. Setup leaves it empty in a new app, because
+Spernakit's own contact would send reports about your app to Spernakit; `check:drift` fails while a derived app still has
+that one.
 
 ### Server Configuration (`server`)
 

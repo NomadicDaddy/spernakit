@@ -8,6 +8,7 @@ import {
 	checkEmptyAllowedOrigins,
 	checkFrontendDevOrigins,
 	checkPostgresSsl,
+	checkSecurityContact,
 	checkTrustProxy,
 	checkWebhookUrlSsrf,
 } from './configValidator-network-checks.ts';
@@ -146,6 +147,10 @@ function warnAuditWhitelistProxy(trustProxy: boolean, ipWhitelist: string[]): vo
 	emitIssues(issues);
 }
 
+function validateSecurityContact(contact: string): void {
+	emitIssues(checkSecurityContact(contact));
+}
+
 function warnWebhookUrlSsrf(webhookUrl: string): void {
 	const issues = checkWebhookUrlSsrf(webhookUrl);
 	emitIssues(issues);
@@ -187,6 +192,7 @@ function collectServerIssues(nodeEnv: string, validated: AppConfig): ValidationI
 		...checkFrontendDevOrigins(isDevOrTest, validated.cors.frontendDevOrigins),
 		...checkJwtExpiryFormat(isDev, validated.security),
 		...checkAuditWhitelistProxy(validated.server.trustProxy, validated.audit.ipWhitelist),
+		...checkSecurityContact(validated.app.securityContact),
 		...checkWebhookUrlSsrf(validated.alerting.webhook.url),
 	];
 }
@@ -195,6 +201,7 @@ export {
 	collectServerIssues,
 	validateDemoCredentials,
 	validateJwtExpiryFormat,
+	validateSecurityContact,
 	warnAllowNoOrigin,
 	warnAuditWhitelistProxy,
 	warnDisabledAuthRateLimit,

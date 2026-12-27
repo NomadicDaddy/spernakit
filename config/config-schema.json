@@ -103,11 +103,15 @@
 				"name": {
 					"type": "string"
 				},
+				"securityContact": {
+					"default": "",
+					"type": "string"
+				},
 				"slug": {
 					"type": "string"
 				}
 			},
-			"required": ["description", "name", "slug"],
+			"required": ["description", "name", "securityContact", "slug"],
 			"type": "object"
 		},
 		"audit": {
