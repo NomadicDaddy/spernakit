@@ -38,7 +38,7 @@ function AuthPageLayout({ children, description, title }: AuthPageLayoutProps) {
 			<div className="relative flex w-full max-w-sm flex-col">
 				<BackendUnreachableBanner />
 				<Card className="w-full" variant="elevated">
-					<CardHeader className="text-center">
+					<CardHeader className="items-center text-center">
 						{/* Auth pages have no PageHeader, so this card title is the page's h1. */}
 						<CardTitle as="h1" className="text-display text-3xl">
 							{title}

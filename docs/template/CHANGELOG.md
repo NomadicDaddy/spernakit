@@ -20,6 +20,7 @@ this release.
   no longer says "12+ characters", because 8 are enough.
 - "Forgot password" names the app and speaks of a "password reset link" throughout. A reset link that lost its token now
   offers a new request, and a way back to the sign-in page below it.
+- On a phone, the headings of the sign-in and recovery pages are centered like the text below them.
 - `GET /api/v1/users/:id/api-keys` returns the keys that still work first, then expired ones, then revoked ones, each
   newest first. Of the expired and revoked ones it returns the newest 100, and the new `hasMore` says whether there are
   more.
