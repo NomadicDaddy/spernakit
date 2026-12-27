@@ -85,8 +85,9 @@ function ResetPasswordConfirmPage() {
 		return (
 			<AuthStatusMessage
 				description="This password reset link is invalid or has expired."
-				linkText="Back to login"
-				linkTo="/login"
+				linkText="Request a new password reset link"
+				linkTo="/forgot-password"
+				secondaryLink={{ text: 'Back to login', to: '/login' }}
 				title="Invalid Link"
 			/>
 		);

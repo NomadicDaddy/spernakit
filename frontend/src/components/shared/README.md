@@ -129,7 +129,10 @@ name in sentence case). It applies no role hierarchy of its own.
 ### PasswordStrengthIndicator
 
 Strength bar and a "Password strength: Weak / Fair / Good / Strong" label for the password typed
-so far. It shows no requirements checklist and renders nothing for an empty password.
+so far. It renders nothing for an empty password.
+
+The same file exports `PasswordRequirements`, the list of the active password rules. It shows them
+before anything is typed and marks each one as it is met. The registration page uses both.
 
 ### StatCard
 

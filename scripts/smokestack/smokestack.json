@@ -2336,6 +2336,30 @@
 					],
 					"inputs": [
 						"backend/src/config/defaults.json",
+						"frontend/src/**",
+						"scripts/lib/frontend-render.ts",
+						"scripts/test-auth-entry-guidance.ts",
+						"shared/src/**"
+					]
+				},
+				"description": "Sign-in can show the password, registration lists its rules first, and the recovery pages lead to a new password reset link",
+				"name": "test:auth-entry-guidance",
+				"run": ["bun", "run", "test:auth-entry-guidance"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/src/config/defaults.json",
 						"frontend/src/**/*.ts",
 						"frontend/src/**/*.tsx",
 						"scripts/test-bad-request-recovery.ts"

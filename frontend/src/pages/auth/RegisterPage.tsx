@@ -8,7 +8,10 @@ import { AuthFooterLink } from '@/components/auth/AuthFooterLink';
 import { AuthFormError } from '@/components/auth/AuthFormError';
 import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
 import { AuthStatusMessage } from '@/components/auth/AuthStatusMessage';
-import { PasswordStrengthIndicator } from '@/components/shared/PasswordStrengthIndicator';
+import {
+	PasswordRequirements,
+	PasswordStrengthIndicator,
+} from '@/components/shared/PasswordStrengthIndicator';
 import { Spinner } from '@/components/shared/Spinner';
 import { Button } from '@/components/ui/button';
 import { CardContent } from '@/components/ui/card';
@@ -179,14 +182,18 @@ function RegisterPage() {
 					<div className="space-y-2">
 						<Label htmlFor="password">Password</Label>
 						<Input
-							aria-describedby={fieldErrors.password ? 'password-error' : undefined}
+							aria-describedby={
+								fieldErrors.password
+									? 'password-error password-requirements'
+									: 'password-requirements'
+							}
 							autoComplete="new-password"
 							id="password"
 							name="password"
 							onChange={(e) => {
 								setPassword(e.target.value);
 							}}
-							placeholder="Use 12+ characters…"
+							placeholder="Create a strong password…"
 							type="password"
 							value={password}
 							{...(fieldErrors.password ? { 'aria-invalid': true } : {})}
@@ -196,6 +203,11 @@ function RegisterPage() {
 								{fieldErrors.password}
 							</p>
 						) : null}
+						<PasswordRequirements
+							id="password-requirements"
+							password={password}
+							requireSpecialCharacter={requireSpecialCharacter}
+						/>
 						<PasswordStrengthIndicator password={password} />
 					</div>
 					<div className="space-y-2">

@@ -14,6 +14,7 @@ import { AuthFormError } from '@/components/auth/AuthFormError';
 import { AuthPageLayout } from '@/components/auth/AuthPageLayout';
 import { DemoAccountButtons } from '@/components/auth/DemoAccountButtons';
 import { type OAuthProvider, OAuthProviderButtons } from '@/components/auth/OAuthProviderButtons';
+import { RevealablePasswordInput } from '@/components/auth/RevealablePasswordInput';
 import { Spinner } from '@/components/shared/Spinner';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -144,14 +145,13 @@ function LoginPage() {
 								Forgot password?
 							</Link>
 						</div>
-						<Input
+						<RevealablePasswordInput
 							autoComplete="current-password"
 							id="password"
 							name="password"
 							placeholder="Enter your password…"
 							ref={passwordRef}
 							required
-							type="password"
 						/>
 					</div>
 					<Button className="w-full" disabled={isPending} type="submit">

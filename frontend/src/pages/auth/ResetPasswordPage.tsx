@@ -19,7 +19,7 @@ type ResetPasswordState = {
 	submitted: boolean;
 };
 
-/** Password reset request page that sends a reset link to the user's email. */
+/** Password reset request page that sends a password reset link to the user's email. */
 function ResetPasswordPage() {
 	const [state, submitAction, isPending] = useActionState<ResetPasswordState, FormData>(
 		async (_prevState, formData) => {
@@ -49,7 +49,12 @@ function ResetPasswordPage() {
 
 	return (
 		<AuthPageLayout
-			description="Enter your email address and we will send you a reset link."
+			description={
+				<>
+					Enter the email address of your <span translate="no">{__APP_NAME__}</span>{' '}
+					account and we will send you a password reset link.
+				</>
+			}
 			title="Reset Password">
 			<CardContent>
 				<form className="space-y-4" onSubmit={keepFormFields(submitAction)}>
@@ -67,7 +72,7 @@ function ResetPasswordPage() {
 					</div>
 					<Button className="w-full" disabled={isPending} type="submit">
 						{isPending && <Spinner size={16} />}
-						{isPending ? 'Sending…' : 'Send Reset Link'}
+						{isPending ? 'Sending…' : 'Send Password Reset Link'}
 					</Button>
 					<AuthFormError error={state.error} isPending={isPending} />
 				</form>

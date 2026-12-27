@@ -5,7 +5,7 @@ import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/ca
 
 interface AuthPageLayoutProps {
 	children: ReactNode;
-	description?: string;
+	description?: ReactNode;
 	title: ReactNode;
 }
 

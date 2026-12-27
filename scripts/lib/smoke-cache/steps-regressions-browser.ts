@@ -24,6 +24,17 @@ export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependenci
 			'scripts/test-alert-list-widget.ts',
 		],
 	},
+	// Renders the real sign-in, registration and recovery pages.
+	'test:auth-entry-guidance': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/src/config/defaults.json',
+			'frontend/src/**',
+			'scripts/lib/frontend-render.ts',
+			'scripts/test-auth-entry-guidance.ts',
+			'shared/src/**',
+		],
+	},
 	// Reads the retry and throw rules in process and then reads the two files it cannot reach from
 	// an assertion: the query client that wires them in, and the toast module that decides what a
 	// rejected read says.

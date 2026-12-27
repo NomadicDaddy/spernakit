@@ -215,6 +215,7 @@
 		"test:backup-compression": "bun scripts/test-backup-compression.ts",
 		"test:backup-route-contract": "bun scripts/test-backup-route-contract.ts",
 		"test:backup-staging": "bun scripts/test-backup-staging.ts",
+		"test:auth-entry-guidance": "bun scripts/test-auth-entry-guidance.ts",
 		"test:bad-request-recovery": "bun scripts/test-bad-request-recovery.ts",
 		"test:bug-report-supersede": "bun scripts/test-bug-report-supersede.ts",
 		"test:bug-report-whitespace": "bun scripts/test-bug-report-whitespace.ts",

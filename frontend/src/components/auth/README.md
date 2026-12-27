@@ -48,11 +48,15 @@ Shared page layout wrapper for all authentication pages (login, register, reset 
 
 ### AuthStatusMessage
 
-Status message component for authentication flows (e.g., email verification sent, password reset confirmation).
+Status message component for authentication flows (e.g., email verification sent, password reset confirmation). It has one link, and a second one below it when `secondaryLink` is given.
 
 ### OAuthProviderButtons
 
 Button group for available OAuth login providers (e.g., Google, GitHub). Dynamically renders based on server-configured providers.
+
+### RevealablePasswordInput
+
+Password field with a "Show password" button after it. The sign-in page uses it.
 
 ### DemoAccountButtons
 

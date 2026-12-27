@@ -15,6 +15,11 @@ this release.
 
 ### Changed
 
+- The sign-in page has a "Show password" button beside the password.
+- The registration page lists the password rules before you type and marks each one as it is met. The hint in the field
+  no longer says "12+ characters", because 8 are enough.
+- "Forgot password" names the app and speaks of a "password reset link" throughout. A reset link that lost its token now
+  leads to a new request first, and then to the sign-in page.
 - `GET /api/v1/users/:id/api-keys` returns the keys that still work first, then expired ones, then revoked ones, each
   newest first. Of the expired and revoked ones it returns the newest 100, and the new `hasMore` says whether there are
   more.

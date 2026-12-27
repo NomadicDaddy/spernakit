@@ -1,6 +1,14 @@
+import { Check, Circle } from 'lucide-react';
 import { PASSWORD_MIN_LENGTH, PASSWORD_RULES } from 'spernakit-shared';
 
 import { cn } from '@/lib/utils';
+
+interface PasswordRequirementsProps {
+	/** For the password field's `aria-describedby`. */
+	id: string;
+	password: string;
+	requireSpecialCharacter: boolean;
+}
 
 type StrengthLevel = 'fair' | 'good' | 'strong' | 'weak';
 
@@ -83,5 +91,39 @@ function PasswordStrengthIndicator({ className, password }: PasswordStrengthIndi
 	);
 }
 
-export { PasswordStrengthIndicator };
-export type { PasswordStrengthIndicatorProps };
+/**
+ * The rules a password must meet, listed before anything is typed, each marked once it is met. The
+ * wording is that of the shared rules, so the list and a refusal say the same.
+ */
+function PasswordRequirements({
+	id,
+	password,
+	requireSpecialCharacter,
+}: PasswordRequirementsProps) {
+	const rules = PASSWORD_RULES.filter((rule) => !rule.optional || requireSpecialCharacter);
+	return (
+		<div className="text-xs text-muted-foreground" id={id}>
+			<p>Password must</p>
+			<ul className="mt-1 space-y-1">
+				{rules.map((rule) => {
+					const isMet = password.length > 0 && rule.test(password);
+					const Icon = isMet ? Check : Circle;
+					return (
+						<li
+							className={cn('flex items-center gap-1.5', isMet && 'text-success')}
+							key={rule.id}>
+							<Icon aria-hidden="true" className="size-3 shrink-0" />
+							<span>
+								{rule.message.replace(/^Password must /, '')}
+								<span className="sr-only">{isMet ? ' (met)' : ' (not met)'}</span>
+							</span>
+						</li>
+					);
+				})}
+			</ul>
+		</div>
+	);
+}
+
+export { PasswordRequirements, PasswordStrengthIndicator };
+export type { PasswordRequirementsProps, PasswordStrengthIndicatorProps };
