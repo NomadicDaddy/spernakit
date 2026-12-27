@@ -1729,6 +1729,29 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/test-password-change-claim.ts"
+					]
+				},
+				"description": "Changing your own password is refused, and changes nothing, when the password is changed or the account deleted while the request runs; an undisturbed change records one history row and ends the sessions",
+				"name": "test:password-change-claim",
+				"run": ["bun", "run", "test:password-change-claim"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/lib/auth-ordering-fixture.ts",
 						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-password-change-guard.ts"

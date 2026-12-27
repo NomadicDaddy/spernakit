@@ -449,6 +449,10 @@
 					"description": "An email address is stored and matched in lowercase by registration, sign-in, password reset, administrator edits, OAuth and the seed; the migration lowercases stored addresses and, when two accounts would share one, fails without changing anything"
 				},
 				{
+					"command": "bun run test:password-change-claim",
+					"description": "Changing your own password is refused, and changes nothing, when the password is changed or the account deleted while the request runs; an undisturbed change records one history row and ends the sessions"
+				},
+				{
 					"command": "bun run test:password-change-guard",
 					"description": "An account that must change its password can read /health, as a visitor can, and is still refused everywhere else, and a reset by email link or by an administrator changes that at once"
 				},

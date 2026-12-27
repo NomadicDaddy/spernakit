@@ -22,6 +22,8 @@ this release.
 
 - An administrator's edit that changes only capital letters in an email address no longer clears the verification,
   cancels the reset link or signs the user out.
+- Changing your own password no longer overwrites one that an administrator or a reset link set while the request ran.
+  The change is refused and says so, and your sessions and links stay as they are.
 
 ## [3.53.41] - 2026-12-26
 

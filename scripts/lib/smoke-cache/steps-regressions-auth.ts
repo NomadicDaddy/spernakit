@@ -137,6 +137,16 @@ export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies>
 			'scripts/test-onboarding-password-step.ts',
 		],
 	},
+	// Drives the password change service on a migrated temp database.
+	'test:password-change-claim': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'scripts/lib/temp-db-app.ts',
+			'scripts/test-password-change-claim.ts',
+		],
+	},
 	// Boots the API on a migrated temp database and asks routes as an account that must change its password.
 	'test:password-change-guard': {
 		excludes: COMMON_EXCLUDES,

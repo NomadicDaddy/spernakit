@@ -1,4 +1,4 @@
-import { desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { SERVICE_ERRORS } from '../../constants/serviceResults.ts';
@@ -120,7 +120,8 @@ function recordPasswordHistory(userId: number, hash: string, tx?: DbTransaction)
 /**
  * Change a user's password after verifying the current password.
  * Checks against password history to prevent reuse.
- * Invalidates refresh tokens on success.
+ * Invalidates refresh tokens on success. A password changed, or an account deleted, while this
+ * runs is left as it is and the change is refused.
  *
  * @param userId - ID of the user changing their password
  * @param currentPassword - Current plaintext password for verification
@@ -172,10 +173,12 @@ async function changeUserPassword(
 
 	const newHash = await hashPassword(newPassword);
 
-	// One transaction, so the links issued under the old password end with it.
-	db.transaction((tx) => {
-		recordPasswordHistory(userId, user.passwordHash, tx);
-		tx.update(users)
+	// The checks and hashing are awaited after the row was read, so the write claims the row only if
+	// it is still active and still holds the hash that was checked. One transaction, so the links
+	// issued under the old password end with it.
+	const claimed = db.transaction((tx) => {
+		const updated = tx
+			.update(users)
 			.set({
 				csrfToken: null,
 				passwordChangedAt: new Date(),
@@ -185,11 +188,28 @@ async function changeUserPassword(
 				resetTokenExpiresAt: null,
 				updatedAt: new Date(),
 			})
-			.where(eq(users.id, userId))
-			.run();
+			.where(
+				and(
+					eq(users.id, userId),
+					eq(users.isDeleted, false),
+					eq(users.passwordHash, user.passwordHash),
+				),
+			)
+			.returning({ id: users.id })
+			.all();
+		if (updated.length !== 1) return false;
+		recordPasswordHistory(userId, user.passwordHash, tx);
 		cancelPendingEmailChanges(userId, tx);
 		endAllRefreshSessions(userId, tx);
+		return true;
 	});
+
+	if (!claimed) {
+		return {
+			error: 'Your password was changed while this request ran. Sign in again with the new one.',
+			success: false,
+		};
+	}
 
 	invalidatePasswordChangeCache(userId);
 	return { success: true };
