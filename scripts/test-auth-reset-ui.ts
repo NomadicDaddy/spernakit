@@ -144,8 +144,8 @@ async function run(): Promise<void> {
 			await page.type('#confirm-password', newPassword, { delay: 50 });
 			await page.click('button[type="submit"]');
 
-			await page.waitForSelector('#reset-password-error', { timeout: 20000 });
-			const shown = await page.$eval('#reset-password-error', (el) => el.textContent ?? '');
+			await page.waitForSelector('form [role="alert"]', { timeout: 20000 });
+			const shown = await page.$eval('form [role="alert"]', (el) => el.textContent ?? '');
 			console.log(`Reset error shown: ${shown}`);
 			if (!/invalid or (has )?expired/i.test(shown)) {
 				throw new Error(`Unexpected reset error for an invalid token: ${shown}`);

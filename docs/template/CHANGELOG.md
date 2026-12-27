@@ -27,6 +27,10 @@ this release.
 - `GET /api/v1/database-admin/schema` says for each table in `mutable` whether the Data Viewer may change it.
 - semver 6.3.2 replaces 6.3.1 under Babel, which fixes the slow version-range check `bun audit` reported
   (GHSA-rfgr-cjwv-66j6). Only the build uses it; no page and no server code loads it.
+- puppeteer 26.3.0 replaces 25.18.1 for the crawl and the browser tests, and brings Chrome 160. Its `page.click()` now
+  fails when something covers the button. **An app with a browser script of its own should run it once after the
+  upgrade.** A machine without that Chrome needs
+  `bunx puppeteer browsers install chrome` once after the upgrade.
 
 ### Fixed
 
