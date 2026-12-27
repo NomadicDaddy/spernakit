@@ -11,6 +11,9 @@
  * A step whose onlyIn names another package is left out, by the runner's own rule, since the gate
  * never runs it here. That is how a derived app that deleted docs/template/ still passes.
  *
+ * A step listed here belongs to every app, so scripts/smoke.json may not mark it templateOnly,
+ * which tells an app to leave it out.
+ *
  * Records: .aidd/features/smoke-cache-step-keys-omit-read-inputs, REVIEW CORRECTION 2026-11-21;
  * remediation-20261202-template-tests-run-without-template-only-files.
  */
@@ -18,6 +21,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
+import { listedStepFailures } from './lib/smoke/listed-steps.ts';
 import { parseStepCache } from './smokestack/lib/smokestack/cache-config.ts';
 import { collectInputs } from './smokestack/lib/smokestack/cache-inputs.ts';
 import { skipReason } from './smokestack/lib/smokestack/config.ts';
@@ -181,6 +185,10 @@ async function checkSteps(
 const config = JSON.parse(readFileSync(configPath, 'utf8')) as { qc: { steps: Step[] } };
 const here = await checkSteps(root, config.qc.steps, EXPECTED);
 const failures = here.failures;
+
+// Every app has check:version-refs in the gate's list, with onlyIn, so its mark is right.
+const listed = Object.keys(EXPECTED).filter((name) => name !== VERSION_REFS);
+failures.push(...listedStepFailures(root, listed, VERSION_REFS));
 
 /**
  * The same collector over a fixture root holding .aidd/assertions.md and an unrelated .aidd file:

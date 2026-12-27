@@ -79,6 +79,9 @@ this release.
   as "Rearranged".
 - The template feature sync corrects app records that hold the two characters `\n` where Spernakit's have a line break.
   It took them for the same, so ten apps kept the broken text.
+- `test:gate-scripts` is no longer marked `templateOnly` in `scripts/smoke.json`, because it checks something every app
+  needs. **Derived apps take the step at the upgrade** and drop the mark from their own copy of the file.
+  `test:runtime-cache-inputs` now fails while the mark is there.
 - `crawltest --bug` no longer writes the layout setting into the local database. It finds the button in either layout,
   and the report it submits is its only write.
 - `test:auth-fixture-isolation` no longer reports another app's temp folder as its own leak. Once two apps have this fix,

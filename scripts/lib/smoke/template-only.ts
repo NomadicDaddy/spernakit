@@ -17,7 +17,7 @@ interface SmokeConfig {
 }
 
 /** Template-only package script names, such as `check:fleet-manifest`, read from smoke.json. */
-function templateOnlyScripts(repoRoot: string): Set<string> {
+export function templateOnlyScripts(repoRoot: string): Set<string> {
 	const config = JSON.parse(
 		readFileSync(join(repoRoot, 'scripts', 'smoke.json'), 'utf8'),
 	) as SmokeConfig;
