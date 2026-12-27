@@ -79,6 +79,8 @@ this release.
   as "Rearranged".
 - The template feature sync corrects app records that hold the two characters `\n` where Spernakit's have a line break.
   It took them for the same, so ten apps kept the broken text.
+- `crawltest --bug` no longer writes the layout setting into the local database. It finds the button in either layout,
+  and the report it submits is its only write.
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
   `log` for the audit trail, and API modules in `api/`. The old examples named functions and files that don't exist.
 

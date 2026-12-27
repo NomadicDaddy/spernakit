@@ -1,10 +1,11 @@
 /**
  * Bug report submission test for crawltest (--bug flag).
+ *
+ * The one report it submits through the app is its only write. The button sits in the bar that both
+ * layouts share, so the test leaves the layout as the app has it.
  */
 import type { Page } from 'puppeteer';
 
-import { Database } from 'bun:sqlite';
-import fs from 'node:fs';
 import path from 'node:path';
 
 import type { TestResults } from './crawltest-results';
@@ -12,34 +13,6 @@ import type { CrawlerOpts, CrawlerState } from './crawltest-types';
 
 import { ensureScreenshotDir } from './crawltest-screenshots';
 import { isOnLoginPage, waitForContent } from './crawltest-types';
-
-// ---------------------------------------------------------------------------
-// Layout reset (direct DB) — undo settings mutations from interactive crawl
-// ---------------------------------------------------------------------------
-
-/**
- * Reset layout-related settings to defaults directly via SQLite so the bug
- * report button is visible.  The crawl's interactive element testing can
- * mutate settings (e.g. switching the default layout mode).  A direct DB
- * write avoids the cascading side-effects that the settings API causes
- * (e.g. /settings/user 500s).
- */
-function resetLayoutDefaults(rootDir: string): void {
-	try {
-		const defaultsPath = path.join(rootDir, 'backend', 'src', 'config', 'defaults.json');
-		const defaults = JSON.parse(fs.readFileSync(defaultsPath, 'utf8')) as {
-			app?: { slug?: string };
-		};
-		const slug = defaults.app?.slug ?? 'app';
-		const dbPath = path.join(rootDir, 'data', `${slug}.db`);
-		const db = new Database(dbPath);
-		db.run(`UPDATE settings SET value = '"sidebar"' WHERE key = 'app.default_layout_mode'`);
-		db.close();
-		console.log('   ♻️  Layout defaults reset via DB (sidebar)');
-	} catch {
-		// DB may not exist or settings rows may not exist — safe to ignore
-	}
-}
 
 // ---------------------------------------------------------------------------
 // Bug report test
@@ -60,9 +33,6 @@ export async function testBugReport(
 	}
 
 	try {
-		// Undo any layout/theme mutations from interactive crawl so the bug button is visible
-		resetLayoutDefaults(rootDir);
-
 		// Navigate directly to dashboard — going through /login triggers a redirect
 		// that can race with feature-flag loading after a long crawl.
 		await page.goto(`${opts.baseUrl}/dashboard`, {
