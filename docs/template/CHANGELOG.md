@@ -61,7 +61,10 @@ this release.
 - A migration that damages the database is now undone before it is saved, and every later start refuses it as well.
   Before, the first start refused, but the damaged database could stay in place and the next start ran on it. On
   Windows the automatic restore failed too, because the app itself still had the file open. Ordinary mistakes, such as
-  a row that breaks a foreign key, were already undone.
+  a row that breaks a foreign key, were already undone. The whole database is now checked once per pending migration,
+  so the first start after an upgrade can take longer on a large database. If a backup from an earlier failed upgrade
+  is still beside the database, the next start checks the database first. If the check fails, the app doesn't start,
+  and the message names the backup and the steps.
 - `bun run db:migrate --rollback` keeps the rows of related tables when a rollback file rebuilds a table with foreign
   keys off. Before, dropping the old table could delete them.
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
