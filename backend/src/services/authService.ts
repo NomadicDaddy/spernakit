@@ -6,18 +6,14 @@ export {
 	verifyPassword,
 } from './auth/authCore.ts';
 export { confirmEmailChange, requestEmailChange } from './auth/authEmailChange.ts';
+export { sendVerificationForUser, startVerificationForUser } from './auth/authEmailVerification.ts';
 export {
 	isLoginSuccess,
 	login,
 	type LoginFailureReason,
 	recordSuccessfulLogin,
 } from './auth/authLogin.ts';
-export {
-	generateEmailVerificationToken,
-	requestPasswordReset,
-	resetPassword,
-	verifyEmail,
-} from './auth/authPasswordReset.ts';
+export { requestPasswordReset, resetPassword, verifyEmail } from './auth/authPasswordReset.ts';
 export {
 	type AuthSecuritySettings,
 	getAuthSettings,

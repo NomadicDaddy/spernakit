@@ -32,6 +32,7 @@ function UsersTab() {
 		data,
 		deleteMutation,
 		isLoading,
+		resendVerificationMutation,
 		unlockMutation,
 		updateMutation,
 	} = useUsers(page, limit, search, roleFilter);
@@ -41,6 +42,7 @@ function UsersTab() {
 		onDelete: (user) => setDialog({ type: 'delete', user }),
 		onEdit: (user) => setDialog({ type: 'edit', user }),
 		onImpersonate: (user) => setDialog({ type: 'impersonate', user }),
+		onResendVerification: (user) => resendVerificationMutation.mutate(user.id),
 		onResetPassword: (user) => setDialog({ type: 'resetPassword', user }),
 		onUnlock: (user) => unlockMutation.mutate(user.id),
 	});

@@ -9,6 +9,7 @@ import {
 interface User {
 	createdAt: string;
 	email: string;
+	emailVerified: boolean;
 	failedLoginAttempts: null | number;
 	id: number;
 	lastLoginAt: null | string;

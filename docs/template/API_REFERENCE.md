@@ -364,6 +364,7 @@ List all users with pagination and filtering.
 		{
 			"createdAt": "2026-01-10T08:00:00.000Z",
 			"email": "admin@example.com",
+			"emailVerified": true,
 			"failedLoginAttempts": 0,
 			"id": 1,
 			"lastLoginAt": "2026-01-15T14:30:00.000Z",
@@ -392,6 +393,7 @@ Get user by ID.
 	"data": {
 		"createdAt": "2026-01-10T08:00:00.000Z",
 		"email": "admin@example.com",
+		"emailVerified": true,
 		"failedLoginAttempts": 0,
 		"id": 1,
 		"lastLoginAt": "2026-01-15T14:30:00.000Z",
@@ -427,6 +429,7 @@ Create a new user.
 	"data": {
 		"createdAt": "2026-01-10T08:00:00.000Z",
 		"email": "newuser@example.com",
+		"emailVerified": false,
 		"failedLoginAttempts": 0,
 		"id": 2,
 		"lastLoginAt": null,
@@ -461,6 +464,7 @@ Update user information.
 	"data": {
 		"createdAt": "2026-01-10T08:00:00.000Z",
 		"email": "updated@example.com",
+		"emailVerified": false,
 		"failedLoginAttempts": 0,
 		"id": 2,
 		"lastLoginAt": null,
@@ -2546,6 +2550,7 @@ The following endpoints exist in the codebase but are not fully documented above
 ### User Administration
 
 - **POST** `/api/v1/users/:id/unlock` -- Unlock a locked account (ADMIN+)
+- **POST** `/api/v1/users/:id/resend-verification` -- Send a new email verification link (ADMIN+)
 - **POST** `/api/v1/users/:id/reset-password` -- Reset another user's password (ADMIN+; a SYSOP's only by a SYSOP)
 - **POST** `/api/v1/users/:id/impersonate` -- Act as another user (SYSOP)
 - **POST** `/api/v1/users/impersonate/stop` -- Go back to your own account

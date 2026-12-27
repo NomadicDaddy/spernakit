@@ -24,6 +24,11 @@ const FIXTURE_APP_GLOBS = [
 ];
 
 export const AUTH_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
+	// Runs the real API with only the mail transport replaced, and follows the mailed links.
+	'test:admin-email-verification': {
+		excludes: COMMON_EXCLUDES,
+		globs: [...FIXTURE_APP_GLOBS, 'scripts/test-admin-email-verification.ts'],
+	},
 	// Mandatory API-key request signing (the residual core of the 2026-10-20 SECURITY audit High):
 	// the gate mints a real key and boots the whole application, then sends signed requests through
 	// the mounted audit, task and bug routes to their handlers and the database, so all of

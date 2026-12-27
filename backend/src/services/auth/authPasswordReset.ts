@@ -10,6 +10,7 @@ import { revokeAllUserTokens } from '../../utils/auth/tokenBlacklist.ts';
 import { logAuth } from '../../utils/logger.ts';
 import { invalidatePasswordChangeCache } from '../../utils/passwordChangeCache.ts';
 import { normalizeEmail } from '../../utils/validation.ts';
+import { invalidateUserProfileCache } from '../user/userCrudHelpers.ts';
 import { hashPassword, isPasswordInHistory } from './authCore.ts';
 import { consumeResetToken } from './authPasswordResetConsume.ts';
 
@@ -133,6 +134,8 @@ async function resetPassword(
 }
 
 interface EmailVerificationTokenResult {
+	/** The address stored for the user, which is where the link belongs. */
+	email: string;
 	token: string;
 }
 
@@ -141,7 +144,7 @@ interface EmailVerificationTokenResult {
  * Stores the SHA-256 hash of the token in the database and sets expiry from config.
  *
  * @param userId - ID of the user to generate a verification token for
- * @returns The plaintext token to send via email, or null if user not found
+ * @returns The user's address and the plaintext token to send there, or null if user not found
  */
 function generateEmailVerificationToken(userId: number): EmailVerificationTokenResult | null {
 	const db = getDb();
@@ -166,7 +169,7 @@ function generateEmailVerificationToken(userId: number): EmailVerificationTokenR
 		.run();
 
 	logAuth('info', 'Email verification token generated', { userId });
-	return { token };
+	return { email: user.email, token };
 }
 
 /**
@@ -225,6 +228,8 @@ function verifyEmail(token: string): boolean {
 		})
 		.where(eq(users.id, user.id))
 		.run();
+	// The cached profile would otherwise count the address as unverified for its TTL.
+	invalidateUserProfileCache(user.id);
 
 	logAuth('info', 'Email verified successfully', { userId: user.id });
 	return true;

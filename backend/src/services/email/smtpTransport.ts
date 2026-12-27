@@ -11,6 +11,24 @@ let cachedTransporter: null | Transporter = null;
 let cachedConfigKey = '';
 
 /**
+ * What a failed send may log. The server's reply, which the error's message repeats, often quotes
+ * the recipient's address, so once there is a reply only its codes are logged.
+ *
+ * @param err - What the transport threw
+ * @returns The error's codes, and its message when no reply came
+ */
+function loggableFailure(err: unknown): Record<string, unknown> {
+	if (!(err instanceof Error)) return { message: String(err) };
+	const { code, command, response, responseCode } = err as {
+		code?: string;
+		command?: string;
+		response?: string;
+		responseCode?: number;
+	} & Error;
+	return { code, command, responseCode, ...(response ? {} : { message: err.message }) };
+}
+
+/**
  * Send an email using configured SMTP settings.
  * Returns a typed result indicating whether the email was sent, SMTP was not configured, or sending failed.
  *
@@ -48,7 +66,7 @@ async function sendEmail(input: SendEmailInput): Promise<SendEmailResult> {
 		logger.info({ subject: input.subject }, 'Email sent successfully');
 		return { reason: 'sent', success: true };
 	} catch (err) {
-		logger.error({ err }, 'Failed to send email');
+		logger.error(loggableFailure(err), 'Failed to send email');
 		cachedTransporter = null;
 		cachedConfigKey = '';
 		return {

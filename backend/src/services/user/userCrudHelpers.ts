@@ -11,6 +11,7 @@ import { emailExists, usernameExists } from './userValidationService.ts';
 type UserPublic = {
 	createdAt: Date;
 	email: string;
+	emailVerified: boolean;
 	failedLoginAttempts: number;
 	id: number;
 	lastLoginAt: Date | null;

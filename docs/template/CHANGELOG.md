@@ -5,6 +5,10 @@ this release.
 
 ## [Unreleased]
 
+### Added
+
+- `POST /api/v1/users/:id/resend-verification` (ADMIN+), and `emailVerified` on every user the users API returns.
+
 ### Fixed
 
 - Capital letters in an email address no longer matter. Someone who registered as `Alice@Example.com` couldn't sign in
@@ -24,6 +28,12 @@ this release.
   cancels the reset link or signs the user out.
 - Changing your own password no longer overwrites one that an administrator or a reset link set while the request ran.
   The change is refused and says so, and your sessions and links stay as they are.
+- Someone whose account an administrator created, or whose email address an administrator changed, now gets a mail with a
+  verification link. Before, such an address could never be verified, so "Forgot password" never sent that person a
+  mail. For accounts that already exist, use "Resend verification email" in the row menu under Settings > Users; it
+  shows only while the address isn't verified, and it replaces the link sent before.
+- A mail that can't be sent no longer puts the recipient's address in the log. The mail server's reply often quotes it,
+  so only the reply's codes are logged.
 
 ## [3.53.41] - 2026-12-26
 

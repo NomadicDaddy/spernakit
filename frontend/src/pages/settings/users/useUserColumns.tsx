@@ -1,50 +1,24 @@
 import { type ColumnDef } from '@tanstack/react-table';
-import { Eye, KeyRound, LockOpen, MoreHorizontal, Trash2, UserPen } from 'lucide-react';
 
 import type { User } from '@/api/types';
 import type { DataTableFeatures } from '@/components/shared/data-table/features';
 
 import { createSelectColumn } from '@/components/shared/data-table/selectColumn';
 import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import {
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import { useAuthorization } from '@/hooks/useAuthorization';
 import { useFormatters } from '@/hooks/useFormatters';
 import { roleBadgeVariant } from '@/lib/roleBadge';
 
+import { type UserRowActions, UserRowMenu } from './UserRowMenu';
 import { UserStatusBadge } from './UserStatusBadge';
 
-function isUserLocked(user: User): boolean {
-	const hasActiveLock = user.lockedUntil && new Date(user.lockedUntil) > new Date();
-	const hasFailedAttempts = user.failedLoginAttempts && user.failedLoginAttempts > 0;
-	return !!(hasActiveLock || hasFailedAttempts);
-}
-
-interface UserColumnsProps {
+interface UserColumnsProps extends UserRowActions {
 	/** Prepend the row-selection column. Set this only when the table also passes
 	 * onRowSelectionChange, so the checkboxes and the bulk bar appear together. */
 	enableSelection?: boolean;
-	onDelete: (user: User) => void;
-	onEdit: (user: User) => void;
-	onImpersonate: (user: User) => void;
-	onResetPassword: (user: User) => void;
-	onUnlock: (user: User) => void;
 }
 
-export function useUserColumns({
-	enableSelection = false,
-	onDelete,
-	onEdit,
-	onImpersonate,
-	onResetPassword,
-	onUnlock,
-}: UserColumnsProps) {
-	const { isAdmin, isSysop, user: currentUser } = useAuthorization();
+export function useUserColumns({ enableSelection = false, ...actions }: UserColumnsProps) {
 	const { roleLabel } = useAuthorization();
 	const { formatDate } = useFormatters();
 
@@ -103,46 +77,7 @@ export function useUserColumns({
 			size: 120,
 		},
 		{
-			cell: ({ row }) => {
-				const user = row.original;
-				return (
-					<DropdownMenu>
-						<DropdownMenuTrigger asChild>
-							<Button aria-label="User actions" size="icon" variant="ghost">
-								<MoreHorizontal aria-hidden="true" className="size-4" />
-							</Button>
-						</DropdownMenuTrigger>
-						<DropdownMenuContent align="end">
-							<DropdownMenuItem onClick={() => onEdit(user)}>
-								<UserPen aria-hidden="true" className="size-4" />
-								Edit
-							</DropdownMenuItem>
-							{isSysop() && currentUser?.id !== user.id && (
-								<DropdownMenuItem onClick={() => onImpersonate(user)}>
-									<Eye aria-hidden="true" className="size-4" />
-									Impersonate
-								</DropdownMenuItem>
-							)}
-							{isAdmin() && currentUser?.id !== user.id && (
-								<DropdownMenuItem onClick={() => onResetPassword(user)}>
-									<KeyRound aria-hidden="true" className="size-4" />
-									Reset Password
-								</DropdownMenuItem>
-							)}
-							{isUserLocked(user) && (
-								<DropdownMenuItem onClick={() => onUnlock(user)}>
-									<LockOpen aria-hidden="true" className="size-4" />
-									Unlock Account
-								</DropdownMenuItem>
-							)}
-							<DropdownMenuItem onClick={() => onDelete(user)} variant="destructive">
-								<Trash2 aria-hidden="true" className="size-4" />
-								Delete
-							</DropdownMenuItem>
-						</DropdownMenuContent>
-					</DropdownMenu>
-				);
-			},
+			cell: ({ row }) => <UserRowMenu actions={actions} user={row.original} />,
 			enableHiding: false,
 			id: 'actions',
 			size: 64,

@@ -3,15 +3,19 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import type { PaginatedResponse, User } from '@/api/types';
 import type { CreateUserInput, UpdateUserInput } from '@/api/users';
 
+import { ApiError } from '@/api/apiError';
+import { getSafeErrorMessage } from '@/api/errorHandling';
 import {
 	bulkDeleteUsers,
 	bulkUpdateUserRoles,
 	createUser,
 	deleteUser,
 	listUsers,
+	resendVerification,
 	unlockUser,
 	updateUser,
 } from '@/api/users';
+import { lazyToast } from '@/lib/lazyToast';
 import { bulkCallbacks, stdCallbacks } from '@/lib/mutationHelpers';
 
 export function useUsers(page: number, limit: number, search: string, roleFilter: string) {
@@ -59,6 +63,17 @@ export function useUsers(page: number, limit: number, search: string, roleFilter
 		...cb('Account unlocked', 'Failed to unlock account. Refresh the page and try again.'),
 	});
 
+	const resendFailed = 'Failed to send the verification email. Try again later.';
+	const resendVerificationMutation = useMutation({
+		mutationFn: (id: number) => resendVerification(id),
+		...cb('Verification email sent', resendFailed),
+		// A 400 says why nothing was sent, such as mail not being configured, so its text is shown.
+		onError: (err: Error) => {
+			const refused = err instanceof ApiError && err.status === 400;
+			lazyToast.error(refused ? err.message : getSafeErrorMessage(err, resendFailed));
+		},
+	});
+
 	const bulkDeleteMutation = useMutation({
 		mutationFn: (ids: number[]) => bulkDeleteUsers(ids),
 		...bulkCallbacks(queryClient, {
@@ -86,6 +101,7 @@ export function useUsers(page: number, limit: number, search: string, roleFilter
 		data,
 		deleteMutation,
 		isLoading,
+		resendVerificationMutation,
 		unlockMutation,
 		updateMutation,
 	};

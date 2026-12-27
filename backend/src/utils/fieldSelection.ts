@@ -54,6 +54,7 @@ function projectFields<T extends object>(data: T[], fields: null | string[]): Pa
 const USER_LIST_FIELDS = new Set([
 	'createdAt',
 	'email',
+	'emailVerified',
 	'failedLoginAttempts',
 	'id',
 	'lastLoginAt',

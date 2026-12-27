@@ -194,6 +194,30 @@ const unlockUserDocs = {
 	summary: 'Unlock user account (ADMIN+)',
 };
 
+const resendVerificationDocs = {
+	description:
+		'Sends a new verification email to the address stored for a user. The new link ' +
+		'replaces the one before it. Returns 400 when the address is already verified, ' +
+		'when email is not configured, or when the email could not be sent. Cannot be used ' +
+		'for users with a role equal to or higher than your own (returns 403). Requires ' +
+		'ADMIN role or higher.',
+	responses: {
+		'200': {
+			content: {
+				'application/json': {
+					examples: { success: SUCCESS_EXAMPLE },
+				},
+			},
+			description: 'Verification email sent.',
+		},
+		'400': badRequestExample("This user's email address is already verified."),
+		'401': UNAUTHORIZED_EXAMPLE,
+		'403': FORBIDDEN_EXAMPLE,
+		'404': notFoundExample('User'),
+	},
+	summary: 'Resend the verification email (ADMIN+)',
+};
+
 const adminResetPasswordDocs = {
 	description:
 		"Allows an admin to reset another user's password in two modes: " +
@@ -224,6 +248,7 @@ export {
 	deleteUserDocs,
 	getUserByIdDocs,
 	listUsersDocs,
+	resendVerificationDocs,
 	unlockUserDocs,
 	updateUserDocs,
 };

@@ -24,8 +24,7 @@ import {
 	createRateLimitStore,
 	isRateLimitBypassed,
 } from '../../plugins/rateLimit/index.ts';
-import { generateEmailVerificationToken, getAuthSettings } from '../../services/authService.ts';
-import { sendVerificationEmail } from '../../services/emailService.ts';
+import { getAuthSettings, sendVerificationForUser } from '../../services/authService.ts';
 import { trackEvent } from '../../services/metricsService.ts';
 import { createUser, hardDeleteUserForRollback } from '../../services/userService.ts';
 import { addMemberToDefaultWorkspace } from '../../services/workspaceService.ts';
@@ -136,12 +135,10 @@ async function handleRegister({ body, request, set }: RegisterContext) {
 				logger.warn({ userId: created.id }, 'New user not added to default workspace');
 			}
 
-			const verificationResult = generateEmailVerificationToken(created.id);
-			if (verificationResult) {
-				void sendVerificationEmail(body.email, verificationResult.token).catch((err) => {
-					logger.error({ err, userId: created.id }, 'Failed to send verification email');
-				});
-			}
+			// Not startVerificationForUser: failing to create the token undoes the registration.
+			void sendVerificationForUser(created.id)?.catch((err) => {
+				logger.error({ err, userId: created.id }, 'Failed to send verification email');
+			});
 		} catch (err) {
 			// Compensate: hard-delete the partially initialized user
 			logger.error(

@@ -9,7 +9,7 @@ import { HTTP_STATUS } from '../../constants/httpStatus.ts';
 import { DEFAULT_PAGE, DEFAULT_PAGE_LIMIT } from '../../constants/pagination.ts';
 import { assertUser, canModifyRole } from '../../guards/role.ts';
 import { actorFields, log as logAudit } from '../../services/auditService.ts';
-import { getAuthSettings } from '../../services/authService.ts';
+import { getAuthSettings, startVerificationForUser } from '../../services/authService.ts';
 import { trackEvent } from '../../services/metricsService.ts';
 import { createUser, getUserById, listUsers, updateUser } from '../../services/userService.ts';
 import { broadcastCrudToAdmins } from '../../services/websocketService.ts';
@@ -119,6 +119,7 @@ async function handleCreateUser({
 			entityType: 'user',
 			...actorFields(authUser),
 		});
+		void startVerificationForUser(created.id);
 		broadcastCrudToAdmins(WS_CRUD_EVENTS.USER_CREATED, { id: created.id });
 		set.status = HTTP_STATUS.CREATED;
 		return dataResponse(created);
@@ -202,6 +203,7 @@ function handleUpdateUser({
 			entityType: 'user',
 			...actorFields(authUser),
 		});
+		if (emailChanged) void startVerificationForUser(updated.id);
 		broadcastCrudToAdmins(WS_CRUD_EVENTS.USER_UPDATED, { id: updated.id });
 		return dataResponse(updated);
 	} catch (err) {

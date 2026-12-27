@@ -98,6 +98,15 @@ function unlockUser(id: number): Promise<SuccessResponse> {
 	return apiClient.post<SuccessResponse>(`/users/${id}/unlock`);
 }
 
+/**
+ * Send a user a new verification email (ADMIN+). It replaces the link sent before.
+ *
+ * @returns Success response
+ */
+function resendVerification(id: number): Promise<SuccessResponse> {
+	return apiClient.post<SuccessResponse>(`/users/${id}/resend-verification`);
+}
+
 /** Bulk soft-delete multiple users (ADMIN+). */
 function bulkDeleteUsers(ids: number[]): Promise<DataResponse<UserBatchResult>> {
 	return apiClient.post<DataResponse<UserBatchResult>>('/users/bulk-delete', {
@@ -154,6 +163,7 @@ export {
 	deleteUser,
 	impersonateUser,
 	listUsers,
+	resendVerification,
 	stopImpersonating,
 	unlockUser,
 	updateUser,

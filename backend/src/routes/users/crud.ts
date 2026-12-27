@@ -17,10 +17,15 @@ import {
 	deleteUserDocs,
 	getUserByIdDocs,
 	listUsersDocs,
+	resendVerificationDocs,
 	unlockUserDocs,
 	updateUserDocs,
 } from './crud.docs.ts';
-import { handleAdminResetPassword, handleUnlockUser } from './handlers-admin.ts';
+import {
+	handleAdminResetPassword,
+	handleResendVerification,
+	handleUnlockUser,
+} from './handlers-admin.ts';
 import {
 	handleCreateUser,
 	handleGetUserById,
@@ -100,6 +105,11 @@ const usersCrudRoutes = new Elysia({
 	})
 	.post('/:id/unlock', handleUnlockUser, {
 		detail: unlockUserDocs,
+		params: t.Object({ id: t.Numeric({ minimum: 1 }) }),
+		requireRole: 'ADMIN',
+	})
+	.post('/:id/resend-verification', handleResendVerification, {
+		detail: resendVerificationDocs,
 		params: t.Object({ id: t.Numeric({ minimum: 1 }) }),
 		requireRole: 'ADMIN',
 	})

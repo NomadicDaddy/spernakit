@@ -1,10 +1,14 @@
 import type { AuthPayload } from '../../plugins/auth.ts';
+import type { SendEmailResult } from '../../services/email/emailTypes.ts';
+import type { ErrorResponse } from '../../utils/errorResponse.ts';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { DEFAULT_REFRESH_TTL_MS, parseDurationMs } from '../../constants/auth.ts';
 import { HTTP_STATUS } from '../../constants/httpStatus.ts';
+import { SERVICE_ERRORS } from '../../constants/serviceResults.ts';
 import { assertUser, canModifyRole } from '../../guards/role.ts';
 import { actorFields, log as logAudit } from '../../services/auditService.ts';
+import { sendVerificationForUser } from '../../services/authService.ts';
 import { adminResetUserPassword, getUserById, unlockUser } from '../../services/userService.ts';
 import { successResponse } from '../../utils/apiResponse.ts';
 import { clearCsrfToken } from '../../utils/auth/authHelpers.ts';
@@ -117,4 +121,59 @@ async function handleAdminResetPassword({
 	return successResponse();
 }
 
-export { handleAdminResetPassword, handleUnlockUser };
+/** Say plainly why no verification mail went out, since the administrator can act on it. */
+function verificationNotSent(reason?: SendEmailResult['reason']): ErrorResponse {
+	return badRequestError(
+		reason === SERVICE_ERRORS.SMTP_NOT_CONFIGURED
+			? 'Email is not configured on this server, so no verification email was sent.'
+			: 'The verification email could not be sent. Try again later.',
+	);
+}
+
+async function handleResendVerification({
+	params,
+	set,
+	user,
+}: {
+	params: { id: number };
+	set: { status?: number | string };
+	user: AuthPayload | null;
+}) {
+	const authUser = assertUser(user);
+	const targetId = Number(params.id);
+
+	const targetUser = getUserById(targetId);
+	if (!targetUser) {
+		set.status = HTTP_STATUS.NOT_FOUND;
+		return notFoundError('User');
+	}
+
+	if (!canModifyRole(authUser.role, targetUser.role)) {
+		set.status = HTTP_STATUS.FORBIDDEN;
+		return forbiddenError(
+			'Cannot send a verification email for user with equal or higher role level',
+		);
+	}
+
+	if (targetUser.emailVerified) {
+		set.status = HTTP_STATUS.BAD_REQUEST;
+		return badRequestError("This user's email address is already verified.");
+	}
+
+	const sent = await sendVerificationForUser(targetId);
+	if (!sent?.success) {
+		set.status = HTTP_STATUS.BAD_REQUEST;
+		return verificationNotSent(sent?.reason);
+	}
+
+	logAudit({
+		action: 'USER_RESEND_VERIFICATION',
+		details: { username: targetUser.username },
+		entityId: String(targetId),
+		entityType: 'user',
+		...actorFields(authUser),
+	});
+	return successResponse();
+}
+
+export { handleAdminResetPassword, handleResendVerification, handleUnlockUser };

@@ -30,7 +30,8 @@ async function sendEmailWithRetry(
 				logger.warn({ label }, 'SMTP not configured - email not sent');
 				return;
 			}
-			logger.error({ attempt, err: result.error, label, maxRetries }, 'Email send failed');
+			// sendEmail has logged the cause, without the address the error can carry.
+			logger.error({ attempt, label, maxRetries }, 'Email send failed');
 			if (attempt < maxRetries) {
 				await Bun.sleep(retryDelay * attempt);
 			}

@@ -582,6 +582,31 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/lib/auth-ordering-fixture.ts",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/lib/test-auth-keys.ts",
+						"scripts/test-admin-email-verification.ts"
+					]
+				},
+				"description": "Accounts an administrator creates or edits can verify their address",
+				"name": "test:admin-email-verification",
+				"run": ["bun", "run", "test:admin-email-verification"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
 						"scripts/test-admin-reset-email.ts"
 					]
 				},

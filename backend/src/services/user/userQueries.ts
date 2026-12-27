@@ -16,6 +16,7 @@ import { getUserCache, type UserPublic } from './userCrudHelpers.ts';
 const userPublicFields = {
 	createdAt: users.createdAt,
 	email: users.email,
+	emailVerified: users.emailVerified,
 	failedLoginAttempts: users.failedLoginAttempts,
 	id: users.id,
 	lastLoginAt: users.lastLoginAt,
