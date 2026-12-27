@@ -3,7 +3,7 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.54.0] - 2026-12-27
 
 ### Added
 
@@ -105,6 +105,21 @@ this release.
   this test no longer stands in the way of running their gates side by side.
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
   `log` for the audit trail, and API modules in `api/`. The old examples named functions and files that don't exist.
+
+### Known issues
+
+- The code audits were not rerun for this release. Security and logic were last checked on 2026-12-24, before these
+  changes. The other audits were last run on 2026-12-09 or earlier.
+- If the app or the computer stops while a backup is being restored, the database can be left incomplete. The emergency
+  copy made just before the restore is still there; the deployment guide describes how to restore it by hand.
+- Under Settings > Scheduled Tasks, a database check that found damage shows as "Completed". The log and the alert do
+  report the damage.
+- Health and database alerts inside the app go only to accounts with the ADMIN role, not to a SYSOP. An installation
+  without an ADMIN gets none of them in the app.
+- The dialog that turns on two-factor authentication can be closed before the recovery codes are saved. It is already
+  on by then, and those codes aren't shown again. Replace them under Profile > Security.
+- `bun run start` and `bun run stop` end any program that listens on the app's ports, without asking. Give a second
+  checkout its own ports.
 
 ## [3.53.41] - 2026-12-26
 
