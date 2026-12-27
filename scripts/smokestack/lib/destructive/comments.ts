@@ -20,7 +20,7 @@
  * - The same-line marker form documented in `waivers.ts` never worked, because the caller skipped
  *   any line carrying a marker before `coveringMarker` could claim it. Blanking comments removes
  *   the reason that skip existed: the marker's own text can no longer match a destructive pattern,
- *   so the line stays a site and the marker on it is found and honoured.
+ *   so the line stays a site and the marker on it is found and honored.
  *
  * String contents are dropped for the same reason, and it is the same fault one layer over: a
  * primitive named in a toast message, in a route path, or in a test's expected text is prose that
@@ -110,7 +110,7 @@ export function codeOnly(lines: string[], options: { keepStrings?: boolean } = {
 
 			// Braces are only counted inside an interpolation. Tracking them in code as well would mean
 			// following every JSX brace in the file for no gain, and one unbalanced brace in prose would
-			// then desynchronise everything after it.
+			// then desynchronize everything after it.
 			if (top === '{' && (char === '{' || char === '}')) {
 				if (char === '{') stack.push('{');
 				else stack.pop();

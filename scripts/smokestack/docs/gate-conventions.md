@@ -102,7 +102,7 @@ form of this: no pictograph anywhere in the gate's source. Whether a given strin
 reachable by a `console` call is not answerable statically, and a gate whose source contains none at
 all satisfies the rule trivially.
 
-ANSI colour is allowed only when `stdout.isTTY && !process.env.NO_COLOR`. CI logs and captured
+ANSI color is allowed only when `stdout.isTTY && !process.env.NO_COLOR`. CI logs and captured
 output are not terminals.
 
 ### 4. Arguments
@@ -346,7 +346,7 @@ Four things make the list shrink rather than sit:
   that **runs no TypeScript file**, is reported.
 
 A waiver with no `reason`, or naming an unknown rule, or with an empty `paths` list, is a parse
-error and exits `2`. The gate refuses to run rather than silently honouring it. An `excluded` or
+error and exits `2`. The gate refuses to run rather than silently honoring it. An `excluded` or
 `gates` entry with a missing or blank reason is the same parse error.
 
 `excluded` is a different thing from a waiver: it removes a path from the population entirely,
@@ -415,23 +415,24 @@ survey found fifteen gates with that entry-shape problem.
 
 Under team rule R22, a normal change is checked with the fast subset (`smoke:qc:fast`) plus the
 focused tests for what changed. The full gate (`smoke:qc`) runs before a release, and before
-merging a change to the gate pipeline (Phillip #50195). The fast subset is therefore the gate most commits actually pass, so it must still catch a broken behaviour,
+merging a change to the gate pipeline (Phillip #50195). The fast subset is therefore the gate most commits actually pass, so it must still catch a broken behavior,
 not just a broken format.
 
 - **In the fast subset:** the static checks (line cap, typecheck, lint, format) and every local
-  behaviour test that runs in seconds: unit tests, self-tests and fixture checks that need no
+  behavior test that runs in seconds: unit tests, self-tests and fixture checks that need no
   network, no build and no long-running server or browser. Spawning a short child process, such
   as `git` or the gate under test, is fine.
 - **Full gate only:** builds and bundles, network calls (dependency audits, package doctors),
   end-to-end and browser suites, and test suites that take minutes.
 - **Decide by measuring.** Time each candidate on its own before leaving it out. On 2026-11-03,
-  review found fast gates in five repositories that dropped cheap behaviour tests to save
+  review found fast gates in five repositories that dropped cheap behavior tests to save
   seconds, and each was corrected. Leave a check out because it is slow, never because it is a test.
 
 smokestack's own fast subset follows this. Beside the statics it runs every `check:*` step that
 takes about a second, plus `test:gate-conventions` (about 1 s) and `test:shared-core` (about 16 s).
-It leaves three steps to `smoke:qc`: the full `test` suite (minutes), `check:leak-guard` (about
-38 s) and `check:shared-core` (about 27 s, which reads every consumer repository).
+It leaves four steps to `smoke:qc`: the full `test` suite (minutes), `check:leak-guard` (about
+38 s), and `check:shared-core` (about 27 s) and `check:gate-catalogue`, which both read every
+consumer repository.
 
 A full-gate step that takes minutes or most of the machine, such as a whole test suite or a build,
 should be marked `"heavy": true` in `smokestack.json`. The runner then holds it until no other

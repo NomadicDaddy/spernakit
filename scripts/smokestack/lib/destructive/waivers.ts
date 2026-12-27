@@ -78,7 +78,7 @@ export function badWaivers(filePath: string, lines: string[], used: Set<number>)
 }
 
 export function reportWaivers(waivers: BadWaiver[]): void {
-	console.error(`[FAIL] ${waivers.length} waiver marker(s) that cannot be honoured:\n`);
+	console.error(`[FAIL] ${waivers.length} waiver marker(s) that cannot be honored:\n`);
 	for (const waiver of waivers) {
 		const where = `${waiver.file}:${waiver.line}`;
 		console.error(

@@ -113,7 +113,7 @@ export interface Applied {
  * Split findings by the allowlist, and report every entry that no longer describes anything.
  *
  * `gates` is the population after exclusions and `allPaths` the population before them, so a stale
- * `excluded` entry -- naming a path no `check*` task reaches any more -- is caught as well as a
+ * `excluded` entry -- naming a path no `check*` task reaches anymore -- is caught as well as a
  * stale waiver. `declarationProblems` carries the same treatment for the `gates` map, computed by
  * `staleDeclarations` because only the caller has the package.json the declarations point at.
  */

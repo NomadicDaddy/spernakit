@@ -3,7 +3,7 @@
  *
  * Change it in smokestack, never in a repository that takes it: a copy edited anywhere else is
  * drift, fails check:shared-core, and is overwritten by the next write. Exports with no caller in
- * this repository are expected and must not be removed: the licence core is shared, and other
+ * this repository are expected and must not be removed: the license core is shared, and other
  * adopters consume them. A dead-code report naming an export in this file is not evidence that the
  * export is unused.
  */

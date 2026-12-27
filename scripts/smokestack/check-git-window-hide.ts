@@ -125,7 +125,7 @@ function callText(lines: string[], index: number, column: number): CallText {
 }
 
 /**
- * The text of each direct git spawn that starts on this line. The call is recognised by its name
+ * The text of each direct git spawn that starts on this line. The call is recognized by its name
  * rather than by its receiver, because `const { spawnSync } = Bun` and a node:child_process import
  * call the same functions bare. Sync forms count too: `Bun.spawnSync(['git', …])` spawns a console
  * window exactly as the async form does. Each call is read to its closing parenthesis, so `'git'`

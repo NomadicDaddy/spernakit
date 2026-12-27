@@ -11,7 +11,7 @@
  *
  * Markdown carries the marker as an HTML comment so it does not render.
  *
- * Two markers are refused rather than honoured, and both are the convention's own rules rather
+ * Two markers are refused rather than honored, and both are the convention's own rules rather
  * than anything specific to documentation:
  *
  * - **No reason.** A reasonless waiver cannot be told from an oversight, and it never gets removed
@@ -65,7 +65,7 @@ export function badWaivers(filePath: string, lines: string[], used: Set<number>)
 }
 
 export function reportWaivers(waivers: BadWaiver[], describe: (file: string) => string): void {
-	console.error(`[FAIL] ${waivers.length} waiver marker(s) that cannot be honoured:\n`);
+	console.error(`[FAIL] ${waivers.length} waiver marker(s) that cannot be honored:\n`);
 	for (const waiver of waivers) {
 		const where = `${describe(waiver.file)}:${waiver.line}`;
 		console.error(

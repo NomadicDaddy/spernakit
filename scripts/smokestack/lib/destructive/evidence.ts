@@ -82,7 +82,7 @@ const MAX_DECLARATION_DISTANCE = 40;
  * That indentation test is what makes the answer safe: a sibling function that closed above sits
  * at the same depth as the enclosing one, so a call at the top level of a component body finds no
  * candidate shallower than itself and correctly resolves to `null` rather than borrowing its
- * neighbour's name.
+ * neighbor's name.
  */
 export function enclosingFunction(lines: string[], index: number): null | string {
 	const own = lines[index]?.match(/^\s*/)?.[0].length ?? 0;

@@ -231,7 +231,7 @@ export function runDocs(projectRoot = DEFAULT_PROJECT_ROOT): number {
 	const allBroken = reports.flatMap((report) => report.broken);
 	const badWaiverList = reports.flatMap((report) => report.waivers);
 
-	// Reported before the links, and fatal on their own. A marker that cannot be honoured is a hole
+	// Reported before the links, and fatal on their own. A marker that cannot be honored is a hole
 	// in the gate rather than a defect in a document, so it outranks whatever it was hiding.
 	if (badWaiverList.length > 0)
 		reportWaivers(badWaiverList, (file) => toPosixRelative(projectRoot, file));
