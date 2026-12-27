@@ -252,14 +252,22 @@ export function printRetainedDeletions(
 
 	if (retained.length > 0) {
 		console.log(`   REMOVED FROM TEMPLATE (${retained.length} file(s), FAILING):`);
-		printFileList(retained, (d) =>
-			d.withheld === true
-				? `template-only at v${targetVersion}, a template copy`
-				: `shipped at v${recordedVersion}, absent at v${targetVersion}`,
-		);
+		printFileList(retained, (d) => {
+			const why =
+				d.withheld === true
+					? `template-only at v${targetVersion}, a template copy`
+					: `shipped at v${recordedVersion}, absent at v${targetVersion}`;
+			return d.scripts === undefined ? why : `${why}; run by ${d.scripts.join(', ')}`;
+		});
 		if (hooksPathReady) {
 			console.log('     Delete these files, or acknowledge an intentional retention with a');
 			console.log('     DELETED line in .templateoverrides to suppress it.');
+			if (retained.some((d) => d.scripts !== undefined)) {
+				console.log(
+					"     Remove a package.json script together with the file it runs, or the app's own checks",
+				);
+				console.log('     fail on a script without a file.');
+			}
 		} else {
 			console.log(
 				'     Re-point Git hooks first through Smokestack owner delivery and install:move.',

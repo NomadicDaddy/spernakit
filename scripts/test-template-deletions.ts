@@ -26,6 +26,7 @@ import {
 	WITHHELD_FILE,
 	WITHHELD_HISTORICAL,
 } from './lib/template/deletions-fixture.ts';
+import { checkDeletionPackageScripts } from './lib/template/deletions-script-checks.ts';
 import { checkDeletionDetectorUnits } from './lib/template/deletions-unit-checks.ts';
 
 // This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
@@ -285,7 +286,7 @@ try {
 	fixture.remove(WITHHELD_ADDED_LATER);
 	fixture.restore(REMOVED_FILE);
 	fixture.restore(REMOVED_SCAFFOLD, 'scaffolding/.prettierignore');
-
+	checkDeletionPackageScripts(fixture, assert);
 	// ===== 11. Detector unit behavior the CLI fixture cannot isolate (deletions-unit-checks.ts). =====
 	checkDeletionDetectorUnits(assert);
 

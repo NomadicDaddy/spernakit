@@ -22,12 +22,21 @@
  */
 import type { TemplateOverrides } from './types.ts';
 
+import { commandFileReferences } from '../../smokestack/check-script-targets.ts';
 import { enumerateTemplateFiles } from './classify.ts';
 import { isInitExcluded } from './exclusions.ts';
-import { fileExistsInApp, hashAppFile, listTemplateTree, templateBlobHistory } from './repo.ts';
+import {
+	fileExistsInApp,
+	hashAppFile,
+	listTemplateTree,
+	readLocalFile,
+	templateBlobHistory,
+} from './repo.ts';
 
 export interface RetainedDeletion {
 	filePath: string;
+	/** The app's package.json scripts that run this file, by name. Absent when there are none. */
+	scripts?: string[];
 	status: 'retained' | 'suppressed';
 	/** When status === 'suppressed', the reason recorded on the `.templateoverrides` DELETED line */
 	suppression?: { action: 'DELETED'; reason: string };
@@ -139,6 +148,19 @@ export function findWithheldCopies(
 	return copies;
 }
 
+/** The app's package.json scripts by the file they run, read the way check:script-targets does. */
+function scriptsByFile(repoRoot: string): Map<string, string[]> {
+	const manifest = JSON.parse(readLocalFile(repoRoot, 'package.json') ?? '{}') as {
+		scripts?: Record<string, string>;
+	};
+	const byFile = new Map<string, string[]>();
+	for (const [name, command] of Object.entries(manifest.scripts ?? {})) {
+		const files = commandFileReferences(command).map((file) => file.replace(/^\.\//, ''));
+		for (const file of new Set(files)) byFile.set(file, [...(byFile.get(file) ?? []), name]);
+	}
+	return byFile;
+}
+
 export interface DeletionScan {
 	deletions: RetainedDeletion[];
 	/** Recorded-version paths the target no longer ships — excluded from the drift report. */
@@ -147,7 +169,8 @@ export interface DeletionScan {
 }
 
 /**
- * Compare the drift-managed path sets at the two versions, then add the template-only copies.
+ * Compare the drift-managed path sets at the two versions, then add the template-only copies and
+ * the package.json scripts that run each file.
  *
  * Both drift-managed sides come from `enumerateTemplateFiles`, so both are app-relative:
  * scaffold-mapped paths (`scaffolding/.gitignore`) are already resolved through `toTemplatePath` to
@@ -173,8 +196,13 @@ export function scanTemplateDeletions(
 		recordedVersion,
 		targetVersion,
 	).map((filePath): RetainedDeletion => ({ ...toDeletion(filePath, overrides), withheld: true }));
+	const scripts = scriptsByFile(repoRoot);
+	const deletions = [...detectRetainedDeletions(input), ...withheld].map((deletion) => {
+		const runBy = scripts.get(deletion.filePath);
+		return runBy === undefined ? deletion : { ...deletion, scripts: runBy };
+	});
 	return {
-		deletions: [...detectRetainedDeletions(input), ...withheld].sort(byPath),
+		deletions: deletions.sort(byPath),
 		removed: findRemovedPaths(input),
 		targetVersion,
 	};

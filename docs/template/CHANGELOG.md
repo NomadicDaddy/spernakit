@@ -72,6 +72,8 @@ this release.
   and the message names the backup and the steps.
 - `bun run db:migrate --rollback` keeps the rows of related tables when a rollback file rebuilds a table with foreign
   keys off. Before, dropping the old table could delete them.
+- `check:drift` names the `package.json` scripts that run a file it tells an app to delete. Deleting only the file left
+  a script that pointed at nothing, and the app's gate failed on it.
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
   `log` for the audit trail, and API modules in `api/`. The old examples named functions and files that don't exist.
 

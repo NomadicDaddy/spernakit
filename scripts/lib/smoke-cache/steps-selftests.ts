@@ -284,6 +284,7 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/lib/gate-scripts.ts',
 			'scripts/lib/skip-report.ts',
 			'scripts/lib/template/*.ts',
+			'scripts/smokestack/check-script-targets.ts',
 			'scripts/template-shared.ts',
 			'scripts/test-template-deletions.ts',
 			'scripts/test-template-drift.ts',
