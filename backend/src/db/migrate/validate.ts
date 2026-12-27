@@ -1,5 +1,14 @@
 import { type Database } from 'bun:sqlite';
 
+/**
+ * Run SQLite's integrity and foreign-key checks.
+ *
+ * foreign_key_check throws instead of listing rows when a foreign key refers to columns without a
+ * unique index. That is a failed check like any other, so it is reported as one.
+ *
+ * @param db - The connection to check, inside a transaction or not
+ * @returns One sentence per problem, empty when the database passes
+ */
 function validateDatabaseIntegrity(db: Database): string[] {
 	const errors: string[] = [];
 
@@ -12,9 +21,15 @@ function validateDatabaseIntegrity(db: Database): string[] {
 		}
 	}
 
-	const fkResult = db.query<{ foreign_key_check: string }, []>('PRAGMA foreign_key_check').all();
-	if (fkResult.length > 0) {
-		errors.push(`Foreign key constraint violations found: ${fkResult.length} row(s)`);
+	try {
+		const violations = db.query('PRAGMA foreign_key_check').all();
+		if (violations.length > 0) {
+			errors.push(`Foreign key constraint violations found: ${violations.length} row(s)`);
+		}
+	} catch (err) {
+		errors.push(
+			`Foreign key check failed: ${err instanceof Error ? err.message : String(err)}`,
+		);
 	}
 
 	return errors;

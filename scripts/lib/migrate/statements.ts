@@ -17,12 +17,8 @@ export function splitStatements(sql: string): string[] {
 
 /**
  * Make a DDL statement idempotent by adding IF [NOT] EXISTS where applicable.
- * This prevents failures when re-running a partially-applied migration
- * (e.g. after a process crash mid-migration in Docker).
- *
- * NOTE: SQLite DDL statements (CREATE TABLE, ALTER TABLE, DROP TABLE) implicitly
- * commit any pending transaction, so a multi-DDL migration is NOT truly atomic.
- * This function mitigates the risk by making each statement safe to re-run.
+ * This lets a migration run on a database that already has part of its schema, such as one created
+ * with db:push. A migration that fails halfway leaves nothing behind: SQLite's DDL is transactional.
  *
  * Handles:
  * - CREATE TABLE -> CREATE TABLE IF NOT EXISTS

@@ -131,9 +131,8 @@ export function runMigrations(paths: Paths): void {
 
 		console.log(`Found ${pending.length} pending migration(s):\n`);
 
-		// Create pre-migration backup using VACUUM INTO for consistency.
-		// This is critical because SQLite DDL statements auto-commit, making
-		// transaction-based rollback unreliable for schema migrations.
+		// Create pre-migration backup using VACUUM INTO for consistency. Each migration commits on its
+		// own, so undoing a whole batch, or a migration that passed its checks, needs the backup.
 		const backupTimestamp = new Date().toISOString().replace(/[:.]/g, '-');
 		const backupPath = `${paths.database}.pre-migrate-${backupTimestamp}.bak`;
 		try {

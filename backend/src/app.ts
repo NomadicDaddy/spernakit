@@ -97,13 +97,13 @@ async function createApp(
 			mkdirSync(dataDir, { mode: 0o700, recursive: true });
 		}
 
-		initializeDatabase(absoluteDbPath, 'sqlite', undefined, config.database.busyTimeoutMs);
-
 		// Auto-run pending migrations on startup (handles fresh installs and upgrades). No existsSync
 		// gate here: the runner treats a folder that does not exist as nothing to do, and one it
-		// cannot inspect as an error, so an unreadable folder never passes as "no migrations".
+		// cannot inspect as an error, so an unreadable folder never passes as "no migrations". It runs
+		// before the application opens the database, so a failed upgrade can put the backup back.
 		const migrationsDir = resolve(projectRoot, 'backend', 'drizzle');
 		runAutoMigrations(absoluteDbPath, migrationsDir);
+		initializeDatabase(absoluteDbPath, 'sqlite', undefined, config.database.busyTimeoutMs);
 
 		// Auto-seed when users table is empty (fresh installs)
 		await runAutoSeed(config);

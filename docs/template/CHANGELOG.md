@@ -58,6 +58,12 @@ this release.
 - `/.well-known/security.txt` named `security@<slug>.local`, an address that can't receive mail, and nginx refused the
   path with 403 in production. It now names `app.securityContact` and an end date 180 days ahead, and answers 404 when
   there is no contact.
+- A migration that damages the database is now undone before it is saved, and every later start refuses it as well.
+  Before, the first start refused, but the damaged database could stay in place and the next start ran on it. On
+  Windows the automatic restore failed too, because the app itself still had the file open. Ordinary mistakes, such as
+  a row that breaks a foreign key, were already undone.
+- `bun run db:migrate --rollback` keeps the rows of related tables when a rollback file rebuilds a table with foreign
+  keys off. Before, dropping the old table could delete them.
 
 ## [3.53.41] - 2026-12-26
 

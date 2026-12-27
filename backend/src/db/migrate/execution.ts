@@ -112,14 +112,18 @@ function restoreForeignKeys(db: Database, wereDisabled: boolean): void {
 	}
 }
 
-/** Throw if PRAGMA foreign_key_check reports violations after a table rebuild. */
-function assertForeignKeyIntegrity(db: Database, tag: string): void {
-	const violations = db.query('PRAGMA foreign_key_check').all();
-	if (violations.length > 0) {
-		throw new Error(
-			`Foreign key check failed after migration ${tag}: ${violations.length} violation(s)`,
-		);
-	}
+/**
+ * Throw if the database fails its checks with this migration applied. Runs inside the migration's
+ * transaction, so the caller rolls the migration back together with its ledger row and the next
+ * start refuses it again, instead of finding it recorded and running on the damaged database.
+ */
+function assertMigrationIntegrity(db: Database, tag: string): void {
+	const errors = validateDatabaseIntegrity(db);
+	if (errors.length === 0) return;
+	throw new Error(
+		`Migration ${tag} left the database failing its checks and was rolled back. ` +
+			`Startup refused. Errors: ${errors.join('; ')}`,
+	);
 }
 
 function applyMigrationEntry(db: Database, entry: JournalEntry, migrationsDir: string): void {
@@ -154,10 +158,7 @@ function applyMigrationEntry(db: Database, entry: JournalEntry, migrationsDir: s
 			}
 		}
 
-		// Verify FK integrity before COMMIT so a rebuild that broke references rolls back
-		if (fkWereDisabled) {
-			assertForeignKeyIntegrity(db, entry.tag);
-		}
+		assertMigrationIntegrity(db, entry.tag);
 
 		// Record (hash, content_hash) only after every statement succeeded or was
 		// benignly skipped — a non-benign failure throws before this insert.

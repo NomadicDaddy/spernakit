@@ -28,11 +28,14 @@
  *     no schema first (an older ledger included), keeps the previous backup until a new one is
  *     complete under a run-owned pending name, and refuses a missing or empty journal while .sql
  *     files exist and a migrations folder it cannot list (lib/migration-startup-cases.ts).
+ * 24-28. A migration that damages the database is undone and refused on every start, and a CLI
+ *     rollback keeps the rows of related tables (lib/migration-damage-cases.ts).
  */
 import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
 
 import { assertPostMigrationIntegrity } from '../backend/src/db/migrate/execution.ts';
+import { damageCases } from './lib/migration-damage-cases.ts';
 import { historyCases } from './lib/migration-history-cases.ts';
 import { retentionCase, retentionGuardsCase } from './lib/migration-retention-cases.ts';
 import {
@@ -217,6 +220,7 @@ try {
 	await historyCases(assert);
 	startupCases();
 	startupRunnerCases(assert);
+	damageCases(assert);
 } finally {
 	removeTempRoots();
 }
@@ -226,4 +230,4 @@ if (failures.length > 0) {
 	for (const failure of failures) console.error(`  - ${failure}`);
 	process.exit(1);
 }
-console.log('migration runner safety: all 23 checks passed');
+console.log('migration runner safety: all 28 checks passed');

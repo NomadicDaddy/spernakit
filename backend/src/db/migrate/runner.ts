@@ -1,7 +1,9 @@
+import { type Database } from 'bun:sqlite';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { logger } from '../../utils/logger.ts';
-import { removePreMigrationBackup } from './backup.ts';
+import { PRE_MIGRATE_BACKUP_SUFFIX, removePreMigrationBackup } from './backup.ts';
 import {
 	assertNoMigrationDrift,
 	ensureMigrationLedger,
@@ -16,12 +18,13 @@ import {
 } from './execution.ts';
 import { assertJournalCoversMigrations, type JournalEntry, readJournal } from './journal.ts';
 import { acquireMigrationLock } from './lock.ts';
+import { validateDatabaseIntegrity } from './validate.ts';
 
 /**
  * Auto-run pending Drizzle migrations on startup (SQLite only).
  *
- * Opens a separate SQLite connection to apply migrations, then closes it.
- * The main Drizzle ORM connection (already initialized) picks up the schema changes.
+ * Opens its own SQLite connection to apply migrations, then closes it. Call it before
+ * initializeDatabase: on Windows an open application connection keeps the file from being restored.
  *
  * This handles:
  * - Fresh installs: database file exists but has no tables
@@ -32,8 +35,9 @@ import { acquireMigrationLock } from './lock.ts';
  * - A missing or empty journal while .sql files exist refuses startup before the database opens
  * - Pre-migration backup beside the database; if it cannot be written, no migration runs and the
  *   previous backup is kept
- * - Integrity check before and after migration
- * - Automatic restore from backup if post-migration validation fails
+ * - Integrity check before the first migration, inside each migration's transaction and at the end
+ * - Automatic restore from backup if the check at the end fails
+ * - A backup left by a run that did not finish makes the next start check the database first
  *
  * PostgreSQL note: This module only supports SQLite. PostgreSQL deployments must
  * run migrations manually via `drizzle-kit push` or `drizzle-kit migrate` before
@@ -62,6 +66,29 @@ function runAutoMigrations(dbPath: string, migrationsDir: string): void {
 }
 
 /**
+ * With nothing to migrate, a backup still beside the database means that an earlier run failed or
+ * could not remove it. Check the database before the application runs on it.
+ *
+ * @param db - The migration connection
+ * @param dbPath - The database file
+ * @throws Error naming the backup when the database fails its checks
+ */
+function assertUsableBesideLeftoverBackup(db: Database, dbPath: string): void {
+	const backupPath = dbPath + PRE_MIGRATE_BACKUP_SUFFIX;
+	if (!existsSync(backupPath)) return;
+	const errors = validateDatabaseIntegrity(db);
+	if (errors.length > 0) {
+		throw new Error(
+			`The database fails its checks, and a backup from before an earlier migration is still ` +
+				`there: ${backupPath}. Startup refused. Stop the application, keep a copy of the ` +
+				`database, delete its -wal and -shm files, and put the backup in its place. ` +
+				`Errors: ${errors.join('; ')}`,
+		);
+	}
+	removePreMigrationBackup(backupPath);
+}
+
+/**
  * Select and apply the pending migrations under the startup-migration lock: integrity check,
  * backup, ledger, apply, post-check (restoring from the backup on failure), then backup cleanup.
  *
@@ -78,6 +105,7 @@ function applyPendingMigrations(
 	try {
 		const pending = selectPendingMigrations(db, entries, migrationsDir);
 		if (pending.length === 0) {
+			assertUsableBesideLeftoverBackup(db, dbPath);
 			return;
 		}
 

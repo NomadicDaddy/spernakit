@@ -10,7 +10,12 @@ import type { Paths } from './types.ts';
 
 import { computeHash, readJournal } from './journal.ts';
 import { getAppliedMigrations } from './records.ts';
-import { splitStatements } from './statements.ts';
+import {
+	assertMigrationIntegrity,
+	prepareForeignKeys,
+	restoreForeignKeys,
+	splitStatements,
+} from './statements.ts';
 
 /**
  * Read a rollback SQL file.
@@ -38,7 +43,9 @@ function listAvailableRollbacks(rollbacksDir: string): string[] {
 }
 
 /**
- * Execute a rollback for a specific migration.
+ * Execute a rollback for a specific migration, in one transaction with its journal row. Foreign keys
+ * go off before BEGIN when the file asks for it, because SQLite ignores the PRAGMA inside a
+ * transaction and dropping a parent table would then delete its child rows.
  */
 export function executeRollback(
 	db: Database,
@@ -64,7 +71,7 @@ export function executeRollback(
 
 	if (!force) {
 		console.log('\nRun with --force to confirm rollback execution.');
-		console.log('Example: bun run db:migrate --rollback --force');
+		console.log(`Example: bun run db:migrate --rollback ${tag} --force`);
 		return;
 	}
 
@@ -72,9 +79,11 @@ export function executeRollback(
 
 	console.log(`\nExecuting ${statements.length} rollback statement(s)...`);
 
+	const fkWereDisabled = prepareForeignKeys(db, statements);
 	db.exec('BEGIN');
 	try {
 		for (const statement of statements) {
+			if (/^PRAGMA\s+foreign_keys/i.test(statement)) continue;
 			try {
 				db.exec(statement);
 			} catch (err) {
@@ -82,6 +91,8 @@ export function executeRollback(
 				throw err;
 			}
 		}
+
+		assertMigrationIntegrity(db, `${tag} (rollback)`);
 
 		// Remove migration record
 		const hash = computeHash(tag);
@@ -92,6 +103,8 @@ export function executeRollback(
 	} catch (err) {
 		db.exec('ROLLBACK');
 		throw err;
+	} finally {
+		restoreForeignKeys(db, fkWereDisabled);
 	}
 }
 
