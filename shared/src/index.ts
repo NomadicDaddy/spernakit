@@ -1,6 +1,6 @@
 export { DEFAULT_API_TIMEOUT_MS } from './apiDefaults.ts';
 
-export { API_KEY_SCOPE_LABELS, API_KEY_SCOPES } from './apiKeyScopes.ts';
+export { API_KEY_SCOPE_LABELS, API_KEY_SCOPES, apiKeyScopesForRole } from './apiKeyScopes.ts';
 
 export type { ApiKeyScope } from './apiKeyScopes.ts';
 export type {

@@ -2,8 +2,11 @@ import {
 	API_KEY_SCOPE_LABELS,
 	API_KEY_SCOPES,
 	type ApiKeyScope,
+	apiKeyScopesForRole,
 	type UserRole,
 } from 'spernakit-shared';
+
+import type { DataResponse } from './common.ts';
 
 /** User as returned from the API */
 interface User {
@@ -40,6 +43,12 @@ interface ApiKey {
 	lastUsedAt: null | string;
 }
 
+/** A user's keys, those that still work first */
+interface ApiKeyListResponse extends DataResponse<ApiKey[]> {
+	/** Older keys that no longer work were left out. */
+	hasMore: boolean;
+}
+
 /** API key creation response (key + secret shown only once) */
 interface ApiKeyCreateResponse {
 	apiKey: string;
@@ -71,6 +80,7 @@ interface SecurityHealthReport {
 export type {
 	ApiKey,
 	ApiKeyCreateResponse,
+	ApiKeyListResponse,
 	ApiKeyScope,
 	RoleLabels,
 	SecurityHealthReport,
@@ -79,4 +89,4 @@ export type {
 	UserRole,
 };
 
-export { API_KEY_SCOPE_LABELS, API_KEY_SCOPES };
+export { API_KEY_SCOPE_LABELS, API_KEY_SCOPES, apiKeyScopesForRole };

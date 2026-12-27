@@ -7,9 +7,10 @@ import {
 
 const listApiKeysDocs = {
 	description:
-		'Returns all API keys for a user. Users can view their own API keys. ' +
-		'ADMIN role can view all users API keys. Returns array of API key ' +
-		'data (without the actual key or hash).',
+		'Returns the API keys of a user, without the actual key or hash: those that still ' +
+		'work, then expired ones, then revoked ones, each newest first. All that work are ' +
+		'listed, and of the others the newest 100; hasMore says whether there are more. ' +
+		'Users can view their own API keys. ADMIN role can view all users API keys.',
 	responses: {
 		'200': {
 			content: {
@@ -44,7 +45,8 @@ const createApiKeyDocs = {
 		'keys. ADMIN role can create for any user. The API key and secret are ' +
 		'returned only once - store them securely. Use the secret to sign requests ' +
 		'with HMAC-SHA256. Default scope is "read". Cannot create API key with ' +
-		'scope higher than your role level.',
+		'scope higher than your role level. An expired key does not count toward the limit, ' +
+		'and creating a key with its name revokes it.',
 	responses: {
 		'201': {
 			content: {

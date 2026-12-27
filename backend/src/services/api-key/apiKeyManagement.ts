@@ -1,10 +1,9 @@
-import { and, eq, lt } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, lt, not, or, type SQL } from 'drizzle-orm';
 
 import type { ApiKeyScope } from '../../types/apiKeys.ts';
 import type { UserRole } from '../../types/roles.ts';
 import type { ApiKeyValidationData } from './apiKeyGeneration.ts';
 
-import { getConfig } from '../../config/configLoader.ts';
 import { getDb } from '../../db/index.ts';
 import { apiKeyNonces } from '../../db/schema/apiKeyNonces.ts';
 import { apiKeys } from '../../db/schema/apiKeys.ts';
@@ -37,6 +36,15 @@ interface ApiKeyListItem {
 	lastUsedAt: Date | null;
 }
 
+/** How many keys that no longer work a list holds, the newest ones. */
+const MAX_ENDED_KEYS = 100;
+
+interface ApiKeyList {
+	/** Older keys that no longer work were left out. */
+	hasMore: boolean;
+	keys: ApiKeyListItem[];
+}
+
 interface ListApiKeysInput {
 	userId: number;
 }
@@ -44,6 +52,16 @@ interface ListApiKeysInput {
 interface HasActiveApiKeyWithNameInput {
 	keyName: string;
 	userId: number;
+}
+
+/**
+ * The condition for a key that still authenticates: neither revoked nor expired.
+ *
+ * @returns The condition on api_keys
+ */
+function stillWorks(): SQL {
+	const unexpired = or(isNull(apiKeys.expiresAt), gt(apiKeys.expiresAt, new Date()));
+	return and(eq(apiKeys.isActive, true), unexpired) as SQL;
 }
 
 /**
@@ -160,12 +178,13 @@ async function revokeApiKey(keyId: number, userId: number): Promise<boolean> {
 }
 
 /**
- * Check whether the user already has an active API key with the given name.
+ * Check whether the user already has a key with the given name that still works. An expired one
+ * doesn't hold its name: generateApiKey revokes it.
  * Used by the create-API-key route to enforce the (createdBy, keyName, isActive)
  * uniqueness contract before invoking generateApiKey.
  *
  * @param input - User id and candidate key name
- * @returns True if an active key with that name already exists for the user
+ * @returns True if a working key with that name already exists for the user
  */
 async function hasActiveApiKeyWithName(input: HasActiveApiKeyWithNameInput): Promise<boolean> {
 	const db = getDb();
@@ -176,7 +195,7 @@ async function hasActiveApiKeyWithName(input: HasActiveApiKeyWithNameInput): Pro
 			and(
 				eq(apiKeys.createdBy, input.userId),
 				eq(apiKeys.keyName, input.keyName),
-				eq(apiKeys.isActive, true),
+				stillWorks(),
 			),
 		)
 		.get();
@@ -184,16 +203,15 @@ async function hasActiveApiKeyWithName(input: HasActiveApiKeyWithNameInput): Pro
 }
 
 /**
- * List API keys for a user.
+ * Read the user's keys that meet a condition, newest first.
  *
- * @param input - List parameters
- * @returns Array of API keys (without the hash or secret)
+ * @param userId - The keys' owner
+ * @param condition - Which of the owner's keys to read
+ * @param limit - How many at most; all of them without one
+ * @returns The keys, without hash or secret
  */
-async function listApiKeys(input: ListApiKeysInput): Promise<ApiKeyListItem[]> {
-	const db = getDb();
-	const maxPerUser = getConfig().apiKeys.maxPerUser;
-
-	const keys = db
+function selectKeys(userId: number, condition: SQL, limit?: number): ApiKeyListItem[] {
+	const query = getDb()
 		.select({
 			createdAt: apiKeys.createdAt,
 			createdBy: apiKeys.createdBy,
@@ -205,28 +223,48 @@ async function listApiKeys(input: ListApiKeysInput): Promise<ApiKeyListItem[]> {
 			lastUsedAt: apiKeys.lastUsedAt,
 		})
 		.from(apiKeys)
-		.where(eq(apiKeys.createdBy, input.userId))
-		.orderBy(apiKeys.createdAt)
-		.limit(maxPerUser)
-		.all();
-
-	return keys as ApiKeyListItem[];
+		.where(and(eq(apiKeys.createdBy, userId), condition))
+		.orderBy(desc(apiKeys.createdAt), desc(apiKeys.id));
+	const rows = limit === undefined ? query.all() : query.limit(limit).all();
+	return rows as ApiKeyListItem[];
 }
 
 /**
- * Count active API keys belonging to a user. Used to enforce the per-user cap
- * on creation so the read-side bound (listApiKeys.limit) is guaranteed by the
- * write path as well.
+ * List API keys for a user: those that still work, then expired ones, then revoked ones, each
+ * newest first. All that work are there; the create route caps their number. Of the others only
+ * the newest are.
+ *
+ * @param input - List parameters
+ * @returns The keys, without hash or secret, and whether older ones were left out
+ */
+async function listApiKeys(input: ListApiKeysInput): Promise<ApiKeyList> {
+	const works = stillWorks();
+	const ended = selectKeys(input.userId, not(works), MAX_ENDED_KEYS + 1);
+	const shown = ended.slice(0, MAX_ENDED_KEYS);
+	return {
+		hasMore: ended.length > MAX_ENDED_KEYS,
+		keys: [
+			...selectKeys(input.userId, works),
+			// An ended key that nobody revoked has expired.
+			...shown.filter((key) => key.isActive),
+			...shown.filter((key) => !key.isActive),
+		],
+	};
+}
+
+/**
+ * Count the API keys of a user that still work. The per-user cap on creation counts these, so an
+ * expired key takes no place.
  *
  * @param userId
- * @returns Number of active keys for the user
+ * @returns Number of working keys for the user
  */
 function countActiveApiKeysForUser(userId: number): number {
 	const db = getDb();
 	const rows = db
 		.select({ id: apiKeys.id })
 		.from(apiKeys)
-		.where(and(eq(apiKeys.createdBy, userId), eq(apiKeys.isActive, true)))
+		.where(and(eq(apiKeys.createdBy, userId), stillWorks()))
 		.all();
 	return rows.length;
 }

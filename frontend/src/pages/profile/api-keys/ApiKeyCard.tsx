@@ -17,6 +17,16 @@ function scopeBadgeVariant(scope: ApiKeyScope) {
 	}
 }
 
+/** Why a key no longer works, or null while it does. */
+function endedLabel(key: ApiKey): 'Expired' | 'Revoked' | null {
+	if (!key.isActive) return 'Revoked';
+	return isPast(key.expiresAt) ? 'Expired' : null;
+}
+
+function isPast(date: null | string): boolean {
+	return date !== null && new Date(date) <= new Date();
+}
+
 interface ApiKeyCardProps {
 	keyItem: ApiKey;
 	onRevoke: (key: ApiKey) => void;
@@ -24,20 +34,27 @@ interface ApiKeyCardProps {
 
 function ApiKeyCard({ keyItem, onRevoke }: ApiKeyCardProps) {
 	const { formatDate } = useFormatters();
+	const ended = endedLabel(keyItem);
 	return (
 		<div className="flex items-center justify-between rounded-lg border p-4">
 			<div className="min-w-0 flex-1">
 				<div className="flex items-center gap-2">
 					<span className="font-medium">{keyItem.keyName}</span>
 					<Badge variant={scopeBadgeVariant(keyItem.keyScope)}>{keyItem.keyScope}</Badge>
-					{!keyItem.isActive && <Badge variant="outline">Revoked</Badge>}
+					{ended && <Badge variant="outline">{ended}</Badge>}
 				</div>
 				<div className="mt-1 text-xs text-muted-foreground">
 					Created {formatDate(keyItem.createdAt)}
 					{keyItem.lastUsedAt && (
 						<> &middot; Last used {formatDate(keyItem.lastUsedAt)}</>
 					)}
-					{keyItem.expiresAt && <> &middot; Expires {formatDate(keyItem.expiresAt)}</>}
+					{keyItem.expiresAt && (
+						<>
+							{' '}
+							&middot; {isPast(keyItem.expiresAt) ? 'Expired' : 'Expires'}{' '}
+							{formatDate(keyItem.expiresAt)}
+						</>
+					)}
 				</div>
 			</div>
 			{keyItem.isActive && (

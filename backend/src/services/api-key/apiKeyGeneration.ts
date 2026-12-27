@@ -1,3 +1,4 @@
+import { and, eq, lte } from 'drizzle-orm';
 import { createHash, randomBytes } from 'node:crypto';
 
 import type { ApiKeyScope } from '../../types/apiKeys.ts';
@@ -23,6 +24,8 @@ interface ApiKeyValidationData extends ApiKeyInfo {
 	keyHash: string;
 	keySecret: null | string;
 }
+
+type DbTransaction = Parameters<Parameters<ReturnType<typeof getDb>['transaction']>[0]>[0];
 
 interface CreateApiKeyInput {
 	createdBy: number;
@@ -73,7 +76,29 @@ async function verifyApiKey(apiKey: string, hash: string): Promise<boolean> {
 }
 
 /**
- * Generate a new API key for a user.
+ * Revoke the user's expired key of this name, if there is one. It still counts as active in the
+ * unique index on names, which would refuse the new key.
+ * @param tx
+ * @param userId
+ * @param keyName
+ * @param now
+ */
+function releaseExpiredName(tx: DbTransaction, userId: number, keyName: string, now: Date): void {
+	tx.update(apiKeys)
+		.set({ isActive: false, updatedAt: now })
+		.where(
+			and(
+				eq(apiKeys.createdBy, userId),
+				eq(apiKeys.keyName, keyName),
+				eq(apiKeys.isActive, true),
+				lte(apiKeys.expiresAt, now),
+			),
+		)
+		.run();
+}
+
+/**
+ * Generate a new API key for a user. An expired key of the same name is revoked with it.
  *
  * @param input - API key creation parameters
  * @returns Object containing plain API key (only shown once) and stored key data
@@ -93,31 +118,34 @@ async function generateApiKey(input: CreateApiKeyInput): Promise<{
 	]);
 	const now = new Date();
 
-	const keyData = db
-		.insert(apiKeys)
-		.values({
-			createdAt: now,
-			createdBy: input.createdBy,
-			expiresAt: input.expiresAt ?? null,
-			isActive: true,
-			keyHash,
-			keyIndexHash,
-			keyName: input.keyName,
-			keyScope: input.keyScope,
-			keySecret: encryptedSecret,
-			updatedAt: now,
-		})
-		.returning({
-			createdAt: apiKeys.createdAt,
-			createdBy: apiKeys.createdBy,
-			expiresAt: apiKeys.expiresAt,
-			id: apiKeys.id,
-			isActive: apiKeys.isActive,
-			keyName: apiKeys.keyName,
-			keyScope: apiKeys.keyScope,
-			lastUsedAt: apiKeys.lastUsedAt,
-		})
-		.get();
+	const keyData = db.transaction((tx) => {
+		releaseExpiredName(tx, input.createdBy, input.keyName, now);
+		return tx
+			.insert(apiKeys)
+			.values({
+				createdAt: now,
+				createdBy: input.createdBy,
+				expiresAt: input.expiresAt ?? null,
+				isActive: true,
+				keyHash,
+				keyIndexHash,
+				keyName: input.keyName,
+				keyScope: input.keyScope,
+				keySecret: encryptedSecret,
+				updatedAt: now,
+			})
+			.returning({
+				createdAt: apiKeys.createdAt,
+				createdBy: apiKeys.createdBy,
+				expiresAt: apiKeys.expiresAt,
+				id: apiKeys.id,
+				isActive: apiKeys.isActive,
+				keyName: apiKeys.keyName,
+				keyScope: apiKeys.keyScope,
+				lastUsedAt: apiKeys.lastUsedAt,
+			})
+			.get();
+	});
 
 	return {
 		apiKey: plainApiKey,

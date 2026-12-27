@@ -1,6 +1,6 @@
 import type {
-	ApiKey,
 	ApiKeyCreateResponse,
+	ApiKeyListResponse,
 	ApiKeyScope,
 	DataResponse,
 	SuccessResponse,
@@ -15,12 +15,12 @@ interface GenerateApiKeyInput {
 }
 
 /**
- * List all API keys for a user.
+ * List the API keys of a user, those that still work first.
  *
- * @returns Array of API keys (without secrets)
+ * @returns The keys (without secrets), and whether older ones that ended were left out
  */
-function listApiKeys(userId: number): Promise<DataResponse<ApiKey[]>> {
-	return apiClient.get<DataResponse<ApiKey[]>>(`/users/${userId}/api-keys`);
+function listApiKeys(userId: number): Promise<ApiKeyListResponse> {
+	return apiClient.get<ApiKeyListResponse>(`/users/${userId}/api-keys`);
 }
 
 /**

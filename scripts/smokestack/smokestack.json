@@ -1646,6 +1646,31 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"scripts/lib/auth-ordering-fixture.ts",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/test-api-key-limits.ts",
+						"shared/src/**"
+					]
+				},
+				"description": "Expired API keys take no place and hold no name, and the scopes on offer are the ones the server accepts",
+				"name": "test:api-key-limits",
+				"run": ["bun", "run", "test:api-key-limits"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"backend/drizzle/*.sql",
 						"backend/src/**",
 						"patches/elysia@1.4.32.patch",

@@ -15,6 +15,7 @@ import { ApiKeyCard, CreateApiKeyDialog, RevokeApiKeyDialog } from './api-keys';
 
 function ApiKeysTab() {
 	const userId = useAuthStore((s) => s.user?.id ?? 0);
+	const role = useAuthStore((s) => s.user?.role ?? 'VIEWER');
 
 	const [showCreate, setShowCreate] = useState(false);
 	const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null);
@@ -56,7 +57,7 @@ function ApiKeysTab() {
 						<CardTitle>Personal access keys</CardTitle>
 						<CardDescription>
 							Each key acts as you. The secret is shown once when you generate it and
-							cannot be recovered afterwards.
+							cannot be recovered afterward.
 						</CardDescription>
 					</div>
 					<Button onClick={() => setShowCreate(true)} size="sm">
@@ -89,6 +90,11 @@ function ApiKeysTab() {
 							{keys.map((key) => (
 								<ApiKeyCard key={key.id} keyItem={key} onRevoke={setRevokeTarget} />
 							))}
+							{data?.hasMore && (
+								<p className="text-sm text-muted-foreground">
+									Older expired and revoked keys are not shown.
+								</p>
+							)}
 						</div>
 					)}
 				</CardContent>
@@ -97,6 +103,7 @@ function ApiKeysTab() {
 			<CreateApiKeyDialog
 				onClose={() => setShowCreate(false)}
 				open={showCreate}
+				role={role}
 				userId={userId}
 			/>
 

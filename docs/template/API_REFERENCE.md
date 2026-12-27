@@ -1285,11 +1285,12 @@ Handles the OAuth callback after the user authorizes with an external provider. 
 			"keyScope": "read",
 			"lastUsedAt": "2026-02-04T00:00:00.000Z"
 		}
-	]
+	],
+	"hasMore": false
 }
 ```
 
-Returns all API keys for a user (without the actual key or hash).
+Returns the API keys of a user (without the actual key or hash): those that still work, then expired ones, then revoked ones, each newest first. All that work are listed. Of the others it returns the newest 100, and `hasMore` is true when there are more.
 
 ---
 
@@ -1340,7 +1341,7 @@ Returns all API keys for a user (without the actual key or hash).
 }
 ```
 
-The API key and secret are returned **only once** -- store them securely. Cannot create a key with scope higher than your role level.
+The API key and secret are returned **only once** -- store them securely. Cannot create a key with scope higher than your role level: a VIEWER can create `read` keys, an OPERATOR or MANAGER also `write`, an ADMIN or SYSOP all three. Returns 409 when a key with this name still works, or when `apiKeys.maxPerUser` keys still work. An expired key counts toward neither, and creating a key with its name revokes it.
 
 ---
 

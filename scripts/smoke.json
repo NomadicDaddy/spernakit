@@ -433,6 +433,10 @@
 					"description": "A caller the route would reject is answered 401 or 403 before the body is validated, the rejection says nothing about the schema, public routes still return 400, and no route guards from beforeHandle"
 				},
 				{
+					"command": "bun run test:api-key-limits",
+					"description": "Expired API keys take no place and hold no name, and the scopes on offer are the ones the server accepts"
+				},
+				{
 					"command": "bun run test:api-key-request-signing",
 					"description": "Native ESM/CJS numeric parameters preserve transformation, invalid values are rejected, and encoded and wildcard paths retain their behavior. Mandatory API-key request signing then refuses a bare key, each missing signing header, an empty header, a duplicate nonce, a nonce-substitution replay and a malformed timestamp; a correctly signed request authenticates"
 				},

@@ -9,6 +9,12 @@ this release.
 
 - `POST /api/v1/users/:id/resend-verification` (ADMIN+), and `emailVerified` on every user the users API returns.
 
+### Changed
+
+- `GET /api/v1/users/:id/api-keys` returns the keys that still work first, then expired ones, then revoked ones, each
+  newest first. Of the expired and revoked ones it returns the newest 100, and the new `hasMore` says whether there are
+  more.
+
 ### Fixed
 
 - Capital letters in an email address no longer matter. Someone who registered as `Alice@Example.com` couldn't sign in
@@ -35,6 +41,11 @@ this release.
   be sent, the account is still created or changed, and nothing tells the administrator; the resend does.
 - A mail that can't be sent no longer puts the recipient's address in the log. The mail server's reply often quotes it,
   so only the reply's codes are logged.
+- An expired API key no longer counts toward `apiKeys.maxPerUser`, and its name can be used again; the expired key is
+  then revoked. Before, ten expired keys were enough to refuse every new one until you revoked some.
+- Profile > API Keys always shows every key that still works. It used to show the oldest ten, so a new key could be
+  missing right after you made it. Expired keys are marked "Expired".
+- "Generate API Key" offers only the scopes your role may have. A VIEWER could choose Write or Admin and was refused.
 - A mail server that accepts the connection and then says nothing ends an attempt after 10 seconds, no longer 30.
   A connection that goes silent later is given up after 30 seconds instead of 10 minutes.
 

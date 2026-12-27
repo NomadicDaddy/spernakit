@@ -1,4 +1,5 @@
 import { Elysia, t } from 'elysia';
+import { apiKeyScopesForRole } from 'spernakit-shared';
 
 import type { AuthPayload } from '../../plugins/auth.ts';
 import type { ApiKeyScope } from '../../types/apiKeys.ts';
@@ -112,13 +113,7 @@ async function handleCreateApiKey({
 	}
 
 	const scope = body.scope ?? 'read';
-	const scopeLevels: Record<ApiKeyScope, number> = {
-		admin: 4,
-		read: 1,
-		write: 2,
-	};
-	const requesterLevel = ROLE_HIERARCHY[freshRole] ?? 0;
-	if (scopeLevels[scope] > requesterLevel) {
+	if (!apiKeyScopesForRole(freshRole).includes(scope)) {
 		set.status = HTTP_STATUS.FORBIDDEN;
 		return forbiddenError('Cannot create API key with scope higher than your role');
 	}
@@ -126,8 +121,7 @@ async function handleCreateApiKey({
 	// The key authenticates AS the target user (createdBy: targetId), so cap the
 	// scope by the TARGET's role too — no write/admin-scope keys for a VIEWER.
 	const targetUser = getUserById(targetId);
-	const targetLevel = ROLE_HIERARCHY[(targetUser?.role ?? 'VIEWER') as UserRole] ?? 0;
-	if (scopeLevels[scope] > targetLevel) {
+	if (!apiKeyScopesForRole(targetUser?.role ?? 'VIEWER').includes(scope)) {
 		set.status = HTTP_STATUS.FORBIDDEN;
 		return forbiddenError("Cannot create API key with scope above the target user's role");
 	}
@@ -139,7 +133,7 @@ async function handleCreateApiKey({
 		keyScope: scope,
 	};
 
-	// Check for duplicate active key name for the same user
+	// A key that still works keeps its name; an expired one gives it up
 	const duplicate = await hasActiveApiKeyWithName({
 		keyName: body.keyName,
 		userId: targetId,
@@ -149,8 +143,7 @@ async function handleCreateApiKey({
 		return conflictError('An API key with this name already exists');
 	}
 
-	// Enforce per-user cap so the read-side `.limit()` in listApiKeys is
-	// guaranteed by the write path; bound is configured by apiKeys.maxPerUser.
+	// listApiKeys returns every key that still works, so this cap is what bounds that part of it.
 	const maxPerUser = getConfig().apiKeys.maxPerUser;
 	const activeCount = countActiveApiKeysForUser(targetId);
 	if (activeCount >= maxPerUser) {
@@ -199,8 +192,8 @@ const usersApiKeysRoutes = new Elysia({
 				if ('error' in auth) return auth.response;
 			}
 
-			const keys = await listApiKeys({ userId: targetId });
-			return dataResponse(keys);
+			const { hasMore, keys } = await listApiKeys({ userId: targetId });
+			return { ...dataResponse(keys), hasMore };
 		},
 		{
 			detail: listApiKeysDocs,

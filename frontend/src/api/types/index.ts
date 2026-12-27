@@ -1,6 +1,7 @@
 export type {
 	ApiKey,
 	ApiKeyCreateResponse,
+	ApiKeyListResponse,
 	ApiKeyScope,
 	RoleLabels,
 	SecurityHealthReport,
@@ -8,7 +9,7 @@ export type {
 	User,
 	UserRole,
 } from './auth.ts';
-export { API_KEY_SCOPE_LABELS, API_KEY_SCOPES } from './auth.ts';
+export { API_KEY_SCOPE_LABELS, API_KEY_SCOPES, apiKeyScopesForRole } from './auth.ts';
 export type {
 	BulkOperationResult,
 	DataResponse,

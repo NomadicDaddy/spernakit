@@ -2,12 +2,14 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import type { UserRole } from '@/types/roles';
+
 import { generateApiKey } from '@/api/apiKeys';
 import {
 	API_KEY_SCOPE_LABELS,
-	API_KEY_SCOPES,
 	type ApiKeyCreateResponse,
 	type ApiKeyScope,
+	apiKeyScopesForRole,
 } from '@/api/types';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,10 +36,12 @@ import { KeySecretDisplay } from './KeySecretDisplay';
 interface CreateApiKeyDialogProps {
 	onClose: () => void;
 	open: boolean;
+	/** The role of the key's owner, which decides the scopes on offer. */
+	role: UserRole;
 	userId: number;
 }
 
-function CreateApiKeyDialog({ onClose, open, userId }: CreateApiKeyDialogProps) {
+function CreateApiKeyDialog({ onClose, open, role, userId }: CreateApiKeyDialogProps) {
 	const queryClient = useQueryClient();
 	const keyNameInputRef = useRef<HTMLInputElement>(null);
 
@@ -146,15 +150,11 @@ function CreateApiKeyDialog({ onClose, open, userId }: CreateApiKeyDialogProps) 
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value={API_KEY_SCOPES.READ}>
-										{API_KEY_SCOPE_LABELS[API_KEY_SCOPES.READ]}
-									</SelectItem>
-									<SelectItem value={API_KEY_SCOPES.WRITE}>
-										{API_KEY_SCOPE_LABELS[API_KEY_SCOPES.WRITE]}
-									</SelectItem>
-									<SelectItem value={API_KEY_SCOPES.ADMIN}>
-										{API_KEY_SCOPE_LABELS[API_KEY_SCOPES.ADMIN]}
-									</SelectItem>
+									{apiKeyScopesForRole(role).map((scope) => (
+										<SelectItem key={scope} value={scope}>
+											{API_KEY_SCOPE_LABELS[scope]}
+										</SelectItem>
+									))}
 								</SelectContent>
 							</Select>
 						</div>
