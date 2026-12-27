@@ -2,7 +2,8 @@
  * Damaged-database cases for test-migration-runner-safety: a migration that leaves the database
  * failing its checks never reaches a running application, on this start or the next one.
  * 24. A migration that inserts a row its CHECK forbids (checks switched off by the migration) is
- *     rolled back with its ledger row, and the next start refuses it again.
+ *     rolled back with its ledger row, and the next start refuses it again. 24b: also when the
+ *     migration leaves the checks off, which hides the row from integrity_check until they are on.
  * 25. The same for a migration that drops the unique index a foreign key needs, where
  *     foreign_key_check throws instead of listing rows.
  * 26. A backup left by a start whose restore failed makes the next start check the database even
@@ -11,7 +12,8 @@
  * 27. app.ts migrates before it opens the application's connection, which on Windows would keep
  *     the file from being restored.
  * 28. A CLI rollback that rebuilds a parent table with foreign keys off keeps the child rows and
- *     turns foreign keys on again; one that leaves a violation is undone and stays applied.
+ *     turns foreign keys on again; one that leaves a violation is undone and stays applied, also
+ *     when it leaves CHECK constraints off.
  */
 import { Database } from 'bun:sqlite';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,11 +37,12 @@ const SCHEMA_SQL = [
 	'CREATE UNIQUE INDEX `parent_code` ON `parent` (`code`)',
 	'CREATE TABLE `child` (`id` integer PRIMARY KEY NOT NULL, `parent_code` text REFERENCES `parent`(`code`) ON DELETE CASCADE, `size` integer CHECK (`size` > 0))',
 ].join(BREAKPOINT);
-const CHECK_SQL = [
+const BREAK_CHECK = [
 	'PRAGMA ignore_check_constraints=ON',
 	'INSERT INTO `child` (`id`, `size`) VALUES (2, -5)',
-	'PRAGMA ignore_check_constraints=OFF',
-].join(BREAKPOINT);
+];
+const CHECKS_LEFT_OFF_SQL = BREAK_CHECK.join(BREAKPOINT);
+const CHECK_SQL = [...BREAK_CHECK, 'PRAGMA ignore_check_constraints=OFF'].join(BREAKPOINT);
 const DROP_INDEX_SQL = 'DROP INDEX `parent_code`';
 const REBUILD_PARENT = [
 	'CREATE TABLE `__new_parent` (`id` integer PRIMARY KEY NOT NULL, `code` text)',
@@ -145,6 +148,14 @@ function rollbackCases(assert: Assert): void {
 	assert(recorded() === 2 && children(db) === 1, '28: a failed rollback changes nothing');
 	assert(foreignKeysOn(), '28: foreign keys are on again after a failed rollback');
 
+	writeRollback(BREAK_CHECK);
+	const unchecked = errorMessage(() => executeRollback(handle, rollbacksDir, tag, true));
+	assert(
+		unchecked?.includes('integrity check failed') === true,
+		`28: a rollback that leaves CHECK constraints off should be checked, got ${String(unchecked)}`,
+	);
+	assert(recorded() === 2 && children(db) === 1, '28: that rollback changes nothing either');
+
 	writeRollback(REBUILD_PARENT);
 	const rebuilt = errorMessage(() => executeRollback(handle, rollbacksDir, tag, true));
 	assert(rebuilt === null, `28: a clean rebuild should roll back, got ${String(rebuilt)}`);
@@ -156,6 +167,7 @@ function rollbackCases(assert: Assert): void {
 
 export function damageCases(assert: Assert): void {
 	damagingMigrationCase(assert, '24', CHECK_SQL, 'CHECK constraint failed');
+	damagingMigrationCase(assert, '24b', CHECKS_LEFT_OFF_SQL, 'CHECK constraint failed');
 	damagingMigrationCase(assert, '25', DROP_INDEX_SQL, 'foreign key mismatch');
 	leftoverBackupCase(assert);
 	startupOrderCase(assert);

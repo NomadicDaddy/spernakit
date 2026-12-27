@@ -139,9 +139,11 @@ export function executeStatements(db: Database, statements: string[]): number {
  * A failure throws, so the caller rolls the migration back together with its journal row
  * instead of committing a broken schema and recording it as applied. foreign_key_check
  * matters most after a table rebuild that ran with foreign keys off, which SQLite does not
- * enforce while they are off.
+ * enforce while they are off. CHECK constraints are switched on first, because integrity_check
+ * skips them while a migration has left ignore_check_constraints on.
  */
 export function assertMigrationIntegrity(db: Database, tag: string): void {
+	db.exec('PRAGMA ignore_check_constraints = OFF');
 	const integrityResult = db.query('PRAGMA integrity_check').get() as {
 		integrity_check: string;
 	} | null;
