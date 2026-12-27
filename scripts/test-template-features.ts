@@ -135,6 +135,10 @@ try {
 		'The template spec overwrites a diverged app copy.',
 	);
 	assert(
+		readJson(appRoot, feature('kappa-feature'))['spec'] === 'Kappa line one.\nKappa line two.',
+		'The template spec replaces a copy with a literal backslash-n by one with a line break.',
+	);
+	assert(
 		readJson(appRoot, feature('zeta-feature'))['spernakit_version'] === TEMPLATE_VERSION,
 		'An adopted copy gains the ownership marker.',
 	);

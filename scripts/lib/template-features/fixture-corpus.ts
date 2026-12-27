@@ -15,6 +15,7 @@ export const DURABLE_DIRS = [
 	'eta-feature',
 	'gamma-feature',
 	'iota-feature',
+	'kappa-feature',
 	'theta-feature',
 	'zeta-feature',
 ] as const;
@@ -59,6 +60,7 @@ export const TEMPLATE_FEATURES: Readonly<Record<string, Record_>> = {
 	'eta-feature': templateRecord('eta-feature', { spec: ['Eta spec line.'] }),
 	'gamma-feature': templateRecord('gamma-feature', { dependencies: PROCESS_EDGES }),
 	'iota-feature': templateRecord('iota-feature'),
+	'kappa-feature': templateRecord('kappa-feature', { spec: 'Kappa line one.\nKappa line two.' }),
 	'remediation-20991231-probe': templateRecord('remediation-20991231-probe'),
 	'template-feature-sync': templateRecord('template-feature-sync'),
 	'theta-feature': templateRecord('theta-feature', { shippedVersion: '9.0.0' }),
@@ -95,6 +97,8 @@ function appOwned(id: string, extra: Record_ = {}): Record_ {
  * `beta-feature` diverges in `spec` and carries app-local `priority`/`shippedVersion` that must
  * survive the overwrite. `delta-feature` differs only in `updatedAt` and `epsilon-feature` only in
  * how `notes` is serialized — both must read as `unchanged`, which is what makes the sync idempotent.
+ * `kappa-feature` holds the two characters backslash and n where the template has a line break, which
+ * is a broken text and not another serialization, so the sync must rewrite it.
  * `zeta-feature` and `eta-feature` are the unmarked Phase-9a-era copies: identical text is adopted,
  * diverged text is refused without `--adopt`.
  */
@@ -114,6 +118,7 @@ export const APP_FEATURES: Readonly<Record<string, Record_>> = {
 		appCopy('eta-feature', { spec: ['Eta spec line, edited by the app.'] }),
 	),
 	'gamma-feature': appCopy('gamma-feature', { dependencies: PROCESS_EDGES }),
+	'kappa-feature': appCopy('kappa-feature', { spec: 'Kappa line one.\\nKappa line two.' }),
 	'remediation-20991231-probe': appCopy('remediation-20991231-probe'),
 	'stale-blocked-copy': appOwned('stale-blocked-copy', { spernakit_version: '8.0.0' }),
 	'stale-template-copy': appOwned('stale-template-copy', { spernakit_version: '8.0.0' }),
@@ -140,6 +145,7 @@ export const TEMPLATE_ROADMAP = {
 		'eta-feature': { milestone: 'MVP' },
 		'gamma-feature': { milestone: 'MVP' },
 		'iota-feature': { milestone: 'polish' },
+		'kappa-feature': { milestone: 'MVP' },
 		'remediation-20991231-probe': { milestone: 'MVP' },
 		'template-feature-sync': { milestone: 'MVP' },
 		'theta-feature': { milestone: 'Enhancement' },
@@ -168,6 +174,7 @@ export const APP_ROADMAP = {
 		'epsilon-feature': { milestone: 'mvp-foundation' },
 		'eta-feature': { milestone: 'mvp-foundation' },
 		'gamma-feature': { milestone: 'mvp-foundation' },
+		'kappa-feature': { milestone: 'mvp-foundation' },
 		'remediation-20991231-probe': { milestone: 'mvp-foundation' },
 		'stale-blocked-copy': { milestone: 'mvp-foundation' },
 		'stale-template-copy': { milestone: 'mvp-foundation' },

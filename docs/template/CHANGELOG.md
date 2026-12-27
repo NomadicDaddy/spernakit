@@ -77,6 +77,8 @@ this release.
 - `check:override-deltas` no longer calls an override "safe to delete" when the app has added or removed a copy of a line
   the template has several times. An override whose file only has moved lines, or other commas or blank lines, is listed
   as "Rearranged".
+- The template feature sync corrects app records that hold the two characters `\n` where Spernakit's have a line break.
+  It took them for the same, so ten apps kept the broken text.
 - The template guides show code that compiles against the template: `requireRole` and `requireAuth` as route options,
   `log` for the audit trail, and API modules in `api/`. The old examples named functions and files that don't exist.
 

@@ -24,15 +24,18 @@ import {
 /**
  * Fields stored inconsistently as a string or an array of lines, in both directions: the template
  * holds `crawltest-build-mode-verification.notes` as a string while all four populated apps hold an
- * array, and `custom-dashboard-page` is the reverse. Specs additionally store literal `\n` rather
- * than real newlines in some records. Comparing them raw reports around thirty differences that are
- * pure serialization, and each one would trigger a rewrite that changes nothing.
+ * array, and `custom-dashboard-page` is the reverse. Comparing them raw reports around thirty
+ * differences that are pure serialization, and each one would trigger a rewrite that changes nothing.
+ *
+ * Only a real line break splits. The two characters backslash and n are text: a copy that holds them
+ * where the template has a line break is broken, and reading them as one kept such copies in the apps
+ * long after the template was corrected.
  */
 const NORMALIZED_FIELDS = new Set<string>(['notes', 'spec']);
 
 function splitLines(value: string): string[] {
 	return value
-		.split(/\r?\n|\\n/)
+		.split(/\r?\n/)
 		.map((line) => line.trim())
 		.filter((line) => line !== '');
 }

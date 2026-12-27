@@ -49,6 +49,7 @@ const EXPECTED_ACTIONS: Readonly<Record<string, string>> = {
 	'eta-feature': 'adopted-with-loss',
 	'gamma-feature': 'updated',
 	'iota-feature': 'added',
+	'kappa-feature': 'updated',
 	'remediation-20991231-probe': 'pruned',
 	'stale-blocked-copy': 'prune-blocked',
 	'stale-template-copy': 'pruned',
@@ -96,6 +97,10 @@ function expectClassification(plan: PlanJson, byDir: Map<string, PlanEntry>, run
 	assert(
 		Bun.deepEquals(byDir.get('beta-feature')?.lossFields, ['spec']),
 		'An overwritten spec must be reported as app text at risk.',
+	);
+	assert(
+		Bun.deepEquals(byDir.get('kappa-feature')?.changedFields, ['spec']),
+		'A literal backslash-n in place of a line break must be planned as a changed spec.',
 	);
 	assert(
 		byDir.get('gamma-feature')?.changedFields.includes('dependencies') === true,
