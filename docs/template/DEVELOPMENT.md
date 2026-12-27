@@ -85,8 +85,7 @@ gate pipeline itself. The QC pipeline runs these steps automatically:
 During implementation, `bun run smoke:qc:fast` checks template smoke-step parity and template drift, then runs the
 cached max-lines, typecheck, format, and lint subset, plus two in-memory tests of a second or two
 each: `test:crawltest-empty-crawl`, a crawler fixture test, and `test:alert-list-widget`, a static
-render of the dashboard Alert List. Last, it builds the bundle and checks its size (`verify-minification`,
-`check:critical-path`). The full gate remains required before release.
+render of the dashboard Alert List. The full gate remains required before release.
 
 `smoke:qc:fast` runs almost none of the tests, so a merge that does not touch the gate pipeline takes one full test
 run on the exact merge tree (team rule R22), and `bun run test` is that run. It runs every `test:`

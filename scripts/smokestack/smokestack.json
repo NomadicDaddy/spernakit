@@ -10,10 +10,7 @@
 			"format:check",
 			"lint",
 			"test:crawltest-empty-crawl",
-			"test:alert-list-widget",
-			"build:bundle",
-			"verify-minification",
-			"check:critical-path"
+			"test:alert-list-widget"
 		]
 	},
 	"qc": {

@@ -54,10 +54,9 @@ The fast inner-loop subset is a different, much shorter chain:
 bun run smoke:qc:fast
 ```
 
-It runs two comparisons with the template (`check:smoke-steps` and `check:drift`), the six cached static checks (`check:max-lines`, `check:gate-conventions`, `check:destructive-confirmation`, `typecheck`, `format:check`, `lint`),
+It runs two comparisons with the template (`check:smoke-steps` and `check:drift`), the six cached static checks (`check:max-lines`, `check:gate-conventions`, `check:destructive-confirmation`, `typecheck`, `format:check`, `lint`) and
 two in-memory tests that need no browser or server (`test:crawltest-empty-crawl` and
-`test:alert-list-widget`), and the bundle with its size checks (`build:bundle`, `verify-minification` and
-`check:critical-path`). It is what the pre-commit hook (`scripts/smokestack/hooks/pre-commit`) invokes. Run the full
+`test:alert-list-widget`). It builds nothing; the bundle and its size are checked in the full gate. It is what the pre-commit hook (`scripts/smokestack/hooks/pre-commit`) invokes. Run the full
 `smoke:qc` for an approved public release or before merging a change to the gate.
 
 ## Supertest (Full Validation Chain)

@@ -301,7 +301,7 @@ The pre-commit hook is installed by the package `prepare` script and runs fast l
 checks before each commit:
 
 - the leak guard on the staged diff
-- `bun run smoke:qc:fast` (smoke-step parity, template drift, max-lines, typecheck, format check, lint, bundle size)
+- `bun run smoke:qc:fast` (smoke-step parity, template drift, max-lines, typecheck, format check, lint)
 - `bun run check:licenses` when `bun.lock` or a `package.json` is staged
 
 The full `bun run smoke:qc` gate still runs in CI and remains required before treating
