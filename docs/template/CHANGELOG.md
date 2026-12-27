@@ -14,6 +14,7 @@ this release.
 - `GET /api/v1/users/:id/api-keys` returns the keys that still work first, then expired ones, then revoked ones, each
   newest first. Of the expired and revoked ones it returns the newest 100, and the new `hasMore` says whether there are
   more.
+- `GET /api/v1/database-admin/schema` says for each table in `mutable` whether the Data Viewer may change it.
 
 ### Fixed
 
@@ -46,6 +47,8 @@ this release.
 - Profile > API Keys always shows every key that still works. It used to show the oldest ten, so a new key could be
   missing right after you made it. Expired keys are marked "Expired".
 - "Generate API Key" offers only the scopes your role may have. A VIEWER could choose Write or Admin and was refused.
+- The Data Viewer shows "Read-only table" and no insert, edit or delete for the tables the server never lets it change,
+  such as `users` and `audit_logs`. Before, it offered all three, and each one failed.
 - A mail server that accepts the connection and then says nothing ends an attempt after 10 seconds, no longer 30.
   A connection that goes silent later is given up after 30 seconds instead of 10 minutes.
 

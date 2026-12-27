@@ -84,7 +84,10 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 		queryKey: ['database-admin', 'schema'],
 		staleTime: STALE_TIME_SHORT,
 	});
-	const tableNames = (schemaResponse?.data ?? []).map((table) => table.tableName);
+	const tables = schemaResponse?.data ?? [];
+	const tableNames = tables.map((table) => table.tableName);
+	/** Whether the server lets anybody change this table; unknown until the list is here. */
+	const isTableMutable = tables.find((table) => table.tableName === tableName)?.mutable;
 
 	const { data: safeModeResponse } = useQuery({
 		queryFn: getSafeMode,
@@ -93,7 +96,7 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 	});
 
 	const safeMode = safeModeResponse?.data.enabled ?? true;
-	const canMutate = isSysop() && !safeMode;
+	const canMutate = isSysop() && !safeMode && isTableMutable === true;
 
 	const { data: dataResponse, isLoading } = useQuery({
 		enabled: !!tableName,
@@ -168,9 +171,11 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 				columnNames={columnNames}
 				rows={rows}
 				state={{
+					canMutate,
 					hasIsDeleted,
 					hiddenColumns,
 					includeDeleted,
+					isReadOnlyTable: isTableMutable === false,
 					isSysop: isSysop(),
 					safeMode,
 					safeModeTogglePending: safeModeToggle.isPending,

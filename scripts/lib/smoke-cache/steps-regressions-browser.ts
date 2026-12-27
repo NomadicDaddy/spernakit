@@ -50,6 +50,19 @@ export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependenci
 			'scripts/test-dashboard-not-found.ts',
 		],
 	},
+	// Renders the real data panel with the table list of a real, throwaway database.
+	'test:data-viewer-read-only-tables': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'backend/src/**',
+			'frontend/src/**',
+			'scripts/lib/frontend-render.ts',
+			'scripts/lib/temp-db-app.ts',
+			'scripts/test-data-viewer-read-only-tables.ts',
+			'shared/src/**',
+		],
+	},
 	'test:date-format-preferences': {
 		excludes: COMMON_EXCLUDES,
 		globs: [

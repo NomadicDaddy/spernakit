@@ -4,6 +4,8 @@ const SAFE_IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 
 interface TableMetadata {
 	columnCount: number;
+	/** False for a table the data panel must not change (MUTATION_DENIED_TABLES). */
+	mutable: boolean;
 	rowCount: number;
 	tableName: string;
 }

@@ -8,6 +8,8 @@ import { buildQueryParams } from './requestHelpers';
 /** Metadata for a database table. */
 interface TableMetadata {
 	columnCount: number;
+	/** False for a table the server lets nobody change here. */
+	mutable: boolean;
 	rowCount: number;
 	tableName: string;
 }

@@ -321,6 +321,10 @@
 					"description": "Auth cookie set and clear headers derive Secure only from validated configuration"
 				},
 				{
+					"command": "bun run test:data-viewer-read-only-tables",
+					"description": "The data panel offers no insert, edit or delete on a table the server lets nobody change"
+				},
+				{
 					"command": "bun run test:date-format-preferences",
 					"description": "Every date, time, seconds, and timezone preference reaches shared and dashboard timestamps"
 				},

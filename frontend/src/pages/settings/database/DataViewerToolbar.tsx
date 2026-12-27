@@ -15,10 +15,13 @@ import { exportTableData } from '@/lib/tableExport';
 import { DataViewerTablePicker } from './DataViewerTablePicker';
 
 interface DataViewerToolbarState {
+	canMutate: boolean;
 	hasIsDeleted: boolean;
 	/** Columns the operator has switched off. Every other name in `columnNames` is shown. */
 	hiddenColumns: string[];
 	includeDeleted: boolean;
+	/** The server refuses every change to this table, whatever the safe mode says. */
+	isReadOnlyTable: boolean;
 	isSysop: boolean;
 	safeMode: boolean;
 	safeModeTogglePending: boolean;
@@ -52,14 +55,15 @@ function DataViewerToolbar({
 	tableNames,
 }: DataViewerToolbarProps) {
 	const {
+		canMutate,
 		hasIsDeleted,
 		hiddenColumns,
 		includeDeleted,
+		isReadOnlyTable,
 		isSysop,
 		safeMode,
 		safeModeTogglePending,
 	} = state;
-	const canMutate = isSysop && !safeMode;
 	const {
 		onCreateClick,
 		onIncludeDeletedChange,
@@ -113,6 +117,8 @@ function DataViewerToolbar({
 					Safe mode: {safeMode ? 'on' : 'off'}
 				</Badge>
 			)}
+
+			{isReadOnlyTable && <Badge variant="secondary">Read-only table</Badge>}
 
 			{hasIsDeleted && (
 				<div className="flex items-center gap-2">

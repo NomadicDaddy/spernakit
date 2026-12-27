@@ -81,7 +81,7 @@ checks the role stored in the database rather than the one in the token.
     - Create: Dialog with dynamic form based on column metadata, non-nullable columns required
     - Edit: Inline cell editing with save on blur/enter
     - Delete: AlertDialog confirmation distinguishing soft-delete (tables with `isDeleted` column) from hard-delete
-- **Mutation gating:** Create/edit/delete controls rendered only when `isSysop()` returns true AND safe mode is disabled
+- **Mutation gating:** Create/edit/delete controls rendered only when `isSysop()` returns true, safe mode is disabled and the table list marks the table as `mutable`. The tables in `MUTATION_DENIED_TABLES` (`schemaIntrospection.ts`) aren't, and show "Read-only table" instead
 - **Feedback:** sonner toasts via `toast.success()` / `toast.error()` on all mutations
 - **Export:** CSV and JSON download buttons for current page or full dataset (client-side from fetched data)
 

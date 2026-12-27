@@ -1002,6 +1002,32 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"frontend/src/**",
+						"scripts/lib/frontend-render.ts",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/test-data-viewer-read-only-tables.ts",
+						"shared/src/**"
+					]
+				},
+				"description": "The data panel offers no insert, edit or delete on a table the server lets nobody change",
+				"name": "test:data-viewer-read-only-tables",
+				"run": ["bun", "run", "test:data-viewer-read-only-tables"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"frontend/src/hooks/useFormatters.ts",
 						"frontend/src/lib/dateTimePreferences.ts",
 						"frontend/src/pages/dashboards/SharedDashboardPage.tsx",

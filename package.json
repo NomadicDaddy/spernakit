@@ -229,6 +229,7 @@
 		"test:critical-path-budget": "bun scripts/test-critical-path-budget.ts",
 		"test:dashboard-not-found": "bun scripts/test-dashboard-not-found.ts",
 		"test:dashboard-share-revoke": "bun scripts/test-dashboard-share-revoke.ts",
+		"test:data-viewer-read-only-tables": "bun scripts/test-data-viewer-read-only-tables.ts",
 		"test:date-format-preferences": "bun scripts/test-date-format-preferences.ts",
 		"test:deploy-local-prod-config": "bun scripts/test-deploy-local-prod-config.ts",
 		"test:destructive-comments": "bun scripts/test-destructive-comments.ts",

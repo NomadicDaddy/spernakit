@@ -113,6 +113,7 @@ function listTables(): TableMetadata[] {
 
 		return {
 			columnCount: columns.length,
+			mutable: isTableMutable(tableName),
 			rowCount: countResult[0]?.cnt ?? 0,
 			tableName,
 		};
