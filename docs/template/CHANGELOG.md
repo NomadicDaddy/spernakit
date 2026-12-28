@@ -10,6 +10,8 @@ this release.
 - Saving a tab of the workspace settings keeps every stored setting that the form doesn't know. It used to delete them
   without a word. The template stores none of its own there, but a derived app may. A request can't set or change such a
   setting, and the audit log no longer names it as removed.
+- A page that somebody may not open says so at once. It asked the server three more times first, about seven seconds in
+  which one saw only a loading page.
 
 ### Upgrade notes
 

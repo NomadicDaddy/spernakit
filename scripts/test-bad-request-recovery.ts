@@ -179,6 +179,29 @@ async function everyFailureSaysSo(ApiError: ApiErrorClass): Promise<void> {
 	}
 }
 
+/** A refusal for want of access is final too: the page can say so after the first answer. */
+async function aRefusedReadIsSentOnce(ApiError: ApiErrorClass): Promise<void> {
+	const { queryClient } = await loadFromFrontend<{ queryClient: AppClient }>(
+		'./src/lib/queryClient.ts',
+	);
+	const timesSent = async (error: Error): Promise<number> => {
+		let sent = 0;
+		const queryFn = () => {
+			sent += 1;
+			return Promise.reject(error);
+		};
+		const queryKey = ['sent', error.message];
+		await queryClient.fetchQuery({ queryFn, queryKey, retryDelay: 1 }).catch(() => undefined);
+		return sent;
+	};
+	const refused = await timesSent(new ApiError('No access', 403, 'AUTH_PERMISSION_DENIED'));
+	assert(refused === 1, `a read refused with 403 is sent ${String(refused)} times, not once`);
+	const faulty = await timesSent(new ApiError('Fault', 500, 'SERVER_INTERNAL_ERROR'));
+	assert(faulty === 4, `a read that met a 500 is sent ${String(faulty)} times, not four`);
+	const lost = await timesSent(new TypeError('Failed to fetch'));
+	assert(lost === 4, `a read without an answer is sent ${String(lost)} times, not four`);
+}
+
 async function run(): Promise<void> {
 	aRejectedFilterIsNotRetried();
 	aRejectedFilterDoesNotBlankThePage();
@@ -189,6 +212,7 @@ async function run(): Promise<void> {
 		'./src/api/apiError.ts',
 	);
 	await everyFailureSaysSo(ApiError);
+	await aRefusedReadIsSentOnce(ApiError);
 	await refusalCases(ApiError, checks);
 	const app = await loadFrontendApp();
 	await signedInPages(app, ApiError, checks);
