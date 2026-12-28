@@ -13,7 +13,7 @@ this release.
 - A page that somebody may not open says so at once. It asked the server three more times first, about seven seconds in
   which one saw only a loading page.
 - A dialog's title ends beside its close button. On a phone a title that filled its row ran on under the X, and so did a
-  very long one on a wide screen. A dialog without the X keeps the whole width.
+  very long one on a wide screen. A dialog without the X keeps the whole width. A title of several lines is set looser.
 - In the search window (Ctrl+K) the X stands at the height of the search field, no longer 8 px below it, and a long
   search ends before it.
 
