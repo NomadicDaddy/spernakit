@@ -18,6 +18,11 @@ this release.
 - If the working folder of a backup or restore can't be removed at once, the next backup or restore removes it. It could
   stay, with unencrypted data in it, until the backend was restarted.
 
+### Changed
+
+- `check-critical-path.ts --update-budget` leaves 3 KB of room for the first page instead of 2. The rule for both size
+  limits, the same for every app, now stands in `DEVELOPMENT.md` under "Size Limits of the Frontend Build".
+
 ### Upgrade notes
 
 - **A restore needs more room on the data disk:** one more copy of the database, or about two when an update runs. A backup

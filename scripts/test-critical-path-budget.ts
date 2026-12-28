@@ -181,17 +181,17 @@ try {
 			regenerated['maxCriticalPathGzipJsBytes'] === measuredGzipJs + BUDGET_PAD_BYTES,
 		`Both limits must be recalculated as the measurement plus ${kb(BUDGET_PAD_BYTES)}`,
 	);
+	assert(BUDGET_PAD_BYTES === 3072, 'The first page gets 3 KB of room, the rule for every app');
 	const writtenText = textOf(written);
 	assert(
-		writtenText.includes(`${kb(BUDGET_PAD_BYTES)} churn pad`) &&
+		writtenText.includes(`${kb(BUDGET_PAD_BYTES)} of room`) &&
 			writtenText.includes(kb(measuredGzipJs + BUDGET_PAD_BYTES)) &&
 			writtenText.includes(kb(measuredBrotli + BUDGET_PAD_BYTES)),
-		'Regeneration must document the pad it applied and report both new limits',
+		'Regeneration must say how much room it gave and report both new limits',
 	);
 
-	// The pad is a fixed byte allowance for hash churn, not a share of the measurement. A
-	// percentage grows with the shared framework runtime, which is the part that does not churn,
-	// so a bigger app would silently be handed more slack than a smaller one.
+	// The room is a fixed number of bytes, not a share of the measurement. A percentage grows with
+	// the shared framework runtime, so a bigger app would silently be handed more than a smaller one.
 	writeFixture({ maxCriticalPathBrotliBytes: 1, maxCriticalPathGzipJsBytes: 1 });
 	writeCriticalPathBudget({
 		budgetPath,
