@@ -1473,6 +1473,19 @@
 						"backend/drizzle/**",
 						"backend/src/**",
 						"package.json",
+						"scripts/test-scheduler-run-history.ts"
+					]
+				},
+				"description": "A task that runs every minute or more often keeps its newest success and its newest failures, slower tasks keep every run, and one cleanup removes all that is older than the retention",
+				"name": "test:scheduler-run-history",
+				"run": ["bun", "run", "test:scheduler-run-history"]
+			},
+			{
+				"cache": {
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"package.json",
 						"scripts/test-scheduler-task-changes.ts"
 					]
 				},

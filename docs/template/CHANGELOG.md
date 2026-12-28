@@ -3,6 +3,34 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- **A scheduled task never runs twice at once.** "Run now" on a task that is running answers "This task is already
+  running". It used to start a second run beside the first.
+- A task that is switched off while it runs stays off. It used to go on running until the app was restarted, and one
+  whose interval was changed while it ran got a second timer beside the new one.
+- When the app shuts down, it also waits for a task that somebody started by hand, not only for those started by their
+  timer.
+- A change to a scheduled task that can't be stored leaves everything as it was. The page used to show the change
+  although it was not saved.
+- A database check that finds damage shows as "Failed" under Scheduled Tasks, with what it found. It said "Completed",
+  and only the log and the alert told of the damage. **While the damage lasts, the check runs again at every start and
+  alerts each time.**
+- **The history of scheduled tasks no longer fills the database.** A task that runs every minute or more often keeps its
+  newest successful run and its newest 1,000 failed ones; each run removes up to 250 older ones, so a large history goes
+  over some hours. The daily cleanup also removes every run older than `retention.scheduledTaskExecutionsDays`; it
+  stopped at 5,000 a day, fewer than a few such tasks add. Deleting rows doesn't make the file smaller: the
+  database vacuum does, weekly or by "Run now", and it needs free disk space for a second copy.
+- Used and expired links for changing an email address are deleted each day. They were kept until the account was
+  deleted, each with the address somebody had asked for.
+
+### Upgrade notes
+
+- **Deeper** can drop its own `schedulerRunHistory.ts`, its test and their lines in `.templateoverrides`.
+- An app's own code that waits for `healthCheckCleanupTask` has to `await` it now.
+
 ## [3.55.0] - 2026-12-27
 
 ### Fixed

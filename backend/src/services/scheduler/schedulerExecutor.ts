@@ -6,6 +6,7 @@ import { scheduledTaskExecutions } from '../../db/schema/scheduledTasks.ts';
 import { logScheduler } from '../../utils/logger.ts';
 import { log as logAudit } from '../auditService.ts';
 import { type TaskDefinition, tasks } from './schedulerRegistry.ts';
+import { pruneFrequentRuns } from './schedulerRunHistory.ts';
 
 interface TaskOutcome {
 	durationMs: number;
@@ -95,11 +96,13 @@ async function runAndRecord(task: TaskDefinition): Promise<TaskOutcome> {
 	try {
 		const result = await task.handler();
 		const durationMs = completeExecution(executionId, result, startedAt);
+		if (executionId !== null) pruneFrequentRuns(task, executionId, 'completed');
 		logScheduler('info', 'Task completed', { durationMs, taskName });
 		return { durationMs, error: null, status: 'completed' };
 	} catch (err) {
 		const errorMessage = err instanceof Error ? err.message : 'Unknown error';
 		const durationMs = failExecution(executionId, errorMessage, startedAt);
+		if (executionId !== null) pruneFrequentRuns(task, executionId, 'failed');
 		logScheduler('error', 'Task failed', { error: errorMessage, taskName });
 		return { durationMs, error: errorMessage, status: 'failed' };
 	}
