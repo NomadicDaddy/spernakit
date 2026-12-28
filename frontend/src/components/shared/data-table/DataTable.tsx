@@ -221,10 +221,10 @@ function DataTable<TData extends RowData>({
 				<Table>
 					<DataTableHeader
 						endInset={isVirtual ? scrollBarWidth : 0}
-						headerGroups={table.getHeaderGroups()}
 						headerRowRef={headerRowRef}
 						isVirtual={isVirtual}
 						stickyColumns={stickyColumns}
+						table={table}
 					/>
 					{isVirtual && virtualize ? (
 						<VirtualTableBody
@@ -248,8 +248,8 @@ function DataTable<TData extends RowData>({
 								<DataTableRows
 									colSpan={visibleColumnCount}
 									renderExpandedRow={renderExpandedRow}
-									rows={rows}
 									stickyColumns={stickyColumns}
+									table={table}
 								/>
 							) : (
 								<DataTableEmptyRow

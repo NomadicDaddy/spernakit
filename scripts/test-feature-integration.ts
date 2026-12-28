@@ -226,6 +226,34 @@ try {
 		`A file-level use-no-memo directive must permit manual memoization:\n${result.output}`,
 	);
 
+	// A component that draws a table's parts must opt out of the compiler: by a prop's type or by a call.
+	const tableParts = [
+		[
+			'frontend/src/components/HeadCell.tsx',
+			"import type { Header as Heading } from '@tanstack/react-table';\nexport function HeadCell({ header }: { header: Heading<object> }) {\n",
+			'	return header.id;\n}\n',
+		],
+		[
+			'frontend/src/components/TableRows.tsx',
+			'export function TableRows({ table }: { table: { getRowModel: () => { rows: string[] } } }) {\n',
+			'	return table.getRowModel().rows;\n}\n',
+		],
+	] as const;
+	for (const [path, head, body] of tableParts) write(path, head + body);
+	result = runCheck();
+	for (const [path] of tableParts) {
+		assert(
+			result.exitCode === 1 && result.output.includes(`${path}: `),
+			`A compiled table part must fail the integration gate (${path}):\n${result.output}`,
+		);
+	}
+	for (const [path, head, body] of tableParts) write(path, `${head}	'use no memo';\n\n${body}`);
+	result = runCheck();
+	assert(
+		result.exitCode === 0,
+		`A table part with its own use-no-memo directive must pass:\n${result.output}`,
+	);
+
 	console.log(`Feature integration regression test passed (${checks} assertions).`);
 } catch (err: unknown) {
 	console.error(`[FAIL] ${err instanceof Error ? err.message : String(err)}`);

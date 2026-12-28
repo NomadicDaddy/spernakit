@@ -34,6 +34,11 @@ this release.
 - In a `DataTable` with `virtualize` the headings stand above their columns, also with a scroll bar and after a column is
   hidden; they were up to 200 px off. A column's declared `size` is kept, so that on a phone such a table scrolls
   sideways instead of squeezing its columns.
+- After sorting Workspaces, Scheduled Tasks or Backups, the heading shows by which column and in which direction, to
+  screen readers too. The rows were sorted before as well, but no arrow said so. The same fault kept "Select all" empty
+  in a `DataTable` whose columns stay the same from one render to the next.
+  **An app with a component of its own that draws a table's headings, rows or cells starts it with `'use no memo'`;**
+  `check:feature-integration` names the ones without it.
 - With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
   still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind
   blocked every later start. Only an update of the backend this start launched is waited for; a lock left by another

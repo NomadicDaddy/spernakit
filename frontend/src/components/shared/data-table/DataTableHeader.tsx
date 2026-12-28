@@ -1,4 +1,4 @@
-import type { HeaderGroup, RowData } from '@tanstack/react-table';
+import type { ReactTable, RowData } from '@tanstack/react-table';
 import type { RefObject } from 'react';
 
 import { TableHeader, TableRow } from '@/components/ui/table';
@@ -9,25 +9,30 @@ import type { StickyColumn } from './stickyColumns';
 import { DataTableHeadCell } from './DataTableHeadCell';
 
 /**
- * The table's heading rows.
+ * The table's heading rows, drawn anew with every change of the table: React Compiler is off here.
+ * TanStack Table keeps its headings, rows and cells as the same objects while their state changes, so the
+ * compiler would keep the old picture; `table` itself is a new object after every change.
  *
- * @param props - The heading groups and what they need to line up with the body beneath
+ * @param props - The table and what the headings need to line up with the body beneath
  */
 function DataTableHeader<TData extends RowData>({
 	endInset,
-	headerGroups,
 	headerRowRef,
 	isVirtual,
 	stickyColumns,
+	table,
 }: {
 	/** Room the last heading leaves free, in pixels: a virtualized body's scroll bar. */
 	endInset: number;
-	headerGroups: HeaderGroup<DataTableFeatures, TData>[];
 	headerRowRef: RefObject<HTMLTableRowElement | null>;
 	isVirtual: boolean;
 	/** Pinned columns keyed by column id. Empty when none opt in. */
 	stickyColumns: Map<string, StickyColumn>;
+	table: ReactTable<DataTableFeatures, TData>;
 }) {
+	'use no memo';
+
+	const headerGroups = table.getHeaderGroups();
 	return (
 		<TableHeader>
 			{headerGroups.map((headerGroup, groupIndex) => (

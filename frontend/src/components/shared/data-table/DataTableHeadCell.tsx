@@ -62,6 +62,9 @@ function DataTableHeadCell<TData extends RowData>({
 	/** This column's pinning, or `undefined` when it is not pinned. */
 	sticky: StickyColumn | undefined;
 }) {
+	// `header` is the same object after a sort or a selection; see DataTableHeader.
+	'use no memo';
+
 	// Only a column the author actually sized gets an inline width; the rest stay fluid and absorb
 	// what is left, which is the contract `DataTableProps.columns` documents. Asking
 	// `columnDef.size === undefined` answered "sized" for every column — see UNSIZED_COLUMN.

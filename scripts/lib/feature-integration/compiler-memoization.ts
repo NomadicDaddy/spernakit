@@ -2,6 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import ts from 'typescript';
 
+import { findCompiledTableParts, hasUseNoMemo } from './compiler-table-parts.ts';
+
 const MANUAL_MEMOIZATION_APIS = new Set(['memo', 'useCallback', 'useMemo']);
 
 function findManualMemoization(sourceFile: ts.SourceFile): string[] {
@@ -49,16 +51,6 @@ function findManualMemoization(sourceFile: ts.SourceFile): string[] {
 	return [...violations].sort();
 }
 
-function hasUseNoMemoDirective(sourceFile: ts.SourceFile): boolean {
-	for (const statement of sourceFile.statements) {
-		if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) {
-			return false;
-		}
-		if (statement.expression.text === 'use no memo') return true;
-	}
-	return false;
-}
-
 function checkCompilerMemoization(root: string): { errors: string[]; scanned: number } {
 	const errors: string[] = [];
 	const frontendRoot = resolve(root, 'frontend/src');
@@ -80,11 +72,18 @@ function checkCompilerMemoization(root: string): { errors: string[]; scanned: nu
 				true,
 				entry.name.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
 			);
-			if (hasUseNoMemoDirective(sourceFile)) continue;
+			const path = relative(root, full).replace(/\\/g, '/');
+			for (const name of findCompiledTableParts(sourceFile)) {
+				errors.push(
+					`  ${path}: ${name} draws a table's headings, rows or cells, which stay the same ` +
+						"objects when it is sorted or selected. Start the component with 'use no memo'",
+				);
+			}
+			if (hasUseNoMemo(sourceFile.statements)) continue;
 			const violations = findManualMemoization(sourceFile);
 			if (violations.length === 0) continue;
 			errors.push(
-				`  ${relative(root, full).replace(/\\/g, '/')}: uses manual React memoization ` +
+				`  ${path}: uses manual React memoization ` +
 					`(${violations.join(', ')}) without a file-level 'use no memo' directive`,
 			);
 		}

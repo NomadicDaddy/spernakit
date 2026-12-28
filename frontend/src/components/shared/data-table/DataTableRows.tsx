@@ -1,4 +1,5 @@
-import { type Row, type RowData } from '@tanstack/react-table';
+import type { ReactTable, RowData } from '@tanstack/react-table';
+
 import { Fragment, type ReactNode } from 'react';
 
 import { TableCell, TableRow } from '@/components/ui/table';
@@ -14,23 +15,26 @@ import { renderCell } from './renderCell';
  * It is a sibling for the same reason the toolbar, the pager, the virtual body and the empty row
  * are: `DataTable` composes those pieces and owns the table's state, and the one body that stayed
  * inline was the one that pushed the file past the 300-line cap. Nothing here is table state — it
- * is given the rows and the expansion renderer and draws them.
+ * is given the table and the expansion renderer and draws the rows. React Compiler is off here, for
+ * the reason `DataTableHeader` gives.
  */
 function DataTableRows<TData extends RowData>({
 	colSpan,
 	renderExpandedRow,
-	rows,
 	stickyColumns,
+	table,
 }: {
 	colSpan: number;
 	renderExpandedRow: ((row: TData) => ReactNode) | undefined;
-	rows: Row<DataTableFeatures, TData>[];
 	/** Pinned columns keyed by column id, resolved once by `DataTable`. Empty when none opt in. */
 	stickyColumns: Map<string, StickyColumn>;
+	table: ReactTable<DataTableFeatures, TData>;
 }) {
+	'use no memo';
+
 	return (
 		<>
-			{rows.map((row) => {
+			{table.getRowModel().rows.map((row) => {
 				const expanded = renderExpandedRow?.(row.original);
 				return (
 					<Fragment key={row.id}>

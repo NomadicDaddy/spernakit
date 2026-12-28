@@ -1,4 +1,4 @@
-import { type Cell, type Row, type RowData } from '@tanstack/react-table';
+import { type Row, type RowData } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { type CSSProperties, useLayoutEffect } from 'react';
 
@@ -24,16 +24,19 @@ function cellSize(headingWidth: number | undefined, isLast: boolean): CSSPropert
 }
 
 /**
- * One row's cells, each as wide as its heading. They come in as a list, not as the row: the row stays
- * the same object when a column is hidden, and React would keep the old cells.
+ * One row's cells, each as wide as its heading. React Compiler is off here, for the reason
+ * `DataTableHeader` gives.
  */
 function VirtualCells<TData extends RowData>({
-	cells,
 	columnWidths,
+	row,
 }: {
-	cells: Cell<DataTableFeatures, TData, unknown>[];
 	columnWidths: ReadonlyMap<string, number>;
+	row: Row<DataTableFeatures, TData>;
 }) {
+	'use no memo';
+
+	const cells = row.getVisibleCells();
 	return (
 		<>
 			{cells.map((cell, index) => (
@@ -90,6 +93,8 @@ function VirtualTableBody<TData extends RowData>({
 	rowHeight: number;
 	rows: Row<DataTableFeatures, TData>[];
 }) {
+	'use no memo';
+
 	// eslint-disable-next-line react-hooks/incompatible-library -- @tanstack/react-virtual API is not React Compiler compatible
 	const virtualizer = useVirtualizer({
 		count: rows.length,
@@ -155,10 +160,7 @@ function VirtualTableBody<TData extends RowData>({
 											transform: `translateY(${virtualRow.start}px)`,
 											width: '100%',
 										}}>
-										<VirtualCells
-											cells={row.getVisibleCells()}
-											columnWidths={columnWidths}
-										/>
+										<VirtualCells columnWidths={columnWidths} row={row} />
 									</div>
 								);
 							})}
