@@ -19,8 +19,8 @@ import { users } from './users.ts';
  *   by email, to the NEW address and never persisted.
  * - `consumedAt` is set at confirm time. Consumed rows are kept for audit
  *   purposes and retention cleanup rather than hard-deleted at confirm time.
- * - Expired/consumed tokens are purged by a scheduled job using
- *   `expiresAt`/`consumedAt`.
+ * - Expired/consumed tokens are purged daily by `tokenCleanupTask`
+ *   (`services/scheduler/cleanupAuth.ts`), using `expiresAt`/`consumedAt`.
  *
  * Indexes:
  * - idx_email_change_tokens_user_id: lookup the most recent pending request
