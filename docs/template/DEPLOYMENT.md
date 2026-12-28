@@ -585,8 +585,9 @@ Use when the database is corrupted, accidentally wiped, or a migration cannot be
 1. Log in as a SYSOP user.
 2. Navigate to **Settings → Backup**.
 3. Select the target backup, click **Restore**, confirm.
-4. The service makes the backup ready in a folder of its own, `.restoring`, beside the current database: it applies pending migrations, signs every user out and checks the file's integrity. Then it keeps an emergency copy of the current database, puts the restored file in place in one step, reopens it and checks it again. Until that step the current database isn't touched, so a crash or a power cut leaves either the old database or the new one, never a part of one. The next start or restore removes what is left in `.restoring`.
-5. Restart the backend afterward. A restore doesn't do that, and changed intervals of scheduled tasks take effect only then.
+4. The service makes the backup ready in a folder of its own, `.restoring`, beside the current database: it applies pending migrations, ends every user's sign-in and checks the file's integrity. Then it keeps an emergency copy of the current database, puts the restored file in place in one step, reopens it and checks it again. Until that step the current database isn't touched, so if the app stops in the middle, the next start finds either the old database or the new one, never a part of one. The next start or restore removes what is left in `.restoring`.
+5. A page that is open keeps working until its access token runs out, after 15 minutes by default (`security.jwtExpiresIn`). Then everybody has to sign in again.
+6. Restart the backend afterward. A restore doesn't do that, and changed intervals of scheduled tasks take effect only then.
 
 A restore needs room for one more copy of the database on the data disk, or for about two when it applies a migration, and for the emergency copy in the backup directory. A backup that a newer version made may be refused, because this version doesn't know its migrations. If the database file is mounted into the container by itself, the restore is refused too: mount the folder instead, as the compose files do.
 

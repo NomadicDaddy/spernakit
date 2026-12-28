@@ -100,11 +100,19 @@ function flush(path: string, flags: 'r' | 'r+'): void {
 }
 
 /**
- * Make a rename survive a power cut. Windows has no such call for a folder and doesn't need it.
- * @param path
+ * Ask the system to write a finished rename to disk. It never throws: the new file is in place by
+ * now, and a caller that took an error for "nothing was replaced" would be wrong. Windows has no
+ * such call for a folder.
+ *
+ * @param path - The folder that holds the renamed file
  */
 function flushFolder(path: string): void {
-	if (process.platform !== 'win32') flush(path, 'r');
+	if (process.platform === 'win32') return;
+	try {
+		flush(path, 'r');
+	} catch (err) {
+		logger.warn({ err, path }, 'Could not flush the database folder after a restore');
+	}
 }
 
 function removeFolder(folder: string): void {
@@ -125,12 +133,29 @@ function realDatabasePath(dbPath: string): string {
 }
 
 /**
+ * Remove a folder of a restore. It never throws: at a start the app has to come up all the same, and
+ * after a restore it must not replace the outcome.
+ *
+ * @param folder - The folder that held the new database
+ */
+function discardFolder(folder: string): void {
+	try {
+		removeFolder(folder);
+	} catch (err) {
+		logger.error(
+			{ err, folder },
+			'Could not remove the folder of a restore; the next start or restore removes it',
+		);
+	}
+}
+
+/**
  * Remove what a restore that was cut off left beside the database: a whole readable copy.
  *
  * @param dbPath - The configured database path
  */
 function removeLeftoverReplacement(dbPath: string): void {
-	removeFolder(join(dirname(realDatabasePath(dbPath)), REPLACEMENT_DIRNAME));
+	discardFolder(join(dirname(realDatabasePath(dbPath)), REPLACEMENT_DIRNAME));
 }
 
 function isHeldElsewhere(err: unknown): boolean {
@@ -199,17 +224,7 @@ function prepareReplacement(
 	const livePath = realDatabasePath(dbPath);
 	const folder = join(dirname(livePath), REPLACEMENT_DIRNAME);
 	const path = join(folder, basename(livePath));
-	const discard = (): void => {
-		try {
-			removeFolder(folder);
-		} catch (err) {
-			// Runs in a finally, so it must not replace the restore's own outcome.
-			logger.error(
-				{ err, folder },
-				'Could not remove the folder of a restore; the next start or restore removes it',
-			);
-		}
-	};
+	const discard = (): void => discardFolder(folder);
 
 	if (existsSync(livePath) && statSync(livePath).dev !== statSync(dirname(livePath)).dev) {
 		throw new Error(

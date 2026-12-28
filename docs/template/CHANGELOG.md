@@ -8,12 +8,13 @@ this release.
 ### Fixed
 
 - A restore no longer writes over the running database. The backup is made ready beside it, checked, and put in place in
-  one step, so a crash or a power cut in the middle leaves the old database or the new one, never a part of one. A
+  one step, so if the app stops in the middle, the next start finds the old database or the new one, never a part of one. A
   backup that is damaged or can't be brought up to date is refused before anything changes.
 - An older backup gets all pending database updates during the restore. It used to run on its old tables until the next
   restart.
 - After a restore, and after a restore that was rolled back, the app no longer answers for some minutes from settings
-  and user profiles of the database that is gone. Everybody is signed out before the restored database is used, not after.
+  and user profiles of the database that is gone. Every sign-in is ended before the restored database is used, not after. The page says so before the restore, and its
+  message about what is left to do stays until it is closed.
 - If the working folder of a backup or restore can't be removed at once, the next backup or restore removes it. It could
   stay, with unencrypted data in it, until the backend was restarted.
 

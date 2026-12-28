@@ -17,8 +17,15 @@ import { describeRestoreError, type RestoreError } from './restoreError';
 import { RestoreErrorAlert } from './RestoreErrorAlert';
 import { useBackupColumns } from './useBackupColumns';
 
-const RESTORED =
-	'Database restored. Everybody has to sign in again. Restart the app so that scheduled tasks use the settings from this backup.';
+/** Stays until it is closed, because it says what is left to do. */
+function announceRestore(): void {
+	toast.success('Database restored', {
+		closeButton: true,
+		description:
+			'Everybody has to sign in again within minutes. Restart the app so that scheduled tasks use the settings from this backup.',
+		duration: Infinity,
+	});
+}
 
 export function BackupTab() {
 	const { can } = useAuthorization();
@@ -58,7 +65,7 @@ export function BackupTab() {
 		// because after a failed rollback the server can't answer and the page would be lost.
 		onError: (err) => setRestoreError(describeRestoreError(err)),
 		onMutate: () => setRestoreError(null),
-		onSuccess: () => toast.success(RESTORED),
+		onSuccess: announceRestore,
 	});
 
 	const columns = useBackupColumns({
@@ -182,8 +189,9 @@ export function BackupTab() {
 				description={
 					<>
 						This will replace the current database with the backup{' '}
-						<strong>{restoreTarget?.filename}</strong>. This action is destructive and
-						cannot be undone. Are you sure?
+						<strong>{restoreTarget?.filename}</strong>. Everybody has to sign in again
+						within minutes, and scheduled tasks need a restart of the app. This can't be
+						undone. Are you sure?
 					</>
 				}
 				isOpen={restoreTarget !== null}

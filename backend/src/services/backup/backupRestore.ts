@@ -76,7 +76,8 @@ async function attemptRollbackToEmergency(
  *
  * @param replacement - The checked and updated file
  * @param dbPath - The live database file
- * @returns Null, or why nothing was replaced; the live database is then open again as it was
+ * @returns Null, or why nothing was replaced; the live database is then as it was, and open again
+ *   unless the reason says otherwise
  */
 async function swapIn(replacement: Replacement, dbPath: string): Promise<null | string> {
 	await closeDatabase();
@@ -86,8 +87,26 @@ async function swapIn(replacement: Replacement, dbPath: string): Promise<null | 
 		return null;
 	} catch (err) {
 		logger.error({ err }, 'The restored database could not be put in place');
+		const reason = err instanceof Error ? err.message : 'Unknown error';
+		return isReopened(dbPath)
+			? reason
+			: `${reason}. The app can't open its database again, so restart it`;
+	}
+}
+
+/**
+ * Open the live database again after nothing was replaced.
+ *
+ * @param dbPath - The live database file
+ * @returns Whether that worked
+ */
+function isReopened(dbPath: string): boolean {
+	try {
 		reopenDatabase(dbPath);
-		return err instanceof Error ? err.message : 'Unknown error';
+		return true;
+	} catch (err) {
+		logger.error({ err }, 'The current database could not be opened again');
+		return false;
 	}
 }
 

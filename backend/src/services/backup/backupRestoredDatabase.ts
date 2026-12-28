@@ -10,8 +10,9 @@ import { logger } from '../../utils/logger.ts';
 import { prepareReplacement, type Replacement } from './backupReplacement.ts';
 
 /**
- * Sign everybody out in a database that isn't in use yet, so a restored one never starts with the
- * sign-ins it had on the day of the backup.
+ * End every sign-in in a database that isn't in use yet, so a restored one never starts with the
+ * sign-ins it had on the day of the backup. An access token that is out already works until it
+ * expires, a few minutes later.
  *
  * @param path - The database file
  */

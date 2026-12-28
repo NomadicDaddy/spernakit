@@ -65,7 +65,7 @@ function olderMigrations(ctx: ReplacementContext): string {
 	const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] };
 	for (;;) {
 		const last = journal.entries.pop();
-		if (!last) throw new Error('No migration puts email addresses in lower case any more');
+		if (!last) throw new Error('No migration puts email addresses in lower case anymore');
 		rmSync(join(folder, `${last.tag}.sql`));
 		if (last.tag.endsWith('_lowercase_user_emails')) break;
 	}
