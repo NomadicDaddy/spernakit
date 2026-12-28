@@ -3,6 +3,21 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- Saving a tab of the workspace settings keeps every stored setting that the form doesn't know. It used to delete them
+  without a word. The template stores none of its own there, but a derived app may. A request can't set or change such a
+  setting, and the audit log no longer names it as removed.
+
+### Upgrade notes
+
+- **An app that protected such settings itself can drop that.** In Quorumail these are `owned-settings.ts` and the line
+  for `backend/src/routes/workspaces/crud.ts` in `.templateoverrides`. An app that added a setting to the request's
+  schema adds it in `backend/src/routes/workspaces/workspace-settings.ts` now. A setting named there is cleared when a
+  request leaves it out, as before.
+
 ## [3.55.0] - 2026-12-27
 
 ### Fixed
