@@ -10,6 +10,8 @@
  *     and no row is lost, also none that stands only in the WAL. Something that lets go after a
  *     moment, as a virus scanner does, only delays the restore.
  * 32. After a restore, and after its rollback, no service answers from the database that is gone.
+ *     An access token from before the restore is refused, also one that was issued while the new
+ *     database was made ready, and one issued afterward is not.
  * 33. A job that can't remove its staging folder leaves it to the next job of the same process, and
  *     a folder still in use stays.
  */
@@ -29,6 +31,7 @@ import type { RecoveryContext } from './backup-staging-recovery-cases.ts';
 
 import { runAutoMigrations } from '../../backend/src/db/autoMigrate.ts';
 import { getDb } from '../../backend/src/db/index.ts';
+import { users } from '../../backend/src/db/schema/users.ts';
 import {
 	getAuthSettings,
 	updateAuthSettings,
@@ -45,6 +48,7 @@ import {
 	updateSmtpConfig,
 } from '../../backend/src/services/smtp/smtpConfigService.ts';
 import { getUserCache } from '../../backend/src/services/user/userCrudHelpers.ts';
+import { isUserTokensRevokedAfter } from '../../backend/src/utils/auth/tokenBlacklist.ts';
 import {
 	getCachedPasswordChange,
 	setCachedPasswordChange,
@@ -206,6 +210,11 @@ async function cachesFollow(ctx: ReplacementContext, archive: string): Promise<v
 	ctx.assert((await getSmtpConfig()).host === host, '32: the email settings follow');
 	ctx.assert(getCachedPasswordChange(1) === undefined, '32: the password flags are forgotten');
 	ctx.assert(getUserCache().size === 0, '32: the user profiles are forgotten');
+	const id = getDb().select({ id: users.id }).from(users).get()?.id ?? 0;
+	const justBefore = new Date(Date.now() - 1000);
+	ctx.assert(isUserTokensRevokedAfter(id, justBefore), '32: an older access token is refused');
+	const later = new Date(Date.now() + 2000);
+	ctx.assert(!isUserTokensRevokedAfter(id, later), '32: a new access token is accepted');
 }
 
 /**

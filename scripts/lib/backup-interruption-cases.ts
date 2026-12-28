@@ -66,15 +66,15 @@ function nextStart(ctx: RecoveryContext, folder: string): string {
 	const db = new Database(path);
 	try {
 		const rows = db
-			.query<{ csrf: null | string; name: string }, []>(
-				'SELECT username AS name, csrf_token AS csrf FROM users ORDER BY id',
+			.query<{ isOut: number; name: string }, []>(
+				'SELECT username AS name, csrf_token IS NULL AND EXISTS (SELECT 1 FROM token_blacklist b WHERE b.user_id = users.id AND b.revokes_all) AS isOut FROM users ORDER BY id',
 			)
 			.all();
 		const { healthy } = verifyDatabaseIntegrity(path, 'full');
 		const left = readdirSync(copy).filter((name) => !name.startsWith(NAME));
 		return [
 			healthy ? 'sound' : 'damaged',
-			...rows.map(({ csrf, name }) => (csrf === null ? name : `${name} (signed in)`)),
+			...rows.map(({ isOut, name }) => (isOut === 1 ? name : `${name} (signed in)`)),
 			...left,
 		].join(', ');
 	} finally {

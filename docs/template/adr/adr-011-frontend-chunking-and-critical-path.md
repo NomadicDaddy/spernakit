@@ -150,6 +150,9 @@ Constraints worth knowing when editing `frontend/vite.config.ts`:
 > the budget from a new application's own first build, so a derived application is graded against its
 > own number rather than the template's from its first commit onward.
 
+> **2026-12-28 update (v3.56):** the allowance is 3 KB for every app. The whole rule for both size limits stands in
+> `DEVELOPMENT.md` under "Size Limits of the Frontend Build".
+
 ## Related ADRs
 
 - [ADR-007](adr-007-bun-package-manager.md): Bun Package Manager Enforcement — the toolchain this

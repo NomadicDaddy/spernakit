@@ -13,8 +13,9 @@ this release.
 - An older backup gets all pending database updates during the restore. It used to run on its old tables until the next
   restart.
 - After a restore, and after a restore that was rolled back, the app no longer answers for some minutes from settings
-  and user profiles of the database that is gone. Every sign-in is ended before the restored database is used, not after. The page says so before the restore, and its
-  message about what is left to do stays until it is closed.
+  and user profiles of the database that is gone. Everybody is signed out at once. Before, an open page
+  went on for up to 15 minutes, even for an account that had been switched off just before the restore. Whoever restores
+  gets to the sign-in page, which says what is left to do.
 - If the working folder of a backup or restore can't be removed at once, the next backup or restore removes it. It could
   stay, with unencrypted data in it, until the backend was restarted.
 
