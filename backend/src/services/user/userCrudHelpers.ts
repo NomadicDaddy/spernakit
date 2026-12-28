@@ -51,6 +51,11 @@ function invalidateUserProfileCache(id: number): void {
 	userCache.delete(id);
 }
 
+/** Forget every cached profile, after another database took the place of this one. */
+function clearUserProfileCache(): void {
+	userCache.clear();
+}
+
 /**
  * Get the shared user cache instance. Only for use by userCrud.ts — other
  * consumers should import from the facade (userService.ts).
@@ -215,6 +220,7 @@ function ownedWorkspacesMessage(ownedCount: number): string {
 
 export {
 	buildUpdateUserPayload,
+	clearUserProfileCache,
 	countOwnedActiveWorkspaces,
 	enforceUserUniqueness,
 	getExistingUserForUpdate,

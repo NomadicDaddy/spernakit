@@ -558,10 +558,9 @@ operates any remote registry, including its retention and license-compliance pol
 #### Rolling back past a migration
 
 The way back is the backup taken before the upgrade (see [Upgrading](#upgrading)), put in place
-for the **previous** version. Don't restore it through the new version. A restore puts the old
-file in place and reopens it without migrating, so the new process would keep running on a
-schema it doesn't expect, and its next start would apply the same migration again. Anything
-written after the upgrade is lost, so export what you need from the migrated database first.
+for the **previous** version. Don't restore it through the new version. A restore applies
+every pending migration to the backup, so you would get the old rows on the new schema, which the
+previous version can't use. Anything written after the upgrade is lost, so export what you need from the migrated database first.
 
 With the stack stopped:
 
@@ -586,9 +585,12 @@ Use when the database is corrupted, accidentally wiped, or a migration cannot be
 1. Log in as a SYSOP user.
 2. Navigate to **Settings → Backup**.
 3. Select the target backup, click **Restore**, confirm.
-4. The service checks the backup's integrity, keeps an emergency copy of the current database, puts the restored SQLite file in place, reopens it and checks it again, then tries to sign every user out; if that fails, the restore still succeeds and reports a warning to restart the server so everyone re-authenticates. It doesn't restart the backend or run migrations, so restore a backup with a version that can open it (see [Rolling back past a migration](#rolling-back-past-a-migration)).
+4. The service makes the backup ready in a folder of its own, `.restoring`, beside the current database: it applies pending migrations, signs every user out and checks the file's integrity. Then it keeps an emergency copy of the current database, puts the restored file in place in one step, reopens it and checks it again. Until that step the current database isn't touched, so a crash or a power cut leaves either the old database or the new one, never a part of one. The next start or restore removes what is left in `.restoring`.
+5. Restart the backend afterward. A restore doesn't do that, and changed intervals of scheduled tasks take effect only then.
 
-If the restore fails, the page says why and whether the previous database is back. If it isn't, the app can't use its database, and the message names the emergency copy. Stop the app and put that copy back with the [export command](#exporting-an-encrypted-or-compressed-backup) or, for a file that ends in `.backup.db`, the raw copy in the CLI fallback below.
+A restore needs room for one more copy of the database on the data disk, or for about two when it applies a migration, and for the emergency copy in the backup directory. A backup that a newer version made may be refused, because this version doesn't know its migrations. If the database file is mounted into the container by itself, the restore is refused too: mount the folder instead, as the compose files do.
+
+If the restore fails, the page says why, and whether the current database was left alone or put back. If neither worked, the app can't use its database, and the message names the emergency copy. Stop the app and put that copy back with the [export command](#exporting-an-encrypted-or-compressed-backup) or, for a file that ends in `.backup.db`, the raw copy in the CLI fallback below.
 
 **REST API (for scripted runbooks):**
 

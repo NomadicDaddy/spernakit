@@ -6,7 +6,7 @@
  * @module backupRestoreHelpers
  */
 
-import { copyFileSync, existsSync, unlinkSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { basename, relative, resolve } from 'node:path';
 
 import { getConfig } from '../../config/configLoader.ts';
@@ -16,6 +16,7 @@ import { decompressBackupFile } from './backupCompressionService.ts';
 import { decryptBackupFile } from './backupEncryptionService.ts';
 import { getBackupDirectory } from './backupLifecycleService.ts';
 import { postProcessBackup } from './backupOperations.ts';
+import { prepareReplacement } from './backupReplacement.ts';
 import { STAGING_DIRNAME, type StagingArea } from './backupStaging.ts';
 
 interface RestoreResult {
@@ -24,7 +25,6 @@ interface RestoreResult {
 	error: null | string;
 	sourcePath: string;
 	success: boolean;
-	warnings?: string[];
 }
 
 function validateBackupPath(backupPath: string): { error?: string; valid: boolean } {
@@ -125,22 +125,6 @@ async function keepRecoveryCopy(
 }
 
 /**
- * Remove stale WAL/SHM sidecar files so a database file copied into place is
- * not paired with sidecars from the previous database state.
- *
- * @param dbPath - Database file path whose sidecars should be removed.
- */
-function removeDbSidecarFiles(dbPath: string): void {
-	for (const suffix of ['-wal', '-shm']) {
-		const sidecarPath = `${dbPath}${suffix}`;
-		if (existsSync(sidecarPath)) {
-			unlinkSync(sidecarPath);
-			logger.info({ path: sidecarPath }, 'Removed stale database sidecar file');
-		}
-	}
-}
-
-/**
  * Put the pre-restore copy back in place of the live database.
  *
  * @param dbPath - The live database file
@@ -148,12 +132,16 @@ function removeDbSidecarFiles(dbPath: string): void {
  * @throws Error when the copy is missing, so a rollback with nothing to roll back to never reads
  *   as success
  */
-function rollbackFromEmergency(dbPath: string, emergencyBackupPath: string): void {
+async function rollbackFromEmergency(dbPath: string, emergencyBackupPath: string): Promise<void> {
 	if (!existsSync(emergencyBackupPath)) {
 		throw new Error(`Rollback source ${emergencyBackupPath} is missing`);
 	}
-	removeDbSidecarFiles(dbPath);
-	copyFileSync(emergencyBackupPath, dbPath);
+	const replacement = prepareReplacement(emergencyBackupPath, dbPath);
+	try {
+		await replacement.publish();
+	} finally {
+		replacement.discard();
+	}
 	logger.info({ path: emergencyBackupPath }, 'Rolled back from emergency backup');
 }
 
@@ -212,7 +200,6 @@ export {
 	buildRestoreFailure,
 	keepRecoveryCopy,
 	prepareForRestore,
-	removeDbSidecarFiles,
 	rollbackFromEmergency,
 	validateBackupPath,
 };

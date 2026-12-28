@@ -2390,7 +2390,7 @@ Triggers an immediate database backup. Returns the backup path and size on succe
 
 `backupPath` is the file name of a backup in the backup directory, not a path.
 
-**This is a destructive operation** that replaces the current database. If the restore fails, the answer is 500 with the code `SERVER_RESTORE_FAILED`. Its `message` says why, whether the previous database is back, and which recovery copy to restore by hand if it isn't. For that, see [Exporting an encrypted or compressed backup](DEPLOYMENT.md#exporting-an-encrypted-or-compressed-backup).
+**This is a destructive operation** that replaces the current database. If the restore fails, the answer is 500 with the code `SERVER_RESTORE_FAILED`. Its `message` says why, whether the current database was left alone or put back, and which recovery copy to restore by hand if neither worked. For that, see [Exporting an encrypted or compressed backup](DEPLOYMENT.md#exporting-an-encrypted-or-compressed-backup).
 
 ---
 

@@ -45,4 +45,14 @@ function invalidatePasswordChangeCache(userId: number): void {
 	flagCache.delete(userId);
 }
 
-export { getCachedPasswordChange, invalidatePasswordChangeCache, setCachedPasswordChange };
+/** Forget every cached flag, after another database took the place of this one. */
+function clearPasswordChangeCache(): void {
+	flagCache.clear();
+}
+
+export {
+	clearPasswordChangeCache,
+	getCachedPasswordChange,
+	invalidatePasswordChangeCache,
+	setCachedPasswordChange,
+};

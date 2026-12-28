@@ -17,6 +17,9 @@ import { describeRestoreError, type RestoreError } from './restoreError';
 import { RestoreErrorAlert } from './RestoreErrorAlert';
 import { useBackupColumns } from './useBackupColumns';
 
+const RESTORED =
+	'Database restored. Everybody has to sign in again. Restart the app so that scheduled tasks use the settings from this backup.';
+
 export function BackupTab() {
 	const { can } = useAuthorization();
 	const canManageBackups = can('ADMIN');
@@ -55,10 +58,7 @@ export function BackupTab() {
 		// because after a failed rollback the server can't answer and the page would be lost.
 		onError: (err) => setRestoreError(describeRestoreError(err)),
 		onMutate: () => setRestoreError(null),
-		onSuccess: (res) => {
-			for (const warning of res.data.warnings ?? []) toast.warning(warning);
-			toast.success('Database restored successfully. Restart may be required.');
-		},
+		onSuccess: () => toast.success(RESTORED),
 	});
 
 	const columns = useBackupColumns({

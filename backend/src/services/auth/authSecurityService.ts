@@ -80,9 +80,14 @@ function updateAuthSettings(
 		logSaveOverUnreadable(filled);
 	}
 
+	clearAuthSettingsCache();
+	return merged;
+}
+
+/** Forget the cached settings, so the next read takes them from the database. */
+function clearAuthSettingsCache(): void {
 	cachedRead = null;
 	settingsCacheExpiresAt = 0;
-	return merged;
 }
 
 /**
@@ -154,6 +159,7 @@ function isAuthRateLimitInEffect(settings: AuthSecuritySettings): boolean {
 }
 
 export {
+	clearAuthSettingsCache,
 	getAuthSettings,
 	isAuthRateLimitInEffect,
 	isPasswordExpired,
