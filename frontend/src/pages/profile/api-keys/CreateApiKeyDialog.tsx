@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import type { UserRole } from '@/types/roles';
 
 import { generateApiKey } from '@/api/apiKeys';
+import { getSafeErrorMessage } from '@/api/errorHandling';
 import {
 	API_KEY_SCOPE_LABELS,
 	type ApiKeyCreateResponse,
@@ -52,7 +53,9 @@ function CreateApiKeyDialog({ onClose, open, role, userId }: CreateApiKeyDialogP
 
 	const createMutation = useMutation({
 		mutationFn: () => generateApiKey(userId, { keyName, scope: keyScope }),
-		onError: () => toast.error('Failed to create API key. Please try again.'),
+		// The server says why a name or one more key is refused.
+		onError: (err) =>
+			toast.error(getSafeErrorMessage(err, 'Failed to create API key. Please try again.')),
 		onSuccess: (res) => {
 			setCreatedResult(res.data);
 			void queryClient.invalidateQueries({ queryKey: ['api-keys', userId] });

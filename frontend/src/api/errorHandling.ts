@@ -22,8 +22,6 @@ const ERROR_CODE_MESSAGES: Partial<Record<ErrorCode, string>> = {
 		'A resource with that identifier already exists. Use a different name or identifier.',
 	RESOURCE_NOT_FOUND:
 		'The requested resource was not found. It may have been deleted or the URL is incorrect.',
-	// No RESOURCE_PROTECTED entry: each refusal says what protects the item and what to do first
-	// (delete a user's workspaces, keep the default workspace), so its own message is shown.
 	SERVER_INTERNAL_ERROR: 'A server error occurred. Please try again later.',
 };
 
@@ -38,15 +36,26 @@ const SAFE_MESSAGE_CODES = new Set<ErrorCode>([
 	'AUTH_RESET_TOKEN_INVALID',
 	'AUTH_VERIFICATION_TOKEN_INVALID',
 	'RATE_LOGIN_LIMIT_EXCEEDED',
-	'RESOURCE_ALREADY_EXISTS',
-	'RESOURCE_PROTECTED',
 	'SERVER_RESTORE_FAILED',
 	'VALIDATION_WEAK_PASSWORD',
 ]);
 
 /**
+ * Codes whose refusal says what stands in the way and what to do first: a taken name, or an item
+ * that others still use. Each route writes that sentence for the person who gets it.
+ */
+const REASON_CODES = new Set<ErrorCode>(['RESOURCE_ALREADY_EXISTS', 'RESOURCE_PROTECTED']);
+
+/** The server's own reason for a refusal, or null when it gave none that reads as a sentence. */
+function refusalReason(code: ErrorCode, message: string): null | string {
+	const reason = message.trim();
+	return REASON_CODES.has(code) && reason.includes(' ') ? reason : null;
+}
+
+/**
  * Get a user-safe error message from a caught error.
- * Uses error code mapping for known codes, passes through safe messages,
+ * Shows the server's reason for a taken name or a protected item, uses error code mapping for
+ * known codes, passes through safe messages,
  * and falls back to a generic message for unknown errors.
  *
  * @param err - Caught error value
@@ -60,7 +69,7 @@ function getSafeErrorMessage(err: unknown, fallback: string): string {
 	if ('code' in err) {
 		const code = (err as { code?: ErrorCode }).code;
 		if (code) {
-			const mapped = ERROR_CODE_MESSAGES[code];
+			const mapped = refusalReason(code, err.message) ?? ERROR_CODE_MESSAGES[code];
 			if (mapped) return mapped;
 			if (SAFE_MESSAGE_CODES.has(code)) return err.message;
 		}
@@ -104,14 +113,10 @@ function rateLimitMessage(details?: Record<string, unknown>): string {
  * Error codes take precedence over status codes, since a code names the specific thing that went
  * wrong and a status only names the category.
  */
-function resolveToastMessage(
-	status: number,
-	code?: ErrorCode,
-	details?: Record<string, unknown>,
-): null | string {
+function resolveToastMessage({ code, details, message, status }: ApiError): null | string {
 	if (code) {
-		const message = ERROR_CODE_MESSAGES[code];
-		if (message) return message;
+		const known = refusalReason(code, message) ?? ERROR_CODE_MESSAGES[code];
+		if (known) return known;
 		if (RATE_LIMIT_CODES.includes(code)) return rateLimitMessage(details);
 	}
 
@@ -127,8 +132,8 @@ function resolveToastMessage(
  *
  * @param fallback - What to say when neither has a message; without it, nothing is shown.
  */
-function showErrorToast({ code, details, status }: ApiError, fallback?: string): void {
-	if (code === 'AUTH_PASSWORD_CHANGE_REQUIRED') {
+function showErrorToast(error: ApiError, fallback?: string): void {
+	if (error.code === 'AUTH_PASSWORD_CHANGE_REQUIRED') {
 		if (!passwordChangeToastShown) {
 			passwordChangeToastShown = true;
 			lazyToast.error(ERROR_CODE_MESSAGES.AUTH_PASSWORD_CHANGE_REQUIRED ?? '');
@@ -136,7 +141,7 @@ function showErrorToast({ code, details, status }: ApiError, fallback?: string):
 		return;
 	}
 
-	const message = resolveToastMessage(status, code, details) ?? fallback;
+	const message = resolveToastMessage(error) ?? fallback;
 	if (message) lazyToast.error(message);
 }
 
@@ -158,9 +163,10 @@ function refusedReadMessage(): string {
  * Show the toast for a failed query, which has no form behind it that could explain a 400.
  *
  * @param pageSaysSo - The page shows the failure and what to do about it, so only a message that
- *   names a cause, such as an expired session, adds anything.
+ *   names a cause, such as an expired session, adds anything. A 404 or a server error names none.
  */
 function showQueryErrorToast(error: ApiError, pageSaysSo: boolean): void {
+	if (pageSaysSo && (error.status === 404 || error.status >= 500)) return;
 	const needsRefusal = error.status === 400 && !pageSaysSo;
 	showErrorToast(error, needsRefusal ? refusedReadMessage() : undefined);
 }

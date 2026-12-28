@@ -44,8 +44,8 @@ function shouldThrowOnError(error: Error): boolean {
  * - Global error toasts fire from the caches (once per failure, after retries);
  *   mutations with their own onError handler, or with `meta: { showsOwnError: true }`, say it
  *   themselves
- * - a query with `meta: { showsOwnError: true }` has a page that says so while it has no data; the
- *   general sentence for a refused read then stays away
+ * - a query with `meta: { showsOwnError: true }` has a page that says so while it has no data; only
+ *   a message that names a cause, such as an expired session, is then added
  *
  * TanStack Query automatically deduplicates in-flight requests with the same query key.
  */

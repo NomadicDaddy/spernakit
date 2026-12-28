@@ -7,6 +7,13 @@ this release.
 
 ### Fixed
 
+- A change that the server refuses because a name is taken or an item is still in use now always shows the server's
+  reason, such as "Username already taken". Which text came depended on the page, and for a taken name it was always
+  the general one. Creating an API key shows it too, also when no more keys are allowed. **An app that sends
+  `RESOURCE_ALREADY_EXISTS` or `RESOURCE_PROTECTED` from routes of its own should read those sentences once,** because
+  people see them now, and can drop its own workaround.
+- A page that says by itself that its data couldn't be loaded no longer gets a second message in the corner for a 404 or
+  a server error. An expired session, missing rights and a rate limit are still announced.
 - With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
   still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind
   blocked every later start. Only an update of the backend this start launched is waited for; a lock left by another
