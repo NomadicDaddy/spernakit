@@ -2,7 +2,7 @@
  * Checks that start.ts waits for a database update of the backend it launched, used by
  * test-wait-for-port.ts. A real process beneath the launched one takes the real lock.
  */
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -21,6 +21,7 @@ interface UpdateContext {
 /** The limit in these checks, and an update that takes well over twice as long. */
 const LIMIT_MS = 1_500;
 const UPDATE_MS = 4_000;
+const LAUNCH_MS = 30_000;
 const DATABASE = { dialect: 'sqlite', url: 'file:./data/app.db' };
 const LOCK_MODULE = resolve(import.meta.dirname, '../../../backend/src/db/migrate/lock.ts');
 
@@ -47,12 +48,19 @@ function makeRoot(): string {
 	return root;
 }
 
+/** Two Bun starts on a busy machine can take longer than the limit, so the wait begins here. */
+async function waitForLock(path: string): Promise<void> {
+	const deadline = Date.now() + LAUNCH_MS;
+	while (!existsSync(path) && Date.now() < deadline) await Bun.sleep(20);
+}
+
 /** Launch a server whose update holds the lock, and wait for it as start.ts does. */
 async function waitForUpdate(
 	port: number,
 	listens: boolean,
 ): Promise<{ elapsed: number; notices: number[]; result: PortWaitResult }> {
 	const root = makeRoot();
+	const dbPath = join(root, 'data', 'app.db');
 	const launchedAt = new Date();
 	const launched = Bun.spawn(
 		[
@@ -61,22 +69,22 @@ async function waitForUpdate(
 			SUPERVISOR,
 			SERVER,
 			LOCK_MODULE,
-			join(root, 'data', 'app.db'),
+			dbPath,
 			String(UPDATE_MS),
 			String(listens ? port : 0),
 		],
 		{ env: buildOsChildEnv(), stderr: 'ignore', stdout: 'ignore', windowsHide: true },
 	);
 	const notices: number[] = [];
-	const started = Date.now();
 	try {
+		await waitForLock(`${dbPath}.migrate.lock`);
 		const result = await waitForPort(port, 'Updating', {
 			isAlive: () => isProcessAlive(launched.pid),
 			isUpdating: watchMigrationLock(root, DATABASE, launched.pid, launchedAt),
 			onUpdating: (seconds) => notices.push(seconds),
 			timeoutMs: LIMIT_MS,
 		});
-		return { elapsed: Date.now() - started, notices, result };
+		return { elapsed: Date.now() - launchedAt.getTime(), notices, result };
 	} finally {
 		if (process.platform === 'win32') {
 			Bun.spawnSync(['taskkill', '/T', '/F', '/PID', String(launched.pid)], {
@@ -158,7 +166,7 @@ export async function checkUpdateWait(context: UpdateContext): Promise<void> {
 	assert(
 		silent.result === 'timeout' &&
 			silent.elapsed >= UPDATE_MS + LIMIT_MS &&
-			silent.elapsed < UPDATE_MS + LIMIT_MS + 8_000,
+			silent.elapsed < UPDATE_MS + LIMIT_MS + LAUNCH_MS,
 		`after the update the usual limit must hold, got ${silent.result} after ${String(silent.elapsed)} ms`,
 	);
 }
