@@ -14,6 +14,8 @@ this release.
   which one saw only a loading page.
 - A dialog's title ends beside its close button. On a phone a title that filled its row ran on under the X, and so did a
   very long one on a wide screen. A dialog without the X keeps the whole width.
+- In the search window (Ctrl+K) the X stands at the height of the search field, no longer 8 px below it, and a long
+  search ends before it.
 
 ### Upgrade notes
 
