@@ -67,7 +67,7 @@ function nextStart(ctx: RecoveryContext, folder: string): string {
 	try {
 		const rows = db
 			.query<{ isOut: number; name: string }, []>(
-				'SELECT username AS name, csrf_token IS NULL AND EXISTS (SELECT 1 FROM token_blacklist b WHERE b.user_id = users.id AND b.revokes_all) AS isOut FROM users ORDER BY id',
+				"SELECT username AS name, csrf_token IS NULL AND EXISTS (SELECT 1 FROM settings WHERE key = 'auth.signInsEndedAt') AS isOut FROM users ORDER BY id",
 			)
 			.all();
 		const { healthy } = verifyDatabaseIntegrity(path, 'full');

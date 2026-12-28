@@ -23,6 +23,7 @@ import { exportCases } from './backup-export-cases.ts';
 import { interruptionCases } from './backup-interruption-cases.ts';
 import { nameCases } from './backup-name-cases.ts';
 import { replacementCases } from './backup-replacement-cases.ts';
+import { signOutCases } from './backup-sign-out-cases.ts';
 import { accessCases } from './backup-staging-access-cases.ts';
 import { pathCases } from './backup-staging-path-cases.ts';
 import { isOwnerOnly, makePermissive } from './backup-staging-probe.ts';
@@ -113,7 +114,7 @@ async function missingRollbackSource(ctx: BoundaryContext): Promise<void> {
 	ctx.assert(readFileSync(ctx.dbPath).equals(before), '13: the live file is unchanged');
 }
 
-/** Every review-fix case after the main cases, in order: 8 to 35. */
+/** Every review-fix case after the main cases, in order: 8 to 36. */
 export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await linkRefusal(ctx);
 	await unkeepableRecovery(ctx);
@@ -130,4 +131,5 @@ export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await nameCases(ctx);
 	await replacementCases(ctx, join(ctx.backupDir, archive));
 	await interruptionCases(ctx);
+	await signOutCases(ctx, join(ctx.backupDir, archive));
 }

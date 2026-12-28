@@ -3597,6 +3597,7 @@
 						"scripts/lib/backup-interruption-cases.ts",
 						"scripts/lib/backup-name-cases.ts",
 						"scripts/lib/backup-replacement-cases.ts",
+						"scripts/lib/backup-sign-out-cases.ts",
 						"scripts/lib/backup-staging-access-cases.ts",
 						"scripts/lib/backup-staging-boundary-cases.ts",
 						"scripts/lib/backup-staging-path-cases.ts",

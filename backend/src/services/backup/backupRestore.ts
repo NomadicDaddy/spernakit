@@ -14,12 +14,12 @@ import type { Replacement } from './backupReplacement.ts';
 import type { RestoreResult } from './backupRestoreHelpers.ts';
 
 import { getConfig } from '../../config/configLoader.ts';
-import { closeDatabase, getDb, initializeDatabase } from '../../db/index.ts';
+import { closeDatabase, initializeDatabase } from '../../db/index.ts';
 import { logger } from '../../utils/logger.ts';
 import { closeReadOnlyClient } from '../database-admin/rawClient.ts';
 import { clearCachesOfReplacedDatabase } from './backupCaches.ts';
 import { verifyDatabaseIntegrity } from './backupIntegrityService.ts';
-import { prepareRestoredDatabase, signEveryoneOut } from './backupRestoredDatabase.ts';
+import { prepareRestoredDatabase, signOutLatecomers } from './backupRestoredDatabase.ts';
 import {
 	buildRestoreFailure,
 	keepRecoveryCopy,
@@ -210,8 +210,7 @@ async function replaceDatabase(
 
 	try {
 		openRestoredDatabase(dbPath);
-		// Again, for whoever signed in to the old database while this one was made ready.
-		signEveryoneOut(getDb());
+		signOutLatecomers();
 		clearCachesOfReplacedDatabase();
 
 		const durationMs = Math.round(performance.now() - startTime);
