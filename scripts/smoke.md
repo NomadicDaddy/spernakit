@@ -286,7 +286,7 @@ Steps (in order):
 64. `bun run test:scheduler-catch-up`
     - A task whose last run was interrupted or failed is due from its last success at startup, and a restart arms a task for the time it has left, not a full interval.
 65. `bun run test:scheduler-maintenance-failure`
-    - A scheduled backup or vacuum that does not succeed is recorded and returned as failed with an error, and a successful one as completed with its usual result.
+    - A scheduled backup or vacuum that does not succeed, and an integrity check that finds damage, are recorded and returned as failed with an error, and a successful one as completed with its usual result.
 66. `bun run test:smoke-cache-status`
     - QC cache status loads once, hashes each file once, preserves order, and matches serial decisions.
 67. `bun run test:smoke-failure-policy`
