@@ -7,6 +7,12 @@ this release.
 
 ### Fixed
 
+- With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
+  still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind
+  blocked every later start. Only an update of the backend this start launched is waited for; a lock left by another
+  run doesn't extend the wait.
+- When a lock from an earlier start blocks a start and its process no longer runs, the message says so. It names the
+  lock, any pre-migration backups it finds beside the database, and what to check before you delete the lock by hand.
 - `test:email-normalization` no longer fails in an app that has migrations of its own after `lowercase_user_emails`.
   **An app that carries its own copy of this test can drop it, with its line in `.templateoverrides`.**
 

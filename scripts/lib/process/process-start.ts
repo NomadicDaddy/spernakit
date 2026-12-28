@@ -23,16 +23,25 @@ function openKernel32() {
 
 let kernel32: ReturnType<typeof openKernel32> | undefined;
 
-function windowsStart(pid: number): null | string {
+/** Open a Windows process for reading, hand it to `read`, and close it again. */
+export function withWindowsProcess<T>(pid: number, read: (handle: bigint) => T): null | T {
 	kernel32 ??= openKernel32();
 	const handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
 	if (handle === 0n) return null;
 	try {
+		return read(handle);
+	} finally {
+		kernel32.CloseHandle(handle);
+	}
+}
+
+function windowsStart(pid: number): null | string {
+	return withWindowsProcess(pid, (handle) => {
 		const created = new BigUint64Array(1);
 		const exited = new BigUint64Array(1);
 		const kernelTime = new BigUint64Array(1);
 		const userTime = new BigUint64Array(1);
-		const read = kernel32.GetProcessTimes(
+		const read = kernel32?.GetProcessTimes(
 			handle,
 			ptr(created),
 			ptr(exited),
@@ -40,11 +49,9 @@ function windowsStart(pid: number): null | string {
 			ptr(userTime),
 		);
 		// An ended process stays readable while anything holds a handle to it.
-		if (read === 0 || exited[0] !== 0n) return null;
+		if (!read || exited[0] !== 0n) return null;
 		return String(created[0]);
-	} finally {
-		kernel32.CloseHandle(handle);
-	}
+	});
 }
 
 /** Ticks since boot, with the boot's own id, since the same count can recur after a restart. */

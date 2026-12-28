@@ -14,7 +14,8 @@
  *  5. stop ends the process a PID file was written for, never a later one given its number, and a
  *     failed start ends the server under the process it launched;
  *  6. the launcher's deadline is not shorter than the smoke runbook's own readiness wait, so the
- *     runbook's 30 s allowance is never cut short by `bun run start` itself.
+ *     runbook's 30 s allowance is never cut short by `bun run start` itself;
+ *  7. a database update of the launched backend is waited out, and no other lock extends the wait.
  */
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -24,6 +25,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { killProcess } from './lib/process/kill.ts';
+import { checkUpdateWait } from './lib/process/migration-wait-checks.ts';
 import { isProcessAlive } from './lib/process/pid-files.ts';
 import {
 	parseUnixPortPid,
@@ -267,6 +269,9 @@ async function run(): Promise<void> {
 			`start.ts gives up after ${String(PORT_CHECK_TIMEOUT_MS)} ms, before the runbook's ${String(runbookMs)} ms backend wait`,
 		);
 	}
+
+	// --- 7. a long database update is not a start that hangs ---
+	await checkUpdateWait({ assert, freePort });
 
 	if (failures.length === 0) {
 		console.log(

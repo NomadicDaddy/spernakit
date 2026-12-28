@@ -95,22 +95,40 @@ export type PortWaitResult = 'exited' | 'listening' | 'timeout';
 export interface WaitForPortOptions {
 	/** Returns false once the watched process has exited, so a crash fails fast instead of waiting out the deadline. */
 	isAlive?: () => boolean;
+	/**
+	 * Returns true while the service is updating its database, which can take as long as it needs:
+	 * the deadline starts anew once it returns false.
+	 */
+	isUpdating?: () => boolean;
+	/** Called with the seconds waited so far, once for every `timeoutMs` that an update takes. */
+	onUpdating?: (seconds: number) => void;
 	timeoutMs?: number;
 }
 
 /**
  * Wait for a port to accept a TCP connection. A slow start is not a failure while the process is
- * alive; a process that exits before listening is reported at once as `exited`.
+ * alive; a process that exits before listening is reported at once as `exited`. While it updates its
+ * database, the wait has no limit.
  */
 export async function waitForPort(
 	port: number,
 	serviceName: string,
 	options: WaitForPortOptions = {},
 ): Promise<PortWaitResult> {
-	const deadline = Date.now() + (options.timeoutMs ?? PORT_CHECK_TIMEOUT_MS);
+	const timeoutMs = options.timeoutMs ?? PORT_CHECK_TIMEOUT_MS;
+	const started = Date.now();
+	let deadline = started + timeoutMs;
+	let nextNotice = deadline;
 
 	while (Date.now() < deadline) {
 		if (options.isAlive && !options.isAlive()) return 'exited';
+		if (options.isUpdating?.()) {
+			deadline = Date.now() + timeoutMs;
+			if (Date.now() >= nextNotice) {
+				options.onUpdating?.(Math.round((Date.now() - started) / 1000));
+				nextNotice += timeoutMs;
+			}
+		}
 		const socket = new net.Socket();
 		const available = await new Promise<boolean>((resolve) => {
 			socket.setTimeout(PORT_CHECK_INTERVAL_MS);

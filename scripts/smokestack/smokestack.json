@@ -2462,11 +2462,19 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/src/config/configSecrets.ts",
+						"backend/src/config/databaseLocation.ts",
+						"backend/src/db/migrate/lock.ts",
 						"scripts/lib/process/kill.ts",
+						"scripts/lib/process/migration-wait-checks.ts",
+						"scripts/lib/process/migration-wait.ts",
 						"scripts/lib/process/pid-files.ts",
 						"scripts/lib/process/ports.ts",
+						"scripts/lib/process/process-parent.ts",
 						"scripts/lib/process/process-start.ts",
+						"scripts/lib/process/spawn-background.ts",
 						"scripts/lib/process/stop-identity-checks.ts",
+						"scripts/lib/process/stop-launched.ts",
 						"scripts/lib/process/stop-service.ts",
 						"scripts/smoke.json",
 						"scripts/test-wait-for-port.ts"
@@ -4215,6 +4223,7 @@
 						"scripts/lib/migrate/**/*.ts",
 						"scripts/lib/migration-damage-cases.ts",
 						"scripts/lib/migration-history-cases.ts",
+						"scripts/lib/migration-lock-cases.ts",
 						"scripts/lib/migration-retention-cases.ts",
 						"scripts/lib/migration-safety-fixtures.ts",
 						"scripts/lib/migration-startup-cases.ts",

@@ -15,6 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { watchMigrationLock } from './lib/process/migration-wait.ts';
 import { isProcessAlive, readPidFile } from './lib/process/pid-files.ts';
 import { PORT_CHECK_TIMEOUT_MS, type PortWaitResult, waitForPort } from './lib/process/ports.ts';
 import { spawnBackground } from './lib/process/spawn-background.ts';
@@ -107,6 +108,7 @@ function reportStartFailure(
 }
 
 // Start backend
+const backendLaunchedAt = new Date();
 const backend = spawnBackground(
 	logsDir,
 	'backend',
@@ -125,6 +127,10 @@ console.log(`   Waiting for backend to be ready...`);
 
 const backendWait = await waitForPort(backendPort, 'Backend', {
 	isAlive: () => isProcessAlive(backend.pid),
+	isUpdating: watchMigrationLock(rootDir, config.database, backend.pid, backendLaunchedAt),
+	onUpdating: (seconds) => {
+		console.log(`   The database is still being updated (${String(seconds)}s). Don't stop it.`);
+	},
 });
 if (backendWait !== 'listening') {
 	reportStartFailure('Backend', backendWait, `${logsDir}/backend.error.log`);

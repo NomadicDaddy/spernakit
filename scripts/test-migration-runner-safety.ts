@@ -24,10 +24,12 @@
  *  8. A failed restore says the restore failed, never that the database was restored.
  *  9. A successful restore says so, and the restored file is the clean backup.
  * 10. A clean database passes.
- * 13-20. The real runAutoMigrations refuses to migrate without a pre-migration backup and changes
+ * 13-18. The real runAutoMigrations refuses to migrate without a pre-migration backup and changes
  *     no schema first (an older ledger included), keeps the previous backup until a new one is
  *     complete under a run-owned pending name, and refuses a missing or empty journal while .sql
  *     files exist and a migrations folder it cannot list (lib/migration-startup-cases.ts).
+ * 19-20b. A startup-migration lock refuses the start, is never taken over, and is described with
+ *     only what is known about it (lib/migration-lock-cases.ts).
  * 24-28. A migration that damages the database is undone and refused on every start, and a CLI
  *     rollback keeps the rows of related tables (lib/migration-damage-cases.ts).
  */
@@ -37,6 +39,7 @@ import { join } from 'node:path';
 import { assertPostMigrationIntegrity } from '../backend/src/db/migrate/execution.ts';
 import { damageCases } from './lib/migration-damage-cases.ts';
 import { historyCases } from './lib/migration-history-cases.ts';
+import { startupLockCases } from './lib/migration-lock-cases.ts';
 import { retentionCase, retentionGuardsCase } from './lib/migration-retention-cases.ts';
 import {
 	ADD_SQL,
@@ -220,6 +223,7 @@ try {
 	await historyCases(assert);
 	startupCases();
 	startupRunnerCases(assert);
+	startupLockCases(assert);
 	damageCases(assert);
 } finally {
 	removeTempRoots();
