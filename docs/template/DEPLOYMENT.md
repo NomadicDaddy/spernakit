@@ -936,7 +936,7 @@ services:
             - SPERNAKIT_JWT_REFRESH_PRIVATE_KEY=-----BEGIN PRIVATE KEY-----\n...
             - SPERNAKIT_JWT_REFRESH_PUBLIC_KEY=-----BEGIN PUBLIC KEY-----\n...
             - SPERNAKIT_COOKIE_SECRET=your-secure-cookie-secret-min-32-characters
-            - SPERNAKIT_ENCRYPTION_KEY=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+            - SPERNAKIT_ENCRYPTION_KEY=your-64-character-hex-encryption-key
             - SPERNAKIT_API_KEY=your-secure-api-key-min-48-characters
 ```
 

@@ -61,6 +61,12 @@ this release.
   on by then, and those codes aren't shown again. Replace them under Profile > Security.
 - `bun run start` and `bun run stop` end any program that listens on the app's ports, without asking. Give a second
   checkout its own ports.
+- Saving a tab of the workspace settings deletes every stored setting the form doesn't know. Spernakit itself stores
+  none, but **an app that keeps its own settings in a workspace loses them.**
+- Until this version, the Docker Compose example in the deployment guide contained a working encryption key, and the
+  app accepts it. **If you copied that key, change it;** CONFIGURATION.md describes how, under Key Rotation.
+- This list isn't complete. Our reviews have about 230 more open findings, none of them rated high or critical. They
+  are planned for later versions.
 
 ## [3.54.0] - 2026-12-27
 
