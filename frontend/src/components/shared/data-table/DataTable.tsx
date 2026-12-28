@@ -238,7 +238,7 @@ function DataTable<TData extends RowData>({
 							onScrollBarWidth={setScrollBarWidth}
 							overscan={virtualize.overscan ?? 5}
 							rowHeight={virtualize.rowHeight ?? 35}
-							rows={rows}
+							table={table}
 						/>
 					) : (
 						<TableBody>

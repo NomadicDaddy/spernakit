@@ -1,4 +1,4 @@
-import { type Row, type RowData } from '@tanstack/react-table';
+import { type ReactTable, type Row, type RowData } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { type CSSProperties, useLayoutEffect } from 'react';
 
@@ -77,7 +77,7 @@ function VirtualTableBody<TData extends RowData>({
 	onScrollBarWidth,
 	overscan,
 	rowHeight,
-	rows,
+	table,
 }: {
 	colCount: number;
 	/** The measured widths of the headings by column id. */
@@ -91,10 +91,11 @@ function VirtualTableBody<TData extends RowData>({
 	onScrollBarWidth: (width: number) => void;
 	overscan: number;
 	rowHeight: number;
-	rows: Row<DataTableFeatures, TData>[];
+	table: ReactTable<DataTableFeatures, TData>;
 }) {
 	'use no memo';
 
+	const { rows } = table.getRowModel();
 	// eslint-disable-next-line react-hooks/incompatible-library -- @tanstack/react-virtual API is not React Compiler compatible
 	const virtualizer = useVirtualizer({
 		count: rows.length,

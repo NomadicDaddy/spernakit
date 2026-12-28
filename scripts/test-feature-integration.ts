@@ -243,7 +243,22 @@ try {
 			"import type { Row } from '@tanstack/react-table';\nexport const RowCells = ({ row }: { row: Row<object> }) => {\n",
 			'	return row.id;\n};\n',
 		],
+		[
+			'frontend/src/components/SortArrow.tsx',
+			"import type { Column } from '@tanstack/react-table';\ninterface Base { column: Column<object> }\ninterface SortArrowProps extends Base { label: string }\nexport function SortArrow({ column }: SortArrowProps) {\n",
+			'	return column.getIsSorted();\n}\n',
+		],
+		[
+			'frontend/src/components/SortMark.tsx',
+			"import type { Column } from '@tanstack/react-table';\ninterface Base { column: Column<object> }\ntype SortMarkProps = Base & { label: string };\nexport function SortMark({ column }: SortMarkProps) {\n",
+			'	return column.getIsSorted();\n}\n',
+		],
 	] as const;
+	const callbackOnly = 'frontend/src/components/RowPicker.tsx';
+	write(
+		callbackOnly,
+		"import type { Row } from '@tanstack/react-table';\ninterface RowPickerProps { onPick: (row: Row<object>) => void }\nexport function RowPicker({ onPick }: RowPickerProps) {\n	return typeof onPick;\n}\n",
+	);
 	for (const [path, head, body] of tableParts) write(path, head + body);
 	result = runCheck();
 	for (const [path] of tableParts) {
@@ -252,6 +267,10 @@ try {
 			`A compiled table part must fail the integration gate (${path}):\n${result.output}`,
 		);
 	}
+	assert(
+		!result.output.includes(callbackOnly),
+		'A callback that is given a row is no table part.',
+	);
 	for (const [path, head, body] of tableParts) write(path, `${head}	'use no memo';\n\n${body}`);
 	result = runCheck();
 	assert(
