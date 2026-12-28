@@ -19,7 +19,8 @@ this release.
   its own dialogs can drop them.**
 - A health alert says in one plain sentence what is wrong, such as "8.1% of the data disk is free (75.9 GB), less than
   20%", instead of the check's raw JSON. The number comes first, so alerts differ even where a list cuts them short.
-  Alerts already recorded keep their old text, and the full details stay in the check's history.
+  Alerts already recorded keep their old text, and the full details stay in the check's history. On a phone the alert's
+  buttons stay inside its frame.
 - Health alerts and the alert about a damaged database now reach the SYSOP too. They went to people with exactly the
   ADMIN role, and to nobody where there was none.
 - Marking a notification as read twice, as from two tabs, no longer answers with a 404.

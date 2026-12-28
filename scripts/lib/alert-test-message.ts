@@ -31,6 +31,12 @@ function alertMessages(assert: (condition: boolean, message: string) => void): v
 		'message: two values differ even when the list cuts the text',
 	);
 
+	const nearTheLimit = disk(19.96 * GB);
+	assert(
+		!nearTheLimit.startsWith('20%'),
+		`message: a value just below the limit never reads as the limit, got ${nearTheLimit}`,
+	);
+
 	const expected: [string, Record<string, unknown> | undefined, string][] = [
 		[
 			'filesystem',

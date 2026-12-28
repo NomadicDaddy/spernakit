@@ -37,13 +37,13 @@ export function AlertCard({ alert }: AlertCardProps) {
 		<div className="flex items-start gap-3 rounded border p-3">
 			<AlertTriangle
 				aria-hidden="true"
-				className={`mt-0.5 size-4 ${
+				className={`mt-0.5 size-4 shrink-0 ${
 					alert.severity === 'critical' ? 'text-destructive' : 'text-warning'
 				}`}
 			/>
-			<div className="flex-1">
-				<div className="flex items-center justify-between gap-2">
-					<div className="flex items-center gap-2">
+			<div className="min-w-0 flex-1">
+				<div className="flex flex-wrap items-center justify-between gap-2">
+					<div className="flex flex-wrap items-center gap-2">
 						<span className="text-sm font-medium capitalize">{alert.checkType}</span>
 						<Badge
 							variant={alert.severity === 'critical' ? 'destructive' : 'secondary'}>
@@ -82,7 +82,7 @@ export function AlertCard({ alert }: AlertCardProps) {
 						</div>
 					)}
 				</div>
-				<p className="mt-1 text-xs text-muted-foreground">{alert.message}</p>
+				<p className="mt-1 text-xs break-words text-muted-foreground">{alert.message}</p>
 				<p className="text-xs text-muted-foreground">{formatDateTime(alert.createdAt)}</p>
 			</div>
 		</div>
