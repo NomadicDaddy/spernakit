@@ -1,7 +1,5 @@
 import { resolve } from 'node:path';
 
-import type { UserRole } from '../../types/roles.ts';
-
 import { getConfig } from '../../config/configLoader.ts';
 import { projectRoot } from '../../config/configUtils.ts';
 import { BYTES_PER_MB } from '../../constants/files.ts';
@@ -119,7 +117,7 @@ function reportIntegrityResult(
 		});
 		broadcast({
 			message: `Database integrity check failed: ${result.message}. Immediate attention required.`,
-			roleFilter: 'ADMIN' satisfies UserRole,
+			minimumRole: 'ADMIN',
 			title: 'Database Integrity Alert',
 			type: 'error',
 		});

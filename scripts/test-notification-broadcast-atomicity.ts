@@ -10,16 +10,21 @@
  * 1. A trigger refuses one row of the last batch: the call throws, no row is kept, no session told.
  * 2. Without it, everybody gets one row and each open session is told once, about its own row.
  * 3. A role filter reaches only that role, and the count returned is the number of rows stored.
+ * 4. A health alert reaches every administrator, the SYSOP included, and nobody below.
+ * 5. Marking a notification as read twice succeeds twice and keeps the first time; somebody
+ *    else's is refused.
  */
 import { resolve } from 'node:path';
 
 import type { UserRole } from '../backend/src/types/roles.ts';
 
-import { initializeConfig } from '../backend/src/config/configLoader.ts';
+import { getConfig, initializeConfig } from '../backend/src/config/configLoader.ts';
 import { eq, getDb } from '../backend/src/db/index.ts';
 import { notifications } from '../backend/src/db/schema/notifications.ts';
 import { users } from '../backend/src/db/schema/users.ts';
+import { sendInAppAlert } from '../backend/src/services/notification/alertInAppNotification.ts';
 import { broadcast } from '../backend/src/services/notification/notificationBroadcastService.ts';
+import { markAsRead } from '../backend/src/services/notification/notificationMutations.ts';
 import {
 	cleanupConnection,
 	registerConnection,
@@ -54,6 +59,51 @@ function connect(id: number, role: UserRole): Pushed[] {
 		user: { id, role },
 	});
 	return pushed;
+}
+
+/** 4. A health alert reaches the administrators and the SYSOP. */
+function checkAlertAudience(): void {
+	getDb().delete(notifications).run();
+	const [sysop] = getDb()
+		.insert(users)
+		.values({ email: 'sysop@example.com', passwordHash: 'x', role: 'SYSOP', username: 'sysop' })
+		.returning({ id: users.id })
+		.all();
+	getConfig().alerting.inApp.enabled = true;
+	const sent = sendInAppAlert({
+		checkType: 'disk',
+		createdAt: new Date(),
+		id: 1,
+		message: '3% of the data disk is free',
+		severity: 'critical',
+	});
+	const reached = stored().map((row) => row.userId);
+	assert(sent.success, `4: the alert is sent, got ${String(sent.error)}`);
+	assert(
+		reached.length === ADMINS + 1 && reached.includes(sysop?.id ?? 0),
+		`4: the admins and the SYSOP are reached, got ${reached.join(',')}`,
+	);
+}
+
+/** 5. Marking as read again changes nothing and is no error. */
+function checkMarkAsRead(): void {
+	const [row] = stored();
+	if (!row) throw new Error('no notification to mark as read');
+	const readAt = () =>
+		stored()
+			.find(({ id }) => id === row.id)
+			?.readAt?.getTime();
+	assert(!markAsRead(row.id, row.userId + 1), "5: somebody else's notification is refused");
+	assert(readAt() === undefined, '5: and stays unread');
+	assert(markAsRead(row.id, row.userId), '5: the first call succeeds');
+	const longAgo = new Date('2026-01-01T00:00:00Z');
+	getDb()
+		.update(notifications)
+		.set({ readAt: longAgo })
+		.where(eq(notifications.id, row.id))
+		.run();
+	assert(markAsRead(row.id, row.userId), '5: a second call succeeds too');
+	assert(readAt() === longAgo.getTime(), '5: the second call keeps the time it was first read');
 }
 
 initializeConfig();
@@ -121,6 +171,8 @@ try {
 			roles.every((user) => reached.includes(user.id)),
 		`3: only the admins are reached, got ${String(admins)} for ${reached.join(',')}`,
 	);
+	checkAlertAudience();
+	checkMarkAsRead();
 	for (const { id } of sessions) cleanupConnection(`user-${String(id)}`);
 } finally {
 	await database.dispose();

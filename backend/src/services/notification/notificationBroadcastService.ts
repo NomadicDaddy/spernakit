@@ -1,12 +1,11 @@
 import type { NotificationType } from 'spernakit-shared';
 
-import { and, count, eq, isNull, or, sql } from 'drizzle-orm';
-
-import type { UserRole } from '../../types/roles.ts';
+import { and, count, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import { getDb } from '../../db/index.ts';
 import { notifications } from '../../db/schema/notifications.ts';
 import { users } from '../../db/schema/users.ts';
+import { hasMinimumRole, ROLE_HIERARCHY, type UserRole } from '../../types/roles.ts';
 import { isDefined } from '../../utils/dbHelpers.ts';
 import { logger } from '../../utils/logger.ts';
 import { broadcastToUser } from '../websocketService.ts';
@@ -16,9 +15,24 @@ const MAX_BROADCAST_BATCH_SIZE = 100;
 interface BroadcastInput {
 	createdBy?: number;
 	message: string;
+	/** Reach this role and every higher one. */
+	minimumRole?: UserRole;
+	/** Reach this role only. */
 	roleFilter?: UserRole;
 	title: string;
 	type: NotificationType;
+}
+
+/**
+ * The roles a minimum role stands for.
+ *
+ * @param minimumRole - The lowest role to include
+ * @returns That role and every higher one
+ */
+function rolesAtOrAbove(minimumRole: UserRole): UserRole[] {
+	return (Object.keys(ROLE_HIERARCHY) as UserRole[]).filter((role) =>
+		hasMinimumRole(role, minimumRole),
+	);
 }
 
 /**
@@ -35,6 +49,9 @@ function broadcast(input: BroadcastInput): number {
 	const userConditions = [eq(users.isDeleted, false)];
 	if (input.roleFilter) {
 		userConditions.push(eq(users.role, input.roleFilter));
+	}
+	if (input.minimumRole) {
+		userConditions.push(inArray(users.role, rolesAtOrAbove(input.minimumRole)));
 	}
 
 	const where = and(...userConditions);

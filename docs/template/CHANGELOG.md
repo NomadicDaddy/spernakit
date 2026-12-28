@@ -20,6 +20,9 @@ this release.
 - A health alert says in one plain sentence what is wrong, such as "8.1% of the data disk is free (75.9 GB), less than
   20%", instead of the check's raw JSON. The number comes first, so alerts differ even where a list cuts them short.
   Alerts already recorded keep their old text, and the full details stay in the check's history.
+- Health alerts and the alert about a damaged database now reach the SYSOP too. They went to people with exactly the
+  ADMIN role, and to nobody where there was none.
+- Marking a notification as read twice, as from two tabs, no longer answers with a 404.
 - A page with a long form no longer makes the window itself longer than the screen, with an empty stretch below.
 - With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
   still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind

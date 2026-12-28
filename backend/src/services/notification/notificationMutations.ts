@@ -11,14 +11,9 @@ const MARK_ALL_MAX_BATCHES = 100;
  * Find a non-deleted notification owned by the given user.
  * @param id
  * @param userId
- * @param extraConditions
  * @returns Notification stub or undefined if not found
  */
-function findOwned(
-	id: number,
-	userId: number,
-	extraConditions?: ReturnType<typeof eq>,
-): { id: number } | undefined {
+function findOwned(id: number, userId: number): { id: number } | undefined {
 	const db = getDb();
 	return db
 		.select({ id: notifications.id })
@@ -28,25 +23,26 @@ function findOwned(
 				eq(notifications.id, id),
 				eq(notifications.userId, userId),
 				eq(notifications.isDeleted, false),
-				extraConditions,
 			),
 		)
 		.get();
 }
 
 /**
- * Mark a notification as read.
+ * Mark a notification as read. One that is read already keeps the time it was first read.
  *
  * @param id - Notification ID
  * @param userId - Owner user ID
- * @returns True if updated
+ * @returns False when the user has no such notification
  */
 function markAsRead(id: number, userId: number): boolean {
-	const existing = findOwned(id, userId, isNull(notifications.readAt));
-	if (!existing) return false;
+	if (!findOwned(id, userId)) return false;
 
 	const db = getDb();
-	db.update(notifications).set({ readAt: new Date() }).where(eq(notifications.id, id)).run();
+	db.update(notifications)
+		.set({ readAt: new Date() })
+		.where(and(eq(notifications.id, id), isNull(notifications.readAt)))
+		.run();
 
 	return true;
 }

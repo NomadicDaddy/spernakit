@@ -1,4 +1,3 @@
-import type { UserRole } from '../../types/roles.ts';
 import type { AlertData, AlertNotificationResult } from './alertWebhook.ts';
 
 import { getConfig } from '../../config/configLoader.ts';
@@ -20,14 +19,14 @@ function sendInAppAlert(alert: AlertData): AlertNotificationResult {
 
 	const count = broadcastNotification({
 		message,
-		roleFilter: 'ADMIN' satisfies UserRole,
+		minimumRole: 'ADMIN',
 		title,
 		type: alert.severity === 'critical' ? 'error' : 'warning',
 	});
 
 	if (count === 0) {
-		logger.warn({ alertId: alert.id }, 'No admin users found for in-app alert notification');
-		return { channel: 'in-app', error: 'No admin users found', success: false };
+		logger.warn({ alertId: alert.id }, 'No administrator found for in-app alert notification');
+		return { channel: 'in-app', error: 'No administrator found', success: false };
 	}
 
 	logger.info(
