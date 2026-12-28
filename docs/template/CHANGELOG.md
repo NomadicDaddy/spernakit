@@ -25,6 +25,9 @@ this release.
 - Marking a notification as read twice, as from two tabs, no longer answers with a 404.
 - The database admin shows the restored tables right after a restore. For up to a minute it kept the earlier list, and
   could fail on a table that was gone.
+- With SQLite, a database update that rebuilds a table keeps its highest id. Before, a new bug report could get the
+  number of a deleted one, so that an old link opened somebody else's report. This covers an app's own tables too;
+  updates that already ran stay as they are.
 - A page with a long form no longer makes the window itself longer than the screen, with an empty stretch below.
 - With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
   still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind

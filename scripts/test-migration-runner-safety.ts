@@ -32,6 +32,7 @@
  *     only what is known about it (lib/migration-lock-cases.ts).
  * 24-28. A migration that damages the database is undone and refused on every start, and a CLI
  *     rollback keeps the rows of related tables (lib/migration-damage-cases.ts).
+ * 29. Both runners keep a rebuilt table's highest issued id (lib/migration-sequence-cases.ts).
  */
 import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
@@ -57,6 +58,7 @@ import {
 	violatingDatabase,
 	writeMigrations,
 } from './lib/migration-safety-fixtures.ts';
+import { sequenceCases } from './lib/migration-sequence-cases.ts';
 import { startupRunnerCases } from './lib/migration-startup-cases.ts';
 
 const failures: string[] = [];
@@ -225,6 +227,7 @@ try {
 	startupRunnerCases(assert);
 	startupLockCases(assert);
 	damageCases(assert);
+	sequenceCases(cli, assert);
 } finally {
 	removeTempRoots();
 }
@@ -234,4 +237,4 @@ if (failures.length > 0) {
 	for (const failure of failures) console.error(`  - ${failure}`);
 	process.exit(1);
 }
-console.log('migration runner safety: all 28 checks passed');
+console.log('migration runner safety: all 29 checks passed');

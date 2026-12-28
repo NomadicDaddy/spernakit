@@ -6,6 +6,7 @@ import { Database } from 'bun:sqlite';
 
 import type { JournalEntry, Paths, PerformanceMetrics } from './types.ts';
 
+import { keepIssuedIds, readIssuedIds } from '../../../backend/src/db/migrate/sequences.ts';
 import { prunePreMigrateBackups } from './backups.ts';
 import { assertNoOrphanedMigrations, selectPendingMigrations } from './discovery.ts';
 import { recordMigrationFailure, recordMigrationSuccess } from './history.ts';
@@ -59,7 +60,9 @@ function applyMigration(
 
 	db.exec('BEGIN');
 	try {
+		const issuedIds = readIssuedIds(db);
 		statementCount = executeStatements(db, statements);
+		keepIssuedIds(db, issuedIds);
 		assertMigrationIntegrity(db, entry.tag);
 		markMigrationApplied(db, entry.tag, contentHash);
 		db.exec('COMMIT');

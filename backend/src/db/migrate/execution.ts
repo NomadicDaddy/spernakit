@@ -8,6 +8,7 @@ import { logger } from '../../utils/logger.ts';
 import { createPreMigrationBackup, restoreFromBackup } from './backup.ts';
 import { computeContentHash, computeTagHash } from './discovery.ts';
 import { rewriteSqlForIdempotency } from './idempotency.ts';
+import { keepIssuedIds, readIssuedIds } from './sequences.ts';
 import { validateDatabaseIntegrity } from './validate.ts';
 
 function assertPreMigrationIntegrity(db: Database): void {
@@ -144,6 +145,7 @@ function applyMigrationEntry(db: Database, entry: JournalEntry, migrationsDir: s
 
 	db.exec('BEGIN');
 	try {
+		const issuedIds = readIssuedIds(db);
 		for (const statement of statements) {
 			// PRAGMA foreign_keys is handled out-of-transaction above
 			if (/^PRAGMA\s+foreign_keys/i.test(statement)) continue;
@@ -158,6 +160,7 @@ function applyMigrationEntry(db: Database, entry: JournalEntry, migrationsDir: s
 			}
 		}
 
+		keepIssuedIds(db, issuedIds);
 		assertMigrationIntegrity(db, entry.tag);
 
 		// Record (hash, content_hash) only after every statement succeeded or was
