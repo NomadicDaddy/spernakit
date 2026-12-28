@@ -1,8 +1,7 @@
-import type { ReactNode } from 'react';
-
 import { type ColumnDef, type RowData } from '@tanstack/react-table';
+import { type ReactNode, useState } from 'react';
 
-import { Table, TableBody, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody } from '@/components/ui/table';
 
 import type { DataTableFeatures } from './features';
 import type {
@@ -12,7 +11,7 @@ import type {
 } from './types';
 
 import { DataTableEmptyRow } from './DataTableEmptyRow';
-import { DataTableHeadCell } from './DataTableHeadCell';
+import { DataTableHeader } from './DataTableHeader';
 import { DataTableLoadingRows } from './DataTableLoadingRows';
 import { DataTablePagination } from './DataTablePagination';
 import { DataTableRows } from './DataTableRows';
@@ -191,6 +190,7 @@ function DataTable<TData extends RowData>({
 	);
 	// Empty while virtualized: VirtualTableBody deliberately ignores pinning, so resolving it
 	// anyway would pin the header cells against body cells that scroll freely underneath them.
+	const [scrollBarWidth, setScrollBarWidth] = useState(0);
 	const stickyColumns = resolveStickyColumns(isVirtual ? [] : visibleLeafColumns, widths);
 
 	// A server-filtered caller carries its own filter state, so its `isFiltered` is authoritative
@@ -219,31 +219,23 @@ function DataTable<TData extends RowData>({
 			 */}
 			<div className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-card)]">
 				<Table>
-					<TableHeader>
-						{table.getHeaderGroups().map((headerGroup, groupIndex, groups) => (
-							<TableRow
-								key={headerGroup.id}
-								// The leaf row carries the pinned columns, so it is the row whose
-								// cell widths the insets are measured from.
-								ref={groupIndex === groups.length - 1 ? headerRowRef : undefined}>
-								{headerGroup.headers.map((header) => (
-									<DataTableHeadCell
-										header={header}
-										key={header.id}
-										sticky={stickyColumns.get(header.column.id)}
-									/>
-								))}
-							</TableRow>
-						))}
-					</TableHeader>
+					<DataTableHeader
+						endInset={isVirtual ? scrollBarWidth : 0}
+						headerGroups={table.getHeaderGroups()}
+						headerRowRef={headerRowRef}
+						isVirtual={isVirtual}
+						stickyColumns={stickyColumns}
+					/>
 					{isVirtual && virtualize ? (
 						<VirtualTableBody
 							colCount={visibleColumnCount}
+							columnWidths={widths}
 							containerHeight={virtualize.containerHeight ?? 400}
 							containerRef={virtualContainerRef}
 							empty={empty}
 							isFiltered={isFiltered}
 							onClearFilters={clearFilters}
+							onScrollBarWidth={setScrollBarWidth}
 							overscan={virtualize.overscan ?? 5}
 							rowHeight={virtualize.rowHeight ?? 35}
 							rows={rows}

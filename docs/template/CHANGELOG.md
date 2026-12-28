@@ -29,6 +29,9 @@ this release.
   number of a deleted one, so that an old link opened somebody else's report. This covers an app's own tables too;
   updates that already ran stay as they are.
 - A page with a long form no longer makes the window itself longer than the screen, with an empty stretch below.
+- In a `DataTable` with `virtualize` the headings stand above their columns, also with a scroll bar and after a column is
+  hidden; they were up to 200 px off. A column's declared `size` is kept, so that on a phone such a table scrolls
+  sideways instead of squeezing its columns.
 - With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
   still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind
   blocked every later start. Only an update of the backend this start launched is waited for; a lock left by another

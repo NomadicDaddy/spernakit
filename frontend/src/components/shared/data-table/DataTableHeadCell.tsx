@@ -46,10 +46,19 @@ function readHeaderAlign<TData extends RowData>(
  * the button is named by the column label it contains. The arrow is decorative and hidden.
  */
 function DataTableHeadCell<TData extends RowData>({
+	endInset,
 	header,
+	isVirtual,
 	sticky,
 }: {
+	/** Room left free at the end, in pixels: the scroll bar of a virtualized body beneath it. */
+	endInset: number;
 	header: Header<DataTableFeatures, TData, unknown>;
+	/**
+	 * Whether the body is virtualized. Its cells are no table cells, so their content can't widen the
+	 * column, and the browser would shrink a declared width to that of the heading.
+	 */
+	isVirtual: boolean;
 	/** This column's pinning, or `undefined` when it is not pinned. */
 	sticky: StickyColumn | undefined;
 }) {
@@ -78,7 +87,14 @@ function DataTableHeadCell<TData extends RowData>({
 			}
 			className={cn(align === 'right' && 'text-right', sticky?.headClassName)}
 			data-column-id={header.column.id}
-			style={{ ...(width === undefined ? undefined : { width }), ...sticky?.style }}>
+			style={{
+				...(width === undefined ? undefined : { width }),
+				...(isVirtual && width !== undefined ? { minWidth: width } : undefined),
+				...(endInset === 0
+					? undefined
+					: { paddingRight: `calc(0.5rem + ${String(endInset)}px)` }),
+				...sticky?.style,
+			}}>
 			{canSort ? (
 				/*
 				 * The negative margin cancels the button's own `px-2` against the `th`'s, so a

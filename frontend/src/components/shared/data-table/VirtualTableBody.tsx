@@ -1,5 +1,6 @@
 import { type Row, type RowData } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import { type CSSProperties, useLayoutEffect } from 'react';
 
 import { TableBody } from '@/components/ui/table';
 
@@ -8,6 +9,19 @@ import type { DataTableEmpty } from './types';
 
 import { DataTableEmptyRow } from './DataTableEmptyRow';
 import { renderCell } from './renderCell';
+
+/**
+ * How wide a cell is: as its heading, which the browser laid out from the declared sizes and the
+ * content. The last one takes what is left, so that the scroll bar costs only that column.
+ *
+ * @param headingWidth - The measured width of the column's heading; undefined before the first measure
+ * @param isLast - Whether the cell ends the row
+ * @returns The cell's flex sizing
+ */
+function cellSize(headingWidth: number | undefined, isLast: boolean): CSSProperties {
+	if (headingWidth === undefined || isLast) return { flex: '1 1 0', minWidth: 0 };
+	return { flex: `0 0 ${String(headingWidth)}px` };
+}
 
 /**
  * Virtualized table body that renders only visible rows.
@@ -20,21 +34,27 @@ import { renderCell } from './renderCell';
  */
 function VirtualTableBody<TData extends RowData>({
 	colCount,
+	columnWidths,
 	containerHeight,
 	containerRef,
 	empty,
 	isFiltered,
 	onClearFilters,
+	onScrollBarWidth,
 	overscan,
 	rowHeight,
 	rows,
 }: {
 	colCount: number;
+	/** The measured widths of the headings by column id. */
+	columnWidths: ReadonlyMap<string, number>;
 	containerHeight: number;
 	containerRef: React.RefObject<HTMLDivElement | null>;
 	empty: DataTableEmpty | undefined;
 	isFiltered: boolean;
 	onClearFilters: () => void;
+	/** Told how much room the vertical scroll bar takes, so that the last heading can leave it too. */
+	onScrollBarWidth: (width: number) => void;
 	overscan: number;
 	rowHeight: number;
 	rows: Row<DataTableFeatures, TData>[];
@@ -46,6 +66,12 @@ function VirtualTableBody<TData extends RowData>({
 		getScrollElement: () => containerRef.current,
 		overscan,
 	});
+
+	// After every change of the rows: the scroll bar comes and goes with them.
+	useLayoutEffect(() => {
+		const scroller = containerRef.current;
+		onScrollBarWidth(scroller ? scroller.offsetWidth - scroller.clientWidth : 0);
+	}, [containerHeight, containerRef, onScrollBarWidth, rowHeight, rows.length]);
 
 	if (rows.length === 0) {
 		return (
@@ -67,7 +93,11 @@ function VirtualTableBody<TData extends RowData>({
 					<div
 						aria-rowcount={rows.length}
 						ref={containerRef}
-						style={{ height: containerHeight, overflow: 'auto' }}>
+						style={{
+							height: containerHeight,
+							overflowX: 'hidden',
+							overflowY: 'auto',
+						}}>
 						<div
 							style={{
 								height: virtualizer.getTotalSize(),
@@ -94,12 +124,16 @@ function VirtualTableBody<TData extends RowData>({
 											transform: `translateY(${virtualRow.start}px)`,
 											width: '100%',
 										}}>
-										{row.getVisibleCells().map((cell) => (
+										{row.getVisibleCells().map((cell, index, cells) => (
 											<div
-												className="flex-1 px-4 text-sm"
+												className="px-2 text-sm"
 												key={cell.id}
 												role="cell"
 												style={{
+													...cellSize(
+														columnWidths.get(cell.column.id),
+														index === cells.length - 1,
+													),
 													overflow: 'hidden',
 													textOverflow: 'ellipsis',
 													whiteSpace: 'nowrap',
