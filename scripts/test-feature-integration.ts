@@ -238,6 +238,11 @@ try {
 			'export function TableRows({ table }: { table: { getRowModel: () => { rows: string[] } } }) {\n',
 			'	return table.getRowModel().rows;\n}\n',
 		],
+		[
+			'frontend/src/components/RowCells.tsx',
+			"import type { Row } from '@tanstack/react-table';\nexport const RowCells = ({ row }: { row: Row<object> }) => {\n",
+			'	return row.id;\n};\n',
+		],
 	] as const;
 	for (const [path, head, body] of tableParts) write(path, head + body);
 	result = runCheck();

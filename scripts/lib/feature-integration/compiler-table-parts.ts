@@ -31,6 +31,30 @@ function importedPartNames(sourceFile: ts.SourceFile): Set<string> {
 	return names;
 }
 
+interface Component {
+	body: ts.ConciseBody;
+	name: string;
+	parameters: readonly ts.ParameterDeclaration[];
+}
+
+/** The components a statement declares: `function Name`, or `const Name =` with a function. */
+function componentsOf(statement: ts.Statement): Component[] {
+	const found: Component[] = [];
+	if (ts.isFunctionDeclaration(statement) && statement.body && statement.name) {
+		const { body, name, parameters } = statement;
+		found.push({ body, name: name.text, parameters });
+	}
+	if (ts.isVariableStatement(statement)) {
+		for (const { initializer, name } of statement.declarationList.declarations) {
+			if (!initializer || !ts.isIdentifier(name)) continue;
+			if (!ts.isArrowFunction(initializer) && !ts.isFunctionExpression(initializer)) continue;
+			const { body, parameters } = initializer;
+			found.push({ body, name: name.text, parameters });
+		}
+	}
+	return found.filter(({ name }) => /^[A-Z]/.test(name));
+}
+
 function contains(node: ts.Node, matches: (candidate: ts.Node) => boolean): boolean {
 	return (
 		matches(node) ||
@@ -59,15 +83,14 @@ function findCompiledTableParts(sourceFile: ts.SourceFile): string[] {
 		PART_READS.has(node.expression.name.text);
 
 	return sourceFile.statements
-		.filter(ts.isFunctionDeclaration)
-		.filter(({ body, name }) => body && name && /^[A-Z]/.test(name.text))
-		.filter(({ body }) => !hasUseNoMemo(body?.statements ?? []))
+		.flatMap(componentsOf)
+		.filter(({ body }) => !ts.isBlock(body) || !hasUseNoMemo(body.statements))
 		.filter(
 			({ body, parameters }) =>
 				parameters.some((parameter) => contains(parameter, takesPart)) ||
-				(body !== undefined && contains(body, readsPart)),
+				contains(body, readsPart),
 		)
-		.map(({ name }) => name?.text ?? '');
+		.map(({ name }) => name);
 }
 
 export { findCompiledTableParts, hasUseNoMemo };
