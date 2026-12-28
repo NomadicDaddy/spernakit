@@ -183,29 +183,5 @@ function applyConfigOverrides(
 	}
 }
 
-/**
- * Update a task's in-memory config (cronExpression and/or enabled).
- *
- * @param name - Registered task name
- * @param updates - Fields to update
- * @param updates.cronExpression - New schedule expression
- * @param updates.enabled - New enabled state
- * @returns Updated task definition, or null if the task doesn't exist
- */
-function updateTaskConfig(
-	name: string,
-	updates: { cronExpression?: string; enabled?: boolean },
-): null | TaskDefinition {
-	const task = tasks.get(name);
-	if (!task) return null;
-	if (updates.cronExpression !== undefined) {
-		task.cronExpression = updates.cronExpression;
-	}
-	if (updates.enabled !== undefined) {
-		task.enabled = updates.enabled;
-	}
-	return task;
-}
-
-export { applyConfigOverrides, getTaskList, parseInterval, registerTask, tasks, updateTaskConfig };
+export { applyConfigOverrides, getTaskList, parseInterval, registerTask, tasks };
 export type { TaskDefinition, TaskInfo };

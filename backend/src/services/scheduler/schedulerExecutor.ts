@@ -5,7 +5,16 @@ import { getDb } from '../../db/index.ts';
 import { scheduledTaskExecutions } from '../../db/schema/scheduledTasks.ts';
 import { logScheduler } from '../../utils/logger.ts';
 import { log as logAudit } from '../auditService.ts';
-import { tasks } from './schedulerRegistry.ts';
+import { type TaskDefinition, tasks } from './schedulerRegistry.ts';
+
+interface TaskOutcome {
+	durationMs: number;
+	error: null | string;
+	status: string;
+}
+
+/** The runs in progress, by task name; each settles once the run's outcome is recorded. */
+const runningTasks = new Map<string, Promise<void>>();
 
 /**
  * Create an execution record for a task that is about to run. A failed write is logged and the task
@@ -74,18 +83,12 @@ function failExecution(id: null | number, error: string, startedAt: Date): numbe
 }
 
 /**
- * Execute a task by name and log result.
- * @param taskName
+ * Run a task's handler and record how it ended.
+ * @param task
  * @returns Execution result with duration, error, and status
  */
-async function executeTask(
-	taskName: string,
-): Promise<{ durationMs: number; error: null | string; status: string }> {
-	const task = tasks.get(taskName);
-	if (!task) {
-		return { durationMs: 0, error: SERVICE_ERRORS.TASK_NOT_FOUND, status: 'failed' };
-	}
-
+async function runAndRecord(task: TaskDefinition): Promise<TaskOutcome> {
+	const taskName = task.name;
 	const startedAt = new Date();
 	const executionId = createExecution(taskName, startedAt);
 
@@ -103,14 +106,37 @@ async function executeTask(
 }
 
 /**
+ * Execute a task by name and log result. Every run goes through here, by the timer, at startup or by
+ * hand, so a task never runs twice at once and shutdown can wait for all of them.
+ * @param taskName
+ * @returns Execution result; TASK_ALREADY_RUNNING as its error when a run was in progress
+ */
+async function executeTask(taskName: string): Promise<TaskOutcome> {
+	const task = tasks.get(taskName);
+	if (!task) {
+		return { durationMs: 0, error: SERVICE_ERRORS.TASK_NOT_FOUND, status: 'failed' };
+	}
+	if (runningTasks.has(taskName)) {
+		return { durationMs: 0, error: SERVICE_ERRORS.TASK_ALREADY_RUNNING, status: 'failed' };
+	}
+
+	const { promise, resolve } = Promise.withResolvers<void>();
+	runningTasks.set(taskName, promise);
+	try {
+		return await runAndRecord(task);
+	} finally {
+		runningTasks.delete(taskName);
+		resolve();
+	}
+}
+
+/**
  * Manually trigger a task by name.
  *
  * @param taskName - Name of task to trigger
  * @returns Execution result
  */
-async function triggerTask(
-	taskName: string,
-): Promise<{ durationMs: number; error: null | string; status: string }> {
+async function triggerTask(taskName: string): Promise<TaskOutcome> {
 	const result = await executeTask(taskName);
 
 	logAudit({
@@ -173,4 +199,4 @@ function getTaskHistory(
 	});
 }
 
-export { executeTask, getTaskHistory, triggerTask };
+export { executeTask, getTaskHistory, runningTasks, triggerTask };

@@ -1469,6 +1469,19 @@
 			},
 			{
 				"cache": {
+					"inputs": [
+						"backend/drizzle/**",
+						"backend/src/**",
+						"package.json",
+						"scripts/test-scheduler-task-changes.ts"
+					]
+				},
+				"description": "A task that is running cannot be started again, one disabled or rescheduled while it runs keeps no old timer, and a change that cannot be stored leaves setting, list and timer as they were",
+				"name": "test:scheduler-task-changes",
+				"run": ["bun", "run", "test:scheduler-task-changes"]
+			},
+			{
+				"cache": {
 					"excludes": [
 						"**/node_modules/**",
 						"**/dist/**",

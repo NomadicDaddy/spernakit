@@ -2088,7 +2088,7 @@ Returns recent execution history for a specific task by name, including duration
 
 **Required Role:** ADMIN+
 
-Runs a scheduled task now, outside its interval, and answers when the run has ended. A task that fails still answers 200, with `status: "failed"` and the error message in `error`. Returns 404 if the task name is not registered.
+Runs a scheduled task now, outside its interval, and answers when the run has ended. A task that fails still answers 200, with `status: "failed"` and the error message in `error`. Returns 404 if the task name is not registered, and 409 if a run of the task is in progress.
 
 ---
 

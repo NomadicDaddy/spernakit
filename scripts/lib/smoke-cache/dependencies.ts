@@ -105,6 +105,8 @@ export const UNCACHEABLE_STEPS = new Set([
 	// Migrates a throwaway database and runs real scheduled backups and vacuums through the
 	// scheduler; a second or two, so it always runs.
 	'test:scheduler-maintenance-failure',
+	// Starts on a throwaway database, in process; a few seconds, so it always runs.
+	'test:scheduler-task-changes',
 	// Small seed-security fixtures always run; the rerun test also starts a disposable process.
 	'test:seed-announcement',
 	'test:seed-credentials-never-logged',
