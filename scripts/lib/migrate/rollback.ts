@@ -8,6 +8,7 @@ import path from 'node:path';
 
 import type { Paths } from './types.ts';
 
+import { keepIssuedIds, readIssuedIds } from '../../../backend/src/db/migrate/sequences.ts';
 import { computeHash, readJournal } from './journal.ts';
 import { getAppliedMigrations } from './records.ts';
 import {
@@ -82,6 +83,7 @@ export function executeRollback(
 	const fkWereDisabled = prepareForeignKeys(db, statements);
 	db.exec('BEGIN');
 	try {
+		const issuedIds = readIssuedIds(db);
 		for (const statement of statements) {
 			if (/^PRAGMA\s+foreign_keys/i.test(statement)) continue;
 			try {
@@ -92,6 +94,7 @@ export function executeRollback(
 			}
 		}
 
+		keepIssuedIds(db, issuedIds);
 		assertMigrationIntegrity(db, `${tag} (rollback)`);
 
 		// Remove migration record

@@ -1,17 +1,20 @@
 /**
  * Case 29 of scripts/test-migration-runner-safety.ts: a migration that rebuilds a table the way
  * Drizzle does (create, copy, drop, rename) keeps the highest id the table ever gave out, in the
- * CLI runner and in the startup runner.
+ * CLI runner and in the startup runner, and so does a rollback file that rebuilds one.
  *
  * Deleted rows are what matters: when the newest one was deleted before the rebuild, the next row
  * must not get its id, or an old link opens somebody else's report. The same with every row
  * deleted, where the rebuilt table starts without any counter.
  */
 import { Database } from 'bun:sqlite';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 import type { Paths } from './migrate/types.ts';
 
 import { runAutoMigrations } from '../../backend/src/db/autoMigrate.ts';
+import { executeRollback } from './migrate/rollback.ts';
 import { type ApplyModule, tempRoot, writeMigrations } from './migration-safety-fixtures.ts';
 
 const ISSUED = 5;
@@ -58,6 +61,24 @@ function afterRebuild(
 	}
 }
 
+/** Roll the rebuild back with a file that rebuilds the table again, and insert one more row. */
+function afterRollback(run: (paths: Paths) => void): number {
+	const [tag, sql] = Object.entries(REBUILD)[0] ?? ['', ''];
+	const paths = writeMigrations(tempRoot('sequence-rollback'), { ...BEFORE, ...REBUILD });
+	run(paths);
+	mkdirSync(paths.rollbacksDir, { recursive: true });
+	writeFileSync(join(paths.rollbacksDir, `${tag}.rollback.sql`), sql);
+	const db = new Database(paths.database);
+	try {
+		for (let row = 0; row < ISSUED; row++) insertReport(db);
+		db.query('DELETE FROM reports WHERE id = ?').run(ISSUED);
+		executeRollback(db, paths.rollbacksDir, tag, true);
+		return insertReport(db);
+	} finally {
+		db.close(true);
+	}
+}
+
 export function sequenceCases(
 	cli: ApplyModule,
 	assert: (condition: boolean, message: string) => void,
@@ -76,4 +97,9 @@ export function sequenceCases(
 			);
 		}
 	}
+	const next = afterRollback(runners.cli);
+	assert(
+		next === ISSUED + 1,
+		`29: after a rollback the next id is ${String(ISSUED + 1)}, got ${String(next)}`,
+	);
 }
