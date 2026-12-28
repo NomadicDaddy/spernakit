@@ -42,30 +42,20 @@ function isTableMutable(tableName: string): boolean {
 	return !MUTATION_DENIED_TABLES.has(tableName);
 }
 
-/** Cache TTL for allowed table names (60 seconds). */
-const TABLE_CACHE_TTL_MS = 60_000;
-let cachedTableNames: null | string[] = null;
-let tableCacheExpiry = 0;
-
 /**
- * Build a runtime allowlist of user table names from sqlite_master.
+ * Build a runtime allowlist of user table names from sqlite_master. Read on every call: a restore
+ * replaces the database while the process runs, and a kept list would name the old one's tables.
  * Excludes SQLite internal tables (sqlite_*) and Drizzle migration tables.
  * @returns Sorted array of allowed table names.
  */
 function getAllowedTableNames(): string[] {
-	const now = Date.now();
-	if (cachedTableNames && now < tableCacheExpiry) {
-		return cachedTableNames;
-	}
 	const raw = getRawClient();
 	const rows = raw
 		.prepare(
 			"SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '__drizzle_%' ORDER BY name",
 		)
 		.all() as { name: string }[];
-	cachedTableNames = rows.map((r) => r.name);
-	tableCacheExpiry = now + TABLE_CACHE_TTL_MS;
-	return cachedTableNames;
+	return rows.map((r) => r.name);
 }
 
 /**

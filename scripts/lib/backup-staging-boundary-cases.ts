@@ -30,7 +30,7 @@ import {
 	type RecoveryContext,
 	unkeepableRecovery,
 } from './backup-staging-recovery-cases.ts';
-import { rollbackWording } from './backup-staging-rollback-cases.ts';
+import { rollbackWording, tablesAfterRestore } from './backup-staging-rollback-cases.ts';
 
 interface BoundaryContext extends RecoveryContext {
 	dbPath: string;
@@ -120,6 +120,7 @@ export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await walSnapshotRefusal(ctx, join(ctx.backupDir, archive));
 	missingRollbackSource(ctx);
 	await rollbackWording(ctx, join(ctx.backupDir, archive));
+	await tablesAfterRestore(ctx, join(ctx.backupDir, archive));
 	await accessCases(ctx);
 	await pathCases(ctx);
 	await nameCases(ctx);

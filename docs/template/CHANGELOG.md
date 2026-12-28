@@ -23,6 +23,8 @@ this release.
 - Health alerts and the alert about a damaged database now reach the SYSOP too. They went to people with exactly the
   ADMIN role, and to nobody where there was none.
 - Marking a notification as read twice, as from two tabs, no longer answers with a 404.
+- The database admin shows the restored tables right after a restore. For up to a minute it kept the earlier list, and
+  could fail on a table that was gone.
 - A page with a long form no longer makes the window itself longer than the screen, with an empty stretch below.
 - With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
   still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind

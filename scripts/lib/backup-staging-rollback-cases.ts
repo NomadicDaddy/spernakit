@@ -4,6 +4,8 @@
  *     back and the error says so, after the failure that caused it.
  * 26. When the rollback fails too, the error says that and names the recovery archive, and nothing
  *     in the error or the log says the database was rolled back.
+ * 27. After a restore the database admin lists the restored tables at once, not the ones it listed
+ *     before: a table the restore removed would make the whole list fail.
  *
  * The integrity check of the live file is made to fail by answering its PRAGMA; the check of the
  * staged copy before the swap runs for real.
@@ -15,8 +17,12 @@ import { join } from 'node:path';
 import type { RestoreResult } from '../../backend/src/services/backup/backupRestoreHelpers.ts';
 import type { RecoveryContext } from './backup-staging-recovery-cases.ts';
 
-import { closeDatabase, initializeDatabase } from '../../backend/src/db/index.ts';
+import { closeDatabase, getDb, initializeDatabase } from '../../backend/src/db/index.ts';
 import { restoreFromBackup } from '../../backend/src/services/backup/backupCore.ts';
+import {
+	listTables,
+	validateTableName,
+} from '../../backend/src/services/database-admin/schemaIntrospection.ts';
 import { logger } from '../../backend/src/utils/logger.ts';
 
 const CHECK_FAILED = 'Restored database integrity check failed';
@@ -58,6 +64,26 @@ async function restoreFailingCheck(
 		logger.error = error;
 		logger.info = info;
 	}
+}
+
+/** 27. The table list follows a restore. */
+export async function tablesAfterRestore(ctx: RecoveryContext, archive: string): Promise<void> {
+	const added = 'added_after_backup';
+	getDb().run(`CREATE TABLE ${added} (id integer PRIMARY KEY)`);
+	ctx.assert(
+		listTables().some(({ tableName }) => tableName === added),
+		'27: control: the new table is listed before the restore',
+	);
+	const { success } = await restoreFromBackup(archive);
+	ctx.assert(success, '27: the restore succeeds');
+	let listed: string[] = [];
+	try {
+		listed = listTables().map(({ tableName }) => tableName);
+	} catch (err) {
+		ctx.assert(false, `27: the tables are listed after a restore, got ${String(err)}`);
+	}
+	ctx.assert(listed.includes('users') && !listed.includes(added), '27: the restored tables only');
+	ctx.assert(!validateTableName(added), '27: the table that is gone is refused');
 }
 
 export async function rollbackWording(
