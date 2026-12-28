@@ -2,7 +2,9 @@ import { Elysia, t } from 'elysia';
 
 import { HTTP_STATUS } from '../constants/httpStatus.ts';
 import { SERVICE_ERRORS } from '../constants/serviceResults.ts';
-import { authPlugin } from '../plugins/auth.ts';
+import { assertUser } from '../guards/role.ts';
+import { type AuthPayload, authPlugin } from '../plugins/auth.ts';
+import { actorFields } from '../services/auditService.ts';
 import {
 	changeTaskConfig,
 	getTaskHistory,
@@ -23,9 +25,11 @@ interface UpdateTaskContext {
 	body: UpdateTaskBody;
 	params: { name: string };
 	set: { status?: number | string };
+	user: AuthPayload | null;
 }
 
-function handleUpdateTask({ body, params, set }: UpdateTaskContext) {
+function handleUpdateTask({ body, params, set, user }: UpdateTaskContext) {
+	const actor = actorFields(assertUser(user));
 	// Validate cronExpression if provided
 	if (body.cronExpression !== undefined) {
 		try {
@@ -39,7 +43,7 @@ function handleUpdateTask({ body, params, set }: UpdateTaskContext) {
 		}
 	}
 
-	const updated = changeTaskConfig(params.name, body);
+	const updated = changeTaskConfig(params.name, body, actor);
 	if (!updated) {
 		set.status = HTTP_STATUS.NOT_FOUND;
 		return notFoundError('Task');
@@ -74,8 +78,8 @@ const taskRoutes = new Elysia({ detail: { tags: ['Tasks'] }, prefix: '/tasks' })
 	)
 	.post(
 		'/:name/trigger',
-		async ({ params, set }) => {
-			const result = await triggerTask(params.name);
+		async ({ params, set, user }) => {
+			const result = await triggerTask(params.name, actorFields(assertUser(user)));
 			if (result.error === SERVICE_ERRORS.TASK_NOT_FOUND) {
 				set.status = HTTP_STATUS.NOT_FOUND;
 				return notFoundError('Task');

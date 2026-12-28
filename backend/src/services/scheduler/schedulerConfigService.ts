@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/index.ts';
 import { scheduledTaskConfigs } from '../../db/schema/scheduledTasks.ts';
 import { logScheduler } from '../../utils/logger.ts';
-import { log as logAudit } from '../auditService.ts';
+import { type AuditActor, log as logAudit } from '../auditService.ts';
 import { tasks } from './schedulerRegistry.ts';
 import { rescheduleTask } from './schedulerTicks.ts';
 
@@ -71,12 +71,14 @@ function saveConfigOverride(taskName: string, config: TaskConfigOverride): void 
  *
  * @param taskName - Registered task name
  * @param updates - The fields to change; the interval has to be a valid one
+ * @param actor - Who changes it, for the audit entry
  * @returns The task's config after the change, or null when no such task is registered
  * @throws Error when the change could not be stored
  */
 function changeTaskConfig(
 	taskName: string,
 	updates: Partial<TaskConfigOverride>,
+	actor: AuditActor,
 ): ({ name: string } & TaskConfigOverride) | null {
 	const task = tasks.get(taskName);
 	if (!task) return null;
@@ -91,6 +93,7 @@ function changeTaskConfig(
 			action: 'TASK_CONFIG_UPDATE',
 			details: { ...config, taskName },
 			entityType: 'scheduled_task_configs',
+			...actor,
 		});
 	});
 	logScheduler('info', 'Saved task config override', { ...config, taskName });

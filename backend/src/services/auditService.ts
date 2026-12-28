@@ -4,3 +4,4 @@
  */
 export { getTotalCount, query } from './audit/auditQuery.ts';
 export { actorFields, log } from './audit/auditWrite.ts';
+export type { AuditActor } from './audit/auditWrite.ts';

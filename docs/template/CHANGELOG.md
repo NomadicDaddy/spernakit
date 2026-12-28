@@ -15,6 +15,7 @@ this release.
   timer.
 - A change to a scheduled task that can't be stored leaves everything as it was. The page used to show the change
   although it was not saved.
+- The audit log names who changed a scheduled task or started one by hand. Both entries stood there without a person.
 - A database check that finds damage shows as "Failed" under Scheduled Tasks, with what it found. It said "Completed",
   and only the log and the alert told of the damage. **While the damage lasts, the check runs again at every start and
   alerts each time.**

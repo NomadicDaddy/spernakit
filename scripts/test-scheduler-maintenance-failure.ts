@@ -47,6 +47,9 @@ import {
 import { registerTask } from '../backend/src/services/scheduler/schedulerRegistry.ts';
 import { getSeedUsersWithPasswords } from '../backend/src/utils/auth/passwordGenerator.ts';
 
+/** Who starts the tasks: the first of the seeded accounts. */
+const ADMIN = { userId: 1 };
+
 const failures: string[] = [];
 let checks = 0;
 function assert(condition: boolean, message: string): void {
@@ -88,7 +91,7 @@ const field = (result: unknown, key: string): unknown =>
 async function backupCases(): Promise<void> {
 	const backup = getConfig().database.backup;
 	backup.enabled = false;
-	const failed = await triggerTask('database-backup');
+	const failed = await triggerTask('database-backup', ADMIN);
 	assert(failed.status === 'failed', `1: a failed backup returns failed, got ${failed.status}`);
 	assert(
 		failed.error?.startsWith('Database backup failed: Backup is disabled') === true,
@@ -101,7 +104,7 @@ async function backupCases(): Promise<void> {
 	);
 
 	backup.enabled = true;
-	const done = await triggerTask('database-backup');
+	const done = await triggerTask('database-backup', ADMIN);
 	assert(
 		done.status === 'completed' && done.error === null,
 		`2: a backup that works completes, got ${done.status} ${String(done.error)}`,
@@ -121,7 +124,7 @@ async function vacuumCases(): Promise<void> {
 	const raw = getRawClient();
 	raw.run('BEGIN');
 	try {
-		const failed = await triggerTask('database-vacuum');
+		const failed = await triggerTask('database-vacuum', ADMIN);
 		assert(
 			failed.status === 'failed',
 			`3: a failed vacuum returns failed, got ${failed.status}`,
@@ -139,7 +142,7 @@ async function vacuumCases(): Promise<void> {
 		raw.run('ROLLBACK');
 	}
 
-	const done = await triggerTask('database-vacuum');
+	const done = await triggerTask('database-vacuum', ADMIN);
 	assert(
 		done.status === 'completed' && done.error === null,
 		`4: a vacuum that works completes, got ${done.status} ${String(done.error)}`,
@@ -173,7 +176,7 @@ function damagedCopy(): string {
 }
 
 async function integrityCases(): Promise<void> {
-	const sound = await triggerTask('database-integrity-check');
+	const sound = await triggerTask('database-integrity-check', ADMIN);
 	assert(
 		sound.status === 'completed' && sound.error === null,
 		`5: a sound database completes, got ${sound.status} ${String(sound.error)}`,
@@ -184,7 +187,7 @@ async function integrityCases(): Promise<void> {
 	);
 
 	getConfig().database.url = `file:${damagedCopy()}`;
-	const damaged = await triggerTask('database-integrity-check');
+	const damaged = await triggerTask('database-integrity-check', ADMIN);
 	assert(damaged.status === 'failed', `6: damage returns failed, got ${damaged.status}`);
 	assert(
 		damaged.error?.startsWith('Database integrity check failed: ') === true,

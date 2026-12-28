@@ -4,7 +4,7 @@ import { SERVICE_ERRORS } from '../../constants/serviceResults.ts';
 import { getDb } from '../../db/index.ts';
 import { scheduledTaskExecutions } from '../../db/schema/scheduledTasks.ts';
 import { logScheduler } from '../../utils/logger.ts';
-import { log as logAudit } from '../auditService.ts';
+import { type AuditActor, log as logAudit } from '../auditService.ts';
 import { type TaskDefinition, tasks } from './schedulerRegistry.ts';
 import { pruneFrequentRuns } from './schedulerRunHistory.ts';
 
@@ -137,9 +137,10 @@ async function executeTask(taskName: string): Promise<TaskOutcome> {
  * Manually trigger a task by name.
  *
  * @param taskName - Name of task to trigger
+ * @param actor - Who started it, for the audit entry
  * @returns Execution result
  */
-async function triggerTask(taskName: string): Promise<TaskOutcome> {
+async function triggerTask(taskName: string, actor: AuditActor): Promise<TaskOutcome> {
 	const result = await executeTask(taskName);
 
 	logAudit({
@@ -151,6 +152,7 @@ async function triggerTask(taskName: string): Promise<TaskOutcome> {
 			taskName,
 		},
 		entityType: 'scheduled_task_executions',
+		...actor,
 	});
 
 	return result;

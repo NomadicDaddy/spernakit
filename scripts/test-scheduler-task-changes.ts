@@ -11,12 +11,14 @@
  *    timer skips a tick meanwhile. Shutdown waits for a run started by hand.
  * 2. A task disabled while it runs arms no timer afterward; one whose interval changes while it runs
  *    has exactly one, with the new interval. A timer given to a task that has one replaces it.
- * 3. A change whose setting or audit entry can't be stored leaves the stored setting, the task list
+ * 3. The audit entries of a start by hand and of a change name who did it.
+ * 4. A change whose setting or audit entry can't be stored leaves the stored setting, the task list
  *    and the timer as they were. One that is stored changes all three.
  */
 import { resolve } from 'node:path';
 
 import { getDb } from '../backend/src/db/index.ts';
+import { auditLogs } from '../backend/src/db/schema/auditLogs.ts';
 import {
 	scheduledTaskConfigs,
 	scheduledTaskExecutions,
@@ -152,6 +154,18 @@ async function replacedTimerCase(): Promise<void> {
 	armedHours();
 }
 
+/** After the cases above: the real requests they made, each with the account that made it. */
+function auditCases(): void {
+	const entries = getDb().select().from(auditLogs).all();
+	for (const action of ['TASK_TRIGGER', 'TASK_CONFIG_UPDATE']) {
+		const actors = entries.filter((row) => row.action === action).map((row) => row.userId);
+		assert(
+			actors.length > 0 && actors.every((id) => id === sysop.id),
+			`3: ${action} names who did it, got ${JSON.stringify(actors)}`,
+		);
+	}
+}
+
 const storedConfig = (name: string): string => {
 	const row = getDb()
 		.select()
@@ -178,22 +192,22 @@ async function refusedChangeCases(): Promise<void> {
 		);
 		const refused = await change('refuses-changes', { cronExpression: '1h', enabled: false });
 		getDb().run('DROP TRIGGER test_failure');
-		assert(refused === 500, `3: ${what} fails, got ${String(refused)}`);
+		assert(refused === 500, `4: ${what} fails, got ${String(refused)}`);
 		const stored = storedConfig('refuses-changes');
-		assert(stored === 'none', `3: ${what} fails: nothing is stored, got ${stored}`);
+		assert(stored === 'none', `4: ${what} fails: nothing is stored, got ${stored}`);
 		const listed = listedConfig('refuses-changes');
-		assert(listed === '6h true', `3: ${what} fails: the list stays, got ${listed}`);
-		assert(armedHours() === '', `3: ${what} fails: the timer stays`);
+		assert(listed === '6h true', `4: ${what} fails: the list stays, got ${listed}`);
+		assert(armedHours() === '', `4: ${what} fails: the timer stays`);
 	}
 
 	const changed = await change('refuses-changes', { cronExpression: '1h' });
-	assert(changed === 200, `3: a good change is taken, got ${String(changed)}`);
-	assert(storedConfig('refuses-changes') === '1h true', '3: it is stored');
-	assert(listedConfig('refuses-changes') === '1h true', '3: the list shows it');
-	assert(armedHours() === '1.0', '3: the timer follows it');
+	assert(changed === 200, `4: a good change is taken, got ${String(changed)}`);
+	assert(storedConfig('refuses-changes') === '1h true', '4: it is stored');
+	assert(listedConfig('refuses-changes') === '1h true', '4: the list shows it');
+	assert(armedHours() === '1.0', '4: the timer follows it');
 	assert(
 		(await change('no-such-task', { enabled: false })) === 404,
-		'3: an unknown task is still a 404',
+		'4: an unknown task is still a 404',
 	);
 }
 
@@ -216,6 +230,7 @@ try {
 		},
 	);
 	await replacedTimerCase();
+	auditCases();
 	await refusedChangeCases();
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
