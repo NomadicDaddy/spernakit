@@ -20,7 +20,7 @@ interface UpdateContext {
 
 /** The limit in these checks, and an update that takes well over twice as long. */
 const LIMIT_MS = 1_500;
-const UPDATE_MS = 4_000;
+const UPDATE_MS = 6_000;
 const LAUNCH_MS = 30_000;
 const DATABASE = { dialect: 'sqlite', url: 'file:./data/app.db' };
 const LOCK_MODULE = resolve(import.meta.dirname, '../../../backend/src/db/migrate/lock.ts');

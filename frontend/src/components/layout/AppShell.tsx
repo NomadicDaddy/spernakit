@@ -210,8 +210,10 @@ function AppShellContent() {
 	const isWaiting = failureCount === 0 && errorUpdateCount === 0;
 	if (!isLayoutKnown && isWaiting) return null;
 
+	// `relative`, so that hidden form fields, which are placed absolutely, scroll with the page. They
+	// would otherwise make the window itself longer than the screen.
 	const mainClasses = cn(
-		'flex-1 overflow-y-auto',
+		'relative flex-1 overflow-y-auto',
 		containerWidth === 'centered' && 'mx-auto w-full max-w-[95rem]',
 	);
 
