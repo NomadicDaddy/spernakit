@@ -181,14 +181,11 @@ function BugReportButton({ onSubmit }: BugReportButtonProps) {
 				</Button>
 			</DialogTrigger>
 			{/*
-			  A viewport-capped height with the field block as the only scrolling row, so
-			  the footer stays on screen however long the description grows. Without the cap
-			  the dialog simply grew past the bottom of the window, 1,192px tall in a 566px
-			  viewport, and because <body> is overflow:hidden while a dialog is open nothing
-			  scrolled and Submit could not be reached at all. The row template names
-			  DialogContent's four children: header, tabs, fields, footer.
+			  The field block is the only scrolling row, so the footer stays on screen however
+			  long the description grows. The row template names DialogContent's four children:
+			  header, tabs, fields, footer.
 			*/}
-			<DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_auto_minmax(0,1fr)_auto] sm:max-w-md">
+			<DialogContent className="grid-rows-[auto_auto_minmax(0,1fr)_auto] sm:max-w-md">
 				<DialogHeader>
 					<DialogTitle className="flex items-center gap-2">
 						{kind === 'bug' ? (

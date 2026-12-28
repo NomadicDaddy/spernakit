@@ -90,11 +90,10 @@ function BugDetailDialog({ bugId, onOpenChange, onOpenReport }: BugDetailDialogP
 	return (
 		<Dialog onOpenChange={onOpenChange} open={bugId !== null}>
 			{/*
-			  Capped and row-templated for the same reason BugReportButton's dialog is: the
-			  description is up to 5,000 characters, so the body has to be the part that scrolls
-			  rather than the dialog growing past the bottom of a window that cannot scroll.
+			  Row-templated for the same reason BugReportButton's dialog is: the description is up
+			  to 5,000 characters, so the body is the part that scrolls and the heading stays.
 			*/}
-			<DialogContent className="max-h-[calc(100dvh-2rem)] grid-rows-[auto_minmax(0,1fr)] sm:max-w-2xl">
+			<DialogContent className="grid-rows-[auto_minmax(0,1fr)] sm:max-w-2xl">
 				{bug ? (
 					<>
 						<DialogHeader>

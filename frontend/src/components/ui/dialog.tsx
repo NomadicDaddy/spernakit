@@ -89,6 +89,11 @@ function DialogContent({
 	 * definite container width does not clamp. Here it measured a 385px track inside a 350px dialog
 	 * on /profile/api-keys, pushing the CopyButton off the one screen where the secret is shown
 	 * exactly once and cannot be re-read.
+	 *
+	 * The height stops short of the window, and what doesn't fit scrolls inside the dialog. <body>
+	 * doesn't scroll while a dialog is open, so without the limit the title and the buttons of a long
+	 * form lay outside the window, out of reach. A dialog where only one part should scroll names its
+	 * rows with `grid-rows-*`.
 	 */
 	return (
 		<DialogPortal data-slot="dialog-portal">
@@ -96,7 +101,7 @@ function DialogContent({
 			<DialogPrimitive.Content
 				aria-describedby={undefined}
 				className={cn(
-					'fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] grid-cols-[minmax(0,1fr)] gap-4 overscroll-contain rounded-xl border bg-card p-6 text-card-foreground shadow-[var(--shadow-elevated)] duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg',
+					'fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overscroll-contain rounded-xl border bg-card p-6 text-card-foreground shadow-[var(--shadow-elevated)] duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg',
 					className,
 				)}
 				data-slot="dialog-content"

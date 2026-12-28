@@ -14,6 +14,9 @@ this release.
   people see them now, and can drop its own workaround.
 - A page that says by itself that its data couldn't be loaded no longer gets a second message in the corner for a 404 or
   a server error. An expired session, missing rights and a rate limit are still announced.
+- A dialog is never taller than the window: a longer one scrolls inside. Its title and its buttons used to lie outside,
+  out of reach, with a long form on a phone or with enlarged text. **An app that set `max-h-*` and `overflow-y-auto` on
+  its own dialogs can drop them.**
 - With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
   still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind
   blocked every later start. Only an update of the backend this start launched is waited for; a lock left by another

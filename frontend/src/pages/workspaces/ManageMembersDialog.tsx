@@ -115,14 +115,12 @@ function ManageMembersDialog({
 			{/* `Dialog`, not `AlertDialog` — see the note in CreateWorkspaceDialog. */}
 			<Dialog onOpenChange={onOpenChange} open={isOpen}>
 				{/*
-				 * The width and the scroll cap are spelled out here because DialogContent, unlike
-				 * AlertDialogContent, has neither a `size` prop nor a built-in height cap. Dropping
-				 * to the default `sm:max-w-lg` would put this panel back at 512px — the width of the
-				 * create and edit prompts — and squeeze the member list into 462px until it scrolled
-				 * at five members; dropping `max-h-[85vh] overflow-y-auto` would let a long roster
-				 * run off both ends of the viewport with no way to reach the footer.
+				 * The width is spelled out here because DialogContent, unlike AlertDialogContent, has
+				 * no `size` prop. The default `sm:max-w-lg` would put this panel back at 512px, the
+				 * width of the create and edit prompts, and squeeze the member list into 462px until
+				 * it scrolled at five members.
 				 */}
-				<DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+				<DialogContent className="sm:max-w-2xl">
 					<DialogHeader>
 						<DialogTitle>Workspace Members</DialogTitle>
 						<DialogDescription>View and manage workspace members.</DialogDescription>

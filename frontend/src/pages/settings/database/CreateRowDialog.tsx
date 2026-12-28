@@ -55,7 +55,7 @@ function CreateRowDialog({
 				if (!isOpen) onClose();
 			}}
 			open={open}>
-			<DialogContent className="max-h-[80vh] overflow-y-auto">
+			<DialogContent>
 				<DialogHeader>
 					<DialogTitle>Insert Row</DialogTitle>
 					<DialogDescription className="sr-only">
