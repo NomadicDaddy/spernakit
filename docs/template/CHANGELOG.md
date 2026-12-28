@@ -25,9 +25,9 @@ this release.
 - Marking a notification as read twice, as from two tabs, no longer answers with a 404.
 - The database admin shows the restored tables right after a restore. For up to a minute it kept the earlier list, and
   could fail on a table that was gone.
-- With SQLite, a database update that rebuilds a table keeps its highest id. Before, a new bug report could get the
-  number of a deleted one, so that an old link opened somebody else's report. This covers an app's own tables too;
-  updates that already ran stay as they are.
+- With SQLite, a database update that rebuilds a table with `AUTOINCREMENT` ids keeps the highest id that the table ever
+  gave out, even if that row is gone. Before, a new bug report could get the number of a deleted one, so that an old
+  link opened somebody else's report. This covers an app's own tables too; updates that already ran stay as they are.
 - A page with a long form no longer makes the window itself longer than the screen, with an empty stretch below.
 - In a `DataTable` with `virtualize` the headings stand above their columns, also with a scroll bar and after a column is
   hidden; they were up to 200 px off. A column's declared `size` is kept, so that on a phone such a table scrolls
