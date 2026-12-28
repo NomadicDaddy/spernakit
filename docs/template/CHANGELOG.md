@@ -63,9 +63,9 @@ this release.
   checkout its own ports.
 - Saving a tab of the workspace settings deletes every stored setting the form doesn't know. The template
   itself stores only what its form has, but **an app that keeps settings of its own there loses them.**
-- Until this version, the Docker Compose example in the deployment guide contained a working field-encryption
-  key, and the app accepts it. **If you copied that key, change it:** CONFIGURATION.md describes the rotation of the
-  field-encryption key, under Key Rotation.
+- Until this version, the Docker Compose example in the deployment guide contained a field-encryption key
+  and a cookie secret that work, and the app accepts both. **If you copied one of them, replace it:** CONFIGURATION.md
+  describes how, under Key Rotation.
 - This list isn't complete. Our reviews have about 230 more open findings, none of them rated high or critical. About
   150 concern what users or operators can meet, most of them small; the others concern tests and tools. They are
   planned for later versions.
