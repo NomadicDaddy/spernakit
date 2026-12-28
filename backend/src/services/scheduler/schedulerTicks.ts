@@ -85,6 +85,7 @@ function armTick(name: string, ticker: Ticker, intervalMs: number, delayMs: numb
  */
 function startTicks(name: string, intervalMs: number, delayMs = intervalMs): void {
 	if (stopped) return;
+	clearTimeout(tickers.get(name)?.handle);
 	const ticker: Ticker = {};
 	tickers.set(name, ticker);
 	armTick(name, ticker, intervalMs, delayMs);

@@ -10,7 +10,7 @@
  * 1. A task that is running can't be started a second time: 409, and only one run is stored. Its
  *    timer skips a tick meanwhile. Shutdown waits for a run started by hand.
  * 2. A task disabled while it runs arms no timer afterward; one whose interval changes while it runs
- *    has exactly one, with the new interval.
+ *    has exactly one, with the new interval. A timer given to a task that has one replaces it.
  * 3. A change whose setting or audit entry can't be stored leaves the stored setting, the task list
  *    and the timer as they were. One that is stored changes all three.
  */
@@ -141,6 +141,16 @@ async function changeDuringRun(
 	assert(afterRun === expected.afterRun, `2: the old run of ${name} armed "${afterRun}"`);
 }
 
+async function replacedTimerCase(): Promise<void> {
+	registerTask({ cronExpression: '1h', enabled: true, handler: () => null, name: 'armed-twice' });
+	startTicks('armed-twice', HOUR, 20);
+	startTicks('armed-twice', HOUR, 20);
+	await Bun.sleep(80);
+	const runs = runsOf('armed-twice').length;
+	assert(runs === 1, `2: a second timer replaces the first, got ${String(runs)} runs`);
+	armedHours();
+}
+
 const storedConfig = (name: string): string => {
 	const row = getDb()
 		.select()
@@ -204,6 +214,7 @@ try {
 			afterRun: '',
 		},
 	);
+	await replacedTimerCase();
 	await refusedChangeCases();
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
