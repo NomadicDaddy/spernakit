@@ -4244,6 +4244,7 @@
 						"backend/src/templates/email/**",
 						"scripts/lib/alert-test-cached-sample.ts",
 						"scripts/lib/alert-test-disk.ts",
+						"scripts/lib/alert-test-message.ts",
 						"scripts/lib/alert-test-storage-failure.ts",
 						"scripts/lib/alert-test-zero-cooldown.ts",
 						"scripts/lib/test-auth-keys.ts",

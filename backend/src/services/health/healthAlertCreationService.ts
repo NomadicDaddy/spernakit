@@ -12,6 +12,7 @@ import {
 	sendUnstoredAlert,
 	unstoredDeliveryAt,
 } from './healthAlertDeliveries.ts';
+import { alertMessageFor } from './healthAlertMessage.ts';
 import { getHealthConfig } from './healthConfigService.ts';
 
 const SEVERITY_ORDER = { degraded: 1, unhealthy: 2 } as const;
@@ -24,10 +25,6 @@ interface HealthCheckInput {
 
 type AlertRow = typeof healthCheckAlerts.$inferSelect;
 type AlertSeverity = 'critical' | 'warn';
-
-function alertMessageFor(check: HealthCheckInput): string {
-	return `${check.checkType} check ${check.status}: ${JSON.stringify(check.details)}`;
-}
 
 function alertSeverityFor(status: string): AlertSeverity {
 	return status === 'unhealthy' ? 'critical' : 'warn';

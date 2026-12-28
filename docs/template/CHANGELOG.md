@@ -17,6 +17,9 @@ this release.
 - A dialog is never taller than the window, and never touches its sides: a longer one scrolls inside. Its title and its buttons used to lie outside,
   out of reach, with a long form on a phone or with enlarged text. **An app that set `max-h-*` and `overflow-y-auto` on
   its own dialogs can drop them.**
+- A health alert says in one plain sentence what is wrong, such as "8.1% of the data disk is free (75.9 GB), less than
+  20%", instead of the check's raw JSON. The number comes first, so alerts differ even where a list cuts them short.
+  Alerts already recorded keep their old text, and the full details stay in the check's history.
 - A page with a long form no longer makes the window itself longer than the screen, with an empty stretch below.
 - With SQLite, `bun run start` waits for a database update, however long it takes, and says every 30 seconds that it is
   still going. Before, it stopped the backend after 30 seconds in the middle of the update, and the lock left behind
