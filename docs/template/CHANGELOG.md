@@ -3,7 +3,7 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.55.0] - 2026-12-27
 
 ### Fixed
 
@@ -42,6 +42,19 @@ this release.
   lock, any pre-migration backups it finds beside the database, and what to check before you delete the lock by hand.
 - `test:email-normalization` no longer fails in an app that has migrations of its own after `lowercase_user_emails`.
   **An app that carries its own copy of this test can drop it, with its line in `.templateoverrides`.**
+
+### Known issues
+
+- The code audits were not rerun for this release. Security and logic were last checked on 2026-12-24, the other audits
+  on 2026-12-09 or earlier; everything since then has had its own review.
+- If the app or the computer stops while a backup is being restored, the database can be left incomplete. The emergency
+  copy made just before the restore is still there; the deployment guide describes how to restore it by hand.
+- Under Settings > Scheduled Tasks, a database check that found damage shows as "Completed". The log and the alert do
+  report the damage.
+- The dialog that turns on two-factor authentication can be closed before the recovery codes are saved. It is already
+  on by then, and those codes aren't shown again. Replace them under Profile > Security.
+- `bun run start` and `bun run stop` end any program that listens on the app's ports, without asking. Give a second
+  checkout its own ports.
 
 ## [3.54.0] - 2026-12-27
 
