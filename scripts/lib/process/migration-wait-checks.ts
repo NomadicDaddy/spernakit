@@ -9,7 +9,7 @@ import { join, resolve } from 'node:path';
 import { buildOsChildEnv } from '../../../backend/src/config/configSecrets.ts';
 import { watchMigrationLock } from './migration-wait.ts';
 import { isProcessAlive } from './pid-files.ts';
-import { type PortWaitResult, waitForPort } from './ports.ts';
+import { PORT_CHECK_INTERVAL_MS, type PortWaitResult, waitForPort } from './ports.ts';
 
 type Assert = (condition: boolean, message: string) => void;
 
@@ -22,6 +22,8 @@ interface UpdateContext {
 const LIMIT_MS = 1_500;
 const UPDATE_MS = 6_000;
 const LAUNCH_MS = 30_000;
+/** The wait looks at the lock only so often: a pause and one connection attempt lie between. */
+const LOOK_MS = 2 * PORT_CHECK_INTERVAL_MS;
 const DATABASE = { dialect: 'sqlite', url: 'file:./data/app.db' };
 const LOCK_MODULE = resolve(import.meta.dirname, '../../../backend/src/db/migrate/lock.ts');
 
@@ -54,7 +56,10 @@ async function waitForLock(path: string): Promise<void> {
 	while (!existsSync(path) && Date.now() < deadline) await Bun.sleep(20);
 }
 
-/** Launch a server whose update holds the lock, and wait for it as start.ts does. */
+/**
+ * Launch a server whose update holds the lock, and wait for it as start.ts does.
+ * @returns The result, the announcements, and the time since the lock was there
+ */
 async function waitForUpdate(
 	port: number,
 	listens: boolean,
@@ -78,13 +83,14 @@ async function waitForUpdate(
 	const notices: number[] = [];
 	try {
 		await waitForLock(`${dbPath}.migrate.lock`);
+		const lockedAt = Date.now();
 		const result = await waitForPort(port, 'Updating', {
 			isAlive: () => isProcessAlive(launched.pid),
 			isUpdating: watchMigrationLock(root, DATABASE, launched.pid, launchedAt),
 			onUpdating: (seconds) => notices.push(seconds),
 			timeoutMs: LIMIT_MS,
 		});
-		return { elapsed: Date.now() - launchedAt.getTime(), notices, result };
+		return { elapsed: Date.now() - lockedAt, notices, result };
 	} finally {
 		if (process.platform === 'win32') {
 			Bun.spawnSync(['taskkill', '/T', '/F', '/PID', String(launched.pid)], {
@@ -156,7 +162,7 @@ export async function checkUpdateWait(context: UpdateContext): Promise<void> {
 	]);
 
 	assert(
-		listening.result === 'listening' && listening.elapsed >= UPDATE_MS,
+		listening.result === 'listening' && listening.elapsed >= UPDATE_MS - LOOK_MS,
 		`an update longer than the limit must be waited out, got ${listening.result} after ${String(listening.elapsed)} ms`,
 	);
 	assert(
@@ -165,7 +171,7 @@ export async function checkUpdateWait(context: UpdateContext): Promise<void> {
 	);
 	assert(
 		silent.result === 'timeout' &&
-			silent.elapsed >= UPDATE_MS + LIMIT_MS &&
+			silent.elapsed >= UPDATE_MS + LIMIT_MS - LOOK_MS &&
 			silent.elapsed < UPDATE_MS + LIMIT_MS + LAUNCH_MS,
 		`after the update the usual limit must hold, got ${silent.result} after ${String(silent.elapsed)} ms`,
 	);

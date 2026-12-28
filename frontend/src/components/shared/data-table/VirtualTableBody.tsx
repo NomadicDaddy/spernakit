@@ -1,4 +1,4 @@
-import { type Row, type RowData } from '@tanstack/react-table';
+import { type Cell, type Row, type RowData } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { type CSSProperties, useLayoutEffect } from 'react';
 
@@ -21,6 +21,37 @@ import { renderCell } from './renderCell';
 function cellSize(headingWidth: number | undefined, isLast: boolean): CSSProperties {
 	if (headingWidth === undefined || isLast) return { flex: '1 1 0', minWidth: 0 };
 	return { flex: `0 0 ${String(headingWidth)}px` };
+}
+
+/**
+ * One row's cells, each as wide as its heading. They come in as a list, not as the row: the row stays
+ * the same object when a column is hidden, and React would keep the old cells.
+ */
+function VirtualCells<TData extends RowData>({
+	cells,
+	columnWidths,
+}: {
+	cells: Cell<DataTableFeatures, TData, unknown>[];
+	columnWidths: ReadonlyMap<string, number>;
+}) {
+	return (
+		<>
+			{cells.map((cell, index) => (
+				<div
+					className="px-2 text-sm"
+					key={cell.id}
+					role="cell"
+					style={{
+						...cellSize(columnWidths.get(cell.column.id), index === cells.length - 1),
+						overflow: 'hidden',
+						textOverflow: 'ellipsis',
+						whiteSpace: 'nowrap',
+					}}>
+					{renderCell(cell.column.columnDef.cell, cell.getContext())}
+				</div>
+			))}
+		</>
+	);
 }
 
 /**
@@ -124,26 +155,10 @@ function VirtualTableBody<TData extends RowData>({
 											transform: `translateY(${virtualRow.start}px)`,
 											width: '100%',
 										}}>
-										{row.getVisibleCells().map((cell, index, cells) => (
-											<div
-												className="px-2 text-sm"
-												key={cell.id}
-												role="cell"
-												style={{
-													...cellSize(
-														columnWidths.get(cell.column.id),
-														index === cells.length - 1,
-													),
-													overflow: 'hidden',
-													textOverflow: 'ellipsis',
-													whiteSpace: 'nowrap',
-												}}>
-												{renderCell(
-													cell.column.columnDef.cell,
-													cell.getContext(),
-												)}
-											</div>
-										))}
+										<VirtualCells
+											cells={row.getVisibleCells()}
+											columnWidths={columnWidths}
+										/>
 									</div>
 								);
 							})}
