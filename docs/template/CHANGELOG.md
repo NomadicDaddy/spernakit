@@ -3,6 +3,13 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- `test:email-normalization` no longer fails in an app that has migrations of its own after `lowercase_user_emails`.
+  **An app that carries its own copy of this test can drop it, with its line in `.templateoverrides`.**
+
 ## [3.54.0] - 2026-12-27
 
 ### Added

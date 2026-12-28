@@ -20,7 +20,7 @@
 import { Database } from 'bun:sqlite';
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { exit } from 'node:process';
 
 import { initializeConfig } from '../backend/src/config/configLoader.ts';
@@ -148,20 +148,26 @@ async function oauthCase(): Promise<void> {
 	assert(getDb().select().from(users).all().length === before, '2: nothing must be written');
 }
 
-/** The migrations folder as it was before the one under test, in a folder of its own. */
-function earlierMigrations(dir: string): string {
-	const earlier = join(dir, 'drizzle');
-	cpSync(MIGRATIONS, earlier, {
-		filter: (path) => !path.endsWith(`${MIGRATION_NAME}.sql`),
-		recursive: true,
-	});
-	const journalPath = join(earlier, 'meta', '_journal.json');
-	const journal = JSON.parse(readFileSync(journalPath, 'utf8')) as { entries: { tag: string }[] };
+/**
+ * The migrations folder as it was just before or just after the one under test, in a folder of its
+ * own. An app adds migrations of its own later, and those have no part in this test.
+ */
+function migrationsAsOf(when: 'after' | 'before', dir: string): string {
+	const journal = JSON.parse(readFileSync(join(MIGRATIONS, 'meta', '_journal.json'), 'utf8')) as {
+		entries: { tag: string }[];
+	};
 	const at = journal.entries.findIndex((entry) => entry.tag.endsWith(MIGRATION_NAME));
 	assert(at > 0, `3: the journal must list ${MIGRATION_NAME}`);
-	journal.entries = journal.entries.slice(0, at);
-	writeFileSync(journalPath, JSON.stringify(journal));
-	return earlier;
+	journal.entries = journal.entries.slice(0, when === 'after' ? at + 1 : at);
+
+	const folder = join(dir, when);
+	const kept = new Set(journal.entries.map((entry) => `${entry.tag}.sql`));
+	cpSync(MIGRATIONS, folder, {
+		filter: (path) => !path.endsWith('.sql') || kept.has(basename(path)),
+		recursive: true,
+	});
+	writeFileSync(join(folder, 'meta', '_journal.json'), JSON.stringify(journal));
+	return folder;
 }
 
 /** Migrate a database holding these addresses; the last account is a deleted one. */
@@ -169,7 +175,7 @@ function migrate(emails: string[]): { after: string[]; applied: number; error: s
 	const dir = mkdtempSync(join(tmpdir(), 'spernakit-email-migration-'));
 	try {
 		const dbPath = join(dir, 'test.db');
-		runAutoMigrations(dbPath, earlierMigrations(dir));
+		runAutoMigrations(dbPath, migrationsAsOf('before', dir));
 		const before = new Database(dbPath);
 		const insert = before.query(
 			`INSERT INTO users (username, email, password_hash, role, is_deleted, created_at, updated_at)
@@ -187,7 +193,7 @@ function migrate(emails: string[]): { after: string[]; applied: number; error: s
 
 		let error = '';
 		try {
-			runAutoMigrations(dbPath, MIGRATIONS);
+			runAutoMigrations(dbPath, migrationsAsOf('after', dir));
 		} catch (err) {
 			error = err instanceof Error ? err.message : String(err);
 		}
