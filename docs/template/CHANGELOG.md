@@ -12,6 +12,8 @@ this release.
   setting, and the audit log no longer names it as removed.
 - A page that somebody may not open says so at once. It asked the server three more times first, about seven seconds in
   which one saw only a loading page.
+- A dialog's title ends beside its close button. On a phone a title that filled its row ran on under the X, and so did a
+  very long one on a wide screen. A dialog without the X keeps the whole width.
 
 ### Upgrade notes
 
