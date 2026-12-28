@@ -179,13 +179,14 @@ Derived applications inherit template-managed files from spernakit. Over time, t
 
 ### Feature Integration Check
 
-When adding a new backend route plugin or frontend page, the feature integration check ensures it is actually wired into the app. It fails on five things:
+When adding a new backend route plugin or frontend page, the feature integration check ensures it is actually wired into the app. It fails on six things:
 
 - **Backend route**: An Elysia instance exported from `backend/src/routes/` that `create-api-app.ts` does not reach through `.use()` calls. Mount your own groups through `routes/domain.ts`.
 - **Frontend page**: A `*Page.tsx` component under `frontend/src/pages/` that is not imported in `frontend/src/routes/lazyPages.ts`.
 - **Skeleton imports**: A page or component that imports a shared skeleton from `@/components/shared/<Name>` instead of `@/components/shared/skeletons/<Name>`.
 - **Shared code that depends on a page**: A module under `components/`, `hooks/`, `lib/` or `stores/` that imports from `pages/`.
 - **Manual memoization**: `useMemo`, `useCallback` or `memo` in a file without a `'use no memo'` directive.
+- **Compiled table parts**: A component whose props hold a `Header`, `HeaderGroup`, `Row`, `Cell` or `Column` type imported from TanStack Table, directly or through prop types declared in the same file, or that calls `getHeaderGroups()`, `getRowModel()` or `getVisibleCells()`, without a `'use no memo'` directive at the top of the component or the file. TanStack returns the same objects after a sort or a selection, so compiled code would keep the old picture.
 
 **Running**: `bun run check:feature-integration` (also runs as part of `smoke:qc` and CI)
 
@@ -1060,7 +1061,7 @@ Spernakit v3 runs on SQLite. Keep `database.dialect` set to `sqlite`.
 - **Auto-migration**: SQLite applies pending migrations at startup via `autoMigrate.ts`.
 - **Schema management (development)**: `db:generate` followed by `db:migrate`
 - **Schema management (production)**: `db:migrate` via custom `scripts/migrate.ts` with transaction-wrapped migrations
-- **Runner safety (both runners)**: the startup runner and `db:migrate` refuse to run when a `.sql` file is missing from `_journal.json`, or when `__drizzle_migrations` holds a hash that matches no journal tag. Both check integrity and foreign keys inside each migration's transaction, before it commits, so a failed check rolls back the migration and its journal row. The startup runner checks the whole database once more when every pending migration is applied. Both runners record each migration's `content_hash`, and both warn when an applied file has changed since. If the post-migration check fails on startup, the server refuses to start, and the error says whether a pre-migration backup was restored, failed to restore, or did not exist.
+- **Runner safety (both runners)**: the startup runner and `db:migrate` refuse to run when a `.sql` file is missing from `_journal.json`, or when `__drizzle_migrations` holds a hash that matches no journal tag. Both check integrity and foreign keys inside each migration's transaction, before it commits, so a failed check rolls back the migration and its journal row. The startup runner checks the whole database once more when every pending migration is applied. Both runners record each migration's `content_hash`, and both warn when an applied file has changed since. Both, and `db:migrate --rollback`, keep the highest id an `AUTOINCREMENT` table ever gave out when a migration rebuilds it, so a migration can't lower that counter. If the post-migration check fails on startup, the server refuses to start, and the error says whether a pre-migration backup was restored, failed to restore, or did not exist.
 - **Pre-migration backups**: `db:migrate` takes a `VACUUM INTO` copy beside the database (`<db>.pre-migrate-<time>.bak`) only when migrations are pending, then keeps that copy plus the four newest older timestamped copies (regular files only, either naming) and deletes the rest, including the per-start `<db>.pre-migrate.<14 digits>.bak` files older container images left. The startup runner writes one fixed-name `<db>.pre-migrate.bak` and deletes it once its migrations succeed. If that file is still there on a later start, the runner checks the database first and refuses to start while it fails. The container entrypoint no longer copies the database on every start.
 
 ---
