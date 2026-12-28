@@ -145,7 +145,8 @@ async function replacedTimerCase(): Promise<void> {
 	registerTask({ cronExpression: '1h', enabled: true, handler: () => null, name: 'armed-twice' });
 	startTicks('armed-twice', HOUR, 20);
 	startTicks('armed-twice', HOUR, 20);
-	await Bun.sleep(80);
+	await until(() => runsOf('armed-twice').length > 0, 'the task armed twice has run');
+	await Bun.sleep(60);
 	const runs = runsOf('armed-twice').length;
 	assert(runs === 1, `2: a second timer replaces the first, got ${String(runs)} runs`);
 	armedHours();
