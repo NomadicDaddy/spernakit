@@ -19,10 +19,11 @@ this release.
   and only the log and the alert told of the damage. **While the damage lasts, the check runs again at every start and
   alerts each time.**
 - **The history of scheduled tasks no longer fills the database.** A task that runs every minute or more often keeps its
-  newest successful run and its newest 1,000 failed ones; each run removes up to 250 older ones, so a large history goes
-  over some hours. The daily cleanup also removes every run older than `retention.scheduledTaskExecutionsDays`; it
-  stopped at 5,000 a day, fewer than a few such tasks add. Deleting rows doesn't make the file smaller: the
-  database vacuum does, weekly or by "Run now", and it needs free disk space for a second copy.
+  newest successful run and its newest 1,000 failed ones; each run removes up to 250 older entries of its own outcome,
+  so a large history goes step by step. The daily cleanup removes every finished run older than
+  `retention.scheduledTaskExecutionsDays` (0 keeps them all) and leaves a run still going; it used to stop at 5,000 a
+  day, fewer than a few such tasks add. Deleting rows doesn't make the file smaller: the database vacuum does, weekly or
+  by "Run now", and it needs free disk space for a second copy.
 - Used and expired links for changing an email address are deleted each day. They were kept until the account was
   deleted, each with the address somebody had asked for.
 

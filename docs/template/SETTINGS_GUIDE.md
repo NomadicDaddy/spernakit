@@ -349,7 +349,7 @@ A failed backup or vacuum, and a database check that finds damage, appear as a f
 in the expanded row.
 
 A task runs once at a time: **Run now** on a task that is running is refused. Of a task that runs every
-minute or more often, only the newest successful run and the newest failed ones are kept.
+minute or more often, only the newest successful run and the newest 1,000 failed ones are kept.
 
 ---
 
