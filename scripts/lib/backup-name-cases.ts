@@ -44,10 +44,13 @@ async function sameSecond(ctx: RecoveryContext): Promise<void> {
 			first.success && second.success && firstName !== secondName,
 			`23: both succeed under different names, got ${firstName} and ${secondName}`,
 		);
-		const listed = listBackups().map((backup) => backup.filename);
+		// An emergency backup of an earlier case, made in this very second, may stand between them.
+		const listed = listBackups()
+			.map((backup) => backup.filename)
+			.filter((name) => name === firstName || name === secondName);
 		ctx.assert(
-			listed.indexOf(secondName) === 0 && listed.indexOf(firstName) === 1,
-			`23: both are listed, the later one first, got ${listed.slice(0, 2).join(',')}`,
+			listed.join(',') === `${secondName},${firstName}`,
+			`23: both are listed, the later one first, got ${listed.join(',')}`,
 		);
 		ctx.assert(
 			!(await holdsAddedUser(ctx, firstName)),
