@@ -88,7 +88,12 @@ function removeAtExit(dir: string, cwd = process.cwd()): () => void {
 	const onExit = (): void => {
 		// For SQLite this closes before it returns, which is what an exit handler needs.
 		closeDatabase().catch(() => undefined);
-		process.chdir(cwd);
+		try {
+			process.chdir(cwd);
+		} catch {
+			// That folder is gone by now, and Windows can't remove the one the process is in.
+			process.chdir(tmpdir());
+		}
 		removeCreatedDirectory(dir);
 	};
 	process.once('exit', onExit);

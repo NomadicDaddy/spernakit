@@ -6,9 +6,10 @@
  * leaves a statement that nobody finalized, and ends without a dispose. Its directory must be gone,
  * and its exit code and error must be its own. Two controls show that the cases can fail: with the
  * exit handlers taken away the directory stays, and with a second connection holding the file
- * (Windows only) it stays with a [WARN], and the exit code is still the child's own.
+ * (Windows only) it stays with a [WARN], and the exit code is still the child's own. One more case
+ * starts the fixture in a folder that is gone by the end.
  */
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 
@@ -53,6 +54,7 @@ async function endWithoutDispose(
 	repoRoot: string,
 	helper: (typeof HELPERS)[number],
 	ending: string,
+	cwd = repoRoot,
 ): Promise<Outcome> {
 	const code = `
 const [root, lib, prefix] = process.argv.slice(1);
@@ -63,7 +65,8 @@ getDb().select().from(users).all();
 console.log('DIR=' + dir);
 ${ending}`;
 	const child = Bun.spawn([process.execPath, '-e', code, repoRoot, import.meta.dir, PREFIX], {
-		cwd: repoRoot,
+		cwd,
+		env: { ...process.env, START_DIR: cwd },
 		stderr: 'pipe',
 		stdout: 'pipe',
 		windowsHide: true,
@@ -108,6 +111,21 @@ async function checkControl(repoRoot: string, assert: Assert): Promise<void> {
 	removeLeftover(seen.dir);
 }
 
+/** The working directory to go back to no longer exists: the directory goes, the exit code stays. */
+async function checkLostStart(repoRoot: string, assert: Assert): Promise<void> {
+	const start = mkdtempSync(join(tmpdir(), PREFIX));
+	const ending = `
+const { rmSync } = await import('node:fs');
+rmSync(process.env.START_DIR, { recursive: true });
+process.exit(3);`;
+	const seen = await endWithoutDispose(repoRoot, 'fixture', ending, start);
+	assert(!existsSync(start), `lost start: the child removes its first folder (${seen.output})`);
+	assert(!existsSync(seen.dir), 'lost start: the directory is gone');
+	assert(seen.exit === 3, `lost start: the exit code stays 3, got ${String(seen.exit)}`);
+	removeLeftover(seen.dir);
+	removeLeftover(start);
+}
+
 /** A directory that can't be removed is reported, and the child's exit code stays its own. */
 async function checkHeld(repoRoot: string, assert: Assert): Promise<void> {
 	const ending = `
@@ -132,5 +150,6 @@ export async function checkExitCleanup(repoRoot: string, assert: Assert): Promis
 		await Promise.all(names.map((name) => checkEnding(repoRoot, assert, helper, name)));
 	}
 	await checkControl(repoRoot, assert);
+	await checkLostStart(repoRoot, assert);
 	if (process.platform === 'win32') await checkHeld(repoRoot, assert);
 }
