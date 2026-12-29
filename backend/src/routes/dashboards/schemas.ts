@@ -1,19 +1,28 @@
 import { t } from 'elysia';
-import { METRIC_TYPES, type MetricType, WIDGET_TYPES, type WidgetType } from 'spernakit-shared';
+import {
+	METRIC_TYPES,
+	type MetricType,
+	WIDGET_TIME_RANGES,
+	WIDGET_TYPES,
+	type WidgetTimeRange,
+	type WidgetType,
+} from 'spernakit-shared';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { HTTP_STATUS } from '../../constants/httpStatus.ts';
-import {
-	FIELD_LENGTH_MEDIUM,
-	FIELD_LENGTH_SHORT,
-	MAX_PROPERTIES_DEFAULT,
-} from '../../constants/validation.ts';
+import { FIELD_LENGTH_MEDIUM, MAX_PROPERTIES_DEFAULT } from '../../constants/validation.ts';
 import { notFoundError } from '../../utils/errorResponse.ts';
 
 const metricTypeLiterals = METRIC_TYPES.map((v) => t.Literal(v)) as [
 	ReturnType<typeof t.Literal<MetricType>>,
 	ReturnType<typeof t.Literal<MetricType>>,
 	...ReturnType<typeof t.Literal<MetricType>>[],
+];
+
+const timeRangeLiterals = WIDGET_TIME_RANGES.map((v) => t.Literal(v)) as [
+	ReturnType<typeof t.Literal<WidgetTimeRange>>,
+	ReturnType<typeof t.Literal<WidgetTimeRange>>,
+	...ReturnType<typeof t.Literal<WidgetTimeRange>>[],
 ];
 
 const widgetTypeLiterals = WIDGET_TYPES.map((v) => t.Literal(v)) as [
@@ -54,7 +63,7 @@ const widgetSchema = t.Object({
 	),
 	refreshInterval: t.Optional(t.Integer({ minimum: 5 })),
 	row: t.Integer({ maximum: WIDGET_ROW_MAX, minimum: 0 }),
-	timeRange: t.Optional(t.String({ maxLength: FIELD_LENGTH_SHORT })),
+	timeRange: t.Optional(t.Union(timeRangeLiterals)),
 	title: t.String({ maxLength: FIELD_LENGTH_MEDIUM, minLength: 1 }),
 	widgetType: t.Union(widgetTypeLiterals),
 	width: t.Integer({ maximum: WIDGET_WIDTH_MAX, minimum: 1 }),

@@ -21,6 +21,8 @@
  *     was not true is that the token stopped existing, which is what an owner is told happened.
  *  7. Revoking is recorded by the audit plugin, like the other dashboard mutations.
  *  8. The access log has one entry per request, and never a share token (lib/access-log-cases.ts).
+ *
+ * On the same app: a widget's time range comes from the shared list (lib/widget-time-range-cases.ts).
  */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -37,6 +39,7 @@ import { generateAndStoreCsrfToken } from '../backend/src/plugins/csrf.ts';
 import { accessLog, addBrokenRoute } from './lib/access-log-cases.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './lib/test-auth-keys.ts';
+import { widgetTimeRanges } from './lib/widget-time-range-cases.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OWNER_ID = 1;
@@ -270,6 +273,8 @@ async function run(): Promise<void> {
 		(await share(other, otherId)) !== null,
 		'the second admin can still share the dashboard they do own',
 	);
+
+	await widgetTimeRanges((method, path, body) => call(method, path, owner, body), assert);
 
 	await dispose();
 

@@ -1,4 +1,4 @@
-import type { MetricType, WidgetType } from 'spernakit-shared';
+import type { MetricType, WidgetTimeRange, WidgetType } from 'spernakit-shared';
 
 import type { DataResponse, SuccessResponse } from './types';
 
@@ -49,7 +49,7 @@ interface WidgetInput {
 	options?: Record<string, unknown>;
 	refreshInterval?: number;
 	row: number;
-	timeRange?: string;
+	timeRange?: WidgetTimeRange;
 	title: string;
 	widgetType: WidgetType;
 	width: number;

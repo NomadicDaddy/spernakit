@@ -3,6 +3,7 @@ import type { Layout } from 'react-grid-layout';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { toWidgetTimeRange } from 'spernakit-shared';
 
 import type { WidgetInput } from '@/api/dashboards';
 import type { DashboardWidget, DashboardWithWidgets } from '@/api/dashboards';
@@ -34,7 +35,7 @@ function mapWidgetsToInput(
 			...(w.options ? { options: w.options } : {}),
 			refreshInterval: w.refreshInterval,
 			row: layoutItem?.y ?? w.row,
-			timeRange: w.timeRange,
+			timeRange: toWidgetTimeRange(w.timeRange),
 			title: w.title,
 			widgetType: w.widgetType,
 			width: layoutItem?.w ?? w.width,

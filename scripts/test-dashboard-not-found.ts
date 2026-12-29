@@ -20,6 +20,7 @@
  *
  * Runs in process. Nothing here touches the network, the database, or a browser.
  */
+import { secondWriteKeepsTheFirst, shareAnswerWins } from './lib/dashboard-write-cases.ts';
 import { pagesSayWhatIsMissing } from './lib/failed-request-cases.ts';
 import {
 	createChecks,
@@ -28,7 +29,6 @@ import {
 	loadFrontendApp,
 	seedBrowserGlobals,
 	type ServerRenderModule,
-	stubWrites,
 	visibleText,
 } from './lib/frontend-render.ts';
 
@@ -152,76 +152,6 @@ async function notFoundPage(app: FrontendApp): Promise<void> {
 }
 
 /**
- * Two writes in a row, the second before any refetch: it must build on what the first one saved.
- * Every save replaces all widget ids, so removing by an id from before it must send nothing.
- *
- * @param app - The application's renderer and query defaults.
- */
-async function secondWriteKeepsTheFirst(app: FrontendApp): Promise<void> {
-	interface Writes {
-		handleRemoveWidget: (id: number) => void;
-		handleSave: () => void;
-	}
-	const { useDashboardWidgets } = await loadFromFrontend<{
-		useDashboardWidgets: (options: Record<string, unknown>) => Writes;
-	}>('./src/hooks/dashboards/useDashboardWidgets.ts');
-	let nextId = 20;
-	const sent = stubWrites(({ widgets }) => ({
-		id: DASHBOARD_ID,
-		name: 'Ops',
-		widgets: widgets.map((widget) => ({ ...widget, id: nextId++ })),
-	}));
-	const key = ['dashboard', DASHBOARD_ID];
-	const client = app.makeClient();
-	client.setQueryData(key, { data: { id: DASHBOARD_ID, widgets: [{ id: 1 }, { id: 2 }] } });
-	const writes = (): Writes => {
-		const { data: dashboard } = client.getQueryData(key) as { data: object };
-		const options = { dashboard, dashboardId: DASHBOARD_ID, dashboardName: 'Ops' };
-		const layout = { layoutMap: new Map(), onSaveSuccess: () => undefined };
-		return app.runHook(client, () => useDashboardWidgets({ ...options, ...layout }));
-	};
-
-	writes().handleRemoveWidget(1);
-	await Bun.sleep(20);
-	writes().handleSave();
-	await Bun.sleep(20);
-	const counts = sent.map((body) => body.widgets.length).join();
-	assert(counts === '1,1', `a second write brought a removed widget back; it sent ${counts}`);
-	writes().handleRemoveWidget(2);
-	await Bun.sleep(20);
-	assert(sent.length === 2, 'removing a widget by an id from before a save must send nothing');
-}
-
-/**
- * A link that was just created is live, whatever a slower read from before it goes on to say.
- *
- * @param app - The application's renderer and query defaults.
- */
-async function shareAnswerWins(app: FrontendApp): Promise<void> {
-	const { useDashboardShare } = await loadFromFrontend<{
-		useDashboardShare: (options: Record<string, unknown>) => { share: () => void };
-	}>('./src/hooks/dashboards/useDashboardShare.ts');
-	const shareExpiresAt = '2027-01-24T12:00:00.000Z';
-	stubWrites(() => ({ shareExpiresAt, shareToken: 'abc' }));
-	const key = ['dashboard-share', DASHBOARD_ID];
-	const client = app.makeClient();
-	const inactive = { data: { expiresAt: null, isActive: false } };
-	const slowRead = client.prefetchQuery({
-		queryFn: () => Bun.sleep(60).then(() => inactive),
-		queryKey: key,
-	});
-	const urls: string[] = [];
-	const options = { dashboardId: DASHBOARD_ID, enabled: true };
-	const onShared = (url: string) => urls.push(url);
-	app.runHook(client, () => useDashboardShare({ ...options, onShared })).share();
-	await slowRead;
-	await Bun.sleep(80);
-	const held = JSON.stringify(client.getQueryData(key));
-	const live = JSON.stringify({ data: { expiresAt: shareExpiresAt, isActive: true } });
-	assert(urls.length === 1 && held === live, `a new share link was not live: ${held}`);
-}
-
-/**
  * Prove the boundary still answers an unexpected error with text a user can read and act on.
  *
  * A static render does not run class error boundaries, so the fallback is driven the way React
@@ -287,8 +217,8 @@ async function run(): Promise<void> {
 	await notFoundPage(app);
 	// Before the cases that stub a document, which these pages would take for a browser's.
 	await pagesSayWhatIsMissing(app, ApiError, checks);
-	await secondWriteKeepsTheFirst(app);
-	await shareAnswerWins(app);
+	await secondWriteKeepsTheFirst(app, assert);
+	await shareAnswerWins(app, assert);
 	await emailStatusIsReadAgain(app);
 	await boundaryStillSpeaks(server, ApiError);
 	finish();

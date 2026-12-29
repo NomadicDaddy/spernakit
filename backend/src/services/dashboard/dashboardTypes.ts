@@ -1,5 +1,5 @@
 import type { SQL } from 'drizzle-orm';
-import type { MetricType, WidgetType } from 'spernakit-shared';
+import type { MetricType, WidgetTimeRange, WidgetType } from 'spernakit-shared';
 
 import { and, eq, isNull, or } from 'drizzle-orm';
 
@@ -73,7 +73,7 @@ interface WidgetInput {
 	options?: Record<string, unknown>;
 	refreshInterval?: number;
 	row: number;
-	timeRange?: string;
+	timeRange?: WidgetTimeRange;
 	title: string;
 	widgetType: WidgetType;
 	width: number;
@@ -103,7 +103,7 @@ interface CreateWidgetProps {
 	col: number;
 	metricType?: MetricType;
 	row: number;
-	timeRange?: string;
+	timeRange?: WidgetTimeRange;
 	title: string;
 	width?: number;
 }

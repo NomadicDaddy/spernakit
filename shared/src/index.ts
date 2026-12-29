@@ -20,8 +20,13 @@ export type { BugReportKind, BugReportStatus } from './bugReports.ts';
 export { EVENT_CATEGORIES } from './businessEvents.ts';
 export type { EventCategory } from './businessEvents.ts';
 
-export { METRIC_TYPES, WIDGET_TYPES } from './dashboardWidgets.ts';
-export type { MetricType, WidgetType } from './dashboardWidgets.ts';
+export {
+	METRIC_TYPES,
+	toWidgetTimeRange,
+	WIDGET_TIME_RANGES,
+	WIDGET_TYPES,
+} from './dashboardWidgets.ts';
+export type { MetricType, WidgetTimeRange, WidgetType } from './dashboardWidgets.ts';
 
 export {
 	AUTH_ERROR_CODES,

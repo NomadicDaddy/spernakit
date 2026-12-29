@@ -14,6 +14,9 @@
  *
  * Metric type identifies the data source for a widget.
  *
+ * Time range is the period a widget shows, from an hour to 30 days. The API refuses any other value,
+ * but the database has no CHECK for it, so a row from before that may still hold one.
+ *
  * Add a new type by appending to the relevant array — the Drizzle schema enum
  * (SQLite + PostgreSQL), the TypeBox route schemas, and the frontend API
  * types all reference these constants.
@@ -46,5 +49,20 @@ const METRIC_TYPES = [
 
 type MetricType = (typeof METRIC_TYPES)[number];
 
-export { METRIC_TYPES, WIDGET_TYPES };
-export type { MetricType, WidgetType };
+const WIDGET_TIME_RANGES = ['1h', '6h', '12h', '24h', '7d', '30d'] as const;
+
+type WidgetTimeRange = (typeof WIDGET_TIME_RANGES)[number];
+
+/**
+ * The time range to send for a stored one. A value from before the API checked it may not be on the
+ * list, and the API would refuse the whole dashboard for it, so it becomes the default.
+ *
+ * @param stored - The time range as the database holds it
+ * @returns The same range when it is on the list, otherwise '6h'
+ */
+function toWidgetTimeRange(stored: string): WidgetTimeRange {
+	return WIDGET_TIME_RANGES.find((range) => range === stored) ?? '6h';
+}
+
+export { METRIC_TYPES, toWidgetTimeRange, WIDGET_TIME_RANGES, WIDGET_TYPES };
+export type { MetricType, WidgetTimeRange, WidgetType };

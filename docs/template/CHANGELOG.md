@@ -5,6 +5,13 @@ this release.
 
 ## [Unreleased]
 
+### Changed
+
+- **The API takes a dashboard widget's time range only from the list on the page:** 1h, 6h, 12h, 24h, 7d and 30d. It
+  used to store any short text, and answers 400 now. A widget that already holds something else still opens; the next
+  save, or an export, turns it into 6h. An app that offers a range of its own adds it to `WIDGET_TIME_RANGES` in
+  `shared/src/dashboardWidgets.ts`.
+
 ### Fixed
 
 - **On Windows, the config folder and the files with secrets are limited to your account by its ID, no longer by its

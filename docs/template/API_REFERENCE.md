@@ -1810,7 +1810,7 @@ Returns a dashboard with all its widget configurations.
 | `widgets[].col`             | integer | Yes      | Grid column position (>= 0)        |
 | `widgets[].width`           | integer | Yes      | Widget width (1-12)                |
 | `widgets[].height`          | integer | Yes      | Widget height (>= 1)               |
-| `widgets[].timeRange`       | string  | No       | Time range filter                  |
+| `widgets[].timeRange`       | string  | No       | One of WIDGET_TIME_RANGES, as `6h` |
 | `widgets[].refreshInterval` | integer | No       | Refresh interval in seconds (>= 5) |
 | `widgets[].options`         | object  | No       | Additional widget options          |
 

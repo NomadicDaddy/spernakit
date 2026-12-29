@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react';
+import { toWidgetTimeRange, WIDGET_TIME_RANGES } from 'spernakit-shared';
 
 import type { MetricType, WidgetInput, WidgetType } from '@/api/dashboards';
 
@@ -52,8 +53,6 @@ const METRIC_TYPE_OPTIONS: { label: string; value: MetricType }[] = [
  * for those widget types so users cannot pick a metric that useChartData cannot plot.
  */
 const TIME_SERIES_METRIC_VALUES: MetricType[] = ['cpu_usage', 'memory_usage'];
-
-const TIME_RANGE_OPTIONS = ['1h', '6h', '12h', '24h', '7d', '30d'];
 
 interface AddWidgetDialogProps {
 	isOpen: boolean;
@@ -241,14 +240,17 @@ export function AddWidgetDialog({
 							<Label htmlFor="widget-time-range">Time Range</Label>
 							<Select
 								onValueChange={(v) =>
-									onUpdateWidget({ ...newWidget, timeRange: v })
+									onUpdateWidget({
+										...newWidget,
+										timeRange: toWidgetTimeRange(v),
+									})
 								}
 								value={newWidget.timeRange ?? '6h'}>
 								<SelectTrigger className="w-full" id="widget-time-range">
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
-									{TIME_RANGE_OPTIONS.map((opt) => (
+									{WIDGET_TIME_RANGES.map((opt) => (
 										<SelectItem key={opt} value={opt}>
 											{opt}
 										</SelectItem>

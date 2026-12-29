@@ -1,5 +1,7 @@
 import type { MetricType, WidgetType } from 'spernakit-shared';
 
+import { toWidgetTimeRange } from 'spernakit-shared';
+
 import type { DashboardExport, DashboardWithWidgets } from './dashboardTypes.ts';
 
 import { createDashboard, getDashboard } from './dashboardCrud.ts';
@@ -30,7 +32,7 @@ function exportDashboard(
 			...(w.options ? { options: w.options } : {}),
 			refreshInterval: w.refreshInterval,
 			row: w.row,
-			timeRange: w.timeRange,
+			timeRange: toWidgetTimeRange(w.timeRange),
 			title: w.title,
 			widgetType: w.widgetType as WidgetType,
 			width: w.width,

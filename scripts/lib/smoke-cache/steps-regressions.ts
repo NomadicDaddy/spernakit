@@ -97,9 +97,12 @@ export const REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'backend/src/plugins/**',
 			'backend/src/routes/dashboards/**',
 			'backend/src/services/dashboard/**',
+			'scripts/lib/access-log-cases.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
+			'scripts/lib/widget-time-range-cases.ts',
 			'scripts/test-dashboard-share-revoke.ts',
+			'shared/src/**',
 		],
 	},
 	// Spawns a probe through the real spawn-background wiring and reads the log files back, so

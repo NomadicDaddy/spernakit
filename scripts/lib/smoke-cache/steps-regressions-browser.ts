@@ -57,8 +57,11 @@ export const BROWSER_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependenci
 		globs: [
 			'backend/src/config/defaults.json',
 			'frontend/src/**',
+			'scripts/lib/dashboard-write-cases.ts',
+			'scripts/lib/failed-request-cases.ts',
 			'scripts/lib/frontend-render.ts',
 			'scripts/test-dashboard-not-found.ts',
+			'shared/src/**',
 		],
 	},
 	// Renders the real data panel with the table list of a real, throwaway database.
