@@ -18,8 +18,8 @@
  * what the gate is testing.
  *
  * A gate that throws or exits before its dispose cleans up as well: the directory is removed when
- * the process ends (removeAtExit), so no gate needs a finally for it. Only a killed process leaves
- * its directory behind.
+ * the process ends (removeAtExit), so no gate needs a finally for it. A killed process runs no such
+ * handler.
  */
 import { lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -76,6 +76,18 @@ function removeCreatedDirectory(dir: string, check: PathCheck = lstatSync): void
 	console.warn(`[WARN] temp database directory left behind: ${dir} (${removeCode})`);
 }
 
+/** Leave the directory for the first of these that can be entered. Never throws. */
+function leaveFor(places: string[]): void {
+	for (const place of places) {
+		try {
+			process.chdir(place);
+			return;
+		} catch {
+			// Gone by now: try the next. With none left the process stays where it is.
+		}
+	}
+}
+
 /**
  * Close the application's database and remove a directory when the process ends, however it ends by
  * itself. An error in here never replaces the gate's own error or exit code.
@@ -88,12 +100,7 @@ function removeAtExit(dir: string, cwd = process.cwd()): () => void {
 	const onExit = (): void => {
 		// For SQLite this closes before it returns, which is what an exit handler needs.
 		closeDatabase().catch(() => undefined);
-		try {
-			process.chdir(cwd);
-		} catch {
-			// That folder is gone by now, and Windows can't remove the one the process is in.
-			process.chdir(tmpdir());
-		}
+		leaveFor([cwd, tmpdir()]);
 		removeCreatedDirectory(dir);
 	};
 	process.once('exit', onExit);

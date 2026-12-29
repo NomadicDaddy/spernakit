@@ -6,8 +6,8 @@
  * leaves a statement that nobody finalized, and ends without a dispose. Its directory must be gone,
  * and its exit code and error must be its own. Two controls show that the cases can fail: with the
  * exit handlers taken away the directory stays, and with a second connection holding the file
- * (Windows only) it stays with a [WARN], and the exit code is still the child's own. One more case
- * starts the fixture in a folder that is gone by the end.
+ * (Windows only) it stays with a [WARN], and the exit code is still the child's own. Two more
+ * cases start the fixture in a folder that is gone by the end, the second without a temp folder too.
  */
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -126,6 +126,29 @@ process.exit(3);`;
 	removeLeftover(start);
 }
 
+/** Neither the first folder nor the temp folder can be entered: the exit code stays all the same. */
+async function checkNowhereToGo(repoRoot: string, assert: Assert): Promise<void> {
+	const start = mkdtempSync(join(tmpdir(), PREFIX));
+	const ending = `
+const { rmSync } = await import('node:fs');
+const { tmpdir } = await import('node:os');
+rmSync(process.env.START_DIR, { recursive: true });
+for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = process.env.START_DIR;
+console.log('TEMP_MOVED=' + (tmpdir() === process.env.START_DIR));
+process.exit(3);`;
+	const seen = await endWithoutDispose(repoRoot, 'fixture', ending, start);
+	assert(seen.output.includes('TEMP_MOVED=true'), `nowhere to go: ${seen.output}`);
+	assert(seen.exit === 3, `nowhere to go: the exit code stays 3, got ${String(seen.exit)}`);
+	// Windows can't remove the folder the process is still in; the removal is tried and says so.
+	const isReported = seen.output.includes(`directory left behind: ${seen.dir}`);
+	assert(
+		!existsSync(seen.dir) || isReported,
+		`nowhere to go: the directory goes, or a [WARN] names it (${seen.output})`,
+	);
+	removeLeftover(seen.dir);
+	removeLeftover(start);
+}
+
 /** A directory that can't be removed is reported, and the child's exit code stays its own. */
 async function checkHeld(repoRoot: string, assert: Assert): Promise<void> {
 	const ending = `
@@ -151,5 +174,6 @@ export async function checkExitCleanup(repoRoot: string, assert: Assert): Promis
 	}
 	await checkControl(repoRoot, assert);
 	await checkLostStart(repoRoot, assert);
+	await checkNowhereToGo(repoRoot, assert);
 	if (process.platform === 'win32') await checkHeld(repoRoot, assert);
 }
