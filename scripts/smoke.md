@@ -525,25 +525,29 @@ Steps (in order):
      - Package reset preserves dependencies when the frozen-install preflight fails.
 184. `bun run test:clear-logs`
      - Clearing logs removes this repository's own runtime and runbook output and nothing else.
-185. `bun run test:scaffolded-hooks`
+185. `bun run test:detached-log-retention`
+     - The logs of bun run start rotate, keep seven older files and hold no secret.
+186. `bun run test:scaffolded-hooks`
      - Scaffolded pre-push hook replays refs through both release guards.
-186. `bun run test:gate-scripts`
+187. `bun run test:gate-scripts`
      - Sanctioned gate-command mapping holds: exact forms only, drift-equal.
-187. `bun run test:template-drift`
+188. `bun run test:template-drift`
      - Drift reports build-critical structural lines and files removed by the template.
-188. `bun run format:check`
+189. `bun run test:template-sync-plan-config`
+     - Planning a template sync finds the app's branding and changes nothing in the app.
+190. `bun run format:check`
      - Format check.
-189. `bun run test:aidd-format`
+191. `bun run test:aidd-format`
      - aidd metadata format gate self-test (synthetic fixtures).
-190. `bun run check:aidd-format`
+192. `bun run check:aidd-format`
      - Tracked .aidd metadata matches the repository Prettier shape.
-191. `bun run check-deps`
+193. `bun run check-deps`
      - Check dependency versions.
-192. `bun run report:advisories`
+194. `bun run report:advisories`
      - Report each bun audit advisory with its package, locked version, path from a direct dependency and fixed version; report only, never fails.
-193. `bun run test:report-advisories`
+195. `bun run test:report-advisories`
      - The advisory report names the locked version, the path from a direct dependency and the fixed version for a known-advisory lockfile, drops a fixed one, and skips without failing when the audit cannot run.
-194. `bun run check:dead-code`
+196. `bun run check:dead-code`
      - Dead code detection (knip).
 
 App-owned steps (scripts/smokestack/smokestack.json):

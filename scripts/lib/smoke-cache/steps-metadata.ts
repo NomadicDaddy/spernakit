@@ -65,4 +65,19 @@ export const METADATA_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-template-features.ts',
 		],
 	},
+	'test:template-sync-plan-config': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/src/config/**/*.ts',
+			'scripts/lib/app-config-types.ts',
+			'scripts/lib/crypto-keys.ts',
+			'scripts/lib/template/*.ts',
+			'scripts/load-json-config.ts',
+			'scripts/smokestack/check-script-targets.ts',
+			'scripts/template-shared.ts',
+			'scripts/template-sync-plan.ts',
+			'scripts/lib/regression/scrubbed-env.ts',
+			'scripts/test-template-sync-plan-config.ts',
+		],
+	},
 };

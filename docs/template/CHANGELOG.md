@@ -14,12 +14,21 @@ this release.
 - **A start counts only when the app's own server has the port.** `start` used to report "listening" and "running" when
   another program answered there.
 - `dev:quick` records its servers like `dev`, so `bun run stop` finds them. It still writes no log files.
+- **The logs of `bun run start` no longer grow without end.** Each file in `logs/` is moved aside at 10 MB and when a new
+  day begins, and the seven newest are kept. The logs of `dev` follow the same rule, and their older files have new names,
+  such as `backend-2026-12-29T18-31-05-1.log`.
+- **Template features that are still open no longer land among an app's own work.** When an app's roadmap has a `v99.0`
+  milestone for parked work, `template:sync-features` puts new ones there. Without one, nothing changes.
 
 ### Fixed
 
 - On Linux and macOS, a server that ignores the request to stop is ended together with the process that started it. It
   could stay behind.
 - A process that belongs to another account no longer counts as ended just because this account may not touch it.
+- A second request to stop no longer starts the backend's shutdown again while the first one is still running, for example
+  when Ctrl+C is pressed twice.
+- `template:sync-plan` and `check:drift` only read the app. In a checkout without a config they created one with new keys,
+  and they could change the permissions of an existing one.
 
 ### Security
 

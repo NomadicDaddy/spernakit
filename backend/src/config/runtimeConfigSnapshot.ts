@@ -27,8 +27,8 @@ function presence(value: string | undefined): string {
 /** The host of the alert webhook. The rest of its address often holds the credential. */
 function webhookHost(url: string): string {
 	if (!url) return NOT_SET;
-	// A URL such as mailto: has no host.
-	return (URL.canParse(url) && webhookLogHost(url)) || REDACTED;
+	// In another scheme, what looks like the host can be the credential. The sender refuses those.
+	return /^https?:/i.test(url) && URL.canParse(url) ? webhookLogHost(url) : REDACTED;
 }
 
 /** Replace every header value with the redaction placeholder, preserving key names. */

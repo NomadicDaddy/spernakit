@@ -9,7 +9,7 @@ import path from 'node:path';
 
 import type { BrandingValues, ClassificationOverrides, DriftCategory } from './types.ts';
 
-import { loadJsonConfig } from '../../load-json-config.ts';
+import { type AppConfig, getAppSlug } from '../../load-json-config.ts';
 import { isFileExcluded, isInitExcluded } from './exclusions.ts';
 import { getTemplateFileAtVersion } from './repo.ts';
 import { SECURITY_INFRASTRUCTURE_FILES } from './security.ts';
@@ -154,9 +154,19 @@ export function classifyFile(filePath: string, overrides: ClassificationOverride
 	return 'pure';
 }
 
+/**
+ * What an app calls itself, from its live config, or from its defaults when it has none, as in a
+ * fresh worktree. This only reads: loadJsonConfig would create the config with new keys and change
+ * who may read it, in an app that is only being compared.
+ */
 export function loadAppBrandingValues(repoRoot: string): BrandingValues | null {
+	const appSlug = getAppSlug(repoRoot);
+	const configDir = process.env['CONFIG_DIR'] || path.join(repoRoot, 'config');
+	const livePath = path.join(configDir, `${appSlug}.json`);
+	const defaultsPath = path.join(repoRoot, 'backend', 'src', 'config', 'defaults.json');
 	try {
-		const { appSlug, config } = loadJsonConfig(repoRoot);
+		const source = fs.existsSync(livePath) ? livePath : defaultsPath;
+		const config = JSON.parse(fs.readFileSync(source, 'utf8')) as AppConfig;
 		return {
 			backendPort: String(config.server?.backendPort ?? '3331'),
 			description: config.app?.description ?? '',

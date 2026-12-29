@@ -50,7 +50,8 @@ function checkRuntimeConfigView(equal: Equal): void {
 	);
 	equal(shown(''), '(not set)', 'Runtime Config says when no webhook is set');
 	equal(shown('made-up-path'), '[REDACTED]', "Runtime Config masks an address it can't read");
-	equal(shown('mailto:made-up-user'), '[REDACTED]', 'Runtime Config masks one without a host');
+	for (const other of ['mailto:made-up-user', 'slack://made-up-path'])
+		equal(shown(other), '[REDACTED]', 'Runtime Config masks an address of another scheme');
 }
 
 /** A server on 127.0.0.1 that handles each connection in its own way. */

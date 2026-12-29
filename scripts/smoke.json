@@ -888,6 +888,10 @@
 					"description": "Clearing logs removes this repository's own runtime and runbook output and nothing else"
 				},
 				{
+					"command": "bun run test:detached-log-retention",
+					"description": "The logs of bun run start rotate, keep seven older files and hold no secret"
+				},
+				{
 					"command": "bun run test:scaffolded-hooks",
 					"description": "Scaffolded pre-push hook replays refs through both release guards",
 					"templateOnly": true
@@ -899,6 +903,11 @@
 				{
 					"command": "bun run test:template-drift",
 					"description": "Drift reports build-critical structural lines and files removed by the template"
+				},
+				{
+					"command": "bun run test:template-sync-plan-config",
+					"description": "Planning a template sync finds the app's branding and changes nothing in the app",
+					"templateOnly": true
 				},
 				{
 					"command": "bun run format:check",

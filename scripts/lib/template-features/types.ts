@@ -105,9 +105,10 @@ export interface FeatureCorpus {
  * Milestone names are app-owned (`MVP` here, `mvp-foundation` there), so the template's name is a
  * hint, not an instruction. The rung is reported per entry because `current` in bulk means the app's
  * milestone mapping needs a human before the roadmap is trusted. `version` is a completed record that
- * was moved to the milestone of the app's own version (milestone-version.ts).
+ * was moved to the milestone of the app's own version (milestone-version.ts). `parked` is a new record
+ * that is still open in the template, in an app that has the milestone v99.0.
  */
-export type MilestoneRung = 'current' | 'exact' | 'none' | 'priority' | 'version';
+export type MilestoneRung = 'current' | 'exact' | 'none' | 'parked' | 'priority' | 'version';
 
 export interface FeaturePlanEntry {
 	action: SyncAction;

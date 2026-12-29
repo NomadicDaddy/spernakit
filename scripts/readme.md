@@ -163,7 +163,7 @@ If you run scripts in a derived application repo, ensure:
 
 - **Purpose**
     - Starts both backend and frontend servers as detached background processes.
-    - Output is appended to `<name>.log` and `<name>.error.log` in `logs/`. These files aren't rotated; `bun scripts/clear-logs.ts` removes them.
+    - Output is appended to `<name>.log` and `<name>.error.log` in `logs/`. A file is moved aside at 10 MB and when a new day begins, and the seven newest of those are kept for each log. `bun scripts/clear-logs.ts` removes all of them.
     - Records each server in `logs/` for `stop.ts`: the process it launched, and the one that listens. `<name>.pid` holds only the number of the launched one.
     - Stops the servers this checkout started earlier. When any other program has one of the ports, it names the setting for the port, and the program when it can identify it, starts nothing and exits with an error.
     - Reports success only when the servers it launched listen on the ports themselves.

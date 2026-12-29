@@ -37,6 +37,7 @@ import {
 	runSync,
 	writeJson,
 } from './lib/template-features/fixture.ts';
+import { expectParkedPlacement } from './lib/template-features/parked-expectations.ts';
 import { expectResidentTier } from './lib/template-features/resident-expectations.ts';
 
 // This self-test is itself a step: the runner's skip-report path must never reach a gate it starts,
@@ -279,6 +280,7 @@ try {
 
 	// --- A completed record never lands above the app's version ------------------------------------
 	expectCompletedPlacement(fixture.root);
+	expectParkedPlacement(fixture.root);
 
 	console.log(`[OK] Template feature sync self-test passed (${assertionCount()} assertions).`);
 } catch (err: unknown) {

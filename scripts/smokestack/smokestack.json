@@ -3968,6 +3968,30 @@
 						".claude/**"
 					],
 					"inputs": [
+						"scripts/clear-logs.ts",
+						"scripts/lib/process/*.ts",
+						"scripts/load-json-config.ts",
+						"scripts/lib/regression/scrubbed-env.ts",
+						"scripts/test-detached-log-retention.ts"
+					]
+				},
+				"description": "The logs of bun run start rotate, keep seven older files and hold no secret",
+				"name": "test:detached-log-retention",
+				"run": ["bun", "run", "test:detached-log-retention"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"scripts/lib/skip-report.ts",
 						"scripts/smokestack/hooks/force-push-guard.sh",
 						"scripts/smokestack/hooks/pre-push",
@@ -4011,6 +4035,35 @@
 				"description": "Drift reports build-critical structural lines and files removed by the template",
 				"name": "test:template-drift",
 				"run": ["bun", "run", "test:template-drift"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"backend/src/config/**/*.ts",
+						"scripts/lib/app-config-types.ts",
+						"scripts/lib/crypto-keys.ts",
+						"scripts/lib/template/*.ts",
+						"scripts/load-json-config.ts",
+						"scripts/smokestack/check-script-targets.ts",
+						"scripts/template-shared.ts",
+						"scripts/template-sync-plan.ts",
+						"scripts/lib/regression/scrubbed-env.ts",
+						"scripts/test-template-sync-plan-config.ts"
+					]
+				},
+				"description": "Planning a template sync finds the app's branding and changes nothing in the app",
+				"name": "test:template-sync-plan-config",
+				"run": ["bun", "run", "test:template-sync-plan-config"]
 			},
 			{
 				"cache": {

@@ -102,6 +102,16 @@ export const TOOLCHAIN_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-destructive-evidence.ts',
 		],
 	},
+	'test:detached-log-retention': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'scripts/clear-logs.ts',
+			'scripts/lib/process/*.ts',
+			'scripts/load-json-config.ts',
+			'scripts/lib/regression/scrubbed-env.ts',
+			'scripts/test-detached-log-retention.ts',
+		],
+	},
 	'test:mutation-denylist': {
 		excludes: COMMON_EXCLUDES,
 		globs: [

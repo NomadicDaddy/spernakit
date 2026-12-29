@@ -37,6 +37,7 @@ import {
 	saveRequestCount,
 	shutdownCases,
 } from './lib/scheduler-lifecycle-cases.ts';
+import { shutdownTwiceCase } from './lib/shutdown-twice-case.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
 const HOUR = 3_600_000;
@@ -201,6 +202,7 @@ try {
 	timers.jump(24 * HOUR + SLACK_MS);
 	for (const { callback } of timers.armed.splice(0).slice(1)) callback();
 	await shutdownCases(assert, () => timers.armed.length);
+	await shutdownTwiceCase(assert);
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
 } finally {

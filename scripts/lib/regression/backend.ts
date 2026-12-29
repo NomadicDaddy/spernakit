@@ -8,6 +8,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { type Run, writeConfig } from './instance.ts';
+import { scrubbedEnv } from './scrubbed-env.ts';
 
 const ENTRY = join(import.meta.dir, 'backend-entry.ts');
 const HEALTH_DEADLINE_MS = 60_000;
@@ -17,16 +18,6 @@ export interface Backend {
 	origin: string;
 	port: number;
 	process: Bun.Subprocess;
-}
-
-/** The environment the backend child gets: enough to run, nothing of the developer's. */
-function scrubbedEnv(): Record<string, string> {
-	const env: Record<string, string> = {};
-	for (const name of ['PATH', 'PATHEXT', 'SystemRoot', 'TEMP', 'TMP', 'HOME', 'USERPROFILE']) {
-		const value = process.env[name];
-		if (value !== undefined) env[name] = value;
-	}
-	return env;
 }
 
 /** How long one health request may take before the attempt counts it as unanswered. */
@@ -92,7 +83,7 @@ async function ready(child: Bun.Subprocess, readyFile: string, port: number): Pr
 }
 
 /** A port nothing is listening on right now. A lost bind exits the child, and the caller retries. */
-function candidatePort(): number {
+export function candidatePort(): number {
 	const probe = Bun.listen({ hostname: '127.0.0.1', port: 0, socket: { data() {} } });
 	const port = probe.port;
 	probe.stop(true);

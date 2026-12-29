@@ -53,6 +53,8 @@ const RUNTIME_FILES = [
 	'frontend.error.log',
 	'frontend.pid',
 	'backend-2026-08-26T17-40-00.log',
+	'backend.error-2026-12-29T13-31-05-1.log',
+	'20261229-1331-1-backend.error.log',
 	'frontend.log.1',
 ];
 
@@ -67,6 +69,7 @@ const DECLARED_FILES = ['crawltest.log', 'crawltest-screenshots.log'];
 const FOREIGN_FILES = [
 	'supertest.log',
 	'dance-d1.log',
+	'20261229-1331-1-supertest.log',
 	'backend.log.txt',
 	'crawltest.json',
 	'notes.md',

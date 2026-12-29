@@ -225,7 +225,12 @@ const SERVER_DRAIN_TIMEOUT_MS = 10_000;
 // Kept back from the wait for running tasks, to close the database and flush the log.
 const FINAL_CLEANUP_MS = 2_000;
 
+let isShuttingDown = false;
+
+/** Asked twice, for example by `stop` and by the process above, it still runs only once. */
 async function handleShutdown(): Promise<void> {
+	if (isShuttingDown) return;
+	isShuttingDown = true;
 	logger.info('Received shutdown signal, starting graceful shutdown...');
 	const taskDeadline = performance.now() + SHUTDOWN_TIMEOUT_MS - FINAL_CLEANUP_MS;
 

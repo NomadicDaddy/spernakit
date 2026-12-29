@@ -15,6 +15,8 @@
  *                         rung is reported, because guessing in bulk is a thing a human must see.
  *                         A completed record is the exception, new or not: it never stays in a
  *                         milestone above the app's version, unless the app stamped it.
+ *                         A new record that is still open goes to the parked milestone, if the app
+ *                         has one: the template builds it, so it must not wait among the app's work.
  *
  * A milestone is never invented. An entry naming a milestone the app does not define makes aidd's
  * `roadmap:apply` abort the app's ENTIRE run, so an unresolvable milestone fails the sync instead.
@@ -31,6 +33,9 @@ import type {
 
 import { isAboveVersion, milestoneAtVersion } from './milestone-version.ts';
 import { isEphemeralDir, isTemplateProcessDir } from './source.ts';
+
+/** Where an app keeps records that wait for somebody else. The sync never adds it to a roadmap. */
+const PARKED_MILESTONE = 'v99.0';
 
 export interface MilestoneChoice {
 	/** The milestone the app had the record in, when the sync moves it. */
@@ -112,13 +117,19 @@ export interface RoadmapMergeResult {
 function seedRoadmap(template: RoadmapDocument, corpus: FeatureCorpus): RoadmapDocument {
 	const seeded = structuredClone(template);
 	seeded.features = {};
+	delete seeded.milestones[PARKED_MILESTONE];
 	for (const dirName of corpus.dirs) {
 		if (isEphemeralDir(dirName) || isTemplateProcessDir(dirName)) continue;
 		const templateEntry = template.features[dirName];
 		if (templateEntry === undefined) continue;
 		const dependencies = templateDependencies(templateEntry);
+		const milestone =
+			templateEntry.milestone === PARKED_MILESTONE
+				? resolveMilestone(undefined, {}, seeded.milestones)?.milestone
+				: templateEntry.milestone;
 		seeded.features[dirName] = {
 			...templateEntry,
+			...(milestone === undefined ? {} : { milestone }),
 			...(dependencies === undefined ? {} : { dependencies }),
 		};
 	}
@@ -206,11 +217,13 @@ export function mergeRoadmap(input: RoadmapMergeInput): RoadmapMergeResult {
 			continue;
 		}
 
-		const choice = resolveMilestone(
-			typeof templateEntry.milestone === 'string' ? templateEntry.milestone : undefined,
-			templateRoadmap.milestones,
-			next.milestones,
-		);
+		const isOpen = template.features.get(entry.dirName)?.['status'] !== 'completed';
+		const isParked = isOpen && Object.hasOwn(next.milestones, PARKED_MILESTONE);
+		const named =
+			typeof templateEntry.milestone === 'string' ? templateEntry.milestone : undefined;
+		const choice: MilestoneChoice | null = isParked
+			? { milestone: PARKED_MILESTONE, rung: 'parked' }
+			: resolveMilestone(named, templateRoadmap.milestones, next.milestones);
 		if (choice === null) {
 			errors.push(
 				`'${entry.dirName}' needs a milestone but the app's roadmap defines none; add at least one milestone before syncing.`,

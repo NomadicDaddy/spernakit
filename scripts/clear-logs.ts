@@ -23,12 +23,14 @@ import path from 'node:path';
  * and derives `<name>.log` and `<name>.error.log` from each; start.ts and stop.ts derive
  * `<name>.pid` from the same two. Rotation extends those stems rather than replacing them, so the
  * middle group admits a rotation infix (`backend-2026-08-26T17-40-00.log`, `backend.error.log`)
- * and the tail admits a generation index (`backend.log.1`).
+ * and the tail admits a generation index (`backend.log.1`). The prefix is how `bun run dev` named
+ * rotated files before Spernakit 3.58 (`20261229-1331-1-backend.log`).
  *
  * It is deliberately anchored rather than a prefix test: `backend.log.txt` is somebody's copy of a
  * log, not a log this script wrote, and it survives.
  */
-const RUNTIME_FILE = /^(?:backend|frontend)(?:[.-].*)?\.(?:log|pid)(?:\.\d+)?$/;
+const RUNTIME_FILE =
+	/^(?:\d{8}-\d{4}-(?:\d+-)?)?(?:backend|frontend)(?:[.-].*)?\.(?:log|pid)(?:\.\d+)?$/;
 
 const logsDir = path.resolve(import.meta.dirname, '..', 'logs');
 
