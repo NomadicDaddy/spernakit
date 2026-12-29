@@ -3,7 +3,7 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.56.0] - 2026-12-28
 
 ### Fixed (data loss)
 
@@ -117,6 +117,21 @@ this release.
   from a newer version of the app may be refused, and so is a database file that is mounted into a container by itself.
 - **Deeper** can drop its own `schedulerRunHistory.ts`, its test and their lines in `.templateoverrides`.
 - An app's own code that waits for `healthCheckCleanupTask` has to `await` it now.
+
+### Known issues
+
+- The code audits were not rerun for this release. Security and logic were last checked on 2026-12-24, the other audits
+  on 2026-12-09 or earlier; everything since then has had its own review.
+- The dialog that turns on two-factor authentication can be closed before the recovery codes are saved. It is already
+  on by then, and those codes aren't shown again. Replace them under Profile > Security.
+- `bun run start` and `bun run stop` end any program that listens on the app's ports, without asking. Give a second
+  checkout its own ports.
+- Up to 3.54.0, the Docker Compose example in the deployment guide contained a field-encryption key and a cookie secret
+  that work, and the app accepts both. **If you copied one of them, replace it:** CONFIGURATION.md describes how, under
+  Key Rotation.
+- This list isn't complete. Our reviews have about 220 more open findings, none of them rated high or critical. About
+  140 concern what users or operators can meet, most of them small; the others concern tests and tools. They are
+  planned for later versions.
 
 ## [3.55.0] - 2026-12-27
 
