@@ -370,7 +370,7 @@
 				},
 				{
 					"command": "bun run test:runtime-cache-inputs",
-					"description": "Each cached step keys the files it reads at run time (copied assets, documents, licence material, migrations), checked through the runner's own input collector"
+					"description": "Each cached step keys the files it reads at run time (copied assets, documents, license material, migrations), checked through the runner's own input collector"
 				},
 				{
 					"command": "bun run test:run-tests",
@@ -434,11 +434,11 @@
 				},
 				{
 					"command": "bun run test:license-collect-workspace",
-					"description": "The licence collector reports the version installed for the declaring workspace and falls back to the root copy"
+					"description": "The license collector reports the version installed for the declaring workspace and falls back to the root copy"
 				},
 				{
 					"command": "bun run test:image-store-listing",
-					"description": "The image licence check keys each Bun store package by its own manifest, probes every copy's own directory, and treats image metadata as data"
+					"description": "The image license check keys each Bun store package by its own manifest, probes every copy's own directory, and treats image metadata as data"
 				},
 				{
 					"command": "bun run test:nginx-security",

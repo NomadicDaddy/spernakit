@@ -270,7 +270,7 @@ Steps (in order):
 56. `bun run test:function-size-gate`
     - The function-size ratchet reads rule offenders with their measures, refuses fatal, rule-less, empty and non-JSON ESLint reports, refuses to re-record a baseline, and its cache entry covers everything it measures.
 57. `bun run test:runtime-cache-inputs`
-    - Each cached step keys the files it reads at run time (copied assets, documents, licence material, migrations), checked through the runner's own input collector.
+    - Each cached step keys the files it reads at run time (copied assets, documents, license material, migrations), checked through the runner's own input collector.
 58. `bun run test:run-tests`
     - bun run test selects every qc test step and only the setup they name, refuses setup it cannot meet, replays nothing, runs to the end and names each step that failed or did not run.
 59. `bun run test:refresh-sessions`
@@ -302,9 +302,9 @@ Steps (in order):
 72. `bun run test:vendored-licenses`
     - Vendored shadcn provenance pins an immutable commit and rejects unrecorded generated UI files.
 73. `bun run test:license-collect-workspace`
-    - The licence collector reports the version installed for the declaring workspace and falls back to the root copy.
+    - The license collector reports the version installed for the declaring workspace and falls back to the root copy.
 74. `bun run test:image-store-listing`
-    - The image licence check keys each Bun store package by its own manifest, probes every copy's own directory, and treats image metadata as data.
+    - The image license check keys each Bun store package by its own manifest, probes every copy's own directory, and treats image metadata as data.
 75. `bun run test:nginx-security`
     - Nginx security policy regression catches missing COOP or CORP and forced COEP.
 76. `bun run test:auth-before-validation`

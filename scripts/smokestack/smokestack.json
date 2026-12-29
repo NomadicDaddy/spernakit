@@ -1304,7 +1304,7 @@
 						"scripts/test-runtime-cache-inputs.ts"
 					]
 				},
-				"description": "Each cached step keys the files it reads at run time (copied assets, documents, licence material, migrations), checked through the runner's own input collector",
+				"description": "Each cached step keys the files it reads at run time (copied assets, documents, license material, migrations), checked through the runner's own input collector",
 				"name": "test:runtime-cache-inputs",
 				"run": ["bun", "run", "test:runtime-cache-inputs"]
 			},
@@ -1641,7 +1641,7 @@
 						"scripts/test-license-collect-workspace.ts"
 					]
 				},
-				"description": "The licence collector reports the version installed for the declaring workspace and falls back to the root copy",
+				"description": "The license collector reports the version installed for the declaring workspace and falls back to the root copy",
 				"name": "test:license-collect-workspace",
 				"run": ["bun", "run", "test:license-collect-workspace"]
 			},
@@ -1664,7 +1664,7 @@
 						"scripts/test-image-store-listing.ts"
 					]
 				},
-				"description": "The image licence check keys each Bun store package by its own manifest, probes every copy's own directory, and treats image metadata as data",
+				"description": "The image license check keys each Bun store package by its own manifest, probes every copy's own directory, and treats image metadata as data",
 				"name": "test:image-store-listing",
 				"run": ["bun", "run", "test:image-store-listing"]
 			},

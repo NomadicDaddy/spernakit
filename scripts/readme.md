@@ -220,7 +220,7 @@ If you run scripts in a derived application repo, ensure:
 - **Purpose**
     - Mode-driven smoke runner that executes a chain of commands described in `scripts/smoke.json`.
     - `scripts/smoke.md` documents the modes and intent.
-    - The quality gate is not one of them any more: `bun run smoke:qc` and `bun run smoke:qc:fast` run `scripts/smokestack/smokestack.ts` with its own step list. `bun scripts/smoke.ts --mode qc` still runs the older list. Both are check-only and don't rewrite the working tree.
+    - The quality gate is no longer one of them: `bun run smoke:qc` and `bun run smoke:qc:fast` run `scripts/smokestack/smokestack.ts` with its own step list. `bun scripts/smoke.ts --mode qc` still runs the older list. Both are check-only and don't rewrite the working tree.
 - **Run**
     - `bun run smoke:dev`
     - `bun run smoke:preview`
