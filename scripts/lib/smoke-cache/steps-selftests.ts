@@ -199,7 +199,7 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	'test:regression-suite-parser': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
-			'scripts/lib/regression/suite.ts',
+			'scripts/lib/regression/*.ts',
 			'scripts/lib/template/exclusions.ts',
 			'scripts/test-regression-suite-parser.ts',
 		],

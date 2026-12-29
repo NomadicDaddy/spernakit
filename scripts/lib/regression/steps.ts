@@ -15,6 +15,7 @@
  */
 import type { ElementHandle, Page } from 'puppeteer';
 
+import { loadPage } from './load-page.ts';
 import { type PressKey, type Selector, type Step, urlMatches, withRunId } from './suite.ts';
 
 const WAIT_MS = 15_000;
@@ -180,9 +181,9 @@ async function fill(element: ElementHandle, value: string): Promise<void> {
 
 export async function runStep(step: Step, ctx: StepContext): Promise<void> {
 	if ('goto' in step) {
-		await ctx.page.goto(`${ctx.origin}${step.goto}`, {
-			timeout: WAIT_MS * 2,
-			waitUntil: 'networkidle2',
+		await loadPage(ctx.page, `${ctx.origin}${step.goto}`, {
+			askingMs: WAIT_MS,
+			loadMs: WAIT_MS * 2,
 		});
 	} else if ('signIn' in step) {
 		await ctx.signIn();
