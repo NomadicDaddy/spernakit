@@ -32,7 +32,7 @@ interface RotationReport {
 	info: (message: string) => void;
 }
 
-/** `backend.log` becomes `backend-2026-12-29T13-31-05-1.log`, in local time. clear-logs.ts knows these names. */
+/** `backend.log` becomes `backend-2026-12-29T13-31-05-1.log`, in local time (see clear-logs.ts). */
 function movedAsideName(logsDir: string, filename: string): string {
 	const now = new Date();
 	const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);

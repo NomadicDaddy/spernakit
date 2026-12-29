@@ -141,7 +141,7 @@ async function heldLogCase(): Promise<void> {
 	}
 	const holders = [log, old[2] ?? ''].map((file) => new Database(file));
 
-	const retryMs = 400;
+	const retryMs = 2_000;
 	const writer = new RotatingLog(dir, 'backend.log', report, 10, retryMs);
 	const lines = Array.from({ length: 30 }, (_, index) => `line ${String(index)}\n`);
 	for (const line of lines.slice(0, 20)) writer.write(line);
