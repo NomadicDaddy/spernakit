@@ -1,8 +1,9 @@
-import { and, eq, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, lt, or, sql } from 'drizzle-orm';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { MAX_CLEANUP_BATCH_SIZE } from '../../constants/scheduler.ts';
 import { getDb } from '../../db/index.ts';
+import { emailChangeTokens } from '../../db/schema/emailChangeTokens.ts';
 import { notifications } from '../../db/schema/notifications.ts';
 import { refreshSessions } from '../../db/schema/refreshSessions.ts';
 import { users } from '../../db/schema/users.ts';
@@ -43,7 +44,42 @@ function batchTokenUpdate(
 	return idsToUpdate.length;
 }
 
-function tokenCleanupTask(): { refreshTokensCleaned: number; resetTokensCleaned: number } {
+/**
+ * Remove expired and used requests for a new email address. A used link and an unknown one get the
+ * same answer, so nothing reads a used row again, and each holds the address somebody asked for.
+ */
+const cleanupEmailChanges = createBatchCleanupTask({
+	deleteBatch: (batchDb, batchNow) => {
+		const idsToDelete = batchDb
+			.select({ id: emailChangeTokens.id })
+			.from(emailChangeTokens)
+			.where(
+				or(
+					lt(emailChangeTokens.expiresAt, batchNow),
+					isNotNull(emailChangeTokens.consumedAt),
+				),
+			)
+			.limit(MAX_CLEANUP_BATCH_SIZE)
+			.all()
+			.map((row) => row.id);
+
+		if (idsToDelete.length === 0) return 0;
+
+		batchDb
+			.delete(emailChangeTokens)
+			.where(sql`${emailChangeTokens.id} IN ${idsToDelete}`)
+			.run();
+
+		return idsToDelete.length;
+	},
+	taskName: 'Used and expired email change cleanup',
+});
+
+function tokenCleanupTask(): {
+	emailChangesCleaned: number;
+	refreshTokensCleaned: number;
+	resetTokensCleaned: number;
+} {
 	const db = getDb();
 	const now = new Date();
 
@@ -98,6 +134,8 @@ function tokenCleanupTask(): { refreshTokensCleaned: number; resetTokensCleaned:
 		taskName: 'Expired refresh token cleanup',
 	})().cleaned;
 
+	const emailChangesCleaned = cleanupEmailChanges().cleaned;
+
 	const blacklistResult = cleanupExpiredBlacklistEntries();
 
 	// Clean up expired PKCE code verifiers (OAuth flow state)
@@ -107,16 +145,23 @@ function tokenCleanupTask(): { refreshTokensCleaned: number; resetTokensCleaned:
 	logScheduler('info', 'Token cleanup task completed', {
 		blacklistBatches: blacklistResult.batches,
 		blacklistCleaned: blacklistResult.cleaned,
+		emailChangesCleaned,
 		refreshCleaned: refreshTokensCleaned,
 		resetCleaned: resetTokensCleaned,
 	});
 
 	// Audit log for token purge (system-initiated, no userId)
-	if (resetTokensCleaned > 0 || refreshTokensCleaned > 0 || blacklistResult.cleaned > 0) {
+	if (
+		resetTokensCleaned > 0 ||
+		refreshTokensCleaned > 0 ||
+		emailChangesCleaned > 0 ||
+		blacklistResult.cleaned > 0
+	) {
 		logAudit({
 			action: 'SYSTEM_CLEANUP token_purge',
 			details: {
 				blacklistCleaned: blacklistResult.cleaned,
+				emailChangesCleaned,
 				refreshTokensCleaned,
 				resetTokensCleaned,
 			},
@@ -124,7 +169,7 @@ function tokenCleanupTask(): { refreshTokensCleaned: number; resetTokensCleaned:
 		});
 	}
 
-	return { refreshTokensCleaned, resetTokensCleaned };
+	return { emailChangesCleaned, refreshTokensCleaned, resetTokensCleaned };
 }
 
 function notificationsCleanupTask(): {

@@ -345,7 +345,11 @@ The Schedule field is an interval, not a calendar cron expression. Values use a 
 | Run now      | Confirm an immediate run of the task                                                  |
 | View history | Expand the task row to see up to 20 runs with status, duration, error, and start time |
 
-A failed backup or vacuum appears as a failed run with its error in the expanded row.
+A failed backup or vacuum, and a database check that finds damage, appear as a failed run with the error
+in the expanded row.
+
+A task runs once at a time: **Run now** on a task that is running is refused. Of a task that runs every
+minute or more often, only the newest successful run and the newest 1,000 failed ones are kept.
 
 ---
 

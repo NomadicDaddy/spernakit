@@ -117,7 +117,7 @@ async function run(): Promise<void> {
 	const auditZero = auditLogCleanupTask();
 	const notifZero = notificationsCleanupTask();
 	const metricsZero = systemMetricsCleanupTask();
-	healthCheckCleanupTask();
+	await healthCheckCleanupTask();
 	assert(
 		runStatuses() === 'completed failed pending running',
 		`task runs survive a 0 window, got ${runStatuses()}`,
@@ -160,7 +160,7 @@ async function run(): Promise<void> {
 	assert(metricCount('system') === 0, 'system metric rows purged with a positive window');
 
 	// Last, because it writes an audit record of its own.
-	healthCheckCleanupTask();
+	await healthCheckCleanupTask();
 	assert(
 		runStatuses() === 'pending running',
 		`only finished task runs are purged, left ${runStatuses()}`,

@@ -1,10 +1,11 @@
 #!/usr/bin/env bun
 /**
  * Regression test for audit-data-architecture-1795846054-failed-backups-and-vacuum-runs-appear-
- * successful-in-task-history: a scheduled backup or vacuum that does not succeed is recorded as a
- * failed run with an error, never as completed.
+ * successful-in-task-history and audit-deployment-1795858701-failed-sqlite-maintenance-runs-appear-
+ * completed-in-the-scheduler: a scheduled backup or vacuum that does not succeed, and an integrity
+ * check that finds damage, are recorded as a failed run with an error, never as completed.
  *
- * The real scheduler path, against a migrated temporary database: the two maintenance handlers are
+ * The real scheduler path, against a migrated temporary database: the three maintenance handlers are
  * registered, triggered through triggerTask (the manual-trigger path the Scheduler page uses), and
  * both the returned response and the persisted scheduled_task_executions row are checked.
  * 1. A backup that reports failure (backups disabled in config) returns status failed with an error
@@ -14,11 +15,14 @@
  * 3. A vacuum that reports failure (VACUUM refused inside an open transaction) returns failed with
  *    an error, and its row is failed.
  * 4. A successful vacuum returns completed, and its row keeps freedMB and success true.
+ * 5. An integrity check of a sound database returns completed, and its row says healthy.
+ * 6. One that finds damage returns failed with what it found, and its row is failed. Its metric and
+ *    its alert to administrators are still written.
  *
  * The config is built in a temporary directory from defaults.json alone, never from the checkout's
  * config/ or the app's environment variables, so the step reads nothing outside its cache inputs.
  */
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { exit } from 'node:process';
@@ -29,14 +33,22 @@ import { runAutoMigrations } from '../backend/src/db/autoMigrate.ts';
 // The db module re-exports eq for gate scripts, which resolve dependencies from the root
 // manifest, which does not carry drizzle-orm.
 import { closeDatabase, eq, getDb, initializeDatabase } from '../backend/src/db/index.ts';
+import { notifications } from '../backend/src/db/schema/notifications.ts';
 import { scheduledTaskExecutions } from '../backend/src/db/schema/scheduledTasks.ts';
+import { systemMetrics } from '../backend/src/db/schema/systemMetrics.ts';
+import { seedUsersIfEmpty } from '../backend/src/db/seed/users.ts';
 import { getRawClient } from '../backend/src/services/database-admin/rawClient.ts';
 import { triggerTask } from '../backend/src/services/scheduler/schedulerExecutor.ts';
 import {
 	databaseBackupTask,
+	databaseIntegrityCheckTask,
 	databaseVacuumTask,
 } from '../backend/src/services/scheduler/schedulerMaintenanceExecutor.ts';
 import { registerTask } from '../backend/src/services/scheduler/schedulerRegistry.ts';
+import { getSeedUsersWithPasswords } from '../backend/src/utils/auth/passwordGenerator.ts';
+
+/** Who starts the tasks: the first of the seeded accounts. */
+const ADMIN = { userId: 1 };
 
 const failures: string[] = [];
 let checks = 0;
@@ -79,7 +91,7 @@ const field = (result: unknown, key: string): unknown =>
 async function backupCases(): Promise<void> {
 	const backup = getConfig().database.backup;
 	backup.enabled = false;
-	const failed = await triggerTask('database-backup');
+	const failed = await triggerTask('database-backup', ADMIN);
 	assert(failed.status === 'failed', `1: a failed backup returns failed, got ${failed.status}`);
 	assert(
 		failed.error?.startsWith('Database backup failed: Backup is disabled') === true,
@@ -92,7 +104,7 @@ async function backupCases(): Promise<void> {
 	);
 
 	backup.enabled = true;
-	const done = await triggerTask('database-backup');
+	const done = await triggerTask('database-backup', ADMIN);
 	assert(
 		done.status === 'completed' && done.error === null,
 		`2: a backup that works completes, got ${done.status} ${String(done.error)}`,
@@ -112,7 +124,7 @@ async function vacuumCases(): Promise<void> {
 	const raw = getRawClient();
 	raw.run('BEGIN');
 	try {
-		const failed = await triggerTask('database-vacuum');
+		const failed = await triggerTask('database-vacuum', ADMIN);
 		assert(
 			failed.status === 'failed',
 			`3: a failed vacuum returns failed, got ${failed.status}`,
@@ -130,7 +142,7 @@ async function vacuumCases(): Promise<void> {
 		raw.run('ROLLBACK');
 	}
 
-	const done = await triggerTask('database-vacuum');
+	const done = await triggerTask('database-vacuum', ADMIN);
 	assert(
 		done.status === 'completed' && done.error === null,
 		`4: a vacuum that works completes, got ${done.status} ${String(done.error)}`,
@@ -141,6 +153,59 @@ async function vacuumCases(): Promise<void> {
 			field(doneRow.result, 'success') === true &&
 			typeof field(doneRow.result, 'freedMB') === 'string',
 		`4: its row is completed with its result, got ${JSON.stringify(doneRow?.result)}`,
+	);
+}
+
+/** What the integrity checks measured, oldest first: 1 is healthy, 0 is damaged. */
+const integrityMetrics = (): (null | number)[] =>
+	getDb()
+		.select()
+		.from(systemMetrics)
+		.all()
+		.filter((row) => row.metricType === 'database_integrity')
+		.map((row) => row.value);
+
+/** A copy of the database with the middle of it overwritten; the app's own stays sound. */
+function damagedCopy(): string {
+	getRawClient().run('PRAGMA wal_checkpoint(TRUNCATE)');
+	const bytes = readFileSync(dbPath);
+	bytes.fill(0xa5, Math.floor(bytes.length / 2), Math.floor(bytes.length / 2) + 16_384);
+	const path = join(tmp, 'damaged.db');
+	writeFileSync(path, bytes);
+	return path;
+}
+
+async function integrityCases(): Promise<void> {
+	const sound = await triggerTask('database-integrity-check', ADMIN);
+	assert(
+		sound.status === 'completed' && sound.error === null,
+		`5: a sound database completes, got ${sound.status} ${String(sound.error)}`,
+	);
+	assert(
+		field(latest('database-integrity-check')?.result, 'healthy') === true,
+		'5: its row says healthy',
+	);
+
+	getConfig().database.url = `file:${damagedCopy()}`;
+	const damaged = await triggerTask('database-integrity-check', ADMIN);
+	assert(damaged.status === 'failed', `6: damage returns failed, got ${damaged.status}`);
+	assert(
+		damaged.error?.startsWith('Database integrity check failed: ') === true,
+		`6: the error says what was found, got ${String(damaged.error)}`,
+	);
+	const row = latest('database-integrity-check');
+	assert(
+		row?.status === 'failed' && row.error === damaged.error,
+		'6: its row is failed with that error',
+	);
+	assert(
+		integrityMetrics().join() === '1,0',
+		`6: both metrics, got ${integrityMetrics().join()}`,
+	);
+	const alerts = getDb().select().from(notifications).all();
+	assert(
+		alerts.some((alert) => alert.title === 'Database Integrity Alert'),
+		'6: administrators still get the alert',
 	);
 }
 
@@ -183,8 +248,16 @@ try {
 		handler: databaseVacuumTask,
 		name: 'database-vacuum',
 	});
+	registerTask({
+		cronExpression: '24h',
+		enabled: true,
+		handler: databaseIntegrityCheckTask,
+		name: 'database-integrity-check',
+	});
+	await seedUsersIfEmpty(getDb(), getSeedUsersWithPasswords(false), 4);
 	await backupCases();
 	await vacuumCases();
+	await integrityCases();
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
 } finally {

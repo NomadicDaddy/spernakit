@@ -74,7 +74,11 @@ function ScheduledTasksTab() {
 
 		return (
 			<div className="border-t bg-muted/40 p-4">
-				<p className="mb-2 text-sm font-medium">Recent executions</p>
+				<p className="text-sm font-medium">Recent executions</p>
+				<p className="mb-2 text-xs text-muted-foreground">
+					For tasks that run at least once a minute, only the latest success and the most
+					recent failures are kept.
+				</p>
 				{historyLoading ? (
 					<Skeleton className="h-24 w-full" />
 				) : historyFailure ? (

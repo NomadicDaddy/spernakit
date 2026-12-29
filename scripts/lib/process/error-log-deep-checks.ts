@@ -85,7 +85,7 @@ function assertCleanupLogKeys(root: string, assert: Assert): void {
 		(match) => match[1] ?? '',
 	);
 	assert(
-		keys.length === 4 && keys.every((key) => !SENSITIVE_KEY.test(key)),
+		keys.length === 5 && keys.every((key) => !SENSITIVE_KEY.test(key)),
 		`cleanupAuth.ts: the token cleanup log line's count keys must name no secret (found ${JSON.stringify(keys)})`,
 	);
 }

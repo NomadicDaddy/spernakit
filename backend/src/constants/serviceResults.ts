@@ -11,6 +11,7 @@ export const SERVICE_ERRORS = {
 	PASSWORD_AGE: 'password_age',
 	PASSWORD_HISTORY: 'password_history',
 	SMTP_NOT_CONFIGURED: 'not_configured',
+	TASK_ALREADY_RUNNING: 'task_already_running',
 	TASK_NOT_FOUND: 'task_not_found',
 	TOKEN_INVALID: 'token_invalid',
 	USER_NOT_FOUND: 'user_not_found',

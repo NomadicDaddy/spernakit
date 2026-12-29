@@ -3,7 +3,9 @@ import { eq } from 'drizzle-orm';
 import { getDb } from '../../db/index.ts';
 import { scheduledTaskConfigs } from '../../db/schema/scheduledTasks.ts';
 import { logScheduler } from '../../utils/logger.ts';
-import { log as logAudit } from '../auditService.ts';
+import { type AuditActor, log as logAudit } from '../auditService.ts';
+import { tasks } from './schedulerRegistry.ts';
+import { rescheduleTask } from './schedulerTicks.ts';
 
 interface TaskConfigOverride {
 	cronExpression: string;
@@ -60,23 +62,46 @@ function saveConfigOverride(taskName: string, config: TaskConfigOverride): void 
 			})
 			.run();
 	}
-
-	logScheduler('info', 'Saved task config override', {
-		cronExpression: config.cronExpression,
-		enabled: config.enabled,
-		taskName,
-	});
-
-	logAudit({
-		action: 'TASK_CONFIG_UPDATE',
-		details: {
-			cronExpression: config.cronExpression,
-			enabled: config.enabled,
-			taskName,
-		},
-		entityType: 'scheduled_task_configs',
-	});
 }
 
-export { loadConfigOverrides, saveConfigOverride };
+/**
+ * Change a task's interval, its enabled state, or both. The setting and its audit entry are stored
+ * together first; only then do the task list and the timer change. So a change that can't be stored
+ * leaves all of them as they were.
+ *
+ * @param taskName - Registered task name
+ * @param updates - The fields to change; the interval has to be a valid one
+ * @param actor - Who changes it, for the audit entry
+ * @returns The task's config after the change, or null when no such task is registered
+ * @throws Error when the change could not be stored
+ */
+function changeTaskConfig(
+	taskName: string,
+	updates: Partial<TaskConfigOverride>,
+	actor: AuditActor,
+): ({ name: string } & TaskConfigOverride) | null {
+	const task = tasks.get(taskName);
+	if (!task) return null;
+	const config = {
+		cronExpression: updates.cronExpression ?? task.cronExpression,
+		enabled: updates.enabled ?? task.enabled,
+	};
+
+	getDb().transaction(() => {
+		saveConfigOverride(taskName, config);
+		logAudit({
+			action: 'TASK_CONFIG_UPDATE',
+			details: { ...config, taskName },
+			entityType: 'scheduled_task_configs',
+			...actor,
+		});
+	});
+	logScheduler('info', 'Saved task config override', { ...config, taskName });
+
+	Object.assign(task, config);
+	rescheduleTask(taskName);
+	return { ...config, name: taskName };
+}
+
+export { changeTaskConfig, loadConfigOverrides };
 export type { TaskConfigOverride };

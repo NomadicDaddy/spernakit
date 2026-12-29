@@ -7,6 +7,12 @@ import { getDb } from '../../db/index.ts';
 import { auditLogs } from '../../db/schema/auditLogs.ts';
 import { sanitizeAuditDetails } from '../../utils/auditRedaction.ts';
 
+/** Who an audit entry names: the account, and the person acting for it, if any. */
+interface AuditActor {
+	impersonatedBy?: number;
+	userId: number;
+}
+
 interface LogInput {
 	action: string;
 	details?: unknown;
@@ -30,10 +36,7 @@ interface LogInput {
  * @param user.impersonatedBy - Operator behind an impersonation session, if any
  * @returns `userId`, plus `impersonatedBy` only when the session is impersonated
  */
-function actorFields(user: { id: number; impersonatedBy?: number | undefined }): {
-	impersonatedBy?: number;
-	userId: number;
-} {
+function actorFields(user: { id: number; impersonatedBy?: number | undefined }): AuditActor {
 	return {
 		userId: user.id,
 		...(user.impersonatedBy !== undefined ? { impersonatedBy: user.impersonatedBy } : {}),
@@ -65,3 +68,4 @@ function log(input: LogInput): void {
 }
 
 export { actorFields, log };
+export type { AuditActor };

@@ -132,7 +132,11 @@ function reportIntegrityResult(
 /**
  * Database integrity check task - verifies database integrity and alerts on failures.
  *
- * @returns Integrity check results
+ * Damage throws, once the metric, the log line and the alert are out, so the scheduler records the
+ * run as failed with what was found instead of completed.
+ *
+ * @returns Integrity check results of a sound database
+ * @throws Error naming what the check found when the database is damaged
  */
 function databaseIntegrityCheckTask(): {
 	durationMs: number;
@@ -147,6 +151,9 @@ function databaseIntegrityCheckTask(): {
 
 	recordIntegrityMetric(result, mode);
 	reportIntegrityResult(result, mode);
+	if (!result.healthy) {
+		throw new Error(`Database integrity check failed: ${result.message}`);
+	}
 
 	return {
 		durationMs: result.durationMs,

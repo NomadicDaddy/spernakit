@@ -1,12 +1,12 @@
-import { inArray, isNotNull } from 'drizzle-orm';
+import { isNotNull } from 'drizzle-orm';
 
 import { getConfig } from '../../config/configLoader.ts';
 import { healthCheckAlerts, healthCheckLogs } from '../../db/schema/healthChecks.ts';
-import { scheduledTaskExecutions } from '../../db/schema/scheduledTasks.ts';
 import { logScheduler } from '../../utils/logger.ts';
 import { log as logAudit } from '../auditService.ts';
 import { getHealthConfig } from '../health/healthConfigService.ts';
 import { createRetentionCleanupTask } from './cleanupUtils.ts';
+import { removeExpiredRuns } from './schedulerRunHistory.ts';
 
 function cleanupHealthCheckLogs(retentionDays: number): { cleaned: number } {
 	return createRetentionCleanupTask({
@@ -25,28 +25,18 @@ function cleanupHealthCheckAlerts(retentionDays: number): { cleaned: number } {
 	})();
 }
 
-function cleanupTaskExecutions(retentionDays: number): { cleaned: number } {
-	return createRetentionCleanupTask({
-		// Only finished runs: one still going records its outcome in its row, however old it is.
-		extraCondition: inArray(scheduledTaskExecutions.status, ['completed', 'failed']),
-		getRetentionDays: () => retentionDays,
-		table: scheduledTaskExecutions as never,
-		taskName: 'health-check-cleanup-executions',
-	})();
-}
-
-function healthCheckCleanupTask(): { cleaned: number } {
+async function healthCheckCleanupTask(): Promise<{ cleaned: number }> {
 	const config = getConfig();
 	const healthConfig = getHealthConfig();
 	// DB settings (healthConfig) is the single source of truth for log retention
 	const logsCleanup = cleanupHealthCheckLogs(healthConfig.logRetentionDays);
 	const alertsCleanup = cleanupHealthCheckAlerts(config.retention.healthCheckAlertsDays);
-	const execCleanup = cleanupTaskExecutions(config.retention.scheduledTaskExecutionsDays);
+	const executionsCleaned = await removeExpiredRuns(config.retention.scheduledTaskExecutionsDays);
 
-	const cleaned = logsCleanup.cleaned + alertsCleanup.cleaned + execCleanup.cleaned;
+	const cleaned = logsCleanup.cleaned + alertsCleanup.cleaned + executionsCleaned;
 	logScheduler('info', 'Health check cleanup task completed', {
 		alertsCleaned: alertsCleanup.cleaned,
-		executionsCleaned: execCleanup.cleaned,
+		executionsCleaned,
 		logsCleaned: logsCleanup.cleaned,
 	});
 
@@ -56,7 +46,7 @@ function healthCheckCleanupTask(): { cleaned: number } {
 			details: {
 				alertsCleaned: alertsCleanup.cleaned,
 				alertsRetentionDays: config.retention.healthCheckAlertsDays,
-				executionsCleaned: execCleanup.cleaned,
+				executionsCleaned,
 				executionsRetentionDays: config.retention.scheduledTaskExecutionsDays,
 				logsCleaned: logsCleanup.cleaned,
 				logsRetentionDays: healthConfig.logRetentionDays,

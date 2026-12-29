@@ -16,7 +16,7 @@
  *     remainder; the task runs when the clock reaches the deadline (Roger #69810).
  *  5. parseInterval accepts "30d", "720h" and 2^52 ms and refuses 2^52 + 1, 2^53 - 1, values past
  *     2^53 - 1 in both forms, and zero.
- *  6. schedulerLifecycle arms every tick through armAfter and calls setTimeout and Date.now nowhere
+ *  6. schedulerTicks arms every tick through armAfter and calls setTimeout and Date.now nowhere
  *     for it, so startup overrides and runtime rescheduling take the same monotonic path.
  */
 import { readFileSync } from 'node:fs';
@@ -195,15 +195,11 @@ for (const bad of [
 	}
 	assert(threw, `parseInterval refuses ${bad}`);
 }
-// 6. The lifecycle's one timer path.
-const lifecycle = readFileSync(
-	join(ROOT, 'backend/src/services/scheduler/schedulerLifecycle.ts'),
-	'utf8',
-);
-const tick = /function scheduleNextTick[\s\S]*?\n\}/.exec(lifecycle)?.[0] ?? '';
-assert(/armAfter\(\s*delayMs,/.test(tick), 'scheduleNextTick arms through armAfter');
-assert(!/\bDate\.now\(/.test(tick), 'scheduleNextTick reads no wall clock');
-assert(!/\bsetTimeout\(/.test(lifecycle), 'schedulerLifecycle calls setTimeout nowhere itself');
+// 6. The one place that arms a task's timer.
+const ticks = readFileSync(join(ROOT, 'backend/src/services/scheduler/schedulerTicks.ts'), 'utf8');
+assert(/armAfter\(\s*delayMs,/.test(ticks), 'schedulerTicks arms through armAfter');
+assert(!/\bDate\.now\(/.test(ticks), 'schedulerTicks reads no wall clock');
+assert(!/\bsetTimeout\(/.test(ticks), 'schedulerTicks calls setTimeout nowhere itself');
 
 if (failures.length === 0) {
 	console.log(`[OK] scheduler-long-interval: ${String(checks)} assertions.`);

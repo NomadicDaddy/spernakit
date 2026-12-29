@@ -11,11 +11,11 @@ import { getDb } from '../../backend/src/db/index.ts';
 import { scheduledTaskExecutions } from '../../backend/src/db/schema/scheduledTasks.ts';
 import { settings } from '../../backend/src/db/schema/settings.ts';
 import {
-	rescheduleTask,
 	stopScheduler,
 	waitForRunningTasks,
 } from '../../backend/src/services/scheduler/schedulerLifecycle.ts';
 import { registerTask } from '../../backend/src/services/scheduler/schedulerRegistry.ts';
+import { rescheduleTask } from '../../backend/src/services/scheduler/schedulerTicks.ts';
 
 type Assert = (condition: boolean, message: string) => void;
 

@@ -186,7 +186,7 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		],
 	},
 	// Imports parseInterval from schedulerRegistry.ts, which reaches the database and logger modules,
-	// and reads schedulerLifecycle.ts, so the whole backend source tree is the input.
+	// and reads schedulerTicks.ts, so the whole backend source tree is the input.
 	'test:scheduler-long-interval': {
 		excludes: COMMON_EXCLUDES,
 		globs: ['backend/src/**', 'package.json', 'scripts/test-scheduler-long-interval.ts'],

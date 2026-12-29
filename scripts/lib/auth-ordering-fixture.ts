@@ -106,6 +106,26 @@ function put(
 }
 
 /**
+ * The same request as `post`, sent as a PATCH.
+ *
+ * @param app - The running fixture application.
+ * @param path - The path to request, including the /api/v1 prefix.
+ * @param body - The request body, serialized as JSON.
+ * @param claim - The identity to sign into a cookie, or nothing for an anonymous request.
+ * @param csrfToken - The CSRF token to send, or nothing to send none.
+ * @returns The response.
+ */
+function patch(
+	app: App,
+	path: string,
+	body: unknown,
+	claim?: Claim,
+	csrfToken?: string,
+): Promise<Response> {
+	return sendJson(app, 'PATCH', path, body, claim, csrfToken);
+}
+
+/**
  * The same request as `post`, sent as a DELETE with no body.
  *
  * @param app - The running fixture application.
@@ -121,7 +141,7 @@ function del(app: App, path: string, claim?: Claim, csrfToken?: string): Promise
 /** The one place a signed, CSRF-carrying JSON request is built. */
 function sendJson(
 	app: App,
-	method: 'DELETE' | 'POST' | 'PUT',
+	method: 'DELETE' | 'PATCH' | 'POST' | 'PUT',
 	path: string,
 	body: unknown,
 	claim?: Claim,
@@ -238,5 +258,5 @@ async function startFixture(repoRoot: string, options: FixtureOptions = {}): Pro
 	return { app, dispose, slug, tmpDir };
 }
 
-export { del, get, post, put, seedUserId, startFixture };
+export { del, get, patch, post, put, seedUserId, startFixture };
 export type { App, Claim, Fixture, FixtureOptions };
