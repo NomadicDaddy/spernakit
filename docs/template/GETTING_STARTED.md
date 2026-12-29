@@ -268,7 +268,7 @@ bun run --cwd backend db:studio
 
 ### Port Already in Use
 
-`bun run start`, `bun run dev` and `bun run dev:quick` name the program that has the port and start nothing. Stop that
+`bun run start`, `bun run dev` and `bun run dev:quick` start nothing then, and name the program that has the port when they can read it. Stop that
 program, or change `server.backendPort` or `server.frontendPort` in `config/{appname}.json`. See
 [TROUBLESHOOTING.md](TROUBLESHOOTING.md) if the program can't be read.
 

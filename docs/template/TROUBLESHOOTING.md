@@ -533,7 +533,7 @@ bun run db:migrate
 ### "Port 3331 is in use" or "EADDRINUSE: address already in use"
 
 `bun run start`, `bun run dev` and `bun run dev:quick` start nothing while another program has one of the app's ports,
-and `bun run stop` ends with an error. They name the program and its process number (PID), but don't stop it: they only
+and `bun run stop` ends with an error. They name the program and its process number (PID) when they can read them, but don't stop it: they only
 stop servers that they started and recorded in this checkout's `logs/` folder.
 
 **It is often one of these:**
@@ -542,22 +542,21 @@ stop servers that they started and recorded in this checkout's `logs/` folder.
 - Another checkout, or another app with the same ports. Run `bun run stop` there.
 - A server from before an update to Spernakit 3.58, or one whose files in `logs/` were deleted. Stop it by its number.
 
-**Solution:** stop the program, or change `server.backendPort` or `server.frontendPort` in `config/<app>.json`. Look at
-what runs under that number before you end it:
+**Solution:** find out which program has the port:
 
 ```bash
 # Linux and macOS
 lsof -nP -iTCP:3331 -sTCP:LISTEN
-kill <PID>
 
 # Windows
 netstat -ano | findstr :3331
 tasklist /FI "PID eq <PID>"
-taskkill /T /F /PID <PID>
 ```
 
-If the message says that the program can't be read, it belongs to another account or to the system. Run the first command
-as an administrator, or with `sudo`.
+If these don't show the program either, run them as an administrator, or with `sudo`: that can be needed to see it.
+
+Once you are sure that it may be stopped, end it with `kill <PID>`, or on Windows with `taskkill /T /F /PID <PID>`.
+Otherwise change `server.backendPort` or `server.frontendPort` in `config/<app>.json`.
 
 ### "Module not found: Can't resolve"
 

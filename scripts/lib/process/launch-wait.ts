@@ -27,7 +27,7 @@ export async function waitForService(
 	let isAnswered = false;
 	const result = await waitForPort(port, label, {
 		...wait,
-		// Asked first in every round, so what an earlier round found doesn't count any more.
+		// Asked first in every round, so what an earlier round found no longer counts.
 		isAlive: () => {
 			isAnswered = false;
 			return isProcessAlive(service.pid);

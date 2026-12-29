@@ -8,9 +8,9 @@ this release.
 ### Changed
 
 - **`bun run start`, `dev`, `dev:quick` and `stop` only stop servers that they started themselves.** They used to end
-  any program on the app's ports without asking, for example the server of a second checkout. Now they name the program,
-  its process number and the setting for the port, and exit with an error. A server started with `dev:backend` or
-  `dev:frontend` counts as such a program too.
+  any program on the app's ports without asking, for example the server of a second checkout. Now they name
+  the setting for the port, and the program with its process number when they can read them, and exit with an error. A
+  server started with `dev:backend` or `dev:frontend` counts as such a program too.
 - **A start counts only when the app's own server has the port.** `start` used to report "listening" and "running" when
   another program answered there.
 - `dev:quick` records its servers like `dev`, so `bun run stop` finds them. It still writes no log files.
@@ -26,8 +26,11 @@ this release.
 - **Stop the app before you update.** A server that an older version started may have no complete record, and the new
   `start` and `stop` then only name it. Your next start says so; stop it by its process number.
 - This solves the known issue that `start` and `stop` end any program on the app's ports.
-- An app's own script that imports `findPidOnPortWindows`, `findPidOnPortUnix` or `probeHttpPort` from
-  `scripts/lib/process/ports.ts` uses `findListeners` from `port-listeners.ts` or `isPortFree` from `port-holder.ts` now.
+- `findPidOnPortWindows`, `findPidOnPortUnix` and `probeHttpPort` are gone from `scripts/lib/process/ports.ts`. An app's
+  own script that asked who has a port calls `findListeners` in `port-listeners.ts`. It returns a list of process
+  numbers now, which can be empty. One that asked whether a port is taken calls `isPortFree` in `port-holder.ts`. It
+  answers the other way around, and any program that accepts a connection counts. To wait until a server answers HTTP,
+  use `scripts/wait-for-http.ts`.
 
 ## [3.57.0] - 2026-12-29
 

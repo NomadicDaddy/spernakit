@@ -19,7 +19,7 @@
 				"scripts/lib/regression/backend-entry.ts",
 				"scripts/smokestack/hooks/hooks-outside-tree.ts"
 			],
-			"ignoreBinaries": ["icacls", "netstat", "setfacl"],
+			"ignoreBinaries": ["icacls", "setfacl"],
 			"project": ["scripts/**/*.ts"]
 		},
 		"backend": {
