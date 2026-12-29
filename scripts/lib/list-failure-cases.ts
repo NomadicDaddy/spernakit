@@ -168,6 +168,12 @@ async function cornerSpeaksForSilentPlaces(
 			),
 		);
 
+	/** Wait for a notice, up to two seconds on a busy machine; where none may come, a moment. */
+	const listen = async (isExpected: boolean): Promise<void> => {
+		const end = Date.now() + (isExpected ? 2000 : 50);
+		while (shown.length === 0 && Date.now() < end) await Bun.sleep(5);
+	};
+
 	const silent: Place = {};
 	const list: Place = { meta: LIST_SAYS_SO };
 	const cases: [name: string, places: Place[], isAnnounced: boolean][] = [
@@ -178,18 +184,18 @@ async function cornerSpeaksForSilentPlaces(
 	for (const [name, places, isAnnounced] of cases) {
 		shown.length = 0;
 		const leave = watch(['corner', name], places);
-		await Bun.sleep(5);
+		await listen(isAnnounced);
 		assert(shown.length > 0 === isAnnounced, `${name}: the corner says "${shown.join()}"`);
 		for (const stop of leave) stop();
 	}
 
 	const queryKey = ['corner', 'a page that is gone'];
 	const [stay, leave] = watch(queryKey, [silent, list]);
-	await Bun.sleep(5);
+	await listen(false);
 	leave?.();
 	shown.length = 0;
 	await queryClient.invalidateQueries({ queryKey });
-	await Bun.sleep(5);
+	await listen(true);
 	assert(shown.length > 0, 'a list whose page is gone still keeps the corner quiet');
 	stay?.();
 }
