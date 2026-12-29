@@ -80,8 +80,9 @@ this release.
   day, fewer than a few such tasks add. Deleting rows doesn't make the file smaller: the database vacuum does, weekly or
   by "Run now", and it needs free disk space for a second copy.
 - `test:regression-suite` no longer fails now and then on a slow machine right after "Leave without saving". The old
-  form was still there for a moment, the browser asked "Leave site?", and nobody answered. The suite waits for the old page
-  to be gone; a page that goes on asking fails with that reason. An app's own `tests/regression-suite.md` needs no change.
+  form was still there for a moment and the browser asked "Leave site?", so it stayed on the old page and the navigation
+  timed out. The suite now chooses to stay and tries again until the old page is gone; a page that goes on asking fails
+  with that reason. An app's own `tests/regression-suite.md` needs no change.
 - Used and expired links for changing an email address are deleted each day. They were kept until the account was
   deleted, each with the address somebody had asked for.
 

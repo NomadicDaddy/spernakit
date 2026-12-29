@@ -15,11 +15,13 @@ class FakePage extends EventEmitter {
 	loads = 0;
 	private readonly asks: number;
 	private readonly failure: Error | null;
+	private readonly kind: string;
 
-	constructor(asks: number, failure: Error | null = null) {
+	constructor(asks: number, failure: Error | null = null, kind = 'beforeunload') {
 		super();
 		this.asks = asks;
 		this.failure = failure;
+		this.kind = kind;
 	}
 
 	goto(): Promise<null> {
@@ -33,8 +35,10 @@ class FakePage extends EventEmitter {
 		this.emit('dialog', {
 			accept: answer('leave'),
 			dismiss: answer('stay'),
-			type: () => 'beforeunload',
+			message: () => 'Saved!',
+			type: () => this.kind,
 		});
+		if (this.kind !== 'beforeunload') return Promise.resolve(null);
 		return Promise.reject(new Error('net::ERR_ABORTED'));
 	}
 }
@@ -73,7 +77,15 @@ export async function checkLoadPage(): Promise<void> {
 	assert.equal(await failureOf(down), refusal, 'any other failure is passed on');
 	assert.equal(down.loads, 1, 'without a second try');
 
-	for (const page of [calm, leaving, unsaved, down]) {
+	const alerting = new FakePage(1, null, 'alert');
+	const surprise = await failureOf(alerting);
+	assert.match(
+		surprise?.message ?? '',
+		/opened alert "Saved!"/,
+		'another dialog fails by its text',
+	);
+
+	for (const page of [calm, leaving, unsaved, down, alerting]) {
 		assert.equal(page.listenerCount('dialog'), 0, 'no listener stays on the page');
 	}
 }

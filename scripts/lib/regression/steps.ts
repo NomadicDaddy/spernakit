@@ -19,6 +19,8 @@ import { loadPage } from './load-page.ts';
 import { type PressKey, type Selector, type Step, urlMatches, withRunId } from './suite.ts';
 
 const WAIT_MS = 15_000;
+/** How long an old page may go on asking "Leave site?" before the step fails. */
+const ASKING_MS = 5_000;
 
 export interface StepContext {
 	origin: string;
@@ -182,7 +184,7 @@ async function fill(element: ElementHandle, value: string): Promise<void> {
 export async function runStep(step: Step, ctx: StepContext): Promise<void> {
 	if ('goto' in step) {
 		await loadPage(ctx.page, `${ctx.origin}${step.goto}`, {
-			askingMs: WAIT_MS,
+			askingMs: ASKING_MS,
 			loadMs: WAIT_MS * 2,
 		});
 	} else if ('signIn' in step) {
