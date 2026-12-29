@@ -31,7 +31,7 @@ import {
 	sanitizeDisposableEnvironment,
 } from './disposable-env.ts';
 import { teardown } from './fixture-teardown.ts';
-import { seedUserId } from './temp-db-app.ts';
+import { removeAtExit, seedUserId } from './temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './test-auth-keys.ts';
 
 /** Low bcrypt cost: this gate hashes a handful of passwords and is not measuring the hash. */
@@ -216,6 +216,7 @@ async function startFixture(repoRoot: string, options: FixtureOptions = {}): Pro
 	const isolated = options.disposable === true || options.configDir !== undefined;
 	const priorCwd = process.cwd();
 	const tmpDir = mkdtempSync(join(tmpdir(), options.rootPrefix ?? 'spernakit-auth-ordering-'));
+	const disposed = removeAtExit(tmpDir, priorCwd);
 	const configDir = options.configDir ?? (isolated ? join(tmpDir, 'config') : undefined);
 	let app: App;
 	let slug: string;
@@ -243,11 +244,13 @@ async function startFixture(repoRoot: string, options: FixtureOptions = {}): Pro
 		if (options.failAfterInit) throw new Error('forced post-init failure');
 	} catch (err) {
 		await teardown(priorCwd, tmpDir, options.keepFailedRoot);
+		disposed();
 		throw err;
 	}
 
 	async function dispose(): Promise<void> {
 		const state = await teardown(priorCwd, tmpDir);
+		disposed();
 		if (state === 'gone') return;
 		// Isolation is what an isolated boot is testing, so a root not proved gone fails it. Elsewhere
 		// cleanup is not the question, so it is reported, as temp-db-app.ts reports its leftovers.

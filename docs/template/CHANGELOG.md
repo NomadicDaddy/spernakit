@@ -12,6 +12,12 @@ this release.
   3.53.41 such a start could even leave the folder closed to everybody. The ID is read before anything changes, and if
   that fails, the app says so and leaves the permissions as they are. A folder or file that lets in only your account
   today stays as it is.
+- **Tests with a temporary database remove its folder however they end,** also after an error or an early exit. Only a
+  test that is killed still leaves one behind. An app's own tests get this through `startTempDatabase` and `startFixture`,
+  without a change.
+- **Two tests no longer read the project's own config.** A webhook address or a key in it could change the result of
+  `test:audit-secret-redaction`. `initializeIsolatedConfig` in `scripts/lib/isolated-config.ts` is there for an app's own
+  tests, too.
 
 ## [3.56.0] - 2026-12-28
 

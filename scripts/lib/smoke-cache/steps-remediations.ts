@@ -29,6 +29,7 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'backend/drizzle/**',
 			'backend/src/**',
+			'scripts/lib/isolated-config.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/test-audit-secret-redaction.ts',
 		],
@@ -232,6 +233,7 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'backend/drizzle/**',
 			'backend/src/**',
+			'scripts/lib/isolated-config.ts',
 			'scripts/lib/temp-db-app.ts',
 			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-smtp-config-masked.ts',
@@ -263,7 +265,13 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		globs: [
 			'backend/drizzle/**',
 			'backend/src/**',
+			'scripts/lib/auth-ordering-fixture.ts',
+			'scripts/lib/disposable-env.ts',
+			'scripts/lib/exit-cleanup-cases.ts',
+			'scripts/lib/fixture-teardown.ts',
+			'scripts/lib/isolated-config.ts',
 			'scripts/lib/temp-db-app.ts',
+			'scripts/lib/test-auth-keys.ts',
 			'scripts/test-temp-db-teardown.ts',
 		],
 	},

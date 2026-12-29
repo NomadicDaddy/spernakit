@@ -31,13 +31,13 @@ import { randomInt } from 'node:crypto';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { initializeConfig } from '../backend/src/config/configLoader.ts';
 import { getDb } from '../backend/src/db/index.ts';
 import { auditLogs } from '../backend/src/db/schema/auditLogs.ts';
 import { users } from '../backend/src/db/schema/users.ts';
 import { log } from '../backend/src/services/auditService.ts';
 import { closeReadOnlyClient } from '../backend/src/services/database-admin/rawClient.ts';
 import { registerLogSecretValues } from '../backend/src/utils/logSecretRedaction.ts';
+import { initializeIsolatedConfig } from './lib/isolated-config.ts';
 import { sqlSandbox } from './lib/sql-sandbox-cases.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
@@ -117,7 +117,7 @@ function writeAndRead(
 }
 
 async function run(): Promise<void> {
-	initializeConfig();
+	initializeIsolatedConfig();
 	// Registered the way configLoader registers the merged config's alerting.webhook.url.
 	registerLogSecretValues({ alerting: { webhook: { url: registeredWebhook } } });
 

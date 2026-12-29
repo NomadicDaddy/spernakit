@@ -821,6 +821,7 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/lib/isolated-config.ts",
 						"scripts/lib/temp-db-app.ts",
 						"scripts/test-audit-secret-redaction.ts"
 					]
@@ -844,11 +845,17 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/lib/auth-ordering-fixture.ts",
+						"scripts/lib/disposable-env.ts",
+						"scripts/lib/exit-cleanup-cases.ts",
+						"scripts/lib/fixture-teardown.ts",
+						"scripts/lib/isolated-config.ts",
 						"scripts/lib/temp-db-app.ts",
+						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-temp-db-teardown.ts"
 					]
 				},
-				"description": "A temp-database gate removes exactly the directory it created, and a leftover is reported as a [WARN] with its path and error code instead of hidden",
+				"description": "A temp-database gate removes exactly the directory it created, however the gate ends, and a leftover is reported as a [WARN] with its path and error code instead of hidden",
 				"name": "test:temp-db-teardown",
 				"run": ["bun", "run", "test:temp-db-teardown"]
 			},
@@ -920,6 +927,7 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"scripts/lib/isolated-config.ts",
 						"scripts/lib/temp-db-app.ts",
 						"scripts/lib/test-auth-keys.ts",
 						"scripts/test-smtp-config-masked.ts"

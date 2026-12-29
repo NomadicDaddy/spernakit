@@ -25,6 +25,8 @@
  *  4. A check that cannot tell is not taken as absence (Roger #68491): when the no-follow check
  *     fails with anything but ENOENT, removal is reported as "could not be confirmed" with the
  *     exact path and that code, never as clean, and without throwing.
+ *  5. A gate that ends without its dispose leaves nothing behind either, whether it throws, rejects,
+ *     exits or just ends (lib/exit-cleanup-cases.ts).
  *
  * Absence here is asserted the same strict way: lstat must fail with ENOENT.
  */
@@ -34,9 +36,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { initializeConfig } from '../backend/src/config/configLoader.ts';
 import { getDb } from '../backend/src/db/index.ts';
 import { users } from '../backend/src/db/schema/users.ts';
+import { checkExitCleanup } from './lib/exit-cleanup-cases.ts';
+import { initializeIsolatedConfig } from './lib/isolated-config.ts';
 import { removeCreatedDirectory, startTempDatabase } from './lib/temp-db-app.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,7 +88,7 @@ async function capturingWarnings<T>(
 }
 
 async function run(): Promise<void> {
-	initializeConfig();
+	initializeIsolatedConfig();
 
 	// 1. A real run removes exactly its own directory, after an ordinary Drizzle query, as every
 	//    gate makes one.
@@ -172,6 +175,9 @@ async function run(): Promise<void> {
 			'[SKIP] held-handle control: an open handle does not block removal on this platform',
 		);
 	}
+
+	// 5. The ways out that never reach a dispose.
+	await checkExitCleanup(repoRoot, assert);
 
 	if (failures.length === 0) {
 		console.log(`[OK] temp-db-teardown: ${String(checks)} assertions.`);

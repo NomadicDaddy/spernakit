@@ -22,13 +22,10 @@
  * and leaves the stored value, and every value the settings pages send is accepted.
  */
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { getConfig, initializeConfig } from '../backend/src/config/configLoader.ts';
-import { getAppSlug, loadDefaults } from '../backend/src/config/configUtils.ts';
+import { getConfig } from '../backend/src/config/configLoader.ts';
 import { createApiApp } from '../backend/src/create-api-app.ts';
 import { getDb } from '../backend/src/db/index.ts';
 import { users } from '../backend/src/db/schema/users.ts';
@@ -40,6 +37,7 @@ import {
 	getUserUiSettings,
 	updateUserUiSettings,
 } from '../backend/src/services/user/userSettingsService.ts';
+import { initializeIsolatedConfig } from './lib/isolated-config.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 import { applyEphemeralAuthKeys } from './lib/test-auth-keys.ts';
 
@@ -220,24 +218,6 @@ async function settingValueCases(send: Send): Promise<void> {
 	assert(layoutOf(902) === 'topbar', `an account without a layout gets ${layoutOf(902)}`);
 	updateUserUiSettings(903, { layoutMode: 'sidebar' }, SYSOP_ID);
 	assert(layoutOf(903) === 'sidebar', `a saved layout became ${layoutOf(903)}`);
-}
-
-/**
- * A throwaway config from defaults, with the app's environment overrides dropped, so neither the
- * checkout's config nor its split-secrets file is read or created, and none can change the result
- * behind the step's cache key (the pattern test-totp-replay.ts uses; Roger #68720).
- */
-function initializeIsolatedConfig(): void {
-	const envPrefix = `${getAppSlug(loadDefaults()).toUpperCase().replace(/-/g, '_')}_`;
-	for (const name of Object.keys(process.env)) {
-		if (name.toUpperCase().startsWith(envPrefix)) delete process.env[name];
-	}
-	const configDir = mkdtempSync(join(tmpdir(), 'spernakit-smtp-config-cfg-'));
-	try {
-		initializeConfig(configDir);
-	} finally {
-		rmSync(configDir, { force: true, recursive: true });
-	}
 }
 
 async function run(): Promise<void> {

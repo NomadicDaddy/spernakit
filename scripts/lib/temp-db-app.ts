@@ -16,6 +16,10 @@
  * no-follow check says it does not exist (ENOENT). A leftover, or a check that cannot tell, is
  * reported as a [WARN] naming the path and the error code. Neither fails the gate: cleanup is not
  * what the gate is testing.
+ *
+ * A gate that throws or exits before its dispose cleans up as well: the directory is removed when
+ * the process ends (removeAtExit), so no gate needs a finally for it. Only a killed process leaves
+ * its directory behind.
  */
 import { lstatSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -73,6 +77,27 @@ function removeCreatedDirectory(dir: string, check: PathCheck = lstatSync): void
 }
 
 /**
+ * Close the application's database and remove a directory when the process ends, however it ends by
+ * itself. An error in here never replaces the gate's own error or exit code.
+ *
+ * @param dir - The directory the caller has just created.
+ * @param cwd - The working directory to go back to first, since Windows can't remove the current one.
+ * @returns Call it once the directory has been disposed of, so that it isn't touched again.
+ */
+function removeAtExit(dir: string, cwd = process.cwd()): () => void {
+	const onExit = (): void => {
+		// For SQLite this closes before it returns, which is what an exit handler needs.
+		closeDatabase().catch(() => undefined);
+		process.chdir(cwd);
+		removeCreatedDirectory(dir);
+	};
+	process.once('exit', onExit);
+	return () => {
+		process.off('exit', onExit);
+	};
+}
+
+/**
  * Migrate a SQLite file in a fresh temp directory and open it as the application's database.
  *
  * @param repoRoot - Absolute path to the repository root, which is where the migrations are.
@@ -82,6 +107,7 @@ function removeCreatedDirectory(dir: string, check: PathCheck = lstatSync): void
  */
 function startTempDatabase(repoRoot: string, prefix: string): TempDatabase {
 	const dir = mkdtempSync(join(tmpdir(), prefix));
+	const disposed = removeAtExit(dir);
 	const dbPath = join(dir, 'test.db');
 	runAutoMigrations(dbPath, join(repoRoot, 'backend', 'drizzle'));
 	initializeDatabase(dbPath);
@@ -91,6 +117,7 @@ function startTempDatabase(repoRoot: string, prefix: string): TempDatabase {
 		dispose: async () => {
 			await closeDatabase();
 			removeCreatedDirectory(dir);
+			disposed();
 		},
 	};
 }
@@ -109,4 +136,4 @@ function seedUserId(role: UserRole): number {
 }
 
 export type { TempDatabase };
-export { removeCreatedDirectory, seedUserId, startTempDatabase };
+export { removeAtExit, removeCreatedDirectory, seedUserId, startTempDatabase };
