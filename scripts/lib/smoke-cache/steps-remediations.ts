@@ -288,6 +288,4 @@ export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/test-vendored-licenses.ts',
 		],
 	},
-	// Imports the webhook sender, the SSRF validator, the startup check and the log redaction hook,
-	// which reach the config loader and logger, so the whole backend source tree is the input.
 };

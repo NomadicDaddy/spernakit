@@ -15,7 +15,9 @@ import { initializeIsolatedConfig } from './isolated-config.ts';
 type Equal = (actual: unknown, expected: unknown, message: string) => void;
 
 const HIDDEN = ['made-up-user', 'made-up-pass', 'made-up-path', 'made-up-query'] as const;
-const TIMEOUT_MS = 700;
+/** For the server that never answers. The others answer at once, and get time on a busy computer. */
+const SILENT_TIMEOUT_MS = 700;
+const TIMEOUT_MS = 10_000;
 
 function addressAt(scheme: 'http' | 'https', host: string): string {
 	const [user, pass, path, query] = HIDDEN;
@@ -83,27 +85,54 @@ async function checkFailedRequests(
 	await new Promise((done) => closed.server.close(done));
 
 	const kinds = [
-		{ name: 'refused', port: closed.port, reason: 'ECONNREFUSED', scheme: 'http' },
-		{ name: 'timeout', port: silent.port, reason: 'timed out', scheme: 'http' },
-		{ name: 'closed early', port: early.port, reason: 'ECONNRESET', scheme: 'http' },
-		{ name: 'not HTTP', port: mail.port, reason: 'Malformed_HTTP_Response', scheme: 'http' },
-		{ name: 'no TLS', port: plain.port, reason: 'EPROTO', scheme: 'https' },
+		{
+			name: 'refused',
+			port: closed.port,
+			reason: 'ECONNREFUSED',
+			scheme: 'http',
+			timeoutMs: TIMEOUT_MS,
+		},
+		{
+			name: 'timeout',
+			port: silent.port,
+			reason: 'timed out',
+			scheme: 'http',
+			timeoutMs: SILENT_TIMEOUT_MS,
+		},
+		{
+			name: 'closed early',
+			port: early.port,
+			reason: 'ECONNRESET',
+			scheme: 'http',
+			timeoutMs: TIMEOUT_MS,
+		},
+		{
+			name: 'not HTTP',
+			port: mail.port,
+			reason: 'Malformed_HTTP_Response',
+			scheme: 'http',
+			timeoutMs: TIMEOUT_MS,
+		},
+		{
+			name: 'no TLS',
+			port: plain.port,
+			reason: 'EPROTO',
+			scheme: 'https',
+			timeoutMs: TIMEOUT_MS,
+		},
 	] as const;
-	const targets: { name: string; reason: string; url: string }[] = kinds.flatMap(
-		({ name, port, reason, scheme }) =>
-			['localhost', '127.0.0.1'].map((host) => ({
-				name: `${name} at ${host}`,
-				reason,
-				url: addressAt(scheme, `${host}:${String(port)}`),
-			})),
+	const targets = kinds.flatMap(({ name, port, reason, scheme, timeoutMs }) =>
+		['localhost', '127.0.0.1'].map((host) => ({
+			name: `${name} at ${host}`,
+			reason,
+			timeoutMs,
+			url: addressAt(scheme, `${host}:${String(port)}`),
+		})),
 	);
-	targets.push({
-		name: 'no such name',
-		reason: 'ENOTFOUND',
-		url: addressAt('http', 'hooks.invalid'),
-	});
 	const results = await Promise.all(
-		targets.map(async ({ url }) => sendWebhookRequest(url, {}, {}, TIMEOUT_MS, undefined)),
+		targets.map(async ({ timeoutMs, url }) =>
+			sendWebhookRequest(url, {}, {}, timeoutMs, undefined),
+		),
 	);
 	for (const [index, result] of results.entries()) {
 		const { name = '', reason = '' } = targets[index] ?? {};

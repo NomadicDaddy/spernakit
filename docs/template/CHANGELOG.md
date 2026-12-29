@@ -26,7 +26,8 @@ this release.
 - **A failed alert webhook no longer puts its address in the app's log.** When the server answered with something other
   than HTTP, for example because the address was wrong, the log and the returned error named the whole address, and with
   many services its path is the key. Both hold only a short reason now, and the log names the host. **If alert webhooks
-  are on, look for `Malformed_HTTP_Response fetching` in the app's logs, and replace the webhook's address if you find it.**
+  are on, look for `Malformed_HTTP_Response fetching` in the app's logs. If you find it, revoke that address at the
+  webhook's provider and enter a new one.** Changing it only in the app leaves the old one valid.
 - **Settings > Runtime Config shows only the host of the alert webhook's address.** It showed the whole address to SYSOP
   users.
 
