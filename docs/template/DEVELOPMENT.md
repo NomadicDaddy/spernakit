@@ -251,7 +251,7 @@ template instead of using the sync workflow.
 12. `bun run audit:lost-lines -- --app-dir ../{app} --rev {upgrade-commit}` - **blocking**. Exit 1 blocks the upgrade. `LOST APP LINES` is the deletion report: the copy deleted app-authored lines. Any other exit-1 message is an input or analysis problem, so fix the call and rerun. Restore each reported line, or drop it deliberately, and amend the sync commit before going on. See [Lost App Lines Audit](#lost-app-lines-audit).
 13. Run the whole gate, `bun run smoke:qc`, once on the exact commit that will be merged. An upgrade changes gate steps, so the fast gate isn't enough here. After any later change, repeat steps 12 and 13. This is no permission to push, tag or publish
 
-Plan for ~3-5 minutes per app for small deltas. The manual process is deterministic and cannot silently clobber domain code, at the cost of per-file judgment.
+The manual process is deterministic and cannot silently clobber domain code, at the cost of per-file judgment.
 
 The review packet is intentionally read-only. Template changes are applied manually after each
 classification has been checked against the derived app's domain code.

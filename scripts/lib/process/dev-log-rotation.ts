@@ -32,9 +32,11 @@ interface RotationReport {
 	info: (message: string) => void;
 }
 
-/** `backend.log` becomes `backend-2026-12-29T13-31-05-1.log`, a name that clear-logs.ts knows. */
+/** `backend.log` becomes `backend-2026-12-29T13-31-05-1.log`, in local time. clear-logs.ts knows these names. */
 function movedAsideName(logsDir: string, filename: string): string {
-	const stamp = new Date().toISOString().slice(0, 19).replaceAll(':', '-');
+	const now = new Date();
+	const local = new Date(now.getTime() - now.getTimezoneOffset() * 60_000);
+	const stamp = local.toISOString().slice(0, 19).replaceAll(':', '-');
 	for (let index = 1; ; index++) {
 		const name = filename.replace(/\.log$/, `-${stamp}-${String(index)}.log`);
 		if (!existsSync(join(logsDir, name))) return name;

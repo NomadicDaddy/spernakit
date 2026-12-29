@@ -16,7 +16,7 @@ this release.
 - `dev:quick` records its servers like `dev`, so `bun run stop` finds them. It still writes no log files.
 - **The logs of `bun run start` no longer grow without end.** The backend's and the frontend's logs are moved aside at 10 MB
   and when a new day begins, and the seven newest are kept for each. The logs of `dev` follow the same rule. What is moved
-  aside from now on has a new kind of name, such as `backend-2026-12-29T18-31-05-1.log`. On Windows, a log that another
+  aside from now on has a new kind of name, such as `backend-2026-12-29T13-31-05-1.log`. On Windows, a log that another
   program has open goes on in the same file until it can be moved. The log of `dev` used to end there.
 - The package `rotating-file-stream` is gone. The launchers write their logs themselves.
 - **Template features that are still open no longer land among an app's own work.** When an app's roadmap has a `v99.0`
