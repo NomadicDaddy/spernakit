@@ -18,6 +18,7 @@ import {
 	type TestClient,
 	visibleText,
 } from './frontend-render.ts';
+import { PAGES } from './list-failure-pages.ts';
 import { type Component, load } from './signed-in-cases.ts';
 
 type ApiErrorClass = new (message: string, status: number, code?: string) => Error;
@@ -28,108 +29,6 @@ interface CachedQuery {
 	setState: (state: Record<string, unknown>) => void;
 }
 type CachingClient = { getQueryCache: () => { getAll: () => CachedQuery[] } } & TestClient;
-
-/** A page with lists: where it is, what it says is missing, and what it says when that is empty. */
-interface ListPage {
-	empty: string[];
-	missing: string[];
-	name: string;
-	path: string;
-	props?: Record<string, unknown>;
-}
-
-const PAGES: ListPage[] = [
-	{
-		empty: ['No users yet'],
-		missing: ['the users'],
-		name: 'UsersTab',
-		path: 'settings/users/UsersTab.tsx',
-	},
-	{
-		empty: ['No audit entries yet'],
-		missing: ['the audit log'],
-		name: 'AuditLogsTab',
-		path: 'settings/audit/AuditLogsTab.tsx',
-	},
-	{
-		empty: ['No backups yet', 'Never'],
-		missing: ['the backups'],
-		name: 'BackupTab',
-		path: 'settings/backup/BackupTab.tsx',
-	},
-	{
-		empty: ['No submissions yet'],
-		missing: ['the submissions'],
-		name: 'BugsTab',
-		path: 'settings/bugs/BugsTab.tsx',
-	},
-	{
-		empty: ['No scheduled tasks'],
-		missing: ['the scheduled tasks'],
-		name: 'ScheduledTasksTab',
-		path: 'settings/scheduler/ScheduledTasksTab.tsx',
-	},
-	{
-		empty: ['No files uploaded yet'],
-		missing: ['the files'],
-		name: 'FilesPage',
-		path: 'files/FilesPage.tsx',
-	},
-	{
-		empty: ['No workspaces found'],
-		missing: ['the workspaces'],
-		name: 'WorkspaceManagementPage',
-		path: 'workspaces/WorkspaceManagementPage.tsx',
-	},
-	{
-		empty: ['No custom dashboards yet'],
-		missing: ['the dashboards'],
-		name: 'DashboardListPage',
-		path: 'dashboards/DashboardListPage.tsx',
-	},
-	{
-		empty: ['No API keys yet'],
-		missing: ['your API keys'],
-		name: 'ApiKeysTab',
-		path: 'profile/ApiKeysTab.tsx',
-	},
-	{
-		empty: ['You are all caught up'],
-		missing: ['your notifications'],
-		name: 'NotificationsPage',
-		path: 'notifications/NotificationsPage.tsx',
-	},
-	{
-		empty: [
-			'No active alerts',
-			'No timeline data',
-			'No health check history',
-			'No Web Vitals data yet',
-		],
-		missing: ['the alerts', 'the timeline', 'the check history', 'the Web Vitals'],
-		name: 'SystemHealthTab',
-		path: 'settings/health/SystemHealthTab.tsx',
-	},
-	{
-		empty: ['No tables found', 'Tables (0)'],
-		missing: ['the tables'],
-		name: 'SchemaExplorerPanel',
-		path: 'settings/database/SchemaExplorerPanel.tsx',
-	},
-	{
-		empty: [],
-		missing: ['the diagram'],
-		name: 'ErdPanel',
-		path: 'settings/database/ErdPanel.tsx',
-	},
-	{
-		empty: ['No data'],
-		missing: ['the rows'],
-		name: 'DataViewerPanel',
-		path: 'settings/database/DataViewerPanel.tsx',
-		props: { tableName: 'users' },
-	},
-];
 
 /** An answer without a single row, in every shape these pages read. */
 const NOTHING = {
@@ -186,6 +85,9 @@ async function pagesSaySo(
 		const gone = missing.map((what) => `Couldn't load ${what}`);
 		const unanswered = visibleText(drawAnswered(app, page, failed(404)));
 		says(unanswered, [...gone, 'Try again'], empty, `${name}, failed`);
+		// It was empty, and the refresh failed: whether it still is empty, nobody knows.
+		const stale = visibleText(drawAnswered(app, page, { data: NOTHING, ...failed(404) }));
+		says(stale, gone, empty, `${name}, empty before a failed refresh`);
 		const none = visibleText(drawAnswered(app, page, { data: NOTHING, status: 'success' }));
 		says(none, empty, [...noAccess, ...gone], `${name}, really empty`);
 	}
@@ -209,10 +111,23 @@ async function earlierRowsStay({ assert }: Checks): Promise<void> {
 		getLoadFailure: (query: Record<string, unknown>) => { error: Error } | undefined;
 	}>('./src/lib/loadFailure.ts');
 	const query = { error: new Error('Down'), refetch: () => undefined };
-	assert(
-		getLoadFailure({ ...query, data: { data: [] } }) === undefined,
-		'a refresh hid the rows',
-	);
+	for (const rows of [
+		{ data: [1] },
+		{ backups: [1] },
+		{ data: { alerts: [], history: [1] } },
+		[1],
+	]) {
+		assert(
+			getLoadFailure({ ...query, data: rows }) === undefined,
+			`a refresh hid the rows of ${JSON.stringify(rows)}`,
+		);
+	}
+	for (const none of [{ data: [], total: 0 }, { backups: [] }, { data: { alerts: [] } }, []]) {
+		assert(
+			getLoadFailure({ ...query, data: none }) !== undefined,
+			`a failed refresh of ${JSON.stringify(none)} still counts as empty`,
+		);
+	}
 	assert(getLoadFailure({ ...query, data: undefined }) !== undefined, 'a failure went unnoticed');
 	assert(
 		getLoadFailure({ ...query, data: undefined, error: null }) === undefined,

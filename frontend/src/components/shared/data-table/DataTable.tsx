@@ -223,9 +223,10 @@ function DataTable<TData extends RowData>({
 			{/*
 			 * The shell matches the card treatment every other content panel uses, and clips to
 			 * its own radius: `Table` already owns the horizontal scroller, so a second
-			 * `overflow-x-auto` here only nested one scroll region inside another.
+			 * `overflow-x-auto` here only nested one scroll region inside another. `@container` tells
+			 * DataTableEmptyRow how wide the visible part is.
 			 */}
-			<div className="overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-card)]">
+			<div className="@container overflow-hidden rounded-xl border bg-card shadow-[var(--shadow-card)]">
 				<Table>
 					<DataTableHeader
 						endInset={isVirtual ? scrollBarWidth : 0}

@@ -8,6 +8,7 @@ import {
 	RECENT_NOTIFICATIONS_LIMIT,
 } from '@/api/notifications';
 import { retryNotificationQuery, useUnreadCount } from '@/hooks/notifications/useUnreadCount';
+import { LIST_SAYS_SO } from '@/lib/loadFailure';
 import { useAuthStore } from '@/stores/authStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 
@@ -27,7 +28,7 @@ export function useHeader() {
 	// Initial fetch only (no polling) — WebSocket handles real-time updates.
 	const { data: recentData, isError } = useQuery<PaginatedResponse<Notification>>({
 		enabled: canLoadNotifications,
-		meta: { showsOwnError: true },
+		meta: LIST_SAYS_SO,
 		queryFn: () => listNotifications({ limit: String(RECENT_NOTIFICATIONS_LIMIT), page: '1' }),
 		queryKey: notificationKeys.recent(activeWorkspaceId),
 		retry: retryNotificationQuery,

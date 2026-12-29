@@ -11,10 +11,25 @@ interface LoadFailure {
 const LIST_SAYS_SO = { showsOwnError: true, showsOwnRefusal: true };
 
 /**
- * Whether a list has nothing to show because its request failed. A list that still has rows from
- * before keeps showing them.
+ * Whether an answer has at least one row, wherever the list in it stands: `{ data: [] }`,
+ * `{ backups: [] }` and `{ data: { alerts: [], history: [] } }` have none.
  *
- * @param query - The parts of a query's result this depends on
+ * @param answer - What a list's request last brought, if anything
+ * @returns True when there is something to show
+ */
+function holdsRows(answer: unknown): boolean {
+	if (Array.isArray(answer)) return answer.length > 0;
+	if (typeof answer !== 'object' || answer === null) return false;
+	return Object.values(answer).some(holdsRows);
+}
+
+/**
+ * Whether a list has nothing to show because its request failed. A list that still has rows from
+ * before keeps showing them. One that was empty before says that it failed: whether it still is
+ * empty, nobody knows.
+ *
+ * @param query - The parts of a query's result this depends on. Where an answer holds several
+ *   lists, `data` is the one in question
  * @returns What went wrong and how to try again, or nothing when there is no failure to show
  */
 function getLoadFailure(query: {
@@ -23,8 +38,8 @@ function getLoadFailure(query: {
 	refetch: () => unknown;
 }): LoadFailure | undefined {
 	const { data, error, refetch } = query;
-	if (!error || data !== undefined) return undefined;
+	if (!error || holdsRows(data)) return undefined;
 	return { error, onRetry: () => void refetch() };
 }
 
-export { getLoadFailure, LIST_SAYS_SO, type LoadFailure };
+export { getLoadFailure, holdsRows, LIST_SAYS_SO, type LoadFailure };

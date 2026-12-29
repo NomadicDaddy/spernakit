@@ -162,7 +162,8 @@ function refusedReadMessage(): string {
 /** Whether the message for this failure tells more than a page that shows the failure itself. */
 function namesCause({ code, status }: ApiError, pageNamesRefusal: boolean): boolean {
 	if (status === 404 || status >= 500) return false;
-	const isRefusal = status === 403 && code !== 'AUTH_PASSWORD_CHANGE_REQUIRED';
+	const isRefusal =
+		status === 400 || (status === 403 && code !== 'AUTH_PASSWORD_CHANGE_REQUIRED');
 	return !(isRefusal && pageNamesRefusal);
 }
 
@@ -171,8 +172,8 @@ function namesCause({ code, status }: ApiError, pageNamesRefusal: boolean): bool
  *
  * @param pageSaysSo - The page shows the failure and what to do about it, so only a message that
  *   names a cause, such as an expired session, adds anything. A 404 or a server error names none.
- * @param pageNamesRefusal - The page also says when it is access that is missing. That a password
- *   has to be changed first is still announced: no page says so.
+ * @param pageNamesRefusal - The page also says when access is missing or a filter was refused. That
+ *   a password has to be changed first is still announced: no page says so.
  */
 function showQueryErrorToast(
 	error: ApiError,

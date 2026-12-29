@@ -112,11 +112,13 @@ function useHealthHistory() {
 		},
 	});
 
+	const { alerts, history } = historyData?.data ?? {};
 	return {
+		alertsFailure: getLoadFailure({ data: alerts, error, refetch }),
 		cleanupAlertsMutation,
 		cleanupLogsMutation,
 		historyData,
-		historyFailure: getLoadFailure({ data: historyData, error, refetch }),
+		historyFailure: getLoadFailure({ data: history, error, refetch }),
 		historyLoading,
 	};
 }

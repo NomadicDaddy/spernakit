@@ -7,6 +7,49 @@ import { TableCell, TableRow } from '@/components/ui/table';
 
 import type { DataTableEmpty, DataTableFailure } from './types';
 
+/** The table shell already draws the border and the ground. */
+const plain = { className: 'border-0 bg-transparent' };
+
+/** Whether there is nothing, or nothing that the filter lets through: they need opposite answers. */
+function NothingHere({
+	empty,
+	headingLevel,
+	isFiltered,
+	onClearFilters,
+}: {
+	empty: DataTableEmpty | undefined;
+	headingLevel: 'h2' | 'h3' | 'h4';
+	isFiltered: boolean;
+	onClearFilters: () => void;
+}) {
+	if (isFiltered) {
+		return (
+			<EmptyState
+				{...plain}
+				action={
+					<Button onClick={onClearFilters} size="sm" variant="outline">
+						Clear filters
+					</Button>
+				}
+				description="No rows match the filters currently applied. Clear them to see the full list."
+				headingLevel={headingLevel}
+				icon={SearchX}
+				title="No matching rows"
+			/>
+		);
+	}
+	return (
+		<EmptyState
+			{...plain}
+			description={empty?.description ?? 'There is nothing to show here yet.'}
+			headingLevel={headingLevel}
+			icon={empty?.icon ?? Inbox}
+			title={empty?.title ?? 'Nothing here yet'}
+			{...(empty?.action ? { action: empty.action } : {})}
+		/>
+	);
+}
+
 /**
  * The row a table shows when it has none.
  *
@@ -39,47 +82,30 @@ function DataTableEmptyRow({
 	// The settings tabs that put a SectionHeader above the table pass `h3` instead.
 	const headingLevel = empty?.headingLevel ?? 'h2';
 
-	if (failure) {
-		return (
-			<TableRow className="hover:bg-transparent">
-				<TableCell className="p-0" colSpan={colSpan}>
-					<LoadFailed
-						{...failure}
-						className="border-0 bg-transparent"
-						headingLevel={headingLevel}
-						onClearFilters={isFiltered ? onClearFilters : undefined}
-					/>
-				</TableCell>
-			</TableRow>
-		);
-	}
-
 	return (
 		<TableRow className="hover:bg-transparent">
 			<TableCell className="p-0" colSpan={colSpan}>
-				{isFiltered ? (
-					<EmptyState
-						action={
-							<Button onClick={onClearFilters} size="sm" variant="outline">
-								Clear filters
-							</Button>
-						}
-						className="border-0 bg-transparent"
-						description="No rows match the filters currently applied. Clear them to see the full list."
-						headingLevel={headingLevel}
-						icon={SearchX}
-						title="No matching rows"
-					/>
-				) : (
-					<EmptyState
-						className="border-0 bg-transparent"
-						description={empty?.description ?? 'There is nothing to show here yet.'}
-						headingLevel={headingLevel}
-						icon={empty?.icon ?? Inbox}
-						title={empty?.title ?? 'Nothing here yet'}
-						{...(empty?.action ? { action: empty.action } : {})}
-					/>
-				)}
+				{/*
+				 * As wide as what one sees, not as the table. On a phone the table is wider than the
+				 * screen, and a text centered in it ran out of view on the right.
+				 */}
+				<div className="sticky left-0 w-[100cqw] whitespace-normal">
+					{failure ? (
+						<LoadFailed
+							{...failure}
+							{...plain}
+							headingLevel={headingLevel}
+							onClearFilters={isFiltered ? onClearFilters : undefined}
+						/>
+					) : (
+						<NothingHere
+							empty={empty}
+							headingLevel={headingLevel}
+							isFiltered={isFiltered}
+							onClearFilters={onClearFilters}
+						/>
+					)}
+				</div>
 			</TableCell>
 		</TableRow>
 	);

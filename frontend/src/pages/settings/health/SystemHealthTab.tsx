@@ -29,6 +29,7 @@ function SystemHealthTab() {
 	const { details, detailsFetching, detailsLoading, refetchDetails, runCheckMutation } =
 		useHealthDetails();
 	const {
+		alertsFailure,
 		cleanupAlertsMutation,
 		cleanupLogsMutation,
 		historyData,
@@ -97,7 +98,7 @@ function SystemHealthTab() {
 
 			<HealthAlertsSection
 				historyData={historyData?.data}
-				historyFailure={historyFailure}
+				historyFailure={alertsFailure}
 				historyLoading={historyLoading}
 			/>
 

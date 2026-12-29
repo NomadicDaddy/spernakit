@@ -20,7 +20,9 @@ this release.
   Create the first account", and System Health read "No active alerts. Health checks are passing". Now it says "You don't
   have access to the users", or "Couldn't load the users" with "Try again", or with "Clear filters" after a filter the
   server refused. This holds for the template's lists, and nothing is announced a second time in the corner. Rows from
-  before stay when a refresh fails.
+  before stay when a refresh fails, and a list that was empty before no longer says so then.
+- On a phone the text of a table without rows stays in view. It was centered in the whole width of the table, which is
+  wider than the screen, and was cut off on the right.
 - A restore no longer writes over the running database. The backup is made ready beside it, checked, and put in place in
   one step, so if the app stops in the middle, the next start finds the old database or the new one, never a part of one. A
   backup that is damaged or can't be brought up to date is refused before anything changes.
@@ -47,6 +49,8 @@ this release.
   fails for a file under `frontend/src` that renders a `DataTable` or an `EmptyState` and handles no failure. Give the
   query `meta: LIST_SAYS_SO`, take `getLoadFailure({ data, error, refetch })` from `lib/loadFailure.ts`, and pass it to the
   table as `failure={failure && { ...failure, what: 'the reports' }}`, or show `<LoadFailed {...failure} what="the reports" />`.
+  "Clear filters" comes only where the page can do it: pass `onClearFilters` to `LoadFailed`, or `isFiltered` and
+  `onClearFilters` in the table's `empty`.
   Where nothing is loaded, a comment says why: `load-failure-allow: <reason>`.
 - A dialog's title with side padding of its own loses it where the dialog has the X, because `DialogContent` now sets it.
 - **An app that protected such settings itself can drop that.** In Quorumail these are `owned-settings.ts` and the line

@@ -2,6 +2,7 @@ import { MutationCache, type Query, QueryCache, QueryClient } from '@tanstack/re
 
 import { ApiError } from '@/api/apiError';
 import { showMutationErrorToast, showQueryErrorToast } from '@/api/errorHandling';
+import { holdsRows } from '@/lib/loadFailure';
 import {
 	type FailedResponse,
 	shouldRetryFailedQuery,
@@ -87,8 +88,11 @@ const queryClient = new QueryClient({
 		onError: (error, query) => {
 			if (!(error instanceof ApiError)) return;
 			const says = (what: 'showsOwnError' | 'showsOwnRefusal') => isSaidOnPage(query, what);
-			const pageSaysSo = says('showsOwnError') && query.state.data === undefined;
-			showQueryErrorToast(error, pageSaysSo, says('showsOwnRefusal'));
+			const isList = says('showsOwnRefusal');
+			const hasContent = isList
+				? holdsRows(query.state.data)
+				: query.state.data !== undefined;
+			showQueryErrorToast(error, says('showsOwnError') && !hasContent, isList);
 		},
 	}),
 });

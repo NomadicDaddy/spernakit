@@ -102,6 +102,16 @@ async function oneMessagePerFailedRead(
 		true,
 	);
 	assert(refused === '', `a list that names the missing access also got: ${refused}`);
+	for (const code of [undefined, 'VALIDATION_FAILED', 'VALIDATION_INVALID_PAGINATION']) {
+		const filter = await readError(new ApiError('Failed', 400, code), true, true);
+		assert(filter === '', `a list that offers to clear its filters also got: ${filter}`);
+	}
+	const first = await readError(
+		new ApiError('Failed', 403, 'AUTH_PASSWORD_CHANGE_REQUIRED'),
+		true,
+		true,
+	);
+	says(first, ['password'], [], 'a list hid that the password has to be changed first');
 	const ended = await readError(new ApiError('Failed', 401, 'AUTH_TOKEN_EXPIRED'), true, true);
 	says(ended, ['session has expired'], [], 'a list that shows its failure hid an ended session');
 }
