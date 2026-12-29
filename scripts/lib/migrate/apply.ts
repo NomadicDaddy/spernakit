@@ -7,18 +7,17 @@ import { Database } from 'bun:sqlite';
 import type { JournalEntry, Paths, PerformanceMetrics } from './types.ts';
 
 import { keepIssuedIds, readIssuedIds } from '../../../backend/src/db/migrate/sequences.ts';
+import {
+	prepareForeignKeys,
+	restoreForeignKeys,
+	splitStatements,
+} from '../../../backend/src/db/migrate/statements.ts';
 import { prunePreMigrateBackups } from './backups.ts';
 import { assertNoOrphanedMigrations, selectPendingMigrations } from './discovery.ts';
 import { recordMigrationFailure, recordMigrationSuccess } from './history.ts';
 import { computeContentHash, readJournal, readMigrationSql } from './journal.ts';
 import { markMigrationApplied } from './records.ts';
-import {
-	assertMigrationIntegrity,
-	executeStatements,
-	prepareForeignKeys,
-	restoreForeignKeys,
-	splitStatements,
-} from './statements.ts';
+import { assertMigrationIntegrity, executeStatements } from './statements.ts';
 import { validatePreMigration } from './validate.ts';
 
 /**
@@ -56,7 +55,7 @@ function applyMigration(
 
 	const startTime = performance.now();
 	let statementCount = 0;
-	const fkWereDisabled = prepareForeignKeys(db, statements);
+	const fkWereDisabled = prepareForeignKeys(db, statements, `${entry.tag}.sql`);
 
 	db.exec('BEGIN');
 	try {

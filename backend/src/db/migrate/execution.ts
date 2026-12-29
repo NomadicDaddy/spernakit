@@ -9,6 +9,12 @@ import { createPreMigrationBackup, restoreFromBackup } from './backup.ts';
 import { computeContentHash, computeTagHash } from './discovery.ts';
 import { rewriteSqlForIdempotency } from './idempotency.ts';
 import { keepIssuedIds, readIssuedIds } from './sequences.ts';
+import {
+	isForeignKeysPragma,
+	prepareForeignKeys,
+	restoreForeignKeys,
+	splitStatements,
+} from './statements.ts';
 import { validateDatabaseIntegrity } from './validate.ts';
 
 function assertPreMigrationIntegrity(db: Database): void {
@@ -93,27 +99,6 @@ function assertPostMigrationIntegrity(
 }
 
 /**
- * Disable foreign keys before migrations containing the Drizzle table-rebuild
- * pattern. SQLite ignores PRAGMA foreign_keys inside a transaction, so the
- * toggle must happen before BEGIN. Returns true if they were disabled.
- * Mirrors scripts/lib/migrate/statements.ts (prepareForeignKeys).
- */
-function prepareForeignKeys(db: Database, statements: string[]): boolean {
-	const hasFkOff = statements.some((s) => /^PRAGMA\s+foreign_keys\s*=\s*OFF/i.test(s));
-	if (hasFkOff) {
-		db.exec('PRAGMA foreign_keys = OFF');
-	}
-	return hasFkOff;
-}
-
-/** Re-enable foreign keys after a migration that disabled them. No-op otherwise. */
-function restoreForeignKeys(db: Database, wereDisabled: boolean): void {
-	if (wereDisabled) {
-		db.exec('PRAGMA foreign_keys = ON');
-	}
-}
-
-/**
  * Throw if the database fails its checks with this migration applied. Runs inside the migration's
  * transaction, so the caller rolls the migration back together with its ledger row and the next
  * start refuses it again, instead of finding it recorded and running on the damaged database.
@@ -134,13 +119,10 @@ function applyMigrationEntry(db: Database, entry: JournalEntry, migrationsDir: s
 	}
 
 	const sql = readFileSync(sqlPath, 'utf8');
-	const statements = sql
-		.split('--> statement-breakpoint')
-		.map((s) => s.trim())
-		.filter((s) => s.length > 0);
+	const statements = splitStatements(sql);
 
 	// FK toggle must happen outside the transaction (no-op inside one in SQLite)
-	const fkWereDisabled = prepareForeignKeys(db, statements);
+	const fkWereDisabled = prepareForeignKeys(db, statements, `${entry.tag}.sql`);
 	let skippedCount = 0;
 
 	db.exec('BEGIN');
@@ -148,7 +130,7 @@ function applyMigrationEntry(db: Database, entry: JournalEntry, migrationsDir: s
 		const issuedIds = readIssuedIds(db);
 		for (const statement of statements) {
 			// PRAGMA foreign_keys is handled out-of-transaction above
-			if (/^PRAGMA\s+foreign_keys/i.test(statement)) continue;
+			if (isForeignKeysPragma(statement)) continue;
 			try {
 				db.exec(rewriteSqlForIdempotency(statement));
 			} catch (err) {

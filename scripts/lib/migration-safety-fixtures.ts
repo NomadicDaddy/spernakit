@@ -114,8 +114,10 @@ export async function loadCliCopy(root = tempRoot('cli')): Promise<ApplyModule> 
 	cpSync(join(repoRoot, 'scripts', 'lib', 'migrate'), join(root, 'scripts', 'lib', 'migrate'), {
 		recursive: true,
 	});
-	const shared = join('backend', 'src', 'db', 'migrate', 'sequences.ts');
-	cpSync(join(repoRoot, shared), join(root, shared));
+	for (const file of ['sequences.ts', 'statements.ts']) {
+		const shared = join('backend', 'src', 'db', 'migrate', file);
+		cpSync(join(repoRoot, shared), join(root, shared));
+	}
 	const url = pathToFileURL(join(root, 'scripts', 'lib', 'migrate', 'apply.ts')).href;
 	return (await import(url)) as ApplyModule;
 }

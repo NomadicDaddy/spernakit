@@ -207,6 +207,7 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	'check:migration-copies': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
+			'backend/src/db/migrate/statements.ts',
 			'backend/drizzle/**',
 			'scripts/check-migration-copies.ts',
 			'scripts/lib/migrate/statements.ts',
@@ -271,6 +272,7 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	'test:migration-copies': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
+			'backend/src/db/migrate/statements.ts',
 			'scripts/check-migration-copies.ts',
 			'scripts/lib/migrate/statements.ts',
 			'scripts/lib/migration-copies.ts',

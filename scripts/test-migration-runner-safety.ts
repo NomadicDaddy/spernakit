@@ -33,6 +33,7 @@
  * 24-28. A migration that damages the database is undone and refused on every start, and a CLI
  *     rollback keeps the rows of related tables (lib/migration-damage-cases.ts).
  * 29. Both runners keep a rebuilt table's highest issued id (lib/migration-sequence-cases.ts).
+ * 30. A note before PRAGMA foreign_keys=OFF costs no rows (lib/migration-note-cases.ts).
  */
 import { Database } from 'bun:sqlite';
 import { join } from 'node:path';
@@ -41,6 +42,7 @@ import { assertPostMigrationIntegrity } from '../backend/src/db/migrate/executio
 import { damageCases } from './lib/migration-damage-cases.ts';
 import { historyCases } from './lib/migration-history-cases.ts';
 import { startupLockCases } from './lib/migration-lock-cases.ts';
+import { noteCases } from './lib/migration-note-cases.ts';
 import { retentionCase, retentionGuardsCase } from './lib/migration-retention-cases.ts';
 import {
 	ADD_SQL,
@@ -228,6 +230,7 @@ try {
 	startupLockCases(assert);
 	damageCases(assert);
 	sequenceCases(cli, assert);
+	noteCases(cli, assert);
 } finally {
 	removeTempRoots();
 }

@@ -9,14 +9,15 @@ import path from 'node:path';
 import type { Paths } from './types.ts';
 
 import { keepIssuedIds, readIssuedIds } from '../../../backend/src/db/migrate/sequences.ts';
-import { computeHash, readJournal } from './journal.ts';
-import { getAppliedMigrations } from './records.ts';
 import {
-	assertMigrationIntegrity,
+	isForeignKeysPragma,
 	prepareForeignKeys,
 	restoreForeignKeys,
 	splitStatements,
-} from './statements.ts';
+} from '../../../backend/src/db/migrate/statements.ts';
+import { computeHash, readJournal } from './journal.ts';
+import { getAppliedMigrations } from './records.ts';
+import { assertMigrationIntegrity } from './statements.ts';
 
 /**
  * Read a rollback SQL file.
@@ -80,12 +81,12 @@ export function executeRollback(
 
 	console.log(`\nExecuting ${statements.length} rollback statement(s)...`);
 
-	const fkWereDisabled = prepareForeignKeys(db, statements);
+	const fkWereDisabled = prepareForeignKeys(db, statements, `${tag}.rollback.sql`);
 	db.exec('BEGIN');
 	try {
 		const issuedIds = readIssuedIds(db);
 		for (const statement of statements) {
-			if (/^PRAGMA\s+foreign_keys/i.test(statement)) continue;
+			if (isForeignKeysPragma(statement)) continue;
 			try {
 				db.exec(statement);
 			} catch (err) {

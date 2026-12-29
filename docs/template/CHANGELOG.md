@@ -5,6 +5,16 @@ this release.
 
 ## [Unreleased]
 
+### Fixed (data loss)
+
+- **A comment above `PRAGMA foreign_keys=OFF` in a migration could delete rows of other tables without an error.** The
+  migration runners looked for that line only at the very start of a statement. With a comment before it, foreign keys
+  stayed on, and dropping the old table of a rebuild also deleted every row that hung on it with `ON DELETE CASCADE`.
+  drizzle-kit writes no such comment, and on December 28, 2026 none of the apps had one. The runners now read past
+  comments, at startup, in `db:migrate` and in a rollback.
+- A migration in which that line shares a piece with other statements is refused by name, and nothing is changed. Those
+  statements were skipped before.
+
 ### Added
 
 - **The gate reads every migration that rebuilds a table.** When a table gets a new column in the same migration,

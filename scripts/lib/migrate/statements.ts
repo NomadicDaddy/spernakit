@@ -1,19 +1,10 @@
 /**
- * SQL statement handling for migrations: splitting, idempotency rewrites,
- * foreign-key handling, execution, and post-migration integrity checks.
+ * SQL statement handling for migrations: idempotency rewrites, execution, and post-migration
+ * integrity checks. Splitting and foreign keys are shared with the startup runner.
  */
 import type { Database } from 'bun:sqlite';
 
-/**
- * Split SQL into statements using drizzle breakpoints.
- * Drizzle uses --> statement-breakpoint as a delimiter.
- */
-export function splitStatements(sql: string): string[] {
-	return sql
-		.split('--> statement-breakpoint')
-		.map((s) => s.trim())
-		.filter((s) => s.length > 0);
-}
+import { isForeignKeysPragma } from '../../../backend/src/db/migrate/statements.ts';
 
 /**
  * Make a DDL statement idempotent by adding IF [NOT] EXISTS where applicable.
@@ -86,26 +77,6 @@ function alterColumnExists(db: Database, statement: string): boolean {
 }
 
 /**
- * Disable foreign keys before running migrations that contain the Drizzle
- * table-recreation pattern. Returns true if they were disabled so the caller
- * can restore them afterward.
- */
-export function prepareForeignKeys(db: Database, statements: string[]): boolean {
-	const hasFkOff = statements.some((s) => /^PRAGMA\s+foreign_keys\s*=\s*OFF/i.test(s));
-	if (hasFkOff) {
-		db.exec('PRAGMA foreign_keys = OFF');
-	}
-	return hasFkOff;
-}
-
-/** Re-enable foreign keys after a migration that disabled them. No-op otherwise. */
-export function restoreForeignKeys(db: Database, wereDisabled: boolean): void {
-	if (wereDisabled) {
-		db.exec('PRAGMA foreign_keys = ON');
-	}
-}
-
-/**
  * Execute a migration's statements inside the current transaction. Skips
  * PRAGMA foreign_keys (handled out-of-transaction) and idempotently skips
  * ALTER TABLE ADD COLUMN when the column already exists. Returns the
@@ -114,7 +85,7 @@ export function restoreForeignKeys(db: Database, wereDisabled: boolean): void {
 export function executeStatements(db: Database, statements: string[]): number {
 	let statementCount = 0;
 	for (const statement of statements) {
-		if (/^PRAGMA\s+foreign_keys/i.test(statement)) {
+		if (isForeignKeysPragma(statement)) {
 			statementCount++;
 			continue;
 		}

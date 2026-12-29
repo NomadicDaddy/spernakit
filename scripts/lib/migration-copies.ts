@@ -1,6 +1,7 @@
 import { Database } from 'bun:sqlite';
 
-import { executeStatements, splitStatements } from './migrate/statements.ts';
+import { splitStatements } from '../../backend/src/db/migrate/statements.ts';
+import { executeStatements } from './migrate/statements.ts';
 
 /** A migration as the runner reads it. */
 interface Migration {
@@ -18,8 +19,6 @@ interface CopyReport {
 /** Copy steps that a person has checked, because this can't read them: migration, then table, then the reason. */
 type CheckedCopies = Record<string, Record<string, string>>;
 
-/** What stands before a statement: a person's note on a step they changed. */
-const NOTE = /^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)+/;
 /** Any way to write into the new table. Only the form of READABLE is read; every other one needs a person. */
 const COPY =
 	/\bINTO\s+(?:[`"[]?\w+[`"\]]?\s*\.\s*)?[`"[]?__new_(\w+)|\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:[`"[]?\w+[`"\]]?\s*\.\s*)?[`"[]?__new_(\w+)[`"\]]?\s+AS\b/i;
@@ -98,8 +97,7 @@ function checkMigrationCopies(migrations: Migration[], checked: CheckedCopies = 
 	const needed = new Set<string>();
 	try {
 		for (const { name, sql } of migrations)
-			for (const written of splitStatements(sql)) {
-				const statement = written.replace(NOTE, '');
+			for (const statement of splitStatements(sql)) {
 				const [, into, as] = COPY.exec(statement) ?? [];
 				const table = into ?? as;
 				if (table !== undefined) {
@@ -112,7 +110,7 @@ function checkMigrationCopies(migrations: Migration[], checked: CheckedCopies = 
 					if (found.errors.length > 0 && !found.isUnreadable) continue;
 				}
 				// As the runner does it, which skips what is there already.
-				if (statement !== '') executeStatements(db, [statement]);
+				executeStatements(db, [statement]);
 			}
 	} catch (err) {
 		report.errors.push(`a migration can't be applied to an empty database: ${String(err)}`);
