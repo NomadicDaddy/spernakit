@@ -13,7 +13,7 @@ this release.
   drizzle-kit writes no such comment, and on December 28, 2026 none of the apps had one. The runners now read past
   comments, at startup, in `db:migrate` and in a rollback.
 - **The runners refuse a migration by name, before anything runs, if that line shares a piece with other statements or
-  isn't plainly `=OFF` or `=ON`.** The other statements were skipped before, and SQLite reads a word it doesn't know,
+  is spelled in a way they don't support.** Plain values such as `=OFF` and `=ON` are fine. The other statements were skipped before, and SQLite reads a word it doesn't know,
   such as `disabled`, as off while the runners took it as on. `check:migration-copies` reports such a file in the gate.
 
 ### Added

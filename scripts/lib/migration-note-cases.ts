@@ -2,7 +2,7 @@
  * Case 30 of scripts/test-migration-runner-safety.ts: a table is rebuilt while rows of another table hang on it with
  * ON DELETE CASCADE. They stay however the migration turns foreign keys off, also with a person's note before the
  * pragma, in the CLI runner, the startup runner and a rollback. A pragma that shares a piece with other statements is
- * refused, because those would be skipped along with it. However the pragma is spelled, the runner sets what SQLite
+ * refused, because those would be skipped along with it. With each name and value below the runner sets what SQLite
  * would, or refuses the file.
  */
 import { Database } from 'bun:sqlite';
@@ -115,7 +115,7 @@ VALUES.push(
 	'OFF;',
 );
 
-/** Every spelling against SQLite itself. Returns those where the runner would set something else. */
+/** Each name with each value, against SQLite itself. Returns those where the runner would set something else. */
 function spellings(): { accepted: number; refused: number; wrong: string[] } {
 	const result = { accepted: 0, refused: 0, wrong: [] as string[] };
 	const db = new Database(':memory:');
@@ -205,7 +205,7 @@ export function noteCases(
 	const { accepted, refused, wrong } = spellings();
 	assert(
 		wrong.length === 0 && accepted > 50 && refused > 50,
-		`30: every spelling does what SQLite does or is refused: ${String(accepted)} accepted, ${String(refused)} refused, wrong: ${wrong.slice(0, 5).join(' | ')}`,
+		`30: each spelling below does what SQLite does or is refused: ${String(accepted)} accepted, ${String(refused)} refused, wrong: ${wrong.slice(0, 5).join(' | ')}`,
 	);
 	const runners = {
 		cli: (paths: Paths) => cli.runMigrations(paths),
