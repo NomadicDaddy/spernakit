@@ -159,14 +159,28 @@ function refusedReadMessage(): string {
 		: 'The server rejected this request. Reload the page and try again.';
 }
 
+/** Whether the message for this failure tells more than a page that shows the failure itself. */
+function namesCause({ code, status }: ApiError, pageNamesRefusal: boolean): boolean {
+	if (status === 404 || status >= 500) return false;
+	const isRefusal =
+		status === 400 || (status === 403 && code !== 'AUTH_PASSWORD_CHANGE_REQUIRED');
+	return !(isRefusal && pageNamesRefusal);
+}
+
 /**
  * Show the toast for a failed query, which has no form behind it that could explain a 400.
  *
  * @param pageSaysSo - The page shows the failure and what to do about it, so only a message that
  *   names a cause, such as an expired session, adds anything. A 404 or a server error names none.
+ * @param pageNamesRefusal - The page also says when access is missing or a filter was refused. That
+ *   a password has to be changed first is still announced: no page says so.
  */
-function showQueryErrorToast(error: ApiError, pageSaysSo: boolean): void {
-	if (pageSaysSo && (error.status === 404 || error.status >= 500)) return;
+function showQueryErrorToast(
+	error: ApiError,
+	pageSaysSo: boolean,
+	pageNamesRefusal: boolean,
+): void {
+	if (pageSaysSo && !namesCause(error, pageNamesRefusal)) return;
 	const needsRefusal = error.status === 400 && !pageSaysSo;
 	showErrorToast(error, needsRefusal ? refusedReadMessage() : undefined);
 }

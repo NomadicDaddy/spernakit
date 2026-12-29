@@ -16,6 +16,7 @@ import {
 	updateUser,
 } from '@/api/users';
 import { lazyToast } from '@/lib/lazyToast';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { bulkCallbacks, stdCallbacks } from '@/lib/mutationHelpers';
 
 export function useUsers(page: number, limit: number, search: string, roleFilter: string) {
@@ -25,7 +26,8 @@ export function useUsers(page: number, limit: number, search: string, roleFilter
 	if (search) queryParams.search = search;
 	if (roleFilter) queryParams.role = roleFilter;
 
-	const { data, isLoading } = useQuery<PaginatedResponse<User>>({
+	const { data, error, isLoading, refetch } = useQuery<PaginatedResponse<User>>({
+		meta: LIST_SAYS_SO,
 		// Page, limit, search and role are all in the key, so without this every one of
 		// them empties `data` and drops UsersTab back to its skeleton, unmounting the
 		// table and taking the row selection with it. Holding the previous rows keeps a
@@ -100,6 +102,7 @@ export function useUsers(page: number, limit: number, search: string, roleFilter
 		createMutation,
 		data,
 		deleteMutation,
+		failure: getLoadFailure({ data, error, refetch }),
 		isLoading,
 		resendVerificationMutation,
 		unlockMutation,

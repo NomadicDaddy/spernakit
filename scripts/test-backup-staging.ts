@@ -15,13 +15,12 @@
  *    off, it is.
  * 4. Restoring the published archive brings back its rows. The emergency copy is published as an
  *    encrypted archive, no plaintext name ever appears, and staging is left empty.
- * 5. A failed backup (missing source database, or a publication that throws) and a failed restore
+ * 5. A failed backup (no source database, or a publication that throws) and a failed restore
  *    (an archive that cannot be decrypted) leave no staged files and no new archive.
  * 6. Key rotation re-encrypts in staging: no `.plain` or partial file appears beside the archive.
  * 7. A restore path inside `.staging/` is refused.
- * Case 1 also checks that the permissive parent was repaired. The rest are described in scripts/lib:
- * 4b and 8 to 10 in backup-staging-recovery-cases.ts, 11 to 13 in -boundary-cases.ts, 25 to
- * 27 in -rollback-cases.ts; 19 to 22 (export) in backup-export-cases.ts, 23, 24 in -name-cases.ts.
+ * Case 1 also checks that the permissive parent was repaired. Every other case is described in the
+ * file in scripts/lib that holds it, backup-*-cases.ts.
  */
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -2,18 +2,18 @@ import { Elysia, t } from 'elysia';
 
 import { HTTP_STATUS } from '../constants/httpStatus.ts';
 import { SERVICE_ERRORS } from '../constants/serviceResults.ts';
-import { authPlugin } from '../plugins/auth.ts';
+import { assertUser } from '../guards/role.ts';
+import { type AuthPayload, authPlugin } from '../plugins/auth.ts';
+import { actorFields } from '../services/auditService.ts';
 import {
+	changeTaskConfig,
 	getTaskHistory,
 	getTaskList,
 	parseInterval,
-	rescheduleTask,
-	saveConfigOverride,
 	triggerTask,
-	updateTaskConfig,
 } from '../services/schedulerService.ts';
 import { dataResponse } from '../utils/apiResponse.ts';
-import { badRequestError, notFoundError } from '../utils/errorResponse.ts';
+import { badRequestError, conflictError, notFoundError } from '../utils/errorResponse.ts';
 import { listTasksDocs, taskHistoryDocs, triggerTaskDocs, updateTaskDocs } from './tasks.docs.ts';
 
 interface UpdateTaskBody {
@@ -25,9 +25,11 @@ interface UpdateTaskContext {
 	body: UpdateTaskBody;
 	params: { name: string };
 	set: { status?: number | string };
+	user: AuthPayload | null;
 }
 
-function handleUpdateTask({ body, params, set }: UpdateTaskContext) {
+function handleUpdateTask({ body, params, set, user }: UpdateTaskContext) {
+	const actor = actorFields(assertUser(user));
 	// Validate cronExpression if provided
 	if (body.cronExpression !== undefined) {
 		try {
@@ -41,31 +43,12 @@ function handleUpdateTask({ body, params, set }: UpdateTaskContext) {
 		}
 	}
 
-	const updates: { cronExpression?: string; enabled?: boolean } = {};
-	if (body.cronExpression !== undefined) updates.cronExpression = body.cronExpression;
-	if (body.enabled !== undefined) updates.enabled = body.enabled;
-
-	const updated = updateTaskConfig(params.name, updates);
-
+	const updated = changeTaskConfig(params.name, body, actor);
 	if (!updated) {
 		set.status = HTTP_STATUS.NOT_FOUND;
 		return notFoundError('Task');
 	}
-
-	// Persist the override to the database
-	saveConfigOverride(params.name, {
-		cronExpression: updated.cronExpression,
-		enabled: updated.enabled,
-	});
-
-	// Apply the change to the running scheduler
-	rescheduleTask(params.name);
-
-	return dataResponse({
-		cronExpression: updated.cronExpression,
-		enabled: updated.enabled,
-		name: updated.name,
-	});
+	return dataResponse(updated);
 }
 
 const taskRoutes = new Elysia({ detail: { tags: ['Tasks'] }, prefix: '/tasks' })
@@ -95,11 +78,15 @@ const taskRoutes = new Elysia({ detail: { tags: ['Tasks'] }, prefix: '/tasks' })
 	)
 	.post(
 		'/:name/trigger',
-		async ({ params, set }) => {
-			const result = await triggerTask(params.name);
+		async ({ params, set, user }) => {
+			const result = await triggerTask(params.name, actorFields(assertUser(user)));
 			if (result.error === SERVICE_ERRORS.TASK_NOT_FOUND) {
 				set.status = HTTP_STATUS.NOT_FOUND;
 				return notFoundError('Task');
+			}
+			if (result.error === SERVICE_ERRORS.TASK_ALREADY_RUNNING) {
+				set.status = HTTP_STATUS.CONFLICT;
+				return conflictError('This task is already running');
 			}
 			return dataResponse(result);
 		},

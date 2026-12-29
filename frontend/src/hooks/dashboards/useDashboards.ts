@@ -13,6 +13,7 @@ import {
 	listDashboards,
 	listTemplates,
 } from '@/api/dashboards';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 
 interface UseDashboardsOptions {
@@ -61,8 +62,14 @@ export function useDashboards({ onNavigate }: UseDashboardsOptions) {
 	const fileInputRef = useRef<HTMLInputElement>(null);
 	const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
 
-	const { data: dashboards, isLoading } = useQuery({
+	const {
+		data: dashboards,
+		error,
+		isLoading,
+		refetch,
+	} = useQuery({
 		enabled: activeWorkspaceId !== null,
+		meta: LIST_SAYS_SO,
 		queryFn: listDashboards,
 		queryKey: ['dashboards', activeWorkspaceId],
 	});
@@ -138,6 +145,7 @@ export function useDashboards({ onNavigate }: UseDashboardsOptions) {
 		createMutation,
 		dashboards,
 		deleteMutation,
+		failure: getLoadFailure({ data: dashboards, error, refetch }),
 		fileInputRef,
 		handleExport,
 		handleImportFile,

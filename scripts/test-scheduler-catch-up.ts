@@ -30,6 +30,7 @@ import {
 } from '../backend/src/services/scheduler/schedulerLifecycle.ts';
 import { metricsCollectionTask } from '../backend/src/services/scheduler/schedulerMetricsExecutor.ts';
 import { registerTask, tasks } from '../backend/src/services/scheduler/schedulerRegistry.ts';
+import { type HeldTimers, holdLongTimers, SLACK_MS } from './lib/scheduler-held-timers.ts';
 import {
 	registerShutdownTasks,
 	requestCountCases,
@@ -39,8 +40,6 @@ import {
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
 const HOUR = 3_600_000;
-/** Stored times are whole seconds and the test takes a moment, so delays are compared this loosely. */
-const SLACK_MS = 60_000;
 
 const failures: string[] = [];
 let checks = 0;
@@ -127,34 +126,6 @@ function registerWithHistory(name: string, history: Run[]): void {
 			})
 			.run();
 	}
-}
-
-/** The long timers the scheduler asked for, in order, and a clock that jumps ahead. */
-interface HeldTimers {
-	armed: { callback: () => void; delayMs: number }[];
-	jump: (ms: number) => void;
-	restore: () => void;
-}
-
-function holdLongTimers(): HeldTimers {
-	const realSetTimeout = globalThis.setTimeout;
-	const realNow = performance.now.bind(performance);
-	const armed: HeldTimers['armed'] = [];
-	let offset = 0;
-	performance.now = () => realNow() + offset;
-	globalThis.setTimeout = ((callback: () => void, delayMs = 0) => {
-		if (delayMs < SLACK_MS) return realSetTimeout(callback, delayMs);
-		armed.push({ callback, delayMs });
-		return realSetTimeout(() => undefined, 0);
-	}) as typeof setTimeout;
-	return {
-		armed,
-		jump: (ms) => (offset += ms),
-		restore: () => {
-			globalThis.setTimeout = realSetTimeout;
-			performance.now = realNow;
-		},
-	};
 }
 
 const near = (actual: number, expected: number): boolean => Math.abs(actual - expected) <= SLACK_MS;

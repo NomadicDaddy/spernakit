@@ -171,6 +171,8 @@ function TaskActionsCell({
 
 	const triggerMutation = useMutation({
 		mutationFn: () => triggerTask(task.name),
+		// Also after a refusal: the row may still show the state from before the run in progress.
+		onSettled: () => void queryClient.invalidateQueries({ queryKey: ['tasks'] }),
 		onSuccess: (response) => {
 			if (response.data.error) {
 				toast.error(`Task ${label} failed: ${response.data.error}`);
@@ -179,7 +181,6 @@ function TaskActionsCell({
 					`Task ${label} completed in ${formatDuration(response.data.durationMs)}`,
 				);
 			}
-			void queryClient.invalidateQueries({ queryKey: ['tasks'] });
 		},
 	});
 

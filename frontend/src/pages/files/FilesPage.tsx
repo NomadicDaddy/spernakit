@@ -12,6 +12,7 @@ import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import { DataTable } from '@/components/shared/data-table/DataTable';
 import { EmptyState } from '@/components/shared/EmptyState';
 import { FileUpload } from '@/components/shared/FileUpload';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { TableSkeleton } from '@/components/shared/skeletons/TableSkeleton';
 import { Button } from '@/components/ui/button';
@@ -20,6 +21,7 @@ import { useAuthorization } from '@/hooks/useAuthorization';
 import { useFileColumns } from '@/hooks/useFileColumns';
 import { usePagination } from '@/hooks/usePagination';
 import { downloadBlob } from '@/lib/download';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { useLayoutStore } from '@/stores/layoutStore';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 
@@ -68,8 +70,14 @@ function FilesPage() {
 	const { can: canManageFiles } = useAuthorization();
 	const activeWorkspaceId = useWorkspaceStore((s) => s.activeWorkspaceId);
 
-	const { data: filesData, isLoading } = useQuery({
+	const {
+		data: filesData,
+		error,
+		isLoading,
+		refetch,
+	} = useQuery({
 		enabled: !!user && activeWorkspaceId !== null,
+		meta: LIST_SAYS_SO,
 		queryFn: () => listFiles({ limit: String(limit), page: String(page) }),
 		queryKey: ['files', activeWorkspaceId, page, limit],
 	});
@@ -138,6 +146,7 @@ function FilesPage() {
 		);
 	}
 
+	const failure = getLoadFailure({ data: filesData, error, refetch });
 	const files = filesData?.data ?? [];
 	const total = filesData?.total ?? 0;
 
@@ -179,6 +188,8 @@ function FilesPage() {
 
 			{isLoading ? (
 				<TableSkeleton />
+			) : failure ? (
+				<LoadFailed {...failure} what="the files" />
 			) : files.length === 0 && canManageFiles('OPERATOR') ? (
 				/*
 				 * The shared EmptyState, not a hand-built card. This branch used to render a solid

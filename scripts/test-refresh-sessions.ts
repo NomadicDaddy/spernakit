@@ -30,6 +30,7 @@ import { getConfig, initializeConfig } from '../backend/src/config/configLoader.
 import { createApiApp } from '../backend/src/create-api-app.ts';
 import { runAutoMigrations } from '../backend/src/db/autoMigrate.ts';
 import { closeDatabase, getDb, initializeDatabase } from '../backend/src/db/index.ts';
+import { emailChangeTokens } from '../backend/src/db/schema/emailChangeTokens.ts';
 import { users } from '../backend/src/db/schema/users.ts';
 import { changeUserPassword, hashPassword } from '../backend/src/services/auth/authCore.ts';
 import {
@@ -219,7 +220,25 @@ async function run(): Promise<void> {
 		lapsedRow?.id ?? -1,
 	]);
 	raw.close();
+	// --- and it removes used and expired links for a new email address, and leaves one still open ---
+	const inAnHour = new Date(Date.now() + 3_600_000);
+	const anHourAgo = new Date(Date.now() - 3_600_000);
+	for (const [newEmail, consumedAt, expiresAt] of [
+		['used@example.com', anHourAgo, inAnHour],
+		['expired@example.com', null, anHourAgo],
+		['open@example.com', null, inAnHour],
+	] as const) {
+		getDb()
+			.insert(emailChangeTokens)
+			.values({ consumedAt, expiresAt, newEmail, tokenHash: newEmail, userId: cleanupId })
+			.run();
+	}
 	tokenCleanupTask();
+	const links = getDb().select().from(emailChangeTokens).all();
+	assert(
+		links.map((link) => link.newEmail).join() === 'open@example.com',
+		`token cleanup must leave only the open link, got ${links.map((link) => link.newEmail).join()}`,
+	);
 	assert(
 		findRefreshSession(lapsed.refresh) === undefined,
 		'token cleanup must delete an expired refresh row',

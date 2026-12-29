@@ -9,6 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useRuntimeConfig } from '@/hooks/settings/useRuntimeConfig';
 import { useAuthorization } from '@/hooks/useAuthorization';
+import { LIST_SAYS_SO } from '@/lib/loadFailure';
 import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 import { cn } from '@/lib/utils';
 
@@ -71,11 +72,15 @@ function DatabaseTab() {
 
 	const { error: schemaError } = useQuery({
 		enabled: databaseAdminEnabled,
+		// Each panel shows the failure, except Data once a table is chosen: it only misses the picker.
+		...(!(activePanel === 'data' && selectedTable) && { meta: LIST_SAYS_SO }),
 		queryFn: getSchema,
 		queryKey: ['database-admin', 'schema'],
 		retry: (failureCount, error) => {
-			if (error instanceof ApiError && error.status === 501) return false;
-			return failureCount < 3;
+			// PostgreSQL answers 501. Any refusal is as final here as in lib/queryErrorPolicy.ts.
+			const isFinal =
+				error instanceof ApiError && (error.status < 500 || error.status === 501);
+			return !isFinal && failureCount < 3;
 		},
 		staleTime: STALE_TIME_SHORT,
 		throwOnError: false,

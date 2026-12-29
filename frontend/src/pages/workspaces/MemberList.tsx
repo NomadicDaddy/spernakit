@@ -1,8 +1,12 @@
 import type { WorkspaceMember } from '@/api/types';
+import type { LoadFailure } from '@/lib/loadFailure';
+
+import { LoadFailed } from '@/components/shared/LoadFailed';
 
 import { ManageMemberRow } from './ManageMemberRow';
 
 interface MemberListProps {
+	failure: LoadFailure | undefined;
 	members: WorkspaceMember[];
 	onRemove: (userId: number) => void;
 	onToggleSelection: (userId: number) => void;
@@ -11,12 +15,17 @@ interface MemberListProps {
 }
 
 function MemberList({
+	failure,
 	members,
 	onRemove,
 	onToggleSelection,
 	onUpdateRole,
 	selectedUserIds,
 }: MemberListProps) {
+	if (failure) {
+		return <LoadFailed {...failure} headingLevel="h3" variant="compact" what="the members" />;
+	}
+
 	if (members.length === 0) {
 		return <div className="py-4 text-center text-muted-foreground">No members yet</div>;
 	}

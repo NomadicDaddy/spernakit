@@ -6,6 +6,7 @@ import type { TaskInfo } from '@/api/tasks';
 
 import { getTaskHistory, listTasks } from '@/api/tasks';
 import { DataTable } from '@/components/shared/data-table/DataTable';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { SectionHeader } from '@/components/shared/SectionHeader';
 import { TableSkeleton } from '@/components/shared/skeletons/TableSkeleton';
 import { Badge } from '@/components/ui/badge';
@@ -19,6 +20,7 @@ import {
 	TableRow,
 } from '@/components/ui/table';
 import { useFormatters } from '@/hooks/useFormatters';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 
 import { useScheduledTaskColumns } from './useScheduledTaskColumns';
 
@@ -26,15 +28,30 @@ function ScheduledTasksTab() {
 	const { formatDateTime, formatDuration } = useFormatters();
 	const [selectedTask, setSelectedTask] = useState<null | string>(null);
 
-	const { data, isLoading } = useQuery({
+	const { data, error, isLoading, refetch } = useQuery({
+		meta: LIST_SAYS_SO,
 		queryFn: listTasks,
 		queryKey: ['tasks'],
 	});
 
-	const { data: historyData, isLoading: historyLoading } = useQuery({
+	const failure = getLoadFailure({ data, error, refetch });
+
+	const {
+		data: historyData,
+		error: historyError,
+		isLoading: historyLoading,
+		refetch: refetchHistory,
+	} = useQuery({
 		enabled: selectedTask !== null,
+		meta: LIST_SAYS_SO,
 		queryFn: () => getTaskHistory(selectedTask!),
 		queryKey: ['task-history', selectedTask],
+	});
+
+	const historyFailure = getLoadFailure({
+		data: historyData,
+		error: historyError,
+		refetch: refetchHistory,
 	});
 
 	const columns = useScheduledTaskColumns({
@@ -57,9 +74,20 @@ function ScheduledTasksTab() {
 
 		return (
 			<div className="border-t bg-muted/40 p-4">
-				<p className="mb-2 text-sm font-medium">Recent executions</p>
+				<p className="text-sm font-medium">Recent executions</p>
+				<p className="mb-2 text-xs text-muted-foreground">
+					For tasks that run at least once a minute, only the latest success and the most
+					recent failures are kept.
+				</p>
 				{historyLoading ? (
 					<Skeleton className="h-24 w-full" />
+				) : historyFailure ? (
+					<LoadFailed
+						{...historyFailure}
+						headingLevel="h3"
+						variant="compact"
+						what="the history of this task"
+					/>
 				) : historyData?.data && historyData.data.length > 0 ? (
 					/*
 					 * The shared table, not a stack of flex rows. Unaligned, `43ms`, `35ms` and
@@ -143,6 +171,7 @@ function ScheduledTasksTab() {
 						// No `isFiltered`: the search box is `searchColumn`, a filter the table owns.
 						title: 'No scheduled tasks',
 					}}
+					failure={failure && { ...failure, what: 'the scheduled tasks' }}
 					filterPlaceholder="Search tasks…"
 					renderExpandedRow={renderHistory}
 					searchColumn="name"

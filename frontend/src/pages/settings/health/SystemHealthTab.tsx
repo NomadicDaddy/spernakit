@@ -28,9 +28,16 @@ function SystemHealthTab() {
 	const { config, configLoading, updateConfigMutation } = useHealthConfig();
 	const { details, detailsFetching, detailsLoading, refetchDetails, runCheckMutation } =
 		useHealthDetails();
-	const { cleanupAlertsMutation, cleanupLogsMutation, historyData, historyLoading } =
-		useHealthHistory();
-	const { refetchVitals, vitalsData, vitalsFetching, vitalsLoading } = useWebVitals();
+	const {
+		alertsFailure,
+		cleanupAlertsMutation,
+		cleanupLogsMutation,
+		historyData,
+		historyFailure,
+		historyLoading,
+	} = useHealthHistory();
+	const { refetchVitals, vitalsData, vitalsFailure, vitalsFetching, vitalsLoading } =
+		useWebVitals();
 	const isRefreshing = detailsFetching || vitalsFetching;
 	const { cpuData, memoryData, metricsHours, metricsLoading, setMetricsHours } =
 		useHealthMetrics();
@@ -89,10 +96,15 @@ function SystemHealthTab() {
 				runCheckMutation={runCheckMutation}
 			/>
 
-			<HealthAlertsSection historyData={historyData?.data} historyLoading={historyLoading} />
+			<HealthAlertsSection
+				historyData={historyData?.data}
+				historyFailure={alertsFailure}
+				historyLoading={historyLoading}
+			/>
 
 			<HealthTimelineSection
 				historyData={historyData?.data}
+				historyFailure={historyFailure}
 				historyLoading={historyLoading}
 			/>
 
@@ -124,9 +136,17 @@ function SystemHealthTab() {
 				/>
 			</div>
 
-			<HealthHistorySection historyData={historyData?.data} historyLoading={historyLoading} />
+			<HealthHistorySection
+				historyData={historyData?.data}
+				historyFailure={historyFailure}
+				historyLoading={historyLoading}
+			/>
 
-			<HealthVitalsSection vitalsData={vitalsData?.data} vitalsLoading={vitalsLoading} />
+			<HealthVitalsSection
+				vitalsData={vitalsData?.data}
+				vitalsFailure={vitalsFailure}
+				vitalsLoading={vitalsLoading}
+			/>
 
 			<HealthConfigSection
 				config={config?.data}

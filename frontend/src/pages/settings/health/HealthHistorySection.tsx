@@ -1,5 +1,8 @@
 import { useState } from 'react';
 
+import type { LoadFailure } from '@/lib/loadFailure';
+
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import {
@@ -37,10 +40,15 @@ interface HealthHistoryRow {
 
 interface HealthHistorySectionProps {
 	historyData: { history: unknown[] } | undefined;
+	historyFailure: LoadFailure | undefined;
 	historyLoading: boolean;
 }
 
-export function HealthHistorySection({ historyData, historyLoading }: HealthHistorySectionProps) {
+export function HealthHistorySection({
+	historyData,
+	historyFailure,
+	historyLoading,
+}: HealthHistorySectionProps) {
 	const { formatDateTime, formatDuration } = useFormatters();
 	const [expanded, setExpanded] = useState(false);
 
@@ -74,6 +82,13 @@ export function HealthHistorySection({ historyData, historyLoading }: HealthHist
 			<CardContent className="px-0">
 				{historyLoading ? (
 					<Skeleton className="mx-6 h-40" />
+				) : historyFailure ? (
+					<LoadFailed
+						{...historyFailure}
+						headingLevel="h4"
+						variant="compact"
+						what="the check history"
+					/>
 				) : entries.length > 0 ? (
 					/*
 					 * The shared table rather than hand-rolled flex rows. Without headers the bare

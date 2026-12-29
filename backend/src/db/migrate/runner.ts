@@ -129,7 +129,8 @@ function applyPendingMigrations(
 		removePreMigrationBackup(backupPath);
 	} finally {
 		try {
-			db.close();
+			// close(true) releases the file at once, which a restore needs before it can rename it.
+			db.close(true);
 		} catch {
 			// Already closed during restore
 		}

@@ -15,6 +15,7 @@ import { stopRateLimitCleanup } from './plugins/rateLimit/index.ts';
 import { securityTxtRoutes } from './routes/securityTxt.ts';
 import { seedAppFeatureDefaults } from './routes/settings/app-features.ts';
 import { setBunServer, validateWsMaxPayload, wsRoutes } from './routes/ws/index.ts';
+import { removeLeftoverReplacement } from './services/backup/backupReplacement.ts';
 import { closeReadOnlyClient } from './services/databaseAdminService.ts';
 import {
 	initializeMetricsService,
@@ -102,6 +103,7 @@ async function createApp(
 		// cannot inspect as an error, so an unreadable folder never passes as "no migrations". It runs
 		// before the application opens the database, so a failed upgrade can put the backup back.
 		const migrationsDir = resolve(projectRoot, 'backend', 'drizzle');
+		removeLeftoverReplacement(absoluteDbPath);
 		runAutoMigrations(absoluteDbPath, migrationsDir);
 		initializeDatabase(absoluteDbPath, 'sqlite', undefined, config.database.busyTimeoutMs);
 

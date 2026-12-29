@@ -1,4 +1,5 @@
 import {
+	conflictExample,
 	dataExample,
 	FORBIDDEN_EXAMPLE,
 	notFoundExample,
@@ -94,7 +95,8 @@ const triggerTaskDocs = {
 	description:
 		'Runs a scheduled task now, outside its interval, and answers when the run has ended. ' +
 		'A task that fails still answers 200, with status "failed" and the error message. ' +
-		'Returns 404 if the task name is not registered. Requires ADMIN role or higher.',
+		'Returns 404 if the task name is not registered, and 409 if a run of it is in progress. ' +
+		'Requires ADMIN role or higher.',
 	responses: {
 		'200': {
 			content: {
@@ -118,6 +120,7 @@ const triggerTaskDocs = {
 		'401': UNAUTHORIZED_EXAMPLE,
 		'403': FORBIDDEN_EXAMPLE,
 		'404': notFoundExample('Task'),
+		'409': conflictExample('This task is already running'),
 	},
 	summary: 'Manually trigger a task (ADMIN+)',
 };

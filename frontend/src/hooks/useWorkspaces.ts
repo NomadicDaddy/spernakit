@@ -12,6 +12,7 @@ import {
 	updateMemberRole,
 	updateWorkspace,
 } from '@/api/workspaces';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { bulkCallbacks, stdCallbacks } from '@/lib/mutationHelpers';
 
 interface CreateWorkspaceForm {
@@ -29,10 +30,12 @@ export function useWorkspaces() {
 	const queryClient = useQueryClient();
 	const {
 		data: workspacesData,
+		error,
 		isLoading,
 		refetch,
 	} = useQuery({
 		enabled: true,
+		meta: LIST_SAYS_SO,
 		queryFn: listWorkspaces,
 		queryKey: ['workspaces'],
 	});
@@ -74,6 +77,7 @@ export function useWorkspaces() {
 		createWorkspaceIsPending: createMutation.isPending,
 		deleteWorkspace: deleteMutation.mutate,
 		deleteWorkspaceIsPending: deleteMutation.isPending,
+		failure: getLoadFailure({ data: workspacesData, error, refetch }),
 		isLoading,
 		refetch,
 		updateWorkspace: updateMutation.mutate,
@@ -85,8 +89,13 @@ export function useWorkspaces() {
 export function useWorkspaceMembers(workspaceId: null | number) {
 	const queryClient = useQueryClient();
 
-	const { data: membersData } = useQuery({
+	const {
+		data: membersData,
+		error,
+		refetch,
+	} = useQuery({
 		enabled: !!workspaceId,
+		meta: LIST_SAYS_SO,
 		queryFn: () => getWorkspaceMembers(workspaceId!),
 		queryKey: ['workspace-members', workspaceId],
 	});
@@ -155,6 +164,7 @@ export function useWorkspaceMembers(workspaceId: null | number) {
 		bulkAddMembersIsPending: bulkAddMembersMutation.isPending,
 		bulkRemoveMembers: bulkRemoveMembersMutation.mutate,
 		bulkRemoveMembersIsPending: bulkRemoveMembersMutation.isPending,
+		failure: getLoadFailure({ data: membersData, error, refetch }),
 		members: membersData?.data ?? [],
 		removeMember: removeMemberMutation.mutate,
 		removeMemberIsPending: removeMemberMutation.isPending,

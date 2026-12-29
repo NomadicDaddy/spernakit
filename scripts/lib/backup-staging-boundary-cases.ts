@@ -20,7 +20,10 @@ import { rollbackFromEmergency } from '../../backend/src/services/backup/backupR
 import { assertTrustedDirectory } from '../../backend/src/services/backup/backupStaging.ts';
 import { getRawClient } from '../../backend/src/services/database-admin/rawClient.ts';
 import { exportCases } from './backup-export-cases.ts';
+import { interruptionCases } from './backup-interruption-cases.ts';
 import { nameCases } from './backup-name-cases.ts';
+import { replacementCases } from './backup-replacement-cases.ts';
+import { signOutCases } from './backup-sign-out-cases.ts';
 import { accessCases } from './backup-staging-access-cases.ts';
 import { pathCases } from './backup-staging-path-cases.ts';
 import { isOwnerOnly, makePermissive } from './backup-staging-probe.ts';
@@ -36,9 +39,9 @@ interface BoundaryContext extends RecoveryContext {
 	dbPath: string;
 }
 
-function refusal(run: () => void): null | string {
+async function refusal(run: () => Promise<void> | void): Promise<null | string> {
 	try {
-		run();
+		await run();
 		return null;
 	} catch (err) {
 		return err instanceof Error ? err.message : String(err);
@@ -68,13 +71,13 @@ async function configuredParentCases(ctx: BoundaryContext): Promise<void> {
 	}
 
 	const system = process.platform === 'win32' ? (process.env.SystemRoot ?? 'C:\\Windows') : '/';
-	const foreign = refusal(() => assertTrustedDirectory(system));
+	const foreign = await refusal(() => assertTrustedDirectory(system));
 	ctx.assert(
 		foreign?.includes('owned by another account') === true,
 		`11: a directory another account owns is refused, got ${String(foreign)}`,
 	);
 	ctx.assert(
-		refusal(() => assertTrustedDirectory(ctx.backupDir)) === null,
+		(await refusal(() => assertTrustedDirectory(ctx.backupDir))) === null,
 		'11: our own is trusted',
 	);
 }
@@ -99,9 +102,11 @@ async function walSnapshotRefusal(ctx: BoundaryContext, archive: string): Promis
 }
 
 /** 13. A missing rollback source is a failure. */
-function missingRollbackSource(ctx: BoundaryContext): void {
+async function missingRollbackSource(ctx: BoundaryContext): Promise<void> {
 	const before = readFileSync(ctx.dbPath);
-	const missing = refusal(() => rollbackFromEmergency(ctx.dbPath, join(ctx.tmp, 'gone.db')));
+	const missing = await refusal(() =>
+		rollbackFromEmergency(ctx.dbPath, join(ctx.tmp, 'gone.db')),
+	);
 	ctx.assert(
 		missing?.includes('is missing') === true,
 		`13: a missing rollback source throws, got ${String(missing)}`,
@@ -109,7 +114,7 @@ function missingRollbackSource(ctx: BoundaryContext): void {
 	ctx.assert(readFileSync(ctx.dbPath).equals(before), '13: the live file is unchanged');
 }
 
-/** Every review-fix case after the main cases, in order: 8 to 26. */
+/** Every review-fix case after the main cases, in order: 8 to 36. */
 export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	await linkRefusal(ctx);
 	await unkeepableRecovery(ctx);
@@ -118,10 +123,13 @@ export async function reviewCases(ctx: BoundaryContext): Promise<void> {
 	const archive = listBackups()[0]?.filename ?? '';
 	await exportCases(ctx, archive);
 	await walSnapshotRefusal(ctx, join(ctx.backupDir, archive));
-	missingRollbackSource(ctx);
+	await missingRollbackSource(ctx);
 	await rollbackWording(ctx, join(ctx.backupDir, archive));
 	await tablesAfterRestore(ctx, join(ctx.backupDir, archive));
 	await accessCases(ctx);
 	await pathCases(ctx);
 	await nameCases(ctx);
+	await replacementCases(ctx, join(ctx.backupDir, archive));
+	await interruptionCases(ctx);
+	await signOutCases(ctx, join(ctx.backupDir, archive));
 }

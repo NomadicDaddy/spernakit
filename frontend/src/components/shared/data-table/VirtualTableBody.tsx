@@ -5,7 +5,7 @@ import { type CSSProperties, useLayoutEffect } from 'react';
 import { TableBody } from '@/components/ui/table';
 
 import type { DataTableFeatures } from './features';
-import type { DataTableEmpty } from './types';
+import type { DataTableEmpty, DataTableFailure } from './types';
 
 import { DataTableEmptyRow } from './DataTableEmptyRow';
 import { renderCell } from './renderCell';
@@ -72,6 +72,7 @@ function VirtualTableBody<TData extends RowData>({
 	containerHeight,
 	containerRef,
 	empty,
+	failure,
 	isFiltered,
 	onClearFilters,
 	onScrollBarWidth,
@@ -85,6 +86,7 @@ function VirtualTableBody<TData extends RowData>({
 	containerHeight: number;
 	containerRef: React.RefObject<HTMLDivElement | null>;
 	empty: DataTableEmpty | undefined;
+	failure: DataTableFailure | undefined;
 	isFiltered: boolean;
 	onClearFilters: () => void;
 	/** Told how much room the vertical scroll bar takes, so that the last heading can leave it too. */
@@ -116,6 +118,7 @@ function VirtualTableBody<TData extends RowData>({
 				<DataTableEmptyRow
 					colSpan={colCount}
 					empty={empty}
+					failure={failure}
 					isFiltered={isFiltered}
 					onClearFilters={onClearFilters}
 				/>

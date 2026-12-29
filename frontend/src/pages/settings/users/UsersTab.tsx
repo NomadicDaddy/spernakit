@@ -31,6 +31,7 @@ function UsersTab() {
 		createMutation,
 		data,
 		deleteMutation,
+		failure,
 		isLoading,
 		resendVerificationMutation,
 		unlockMutation,
@@ -131,6 +132,7 @@ function UsersTab() {
 					onClearFilters: clearFilters,
 					title: 'No users yet',
 				}}
+				failure={failure && { ...failure, what: 'the users' }}
 				{...(isAdmin() ? { onRowSelectionChange: setSelectedRows } : {})}
 				pagination={{
 					limit,

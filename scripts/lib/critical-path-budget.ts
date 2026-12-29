@@ -51,16 +51,17 @@ export interface CriticalPathInput {
 }
 
 /**
- * Slack added to BOTH limits when writing a new budget, so hash and chunk churn between two
- * builds of the same source does not flap the gate.
+ * Room added to BOTH limits when writing a new budget: 3 KB, the same for every app.
  *
- * This is a flat byte pad rather than a percentage because churn is a byte-count phenomenon: two
- * builds of one unchanged tree differ by tens of bytes as content hashes reshuffle inside the
- * import graph. A percentage instead scales with the shared framework runtime, which is the part
- * that does not churn. Ten percent of a 170 KB critical path granted about 17 KB of slack for a
- * job that needs a few hundred bytes, and a ceiling carrying that much room stops ratcheting.
+ * The limit warns of sudden growth, such as a library that lands on the first page by mistake. It
+ * isn't there to count bytes: with only a few of them left, nearly every page and every template
+ * version asked for a new limit. A bigger step than this in one change is a question for the app's
+ * owner. DEVELOPMENT.md states the whole rule, under "Size Limits of the Frontend Build".
+ *
+ * It is a flat number of bytes rather than a percentage, because a percentage scales with the shared
+ * framework runtime: ten percent of a 170 KB critical path would let 17 KB through without a word.
  */
-export const BUDGET_PAD_BYTES = 2048;
+export const BUDGET_PAD_BYTES = 3 * 1024;
 
 const BUDGET_LABEL = 'scripts/critical-path-budget.json';
 const REGENERATE_COMMAND = 'bun scripts/check-critical-path.ts --update-budget';
@@ -87,7 +88,7 @@ export function writeCriticalPathBudget(input: CriticalPathInput): BudgetResult 
 			{
 				color: 'cyan',
 				text:
-					`\nBudget written to ${BUDGET_LABEL} with a ${kb(BUDGET_PAD_BYTES)} churn pad: ` +
+					`\nBudget written to ${BUDGET_LABEL} with ${kb(BUDGET_PAD_BYTES)} of room: ` +
 					`${kb(budget.maxCriticalPathBrotliBytes)} brotli critical path ` +
 					`(measured ${kb(input.totalBrotliBytes)}), ` +
 					`${kb(budget.maxCriticalPathGzipJsBytes)} gzip JS ` +

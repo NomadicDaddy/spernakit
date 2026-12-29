@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import type { WorkspaceMember } from '@/api/types';
+import type { LoadFailure } from '@/lib/loadFailure';
 
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import {
@@ -31,6 +32,7 @@ interface ManageFormState {
 
 interface ManageMembersDialogProps {
 	bulkIsPending: { add: boolean; remove: boolean };
+	failure: LoadFailure | undefined;
 	formState: ManageFormState;
 	isOpen: boolean;
 	isPending: boolean;
@@ -68,6 +70,7 @@ function useMemberSelection() {
 
 function ManageMembersDialog({
 	bulkIsPending,
+	failure,
 	formState,
 	isOpen,
 	isPending,
@@ -149,6 +152,7 @@ function ManageMembersDialog({
 						/>
 						<div className="max-h-96 overflow-y-auto">
 							<MemberList
+								failure={failure}
 								members={members}
 								onRemove={onRemoveMember}
 								onToggleSelection={toggleUserSelection}

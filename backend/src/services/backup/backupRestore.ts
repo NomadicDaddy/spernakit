@@ -8,55 +8,26 @@
  * @module backupRestore
  */
 
-import { copyFileSync } from 'node:fs';
 import { basename } from 'node:path';
 
+import type { Replacement } from './backupReplacement.ts';
 import type { RestoreResult } from './backupRestoreHelpers.ts';
 
 import { getConfig } from '../../config/configLoader.ts';
-import { closeDatabase, getDb, initializeDatabase } from '../../db/index.ts';
-import { refreshSessions } from '../../db/schema/refreshSessions.ts';
-import { users } from '../../db/schema/users.ts';
+import { closeDatabase, initializeDatabase } from '../../db/index.ts';
 import { logger } from '../../utils/logger.ts';
 import { closeReadOnlyClient } from '../database-admin/rawClient.ts';
-import { invalidateHealthCache } from '../health/healthChecks.ts';
+import { clearCachesOfReplacedDatabase } from './backupCaches.ts';
 import { verifyDatabaseIntegrity } from './backupIntegrityService.ts';
+import { prepareRestoredDatabase, signOutLatecomers } from './backupRestoredDatabase.ts';
 import {
 	buildRestoreFailure,
 	keepRecoveryCopy,
 	prepareForRestore,
-	removeDbSidecarFiles,
 	rollbackFromEmergency,
 	validateBackupPath,
 } from './backupRestoreHelpers.ts';
 import { openStagingArea, type StagingArea } from './backupStaging.ts';
-
-/**
- * Invalidates restored-database sessions after a successful file swap.
- *
- * @returns Warning messages that must be included in the restore response.
- */
-function invalidateAllUserSessions(): string[] {
-	const warnings: string[] = [];
-	try {
-		const db = getDb();
-		db.update(users)
-			.set({
-				csrfToken: null,
-				updatedAt: new Date(),
-			})
-			.run();
-		db.delete(refreshSessions).run();
-		logger.info('Invalidated all user sessions after database restore');
-	} catch (err) {
-		logger.error({ err }, 'Failed to invalidate sessions after restore');
-		warnings.push(
-			'Session invalidation failed - active sessions may use stale data. ' +
-				'Restart the server to force all users to re-authenticate.',
-		);
-	}
-	return warnings;
-}
 
 /**
  * Reopens the SQLite connection on the resolved database file path.
@@ -87,7 +58,7 @@ async function attemptRollbackToEmergency(
 		// Close any connection opened since the restore attempt before touching the file
 		await closeDatabase();
 		closeReadOnlyClient();
-		rollbackFromEmergency(dbPath, emergencyBackupPath);
+		await rollbackFromEmergency(dbPath, emergencyBackupPath);
 		reopenDatabase(dbPath);
 		logger.info('Rolled back to pre-restore state after failure');
 		return true;
@@ -101,29 +72,58 @@ async function attemptRollbackToEmergency(
 }
 
 /**
- * Close every connection, put the prepared raw file in place of the live database, reopen it and
- * check its integrity.
+ * Close every connection and put the replacement in place of the live database.
  *
- * @param rawPath - The prepared raw SQLite file in the staging folder
+ * @param replacement - The checked and updated file
  * @param dbPath - The live database file
- * @throws Error when the restored database fails its integrity check
+ * @returns Null, or why nothing was replaced; the live database is then as it was, and open again
+ *   unless the reason says otherwise
  */
-async function swapInRestoredDatabase(rawPath: string, dbPath: string): Promise<void> {
-	// Close ALL database connections before overwriting the file to avoid corruption
+async function swapIn(replacement: Replacement, dbPath: string): Promise<null | string> {
 	await closeDatabase();
 	closeReadOnlyClient();
-	// Remove stale WAL/SHM sidecars so the restored file is not paired with them
-	removeDbSidecarFiles(dbPath);
-	copyFileSync(rawPath, dbPath);
-	reopenDatabase(dbPath);
+	try {
+		await replacement.publish();
+		return null;
+	} catch (err) {
+		logger.error({ err }, 'The restored database could not be put in place');
+		const reason = err instanceof Error ? err.message : 'Unknown error';
+		return isReopened(dbPath)
+			? reason
+			: `${reason}. The app can't open its database again, so restart it`;
+	}
+}
 
+/**
+ * Open the live database again after nothing was replaced.
+ *
+ * @param dbPath - The live database file
+ * @returns Whether that worked
+ */
+function isReopened(dbPath: string): boolean {
+	try {
+		reopenDatabase(dbPath);
+		return true;
+	} catch (err) {
+		logger.error({ err }, 'The current database could not be opened again');
+		return false;
+	}
+}
+
+/**
+ * Open the database that was just put in place, and check it where it stands now.
+ *
+ * @param dbPath - The live database file
+ * @throws Error when it fails its integrity check
+ */
+function openRestoredDatabase(dbPath: string): void {
+	reopenDatabase(dbPath);
 	const restoredIntegrity = verifyDatabaseIntegrity(dbPath, 'full');
 	if (!restoredIntegrity.healthy) {
 		logger.error(
 			{ integrityMessage: restoredIntegrity.message },
 			'Restored database integrity check failed',
 		);
-		// Rollback (with proper connection close/reopen) happens in the caller's catch
 		throw new Error('Restored database integrity check failed');
 	}
 }
@@ -152,12 +152,42 @@ async function restoreThroughStaging(
 		return buildRestoreFailure(startTime, backupPath, preparation.error);
 	}
 
-	const integrity = verifyDatabaseIntegrity(preparation.rawPath, 'full');
-	if (!integrity.healthy) {
-		logger.error({ integrityMessage: integrity.message }, 'Backup integrity check failed');
-		return buildRestoreFailure(startTime, backupPath, 'Backup integrity check failed');
+	let replacement: Replacement;
+	try {
+		replacement = prepareRestoredDatabase(preparation.rawPath, dbPath);
+	} catch (err) {
+		logger.error({ err }, 'The backup could not be made ready');
+		const errorMessage = err instanceof Error ? err.message : 'Unknown error';
+		return buildRestoreFailure(
+			startTime,
+			backupPath,
+			`${errorMessage}. The current database was not changed.`,
+		);
 	}
+	try {
+		return await replaceDatabase(backupPath, startTime, dbPath, staging, replacement);
+	} finally {
+		replacement.discard();
+	}
+}
 
+/**
+ * Keep a recovery copy of the live database, then swap the replacement in, open it and check it.
+ *
+ * @param backupPath - The archive that is restored
+ * @param startTime - When the restore started, for its duration
+ * @param dbPath - The live database file
+ * @param staging - This restore's owner-only staging area
+ * @param replacement - The database to put in place
+ * @returns The restore result
+ */
+async function replaceDatabase(
+	backupPath: string,
+	startTime: number,
+	dbPath: string,
+	staging: StagingArea,
+	replacement: Replacement,
+): Promise<RestoreResult> {
 	const recovery = await keepRecoveryCopy(dbPath, staging);
 	if (recovery.error) {
 		return buildRestoreFailure(
@@ -168,11 +198,20 @@ async function restoreThroughStaging(
 	}
 	const copy = recovery.copy;
 
-	try {
-		await swapInRestoredDatabase(preparation.rawPath, dbPath);
+	const refusal = await swapIn(replacement, dbPath);
+	if (refusal !== null) {
+		return buildRestoreFailure(
+			startTime,
+			backupPath,
+			`${refusal}. The current database was not changed.`,
+			copy?.name,
+		);
+	}
 
-		invalidateHealthCache();
-		const warnings = invalidateAllUserSessions();
+	try {
+		openRestoredDatabase(dbPath);
+		signOutLatecomers();
+		clearCachesOfReplacedDatabase();
 
 		const durationMs = Math.round(performance.now() - startTime);
 		logger.info({ durationMs, sourcePath: backupPath }, 'Database restored successfully');
@@ -182,7 +221,6 @@ async function restoreThroughStaging(
 			error: null,
 			sourcePath: basename(backupPath),
 			success: true,
-			warnings,
 		};
 	} catch (err) {
 		const errorMessage = err instanceof Error ? err.message : 'Unknown error during restore';
@@ -190,6 +228,8 @@ async function restoreThroughStaging(
 
 		if (!copy) return buildRestoreFailure(startTime, backupPath, errorMessage);
 		const rolledBack = await attemptRollbackToEmergency(dbPath, copy.rawPath);
+		// The restored database was open in between, so its rows may have been read.
+		clearCachesOfReplacedDatabase();
 		const outcome = rolledBack
 			? `${errorMessage}; the database was rolled back to how it was before the restore.`
 			: `${errorMessage}; the rollback also failed, so the app can't use its database. Stop the app and restore the recovery copy ${copy.name} by hand, as the deployment guide describes.`;

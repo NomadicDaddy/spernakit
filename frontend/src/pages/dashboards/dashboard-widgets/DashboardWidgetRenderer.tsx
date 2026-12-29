@@ -102,6 +102,8 @@ function WidgetContent({ allowPrivateData, widget }: WidgetContentProps) {
 			 * is deliberately nothing here". Its padding is cut to `py-4`: the compact variant is
 			 * tuned for a page section, and at `py-8` the tile plus copy overruns the 160px floor an
 			 * unrecognised type is allowed.
+			 *
+			 * load-failure-allow: nothing is loaded here, the widget's type decides
 			 */
 			return (
 				<WidgetFrame title={widget.title}>

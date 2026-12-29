@@ -1,34 +1,40 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, Clock, Database, HardDrive, Plus } from 'lucide-react';
+import { Archive, Plus } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import { type BackupFile, getBackupStatus, restoreBackup, triggerBackup } from '@/api/backup';
-import { StatCard } from '@/components/shared/charts/StatCard';
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import { DataTable } from '@/components/shared/data-table/DataTable';
 import { SectionHeader } from '@/components/shared/SectionHeader';
 import { Button } from '@/components/ui/button';
 import { useAuthorization } from '@/hooks/useAuthorization';
-import { useFormatters } from '@/hooks/useFormatters';
-import { formatBytes } from '@/lib/formatters';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
+import { useAuthStore } from '@/stores/authStore';
 
+import { BackupStats } from './BackupStats';
 import { describeRestoreError, type RestoreError } from './restoreError';
 import { RestoreErrorAlert } from './RestoreErrorAlert';
 import { useBackupColumns } from './useBackupColumns';
+
+/** The restore ended every sign-in, this one too. The sign-in page says what is left to do. */
+function leaveForSignIn(): void {
+	useAuthStore.getState().logout();
+	window.location.href = '/login?restored=1';
+}
 
 export function BackupTab() {
 	const { can } = useAuthorization();
 	const canManageBackups = can('ADMIN');
 	const canRestore = can('SYSOP');
 	const queryClient = useQueryClient();
-	const { formatDateTime, formatTimestamp } = useFormatters();
 	const [restoreTarget, setRestoreTarget] = useState<BackupFile | null>(null);
 	const [restoreError, setRestoreError] = useState<null | RestoreError>(null);
 	const restoreAlertRef = useRef<HTMLDivElement>(null);
 
-	const { data } = useQuery({
+	const { data, error, refetch } = useQuery({
 		enabled: canManageBackups,
+		meta: LIST_SAYS_SO,
 		queryFn: async () => {
 			const res = await getBackupStatus();
 			return res.data;
@@ -36,6 +42,8 @@ export function BackupTab() {
 		queryKey: ['backup-status'],
 		staleTime: 30_000,
 	});
+
+	const failure = getLoadFailure({ data, error, refetch });
 
 	const triggerMutation = useMutation({
 		mutationFn: triggerBackup,
@@ -55,10 +63,7 @@ export function BackupTab() {
 		// because after a failed rollback the server can't answer and the page would be lost.
 		onError: (err) => setRestoreError(describeRestoreError(err)),
 		onMutate: () => setRestoreError(null),
-		onSuccess: (res) => {
-			for (const warning of res.data.warnings ?? []) toast.warning(warning);
-			toast.success('Database restored successfully. Restart may be required.');
-		},
+		onSuccess: leaveForSignIn,
 	});
 
 	const columns = useBackupColumns({
@@ -81,9 +86,6 @@ export function BackupTab() {
 	}
 
 	const backups = data?.backups ?? [];
-	const totalBytes = backups.reduce((sum, backup) => sum + backup.sizeBytes, 0);
-	// Newest first. `lastBackup` is the last attempt, which may have failed and left no archive.
-	const latest = backups[0];
 
 	return (
 		/*
@@ -102,31 +104,7 @@ export function BackupTab() {
 				<RestoreErrorAlert alertRef={restoreAlertRef} error={restoreError} />
 			)}
 
-			{/*
-			 * What the strip above the list used to say was `Last backup: 08/09/2026 16:29
-			 * [536.04 KB]` — a verbatim duplicate of the first row 30px below it. The three facts an
-			 * operator actually wants before touching this surface are how recent the newest restore
-			 * point is, how many exist, and what they cost on disk; the count in particular was only
-			 * ever rendered inside a pagination line that stayed hidden below 20 backups.
-			 */}
-			<div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				<StatCard
-					icon={<Clock aria-hidden="true" className="size-4" />}
-					title="Latest backup"
-					value={latest ? formatTimestamp(latest.timestamp) : 'Never'}
-					{...(latest ? { subtitle: formatDateTime(latest.timestamp) } : {})}
-				/>
-				<StatCard
-					icon={<Database aria-hidden="true" className="size-4" />}
-					title="Restore points"
-					value={backups.length}
-				/>
-				<StatCard
-					icon={<HardDrive aria-hidden="true" className="size-4" />}
-					title="Total size"
-					value={formatBytes(totalBytes)}
-				/>
-			</div>
+			<BackupStats backups={backups} isUnknown={failure !== undefined} />
 
 			{/*
 			 * Client-side pagination — the `pagination` prop is deliberately omitted. The whole
@@ -157,6 +135,7 @@ export function BackupTab() {
 					// already reads out of its own state.
 					title: 'No backups yet',
 				}}
+				failure={failure && { ...failure, what: 'the backups' }}
 				filterPlaceholder="Search backups…"
 				searchColumn="filename"
 				toolbarActions={
@@ -182,8 +161,9 @@ export function BackupTab() {
 				description={
 					<>
 						This will replace the current database with the backup{' '}
-						<strong>{restoreTarget?.filename}</strong>. This action is destructive and
-						cannot be undone. Are you sure?
+						<strong>{restoreTarget?.filename}</strong>. The current database is saved as
+						a backup first. Everybody is signed out, and scheduled tasks need a restart
+						of the app afterward.
 					</>
 				}
 				isOpen={restoreTarget !== null}

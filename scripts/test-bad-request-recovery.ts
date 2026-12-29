@@ -21,7 +21,7 @@
  * The rules run in process against `queryErrorPolicy.ts`. The messages run through the application's
  * own query client with its toasts recorded: a refused read names the filters only when the address
  * has some, and a change that fails always says so, once. `refusal-cases.ts` holds which refusals show
- * the server's own sentence. `signed-in-cases.ts` and `session-cases.ts` add what a signed-in user sees when the session, a count or a list cannot be
+ * the server's own sentence. `list-failure-cases.ts` holds that a list which couldn't be loaded says so. `signed-in-cases.ts` and `session-cases.ts` add what a signed-in user sees when the session, a count or a list cannot be
  * read, or a setting is still being saved.
  */
 import {
@@ -35,6 +35,7 @@ import {
 	loadFrontendApp,
 	seedBrowserGlobals,
 } from './lib/frontend-render.ts';
+import { listFailureCases } from './lib/list-failure-cases.ts';
 import { refusalCases } from './lib/refusal-cases.ts';
 import { sessionCases } from './lib/session-cases.ts';
 import { signedInPages } from './lib/signed-in-cases.ts';
@@ -217,6 +218,7 @@ async function run(): Promise<void> {
 	const app = await loadFrontendApp();
 	await signedInPages(app, ApiError, checks);
 	await sessionCases(app, ApiError, checks);
+	await listFailureCases(app, ApiError, checks);
 	finish();
 }
 

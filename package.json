@@ -297,6 +297,8 @@
 		"test:scheduler-catch-up": "bun scripts/test-scheduler-catch-up.ts",
 		"test:scheduler-long-interval": "bun scripts/test-scheduler-long-interval.ts",
 		"test:scheduler-maintenance-failure": "bun scripts/test-scheduler-maintenance-failure.ts",
+		"test:scheduler-run-history": "bun scripts/test-scheduler-run-history.ts",
+		"test:scheduler-task-changes": "bun scripts/test-scheduler-task-changes.ts",
 		"test:secrets-file": "bun scripts/test-secrets-file.ts",
 		"test:security-fixes": "bun scripts/test-security-fixes.ts",
 		"test:seed-announcement": "bun scripts/test-seed-announcement.ts",

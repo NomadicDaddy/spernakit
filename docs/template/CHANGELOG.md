@@ -39,8 +39,55 @@ this release.
   very long one on a wide screen. A dialog without the X keeps the whole width. A title of several lines is set looser.
 - In the search window (Ctrl+K) the X stands at the height of the search field, no longer 8 px below it, and a long
   search ends before it.
-- The passwords that the first start shows once stand under "First Sign-Ins". They were headed "Development Credentials",
-  in production, too.
+- Initial passwords shown in an interactive console now appear under "First Sign-Ins", in development and production.
+  They were headed "Development Credentials" in both.
+- A list that couldn't be loaded says so, instead of saying that it is empty. After a refusal Users read "No users yet.
+  Create the first account", and System Health read "No active alerts. Health checks are passing". Now it says "You don't
+  have access to the users", or "Couldn't load the users" with "Try again", or with "Clear filters" after a filter the
+  server refused. This holds for the template's lists, and a
+  failure that a page shows this way isn't announced in the corner as well. Rows from
+  before stay when a refresh fails, and a list that was empty before no longer says so then.
+- On a phone the text of a table without rows stays in view. It was centered in the whole width of the table, which is
+  wider than the screen, and was cut off on the right.
+- A restore no longer writes over the running database. The backup is made ready beside it, checked, and put in place in
+  one step, so if the app stops in the middle, the next start finds the old database or the new one, never a part of one. A
+  backup that is damaged or can't be brought up to date is refused before anything changes.
+- An older backup gets all pending database updates during the restore. It used to run on its old tables until the next
+  restart.
+- After a restore, and after a restore that was rolled back, the app no longer answers for some minutes from settings
+  and user profiles of the database that is gone.
+- A restore signs everybody out at once, open pages included. Before, a page went on until its access token expired,
+  after 15 minutes by default, even for an account that had been switched off or made since the backup. Whoever
+  restores gets to the sign-in page, which says what is left to do.
+- If the working folder of a backup or restore can't be removed at once, the next backup or restore removes it. It could
+  stay, with unencrypted data in it, until the backend was restarted.
+- **A scheduled task never runs twice at once.** "Run now" on a task that is running answers "This task is already
+  running". It used to start a second run beside the first.
+- A task that is switched off while it runs stays off. It used to go on running until the app was restarted, and one
+  whose interval was changed while it ran got a second timer beside the new one.
+- When the app shuts down, it also waits for a task that somebody started by hand, not only for those started by their
+  timer.
+- A change to a scheduled task that can't be stored leaves everything as it was. The page used to show the change
+  although it was not saved.
+- The audit log names who changed a scheduled task or started one by hand. Both entries stood there without a person.
+- A database check that finds damage shows as "Failed" under Scheduled Tasks, with what it found. It said "Completed",
+  and only the log and the alert told of the damage. **While the damage lasts, the check runs again at every start and
+  alerts each time.**
+- **The history of scheduled tasks no longer fills the database.** A task that runs every minute or more often keeps its
+  newest successful run and its newest 1,000 failed ones; each run removes up to 250 older entries of its own outcome,
+  so a large history goes step by step. The daily cleanup removes every finished run older than
+  `retention.scheduledTaskExecutionsDays` (0 disables this cleanup by age) and leaves a run still going; it used to stop at 5,000 a
+  day, fewer than a few such tasks add. Deleting rows doesn't make the file smaller: the database vacuum does, weekly or
+  by "Run now", and it needs free disk space for a second copy.
+- Used and expired links for changing an email address are deleted each day. They were kept until the account was
+  deleted, each with the address somebody had asked for.
+
+### Changed
+
+- `check-critical-path.ts --update-budget` leaves 3 KB of room for the first page instead of 2. The rule for both size
+  limits, the same for every app, now stands in `DEVELOPMENT.md` under "Size Limits of the Frontend Build".
+- The template's own size limits are set by that rule: 185.56 KB for the first page and 196.19 KB for its scripts, today's
+  size plus 3 KB, and today's size plus 10 percent for all pages together.
 
 ### Upgrade notes
 
@@ -54,10 +101,22 @@ this release.
   `{ "<migration>.sql": { "<table>": "<reason>" } }`. On December 28, 2026 these were
   `20260912020612_complex_golden_guardian.sql` (`messages`) in Quorumail and `20260718020801_right_umar.sql`
   (`managed_tasks`) in Skedman.
-- **An app that protected such settings itself can drop that.** In Quorumail these are `owned-settings.ts` and the line
+- **An app's own lists should say that they couldn't be loaded, and the gate looks for that.** `test:bad-request-recovery`
+  fails for a file under `frontend/src` that renders a `DataTable` or an `EmptyState` and handles no failure. Give the
+  query `meta: LIST_SAYS_SO`, take `getLoadFailure({ data, error, refetch })` from `lib/loadFailure.ts`, and pass it to the
+  table as `failure={failure && { ...failure, what: 'the reports' }}`, or show `<LoadFailed {...failure} what="the reports" />`.
+  "Clear filters" comes only where the page can do it: pass `onClearFilters` to `LoadFailed`, or `isFiltered` and
+  `onClearFilters` in the table's `empty`.
+  Where nothing is loaded, a comment says why: `load-failure-allow: <reason>`.
+- A dialog's title with side padding of its own loses it where the dialog has the X, because `DialogContent` now sets it.
+- **An app that kept workspace settings of its own from being deleted can drop that.** In Quorumail these are `owned-settings.ts` and the line
   for `backend/src/routes/workspaces/crud.ts` in `.templateoverrides`. An app that added a setting to the request's
   schema adds it in `backend/src/routes/workspaces/workspace-settings.ts` now. A setting named there is cleared when a
   request leaves it out, as before.
+- **A restore needs more room on the data disk:** one more copy of the database, or about two when an update runs. A backup
+  from a newer version of the app may be refused, and so is a database file that is mounted into a container by itself.
+- **Deeper** can drop its own `schedulerRunHistory.ts`, its test and their lines in `.templateoverrides`.
+- An app's own code that waits for `healthCheckCleanupTask` has to `await` it now.
 
 ## [3.55.0] - 2026-12-27
 

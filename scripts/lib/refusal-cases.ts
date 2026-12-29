@@ -12,7 +12,7 @@ type Checks = ReturnType<typeof createChecks>;
 interface ErrorHandling {
 	getSafeErrorMessage: (error: unknown, fallback: string) => string;
 	showMutationErrorToast: (error: Error) => void;
-	showQueryErrorToast: (error: Error, pageSaysSo: boolean) => void;
+	showQueryErrorToast: (error: Error, pageSaysSo: boolean, pageNamesRefusal: boolean) => void;
 }
 
 const FALLBACK = 'That did not work.';
@@ -68,7 +68,7 @@ async function otherTextsStayHidden(
 
 /** A page that says the data is missing needs no second message unless that one names a cause. */
 async function oneMessagePerFailedRead(
-	readError: (error: Error, pageSaysSo: boolean) => Promise<string>,
+	readError: (error: Error, pageSaysSo: boolean, pageNamesRefusal?: boolean) => Promise<string>,
 	ApiError: ApiErrorClass,
 	{ assert, says }: Checks,
 ): Promise<void> {
@@ -95,6 +95,25 @@ async function oneMessagePerFailedRead(
 		const shown = await readError(new ApiError('Failed', status, code), true);
 		says(shown, [cause], [], `a page that says so itself hid the cause of a ${String(status)}`);
 	}
+
+	const refused = await readError(
+		new ApiError('Failed', 403, 'AUTH_PERMISSION_DENIED'),
+		true,
+		true,
+	);
+	assert(refused === '', `a list that names the missing access also got: ${refused}`);
+	for (const code of [undefined, 'VALIDATION_FAILED', 'VALIDATION_INVALID_PAGINATION']) {
+		const filter = await readError(new ApiError('Failed', 400, code), true, true);
+		assert(filter === '', `a list that offers to clear its filters also got: ${filter}`);
+	}
+	const first = await readError(
+		new ApiError('Failed', 403, 'AUTH_PASSWORD_CHANGE_REQUIRED'),
+		true,
+		true,
+	);
+	says(first, ['password'], [], 'a list hid that the password has to be changed first');
+	const ended = await readError(new ApiError('Failed', 401, 'AUTH_TOKEN_EXPIRED'), true, true);
+	says(ended, ['session has expired'], [], 'a list that shows its failure hid an ended session');
 }
 
 /**
@@ -126,9 +145,9 @@ export async function refusalCases(ApiError: ApiErrorClass, checks: Checks): Pro
 	await reasonsAreShown(ways, ApiError, checks);
 	await otherTextsStayHidden(ways, ApiError, checks);
 	await oneMessagePerFailedRead(
-		(error, pageSaysSo) =>
+		(error, pageSaysSo, pageNamesRefusal = false) =>
 			toastsOf(() => {
-				handling.showQueryErrorToast(error, pageSaysSo);
+				handling.showQueryErrorToast(error, pageSaysSo, pageNamesRefusal);
 			}),
 		ApiError,
 		checks,

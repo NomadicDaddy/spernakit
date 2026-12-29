@@ -32,6 +32,7 @@ function WorkspaceManagementPage() {
 		createWorkspace,
 		createWorkspaceIsPending,
 		deleteWorkspace,
+		failure,
 		isLoading,
 		updateWorkspace,
 		updateWorkspaceIsPending,
@@ -44,6 +45,7 @@ function WorkspaceManagementPage() {
 		bulkAddMembersIsPending,
 		bulkRemoveMembers,
 		bulkRemoveMembersIsPending,
+		failure: membersFailure,
 		members,
 		removeMember,
 		updateMemberRole,
@@ -69,6 +71,7 @@ function WorkspaceManagementPage() {
 			</PageHeader>
 
 			<WorkspaceList
+				failure={failure}
 				isLoading={isLoading}
 				onDeleteWorkspace={(id, name) => setDeleteTarget({ id, name })}
 				onEditWorkspace={(w) => setDialog({ type: 'edit', workspaceId: w.id })}
@@ -104,6 +107,7 @@ function WorkspaceManagementPage() {
 					updateMemberRole,
 				}}
 				members={members}
+				membersFailure={membersFailure}
 				selectedWorkspace={selectedWorkspace}
 				setAddMemberForm={setAddMemberForm}
 				setRemoveMemberTarget={setRemoveMemberTarget}

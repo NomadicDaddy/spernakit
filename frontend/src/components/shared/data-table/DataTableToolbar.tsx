@@ -19,6 +19,8 @@ interface DataTableToolbarProps<TData extends RowData> {
 	actions?: ReactNode;
 	children?: ReactNode;
 	filterPlaceholder: string;
+	/** The rows couldn't be loaded, so how many there are isn't known. */
+	hasFailed: boolean;
 	/** The table's size — "Showing 1–20 of 92" — rendered in the row's dead middle. */
 	rowSummary?: string;
 	searchColumn: string | undefined;
@@ -54,6 +56,7 @@ export function DataTableToolbar<TData extends RowData>({
 	actions,
 	children,
 	filterPlaceholder = 'Search…',
+	hasFailed,
 	rowSummary,
 	searchColumn,
 	table,
@@ -97,7 +100,7 @@ export function DataTableToolbar<TData extends RowData>({
 				 * From `sm` up the row is `flex-nowrap` again and the truncate above is what happens,
 				 * unchanged.
 				 */}
-				{rowSummary && (
+				{rowSummary && !hasFailed && (
 					<span className="order-last w-full min-w-0 truncate text-right text-sm text-muted-foreground sm:order-none sm:w-auto sm:text-left">
 						{rowSummary}
 					</span>

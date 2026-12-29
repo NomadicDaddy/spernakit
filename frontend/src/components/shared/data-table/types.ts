@@ -2,6 +2,8 @@ import type { SortingState } from '@tanstack/react-table';
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
+import type { LoadFailure } from '@/lib/loadFailure';
+
 /**
  * What a DataTable says when it has no rows.
  *
@@ -88,4 +90,7 @@ interface DataTableVirtualize {
 	rowHeight?: number;
 }
 
-export type { DataTableEmpty, DataTablePagination, DataTableVirtualize };
+/** The rows couldn't be loaded; `what` reads after "Couldn't load": "the users". */
+type DataTableFailure = { what: string } & LoadFailure;
+
+export type { DataTableEmpty, DataTableFailure, DataTablePagination, DataTableVirtualize };

@@ -1,7 +1,8 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { MutationCache, type Query, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/apiError';
 import { showMutationErrorToast, showQueryErrorToast } from '@/api/errorHandling';
+import { holdsRows } from '@/lib/loadFailure';
 import {
 	type FailedResponse,
 	shouldRetryFailedQuery,
@@ -33,6 +34,23 @@ function shouldThrowOnError(error: Error): boolean {
 }
 
 /**
+ * Whether any place that is waiting for this query shows its failure. Several can wait for one
+ * query: the workspace switcher asks for the list that the Workspaces page shows. A place that is
+ * switched off waits for nothing and shows nothing. The query's own `meta` is that of whoever asked
+ * last, perhaps from a page that is gone, so it counts only where no place is waiting.
+ */
+function isSaidOnPage(
+	query: Query<unknown, unknown>,
+	what: 'showsOwnError' | 'showsOwnRefusal',
+): boolean {
+	const waiting = query.observers.filter(({ options: { enabled } }) => {
+		return (typeof enabled === 'function' ? enabled(query) : enabled) !== false;
+	});
+	if (waiting.length === 0) return query.meta?.[what] === true;
+	return waiting.some(({ options }) => options.meta?.[what] === true);
+}
+
+/**
  * Global QueryClient with optimized defaults for caching and deduplication.
  *
  * - staleTime: Data is fresh for 5 minutes (reduces refetches)
@@ -45,7 +63,8 @@ function shouldThrowOnError(error: Error): boolean {
  *   mutations with their own onError handler, or with `meta: { showsOwnError: true }`, say it
  *   themselves
  * - a query with `meta: { showsOwnError: true }` has a page that says so while it has no data; only
- *   a message that names a cause, such as an expired session, is then added
+ *   a message that names a cause, such as an expired session, is then added. With
+ *   `showsOwnRefusal: true` the page also says when access is missing (`lib/loadFailure.ts`)
  *
  * TanStack Query automatically deduplicates in-flight requests with the same query key.
  */
@@ -74,8 +93,12 @@ const queryClient = new QueryClient({
 	queryCache: new QueryCache({
 		onError: (error, query) => {
 			if (!(error instanceof ApiError)) return;
-			const pageSaysSo = query.meta?.showsOwnError === true && query.state.data === undefined;
-			showQueryErrorToast(error, pageSaysSo);
+			const says = (what: 'showsOwnError' | 'showsOwnRefusal') => isSaidOnPage(query, what);
+			const isList = says('showsOwnRefusal');
+			const hasContent = isList
+				? holdsRows(query.state.data)
+				: query.state.data !== undefined;
+			showQueryErrorToast(error, says('showsOwnError') && !hasContent, isList);
 		},
 	}),
 });

@@ -16,6 +16,7 @@ import {
 	runHealthCheck,
 	updateHealthConfig,
 } from '@/api/health';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 
 function useHealthConfig() {
 	const queryClient = useQueryClient();
@@ -86,7 +87,13 @@ function useHealthDetails() {
 function useHealthHistory() {
 	const queryClient = useQueryClient();
 
-	const { data: historyData, isLoading: historyLoading } = useQuery({
+	const {
+		data: historyData,
+		error,
+		isLoading: historyLoading,
+		refetch,
+	} = useQuery({
+		meta: LIST_SAYS_SO,
 		queryFn: getHealthHistory,
 		queryKey: ['health-history'],
 	});
@@ -105,22 +112,38 @@ function useHealthHistory() {
 		},
 	});
 
-	return { cleanupAlertsMutation, cleanupLogsMutation, historyData, historyLoading };
+	const { alerts, history } = historyData?.data ?? {};
+	return {
+		alertsFailure: getLoadFailure({ data: alerts, error, refetch }),
+		cleanupAlertsMutation,
+		cleanupLogsMutation,
+		historyData,
+		historyFailure: getLoadFailure({ data: history, error, refetch }),
+		historyLoading,
+	};
 }
 
 function useWebVitals() {
 	const {
 		data: vitalsData,
+		error,
 		isFetching: vitalsFetching,
 		isLoading: vitalsLoading,
 		refetch: refetchVitals,
 	} = useQuery({
+		meta: LIST_SAYS_SO,
 		queryFn: () => getWebVitalsSummary(24),
 		queryKey: ['web-vitals-summary'],
 		staleTime: 5 * 60_000,
 	});
 
-	return { refetchVitals, vitalsData, vitalsFetching, vitalsLoading };
+	return {
+		refetchVitals,
+		vitalsData,
+		vitalsFailure: getLoadFailure({ data: vitalsData, error, refetch: refetchVitals }),
+		vitalsFetching,
+		vitalsLoading,
+	};
 }
 
 /** Canonical query key for metrics history — used by DashboardPage, widgets, and health tab. */
