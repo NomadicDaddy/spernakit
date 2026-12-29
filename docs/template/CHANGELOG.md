@@ -12,6 +12,10 @@ this release.
   row would hold the column's name as its value. `check:migration-copies` now fails with the file, the table and the
   column. Spernakit and its apps had 178 such copies on December 28, 2026, and none had the fault.
 
+### Removed
+
+- `@types/nodemailer`. nodemailer brings its own types since version 10, and the build already read those.
+
 ### Fixed
 
 - Saving a tab of the workspace settings keeps every stored setting that the form doesn't know. It used to delete them
@@ -26,6 +30,9 @@ this release.
 
 ### Upgrade notes
 
+- **Remove `@types/nodemailer` from `backend/package.json`.** The route test's throwaway app read it in place of nodemailer's
+  own types and could refuse correct mail code. An app that changed `scripts/test-domain-route-aggregator.ts` for that,
+  as Quorumail did, can drop its change.
 - **A copy step with an expression has to be named once.** `check:migration-copies` can't read it, so somebody looks at it
   and names it with a reason in `backend/drizzle/checked-copies.json`:
   `{ "<migration>.sql": { "<table>": "<reason>" } }`. On December 28, 2026 these were

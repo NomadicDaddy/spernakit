@@ -24,6 +24,8 @@ import { join, resolve } from 'node:path';
 import type { DomainRoutes } from '../backend/src/routes/domain.ts';
 
 import { appRoutesSource, extendDomainSource, probeSource } from './lib/domain-route-fixture.ts';
+import { assertProbeTypePaths } from './lib/probe-type-path-cases.ts';
+import { probeTypePaths } from './lib/probe-type-paths.ts';
 
 type IsAny<T> = 0 extends 1 & T ? true : false;
 type Expect<T extends true> = T;
@@ -117,11 +119,7 @@ function typecheckExtended(target: string, domainSource: string): void {
 	const probeConfig = {
 		compilerOptions: {
 			paths: {
-				// A paths match skips the usual @types lookup, so the @types folders come first.
-				'*': [
-					...deps.map((dir) => `${dir.replaceAll('\\', '/')}/@types/*`),
-					...deps.map((dir) => `${dir.replaceAll('\\', '/')}/*`),
-				],
+				...probeTypePaths(deps),
 				'spernakit-shared': ['../shared/src/index.ts'],
 			},
 			typeRoots: deps.map((dir) => `${dir.replaceAll('\\', '/')}/@types`),
@@ -155,6 +153,9 @@ function typecheckExtended(target: string, domainSource: string): void {
 		`2: the extended backend should typecheck with the probe's assertions holding:\n${output}`,
 	);
 }
+
+// 4: whose types the probe reads where a package has its own and an outdated @types package lies beside it.
+assertProbeTypePaths(assert, join(repoRoot, 'node_modules/typescript/bin/tsc'));
 
 // 3: the extension step is idempotent for a derived app that already followed the documented
 // pattern (its own routes/app.ts mounted last), and still refuses a chain it cannot place.
