@@ -9,12 +9,13 @@
  * @module windowsAccess
  */
 
-import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from 'bun:ffi';
+import { dlopen, FFIType, type Pointer, ptr } from 'bun:ffi';
 import { rmSync } from 'node:fs';
 import { toNamespacedPath } from 'node:path';
 
 import { parseDacl, toSid, verifyPrivateDacl } from './windowsDaclParse.ts';
 import { currentWindowsSid, icacls } from './windowsPrograms.ts';
+import { readWide, wide, withFullSids } from './windowsSid.ts';
 
 const SE_FILE_OBJECT = 1;
 const OWNER_SECURITY_INFORMATION = 1;
@@ -77,19 +78,8 @@ function openWin32() {
 
 let win32: ReturnType<typeof openWin32> | undefined;
 
-function wide(text: string): Uint8Array {
-	const bytes = Buffer.from(`${text}\0`, 'utf16le');
-	return new Uint8Array(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-}
-
-function readWide(at: Pointer): string {
-	let units = 0;
-	while (read.u16(at, units * 2) !== 0) units += 1;
-	return Buffer.from(toArrayBuffer(at, 0, units * 2)).toString('utf16le');
-}
-
 /**
- * Read part of a path's security descriptor as SDDL.
+ * Read part of a path's security descriptor as SDDL, every account as its full SID.
  *
  * @param path - The path to inspect
  * @param info - OWNER_SECURITY_INFORMATION and/or DACL_SECURITY_INFORMATION
@@ -127,7 +117,7 @@ function securitySddl(path: string, info: number): string {
 		if (converted === 0) throw new Error(`Cannot read the security of ${path} (SDDL failed)`);
 		const textAt = Number(text[0]) as Pointer;
 		try {
-			return readWide(textAt);
+			return withFullSids(readWide(textAt));
 		} finally {
 			win32.kernel.LocalFree(textAt);
 		}
@@ -152,7 +142,7 @@ function windowsOwnerSid(path: string): string {
  * A directory's DACL as SDDL text.
  *
  * @param path - The directory to inspect
- * @returns The DACL, such as `D:AI(A;OICIID;FA;;;SY)…`
+ * @returns The DACL, such as `D:AI(A;OICIID;FA;;;S-1-5-18)…`
  */
 function windowsDaclSddl(path: string): string {
 	return securitySddl(path, DACL_SECURITY_INFORMATION);

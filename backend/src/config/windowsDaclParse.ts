@@ -9,7 +9,10 @@
  * @module windowsDaclParse
  */
 
-/** SDDL's two-letter aliases for well-known SIDs, so every entry compares as a SID. */
+/**
+ * SDDL's two-letter aliases for the SIDs that are the same on every machine. What windowsAccess.ts
+ * reads has full SIDs already (windowsSid.ts); this is for SDDL text from anywhere else.
+ */
 const SDDL_ALIASES: Readonly<Record<string, string>> = {
 	AN: 'S-1-5-7',
 	AU: 'S-1-5-11',
@@ -145,6 +148,9 @@ function verifyPrivateDacl(sddl: string, sid: string, path: string): void {
 		throw new Error(
 			`Cannot confirm who can reach ${path}: it has an access entry this check cannot classify`,
 		);
+	}
+	if (dacl.entries.some((entry) => entry.type === 'D' && entry.sid === sid)) {
+		throw new Error(`Access to ${path} is partly denied to this account itself (${sid})`);
 	}
 	const onlyThisAccount =
 		dacl.protected &&

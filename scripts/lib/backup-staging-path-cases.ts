@@ -62,6 +62,7 @@ function wholeDaclRule(ctx: PathContext): void {
 	const cases: [string, string, null | string][] = [
 		['this account alone, protected', `D:P(A;OICI;FA;;;${self})`, null],
 		['an extra account', `D:P(A;OICI;FA;;;${self})(A;;FR;;;${other})`, 'remains broader'],
+		['an entry that denies', `D:P(D;;FW;;;${self})(A;;FA;;;${self})`, 'denied to this account'],
 		['no protection flag', `D:(A;OICI;FA;;;${self})`, 'remains broader'],
 		['an empty DACL', 'D:P', 'remains broader'],
 		[

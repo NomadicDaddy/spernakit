@@ -9,6 +9,8 @@
  *     icacls.exe is there, so a repair that takes the account's name would go through and fail this.
  *  3. With an icacls.exe and a whoami.exe planted first on PATH, neither runs. A control starts the
  *     planted icacls.exe by its bare name first, which shows that the trap works.
+ *  4. Accounts that SDDL shortens to two letters count under their full SID: the built-in
+ *     Administrator, whose app must start as well, and groups that the repair has to remove.
  *
  * Every fixture stays under one temporary root, and the child refuses any path outside it.
  */
@@ -19,6 +21,8 @@ import { basename, delimiter, join } from 'node:path';
 
 import { buildOsChildEnv, system32Program } from '../../backend/src/config/configSecrets.ts';
 import { assertWindowsPrivate, windowsDaclSddl } from '../../backend/src/config/windowsAccess.ts';
+import { verifyPrivateDacl } from '../../backend/src/config/windowsDaclParse.ts';
+import { currentWindowsSid } from '../../backend/src/config/windowsPrograms.ts';
 
 type Assert = (condition: boolean, message: string) => void;
 
@@ -150,6 +154,39 @@ async function checkPlantedPrograms(root: string, assert: Assert): Promise<void>
 	assert(isPrivate(fixture.dir) && isPrivate(fixture.file), 'and both end owner-only');
 }
 
+function icacls(path: string, ...change: string[]): void {
+	const run = spawnSync(system32Program('icacls.exe'), [path, ...change], { windowsHide: true });
+	if (run.status !== 0) throw new Error(`could not prepare ${path}: ${change.join(' ')}`);
+}
+
+function checkShortenedAccounts(root: string, assert: Assert): void {
+	// This machine's accounts share this one's SID up to the last number.
+	const administrator = currentWindowsSid().replace(/-\d+$/, '-500');
+	const own = makeFixture(root, 'administrator');
+	icacls(own.file, '/grant:r', `*${administrator}:F`);
+	icacls(own.file, '/inheritance:r');
+	let refused = '';
+	try {
+		verifyPrivateDacl(windowsDaclSddl(own.file), administrator, own.file);
+	} catch (err) {
+		refused = String(err);
+	}
+	assert(refused === '', `the built-in Administrator's own file counts as private (${refused})`);
+
+	// IIS_IUSRS and Remote Desktop Users, which SDDL writes as IS and RD.
+	const shared = makeFixture(root, 'short-names');
+	for (const group of ['S-1-5-32-568', 'S-1-5-32-555'])
+		icacls(shared.dir, '/grant', `*${group}:R`);
+	const before = windowsDaclSddl(shared.dir);
+	assert(before.includes(';S-1-5-32-568)'), `IIS_IUSRS is read in full (${before})`);
+	const child = repairInChild(root, shared, buildOsChildEnv());
+	assert(
+		child.status === 0,
+		`the repair removes groups with short names (${child.stdout.trim()})`,
+	);
+	assert(isPrivate(shared.dir), 'and the folder ends owner-only');
+}
+
 /**
  * Restores the inherited permissions first, so that a failed case can't leave a folder nobody can
  * delete. The owner may always do that, and it needs no SID, which the failed case may have broken.
@@ -168,6 +205,7 @@ export async function checkAclHardening(assert: Assert): Promise<void> {
 	try {
 		checkWithoutUserName(root, assert);
 		checkWithoutSid(root, assert);
+		checkShortenedAccounts(root, assert);
 		await checkPlantedPrograms(root, assert);
 	} finally {
 		removeRoot(root);

@@ -14,11 +14,11 @@ this release.
 
 ### Fixed
 
-- **On Windows, the config folder and the files with secrets are limited to your account by its ID, no longer by its
-  name.** When Windows gave no name, as in a start without `USERNAME`, the app stopped with an icacls error; until
-  3.53.41 such a start could even leave the folder closed to everybody. The ID is read before anything changes, and if
-  that fails, the app says so and leaves the permissions as they are. A folder or file that lets in only your account
-  today stays as it is.
+- **On Windows, the app now uses your account's security ID (SID) to restrict access to the config folder and the secret
+  files.** This fixes the startup error when `USERNAME` is missing. If the app can't read the SID, it reports the error
+  and leaves the permissions unchanged.
+- **On Windows, backups also work under the built-in Administrator account.** They were refused, because Windows
+  shortens that account's SID when it reports who has access.
 - **Tests with a temporary database remove its folder however they end,** also after an error or an early exit. Only a
   test that is killed still leaves one behind. An app's own tests get this through `startTempDatabase` and `startFixture`,
   without a change.
