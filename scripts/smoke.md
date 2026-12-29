@@ -372,7 +372,7 @@ Steps (in order):
 107. `bun run test:wait-for-http`
      - Docker readiness failures print bounded container log diagnostics.
 108. `bun run test:wait-for-port`
-     - bun run start tells a crashed service from a slow one and never gives up before the runbook's own readiness wait.
+     - start, dev, dev:quick and stop only count, record and end their own servers, and start tells a crashed one from a slow one.
 109. `bun run check:db-location`
      - Database location guard (ASSERT-010: DB files only under data/).
 110. `bun run check:no-inline-references`

@@ -6,12 +6,14 @@
 import { execSync } from 'node:child_process';
 
 import { isProcessAlive } from './pid-files.ts';
+import { unixProcessTree } from './process-parent.ts';
+import { type ProcessIdentity, processStart } from './process-start.ts';
 
 /**
  * Wait for a process to exit, checking every 500ms.
  * @returns true if the process exited within the timeout.
  */
-export function waitForExit(pid: number, timeoutMs: number): boolean {
+function waitForExit(pid: number, timeoutMs: number): boolean {
 	const start = Date.now();
 	while (Date.now() - start < timeoutMs) {
 		if (!isProcessAlive(pid)) return true;
@@ -25,9 +27,46 @@ export function waitForExit(pid: number, timeoutMs: number): boolean {
  * app's 15s shutdown budget (drain sockets, flush logs, close DB). */
 const GRACEFUL_EXIT_TIMEOUT_MS = 15_000;
 
+/** How long a process that was killed by force may take to disappear. */
+const FORCED_EXIT_TIMEOUT_MS = 2_000;
+
+function isStillRunning({ pid, start }: ProcessIdentity): boolean {
+	return isProcessAlive(pid) && (start === null || processStart(pid) === start);
+}
+
+function waitForAll(processes: ProcessIdentity[], timeoutMs: number): ProcessIdentity[] {
+	const deadline = Date.now() + timeoutMs;
+	let left = processes.filter(isStillRunning);
+	while (left.length > 0 && Date.now() < deadline) {
+		Bun.sleepSync(100);
+		left = left.filter(isStillRunning);
+	}
+	return left;
+}
+
 /**
- * Kill a process by PID. Sends SIGTERM first, waits up to the app's 15s
- * shutdown budget, then escalates to SIGKILL.
+ * Ask a process to stop, and end by force what is left of it and everything beneath it. The tree is
+ * read first: once the launched process is gone, nothing leads to a server that ignored the request.
+ */
+function stopUnixTree(root: number): void {
+	const tree = unixProcessTree(root).map((pid) => ({ pid, start: processStart(pid) }));
+	process.kill(root, 'SIGTERM');
+	const stubborn = waitForAll(tree, GRACEFUL_EXIT_TIMEOUT_MS);
+	for (const { pid } of stubborn) {
+		console.log(`   ⚠ Process ${String(pid)} did not exit after SIGTERM, sending SIGKILL`);
+		try {
+			process.kill(pid, 'SIGKILL');
+		} catch {
+			// It has just ended, or we may not end it. The wait below tells which.
+		}
+	}
+	const left = waitForAll(stubborn, FORCED_EXIT_TIMEOUT_MS).map(({ pid }) => pid);
+	if (left.length > 0) throw new Error(`Still running: ${left.join(', ')}`);
+}
+
+/**
+ * Kill a process by PID, and everything beneath it. Asks it to stop first, waits up to the app's
+ * 15s shutdown budget, then ends what is left by force.
  */
 export function killProcess(pid: number | string, label: string): boolean {
 	const isWindows = process.platform === 'win32';
@@ -54,20 +93,15 @@ export function killProcess(pid: number | string, label: string): boolean {
 				execSync(`taskkill /F /T /PID ${pidStr}`, { stdio: 'pipe' });
 			}
 		} else {
-			// Graceful shutdown: SIGTERM first
-			execSync(`kill -15 ${pidStr}`, { stdio: 'pipe' });
-			if (!waitForExit(pidNum, GRACEFUL_EXIT_TIMEOUT_MS)) {
-				// Escalate to SIGKILL after the graceful budget elapses
-				console.log(`   ⚠ Process ${pidStr} did not exit after SIGTERM, sending SIGKILL`);
-				execSync(`kill -9 ${pidStr}`, { stdio: 'pipe' });
-			}
+			stopUnixTree(pidNum);
 		}
 		console.log(`   ✓ Stopped process ${pidStr} (${label})`);
 		return true;
 	} catch (err) {
 		console.log(`   ⚠ Could not stop process ${pidStr} (${label})`);
 		// taskkill names each process of the tree that it could not end.
-		const detail = (err as { stderr?: Buffer }).stderr?.toString().trim();
+		const { message, stderr } = err as { stderr?: Buffer } & Error;
+		const detail = stderr?.toString().trim() || message;
 		if (detail) console.log(`     ${detail}`);
 		return false;
 	}

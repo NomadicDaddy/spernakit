@@ -38,10 +38,10 @@ bun run dev
 bun run dev:backend    # Backend only (Elysia + Drizzle)
 bun run dev:frontend   # Frontend only (React + Vite)
 
-# Quick start (parallel, no log aggregation)
+# The same without log files
 bun run dev:quick
 
-# Stop development servers (both frontend and backend, either running locally or in docker)
+# Stop the servers that start, dev or dev:quick started here, or this app's Docker containers
 bun run stop
 ```
 

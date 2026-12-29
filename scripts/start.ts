@@ -5,7 +5,8 @@
  * Starts both backend and frontend servers as detached background processes.
  * Output is redirected to rotating log files in the /logs directory.
  * PID files are written for reliable process management by stop.ts.
- * Verifies processes are listening on their ports before reporting success.
+ * Starts nothing while another program has one of the ports, and reports success only when the
+ * servers it launched listen there themselves.
  *
  * Usage:
  *   bun scripts/start.ts          # Start both services
@@ -15,9 +16,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
+import { type LaunchResult, waitForService } from './lib/process/launch-wait.ts';
 import { watchMigrationLock } from './lib/process/migration-wait.ts';
 import { isProcessAlive, readPidFile } from './lib/process/pid-files.ts';
-import { PORT_CHECK_TIMEOUT_MS, type PortWaitResult, waitForPort } from './lib/process/ports.ts';
+import { describePortHolder, isPortFree } from './lib/process/port-holder.ts';
+import { PORT_CHECK_TIMEOUT_MS } from './lib/process/ports.ts';
 import { spawnBackground } from './lib/process/spawn-background.ts';
 import { type LaunchedService, stopLaunched } from './lib/process/stop-launched.ts';
 import { loadJsonConfig } from './load-json-config.ts';
@@ -41,7 +44,7 @@ if (!fs.existsSync(logsDir)) {
 }
 
 // Load config
-const { appSlug, config } = loadJsonConfig(rootDir);
+const { appSlug, config, configPath } = loadJsonConfig(rootDir);
 const backendPort = config.server?.backendPort ?? 3331;
 const frontendPort = config.server?.frontendPort ?? 3330;
 
@@ -65,13 +68,13 @@ if (existingBackendPid !== null && !isProcessAlive(existingBackendPid)) {
 	);
 }
 
-// Stop any existing processes first
+// Stop what an earlier start of this checkout left. It fails when anything else has a port.
 const stopResult = Bun.spawnSync(['bun', 'run', 'stop', '--', '--from-start'], {
 	cwd: rootDir,
 	stdio: ['inherit', 'inherit', 'inherit'],
 });
 if (stopResult.exitCode !== 0) {
-	console.error('❌ Failed to stop existing processes');
+	console.error('❌ Nothing was started: the ports have to be free first.');
 	process.exit(1);
 }
 
@@ -89,22 +92,29 @@ function giveUp(...launched: LaunchedService[]): never {
  * the slow case killed a healthy process before it had written a log line, so its empty logs
  * pointed nowhere.
  */
-function reportStartFailure(
-	serviceName: string,
-	result: Exclude<PortWaitResult, 'listening'>,
-	errorLog: string,
-): void {
+async function reportStartFailure(
+	label: string,
+	result: Exclude<LaunchResult, 'listening'>,
+	service: LaunchedService,
+	port: number,
+): Promise<void> {
+	const waited = `${String(PORT_CHECK_TIMEOUT_MS / 1000)}s`;
 	if (result === 'exited') {
-		console.error(`   ❌ ${serviceName} exited before it started listening`);
+		console.error(`   ❌ ${label} exited before it started listening`);
+	} else if (result === 'occupied') {
+		console.error(`   ❌ Port ${String(port)} answers, but after ${waited} not from ${label}`);
 	} else {
-		console.error(
-			`   ❌ ${serviceName} was still starting after ${String(PORT_CHECK_TIMEOUT_MS / 1000)}s; stopping it`,
-		);
+		console.error(`   ❌ ${label} was still starting after ${waited}; stopping it`);
 		console.error(
 			'   (Its logs can be empty: nothing is written until its modules finish loading.)',
 		);
 	}
-	console.error(`   Check logs at ${errorLog}`);
+	// Another program can take the port between the first check and the launch.
+	if (!(await isPortFree(port))) {
+		const setting = `server.${service.name}Port in ${configPath}`;
+		console.error(describePortHolder({ launchedPid: service.pid, port, setting }));
+	}
+	console.error(`   Check logs at ${logsDir}/${service.name}.error.log`);
 }
 
 // Start backend
@@ -125,15 +135,17 @@ if (!backend) {
 console.log(`   ✓ Backend spawned (PID: ${backend.pid}, port: ${backendPort})`);
 console.log(`   Waiting for backend to be ready...`);
 
-const backendWait = await waitForPort(backendPort, 'Backend', {
-	isAlive: () => isProcessAlive(backend.pid),
+const backendWait = await waitForService(backend, {
 	isUpdating: watchMigrationLock(rootDir, config.database, backend.pid, backendLaunchedAt),
+	label: 'Backend',
+	logsDir,
 	onUpdating: (seconds) => {
 		console.log(`   The database is still being updated (${String(seconds)}s). Don't stop it.`);
 	},
+	port: backendPort,
 });
 if (backendWait !== 'listening') {
-	reportStartFailure('Backend', backendWait, `${logsDir}/backend.error.log`);
+	await reportStartFailure('Backend', backendWait, backend, backendPort);
 	giveUp(backend);
 }
 
@@ -156,11 +168,13 @@ if (!frontend) {
 console.log(`   ✓ Frontend spawned (PID: ${frontend.pid}, port: ${frontendPort})`);
 console.log(`   Waiting for frontend to be ready...`);
 
-const frontendWait = await waitForPort(frontendPort, 'Frontend', {
-	isAlive: () => isProcessAlive(frontend.pid),
+const frontendWait = await waitForService(frontend, {
+	label: 'Frontend',
+	logsDir,
+	port: frontendPort,
 });
 if (frontendWait !== 'listening') {
-	reportStartFailure('Frontend', frontendWait, `${logsDir}/frontend.error.log`);
+	await reportStartFailure('Frontend', frontendWait, frontend, frontendPort);
 	giveUp(frontend, backend);
 }
 

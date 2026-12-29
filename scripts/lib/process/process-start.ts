@@ -8,6 +8,13 @@ import { dlopen, FFIType, ptr } from 'bun:ffi';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
+/** A process and when it started, which together name it for good. */
+export interface ProcessIdentity {
+	pid: number;
+	/** Null when the start can't be read. */
+	start: null | string;
+}
+
 const PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
 
 function openKernel32() {
@@ -84,4 +91,9 @@ export function processStart(pid: number): null | string {
 	} catch {
 		return null;
 	}
+}
+
+/** Is this very process still running, and not a later one that was given its number? */
+export function isSameProcess({ pid, start }: ProcessIdentity): boolean {
+	return start !== null && processStart(pid) === start;
 }

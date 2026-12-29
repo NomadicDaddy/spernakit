@@ -574,7 +574,7 @@
 				},
 				{
 					"command": "bun run test:wait-for-port",
-					"description": "bun run start tells a crashed service from a slow one and never gives up before the runbook's own readiness wait"
+					"description": "start, dev, dev:quick and stop only count, record and end their own servers, and start tells a crashed one from a slow one"
 				},
 				{
 					"command": "bun run check:db-location",

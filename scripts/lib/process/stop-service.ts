@@ -1,89 +1,60 @@
-/** Stop one local service, including listeners missed by the OS port table. */
+/** Stop one local service: the processes that were recorded when it started, and nothing else. */
 import { killProcess } from './kill.ts';
 import {
 	isProcessAlive,
-	isRecordedProcess,
 	readPidFileOrCleanup,
+	recordedProcesses,
 	removePidFile,
 } from './pid-files.ts';
-import { probeHttpPort } from './ports.ts';
+import { describePortHolder, isPortFree } from './port-holder.ts';
+import { isSameProcess } from './process-start.ts';
+
+/** How long the port of a server or a container that was just stopped may take to close. */
+const PORT_RELEASE_MS = 3_000;
 
 export interface StopServiceOptions {
-	findPidOnPort: (port: number) => null | string;
-	kill?: (pid: number | string, label: string) => boolean;
+	findPids?: (port: number) => number[];
+	kill?: (pid: number, label: string) => boolean;
 	logsDir: string;
 	name: string;
 	port: number;
+	/** Where the port is set, for the message that names another program on it. */
+	setting: string;
 }
 
 export interface StopServiceResult {
 	failed: boolean;
 	killed: boolean;
+	/** Something that isn't recorded as ours still has the port. */
+	occupied: boolean;
 	stalePid: boolean;
-	unresolvedListener: boolean;
 }
 
 export async function stopService(options: StopServiceOptions): Promise<StopServiceResult> {
-	const { findPidOnPort, logsDir, name, port } = options;
-	const kill = options.kill ?? killProcess;
-	const result: StopServiceResult = {
-		failed: false,
-		killed: false,
-		stalePid: false,
-		unresolvedListener: false,
-	};
-	let killedViaPidFile = false;
-
+	const { findPids, kill = killProcess, logsDir, name, port, setting } = options;
+	const result = { failed: false, killed: false, occupied: false, stalePid: false };
 	const filePid = readPidFileOrCleanup(logsDir, name);
-	if (filePid !== null) {
-		if (isRecordedProcess(logsDir, name, filePid)) {
-			console.log(`   Found ${name} via PID file (PID: ${filePid})`);
-			killedViaPidFile = kill(filePid, `${name} port ${port}`);
-			result.killed = killedViaPidFile;
-			result.failed = !killedViaPidFile && isProcessAlive(filePid);
-		} else {
-			const why = isProcessAlive(filePid) ? 'has no matching start record' : 'not running';
-			console.log(`   ⚠ Stale PID file for ${name} (PID ${filePid} ${why}) — cleaning up`);
-			result.stalePid = true;
-		}
-		removePidFile(logsDir, name);
+	const recorded = recordedProcesses(logsDir, name);
+
+	for (const service of recorded) {
+		// The server usually ends together with the process that was launched for it.
+		if (!isSameProcess(service)) continue;
+		console.log(`   Found ${name} (PID: ${String(service.pid)})`);
+		if (kill(service.pid, `${name} port ${String(port)}`)) result.killed = true;
+		else if (isProcessAlive(service.pid)) result.failed = true;
+	}
+	if (filePid !== null && recorded.length === 0) {
+		const why = isProcessAlive(filePid) ? 'has no matching start record' : 'is not running';
+		console.log(`   ⚠ Stale PID file for ${name}: PID ${String(filePid)} ${why}`);
+		result.stalePid = true;
 	}
 
-	for (let attempt = 0; attempt < 3; attempt++) {
-		const portPid = findPidOnPort(port);
-		if (!portPid) break;
-		console.log(
-			attempt === 0 && !killedViaPidFile
-				? `   Found ${name} on port ${port} (PID: ${portPid})`
-				: `   Orphan ${name} listener on port ${port} (PID: ${portPid})`,
+	result.occupied = !(await isPortFree(port, PORT_RELEASE_MS));
+	if (result.occupied)
+		console.error(
+			describePortHolder({ filePid, port, setting, ...(findPids ? { findPids } : {}) }),
 		);
-		if (kill(portPid, `${name} port ${port}`)) {
-			result.killed = true;
-		} else if (isProcessAlive(Number(portPid))) {
-			result.failed = true;
-		}
-		await Bun.sleep(300);
-	}
-
-	// A missing port-table row is not proof that the HTTP service is gone on Windows.
-	// Check the socket itself, then give PID discovery one more chance before refusing.
-	if (await probeHttpPort(port)) {
-		const portPid = findPidOnPort(port);
-		if (portPid) {
-			console.log(`   Found ${name} answering HTTP on port ${port} (PID: ${portPid})`);
-			if (kill(portPid, `${name} port ${port}`)) {
-				result.killed = true;
-			} else if (isProcessAlive(Number(portPid))) {
-				result.failed = true;
-			}
-		}
-		if (await probeHttpPort(port)) {
-			console.error(
-				`   ⚠ ${name} still answers HTTP on port ${port}; listener PID unresolved`,
-			);
-			result.unresolvedListener = true;
-		}
-	}
-
+	// Kept while something may still run: the next stop needs the record, and the message the number.
+	if (!result.failed && !result.occupied) removePidFile(logsDir, name);
 	return result;
 }

@@ -16,7 +16,7 @@ import { stopService } from './stop-service.ts';
 export interface StopIdentityContext {
 	assert: (condition: boolean, message: string) => void;
 	logsDir: string;
-	/** A port nothing listens on, so only the PID file can lead stop to a process. */
+	/** A port nothing listens on. */
 	port: number;
 }
 
@@ -70,7 +70,8 @@ export async function checkStopIdentity(context: StopIdentityContext): Promise<v
 	const { assert, logsDir, port } = context;
 	const pidFile = join(logsDir, 'backend.pid');
 	const startFile = join(logsDir, 'backend.start.pid');
-	const stop = () => stopService({ findPidOnPort: () => null, logsDir, name: 'backend', port });
+	const options = { logsDir, name: 'backend', port, setting: 'server.backendPort' };
+	const stop = () => stopService(options);
 
 	const other = bystander();
 	try {
@@ -105,8 +106,16 @@ export async function checkStopIdentity(context: StopIdentityContext): Promise<v
 		await Bun.sleep(200);
 		assert(isProcessAlive(other.pid), 'a failed start must not end an unrelated process');
 
-		// The recorded process itself is still stopped.
+		// One that can't be ended is a failure, and stays recorded for the next attempt.
 		writePidFile(logsDir, 'backend', other.pid);
+		const refused = await stopService({ ...options, kill: () => false });
+		assert(
+			refused.failed && !refused.killed,
+			'a refused kill of a live process must fail stop',
+		);
+		assert(existsSync(startFile), 'a process that may still run must stay recorded');
+
+		// The recorded process itself is still stopped.
 		const own = await stop();
 		assert(own.killed && !own.stalePid, 'the recorded process must be stopped');
 		const exited = await Promise.race([

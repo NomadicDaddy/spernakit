@@ -2,12 +2,12 @@
  * Stop Script
  *
  * Stops running spernakit processes by:
- * 1. Reading PID files from logs/ directory (written by start.ts and dev-with-logs.ts)
- * 2. Falling back to port-based detection if PID files are missing. An HTTP probe checks
- *    for listeners the OS port table misses; an answering port with no discoverable PID
- *    makes this command fail explicitly. `dev:quick` and the bare workspace dev scripts
- *    write no PID files and rely on this fallback.
- * 3. Running docker-compose down if Docker containers are running
+ * 1. Ending the servers that start.ts and dev-with-logs.ts recorded in logs/ when they started
+ *    them, if the process with that number is still the recorded one
+ * 2. Running docker-compose down if Docker containers are running
+ *
+ * Anything else on a configured port is named and left alone, and this command fails, because the
+ * port isn't free. That includes a server started by hand with dev:backend or dev:frontend.
  *
  * Usage:
  *   bun scripts/stop.ts              # Stop both backend and frontend
@@ -22,8 +22,7 @@ import { execSync, spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 
-import { findPidOnPortUnix, findPidOnPortWindows } from './lib/process/ports.ts';
-import { stopService } from './lib/process/stop-service.ts';
+import { stopService, type StopServiceResult } from './lib/process/stop-service.ts';
 import { loadJsonConfig } from './load-json-config.ts';
 
 const repoRoot = path.resolve(import.meta.dirname, '..');
@@ -84,7 +83,7 @@ function stopDocker(): void {
 }
 
 // Main execution
-const { appSlug, config } = loadJsonConfig(repoRoot);
+const { appSlug, config, configPath } = loadJsonConfig(repoRoot);
 const frontendPort = config.server?.frontendPort ?? 3330;
 const backendPort = config.server?.backendPort ?? 3331;
 
@@ -93,69 +92,44 @@ console.log(`\n🛑 Stopping ${appSlug}${scope}...`);
 console.log(`   Frontend port: ${frontendPort}`);
 console.log(`   Backend port: ${backendPort}\n`);
 
-if (stopBackend && stopFrontend && isDockerRunning()) {
-	stopDocker();
-} else {
-	console.log('🔍 Looking for processes...');
+if (stopBackend && stopFrontend && isDockerRunning()) stopDocker();
 
-	let killedAny = false;
-	let sawStalePid = false;
-	let failed = false;
-	let unresolvedListener = false;
-	const findPidOnPort = process.platform === 'win32' ? findPidOnPortWindows : findPidOnPortUnix;
+console.log('🔍 Looking for processes...');
 
-	if (stopFrontend) {
-		const result = await stopService({
-			findPidOnPort,
-			logsDir,
-			name: 'frontend',
-			port: frontendPort,
-		});
-		killedAny ||= result.killed;
-		sawStalePid ||= result.stalePid;
-		failed ||= result.failed;
-		unresolvedListener ||= result.unresolvedListener;
-	}
-
-	if (stopBackend) {
-		const result = await stopService({
-			findPidOnPort,
-			logsDir,
-			name: 'backend',
-			port: backendPort,
-		});
-		killedAny ||= result.killed;
-		sawStalePid ||= result.stalePid;
-		failed ||= result.failed;
-		unresolvedListener ||= result.unresolvedListener;
-	}
-
-	if (unresolvedListener) {
-		console.error(
-			'❌ A port still answers HTTP; its listener could not be resolved or stopped.',
-		);
-	} else if (failed) {
-		console.error('❌ Could not stop every detected process.');
-	} else if (killedAny) {
-		console.log('✅ Processes stopped.');
-	} else {
-		const portList = [
-			...(stopFrontend ? [frontendPort] : []),
-			...(stopBackend ? [backendPort] : []),
-		].join(' or ');
-		console.log(`ℹ️  No running processes found on ports ${portList}`);
-	}
-
-	// When invoked directly, a stale PID with nothing to kill means a service
-	// crashed silently — surface it loudly with a non-zero exit. When clearing the
-	// way for a launch (--from-start, passed by start.ts, dev and dev:quick), that
-	// same condition is the normal recoverable case: just clean up and let the
-	// launch proceed.
-	if (sawStalePid && !killedAny && !values['from-start']) {
-		console.log(
-			'ℹ Hint: backend may have crashed mid-session — check logs/backend.log and logs/backend.error.log',
-		);
-		process.exit(1);
-	}
-	if (unresolvedListener || failed) process.exit(1);
+const services = [
+	...(stopFrontend ? [{ name: 'frontend', port: frontendPort }] : []),
+	...(stopBackend ? [{ name: 'backend', port: backendPort }] : []),
+];
+const results: StopServiceResult[] = [];
+for (const { name, port } of services) {
+	const setting = `server.${name}Port in ${configPath}`;
+	results.push(await stopService({ logsDir, name, port, setting }));
 }
+const failed = results.some((result) => result.failed);
+const killedAny = results.some((result) => result.killed);
+const occupied = results.some((result) => result.occupied);
+const sawStalePid = results.some((result) => result.stalePid);
+
+if (failed) {
+	console.error('❌ Could not stop every detected process.');
+} else if (occupied) {
+	console.error('❌ Not every port is free. What has it was left running.');
+} else if (killedAny) {
+	console.log('✅ Processes stopped.');
+} else {
+	const portList = services.map(({ port }) => port).join(' or ');
+	console.log(`ℹ️  No running processes found on ports ${portList}`);
+}
+
+// When invoked directly, a stale PID with nothing to kill means a service
+// crashed silently — surface it loudly with a non-zero exit. When clearing the
+// way for a launch (--from-start, passed by start.ts, dev and dev:quick), that
+// same condition is the normal recoverable case: just clean up and let the
+// launch proceed.
+if (sawStalePid && !killedAny && !values['from-start']) {
+	console.log(
+		'ℹ Hint: backend may have crashed mid-session — check logs/backend.log and logs/backend.error.log',
+	);
+	process.exit(1);
+}
+if (occupied || failed) process.exit(1);

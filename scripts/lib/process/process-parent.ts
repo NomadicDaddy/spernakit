@@ -1,7 +1,7 @@
 /** Which process started another one, to tell whether a server is the one this run launched. */
 import { dlopen, FFIType, ptr } from 'bun:ffi';
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 
 import { withWindowsProcess } from './process-start.ts';
 
@@ -53,6 +53,38 @@ function psParent(pid: number): number {
 function parentOf(pid: number): null | number {
 	if (process.platform === 'win32') return windowsParent(pid);
 	return process.platform === 'linux' ? linuxParent(pid) : psParent(pid);
+}
+
+/** Every process that can be read on Linux or macOS, with its parent's number. */
+function unixParents(): Map<number, number> {
+	const parents = new Map<number, number>();
+	if (process.platform === 'linux') {
+		for (const name of readdirSync('/proc').filter((entry) => /^\d+$/.test(entry))) {
+			try {
+				parents.set(Number(name), linuxParent(Number(name)));
+			} catch {
+				// It ended in the meantime.
+			}
+		}
+		return parents;
+	}
+	const { stdout } = spawnSync('ps', ['-A', '-o', 'pid=,ppid='], { encoding: 'utf8' });
+	for (const line of stdout.split('\n')) {
+		const [pid, parent] = line.trim().split(/\s+/).map(Number);
+		if (pid && parent) parents.set(pid, parent);
+	}
+	return parents;
+}
+
+/** A process and everything it or its children started. Not for Windows, where taskkill knows. */
+export function unixProcessTree(root: number): number[] {
+	const parents = unixParents();
+	const tree = [root];
+	// The list grows while it is read, so each process found is asked for its own children in turn.
+	for (const pid of tree) {
+		for (const [child, parent] of parents) if (parent === pid) tree.push(child);
+	}
+	return tree;
 }
 
 /**

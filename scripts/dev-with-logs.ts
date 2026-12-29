@@ -2,27 +2,32 @@
 /**
  * Development server launcher with log file rotation
  *
- * This script starts both backend and frontend servers and redirects their output
- * to rotating log files in the /logs directory.
+ * This script starts both backend and frontend servers and copies their output to rotating log
+ * files in the /logs directory. With --quick (`bun run dev:quick`) it writes no log files.
  *
  * Features:
  * - Automatic log rotation (daily or when file reaches 10MB)
  * - Keeps last 7 days of logs
  * - Graceful shutdown handling
+ * - Records each server for stop.ts, and stops when another program answers on a server's port
  * - Color-coded console output
  */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 import { createRotatingStream, type RotationReport } from './lib/process/dev-log-rotation.ts';
-import { removePidFile, writePidFile } from './lib/process/pid-files.ts';
+import { waitForService } from './lib/process/launch-wait.ts';
+import { recordedProcesses, removePidFile, writePidFile } from './lib/process/pid-files.ts';
+import { describePortHolder, isPortFree } from './lib/process/port-holder.ts';
 import {
 	collectConfiguredSecrets,
 	redactText,
 	SecretScrubber,
 } from './lib/process/secret-scrubber.ts';
+import { type LaunchedService, stopLaunched } from './lib/process/stop-launched.ts';
 import { loadJsonConfig } from './load-json-config';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -30,13 +35,19 @@ const __dirname = dirname(__filename);
 const rootDir = join(__dirname, '..');
 const logsDir = join(rootDir, 'logs');
 
+const { values: flags } = parseArgs({
+	args: process.argv.slice(2),
+	options: { quick: { default: false, type: 'boolean' } },
+	strict: true,
+});
+
 // Ensure logs directory exists
 if (!existsSync(logsDir)) {
 	mkdirSync(logsDir, { recursive: true });
 }
 
 // Populate environment from JSON config for child processes
-const { config } = loadJsonConfig(rootDir);
+const { config, configPath } = loadJsonConfig(rootDir);
 const configuredSecrets = collectConfiguredSecrets(rootDir, config);
 
 // ANSI color codes
@@ -118,15 +129,23 @@ function processLogLines(cleanMessage: string): string {
 	return processedLines.join('\n');
 }
 
+interface DevServer {
+	proc: ChildProcess;
+	/** Missing when the process could not be started at all. */
+	service?: LaunchedService;
+}
+
 /**
  * Start a server process with log redirection
  */
-function startServer(name: string, command: string, args: string[], color: string): ChildProcess {
+function startServer(name: string, command: string, args: string[], color: string): DevServer {
 	log(name, `Starting ${name} server...`, color);
 
 	// Create rotating log streams
-	const logStream = createRotatingStream(logsDir, `${name}.log`, rotationReport);
-	const errorStream = createRotatingStream(logsDir, `${name}.error.log`, rotationReport);
+	const openLog = (file: string) =>
+		flags.quick ? null : createRotatingStream(logsDir, file, rotationReport);
+	const logStream = openLog(`${name}.log`);
+	const errorStream = openLog(`${name}.error.log`);
 	const stdoutScrubber = new SecretScrubber(configuredSecrets);
 	const stderrScrubber = new SecretScrubber(configuredSecrets);
 
@@ -139,10 +158,11 @@ function startServer(name: string, command: string, args: string[], color: strin
 		env: { ...process.env, FORCE_COLOR: '1' }, // allow-env-spread-policy
 		shell: false, // Enable colors in output
 	});
-	// Register the server for stop.ts the way start.ts does. Its port fallback cannot be
-	// relied on: a running stack has been reported as "no running processes" on a host where
-	// socket enumeration showed no listener while both ports answered HTTP.
-	if (proc.pid !== undefined) writePidFile(logsDir, name, proc.pid);
+	// Register the server for stop.ts the way start.ts does. It ends nothing that isn't recorded.
+	const service =
+		proc.pid === undefined
+			? undefined
+			: { name, pid: proc.pid, start: writePidFile(logsDir, name, proc.pid) };
 
 	// Handle stdout
 	proc.stdout?.on('data', (data: Buffer) => {
@@ -152,7 +172,7 @@ function startServer(name: string, command: string, args: string[], color: strin
 
 		// Strip ANSI codes before writing to file
 		const cleanMessage = stripAnsi(message);
-		logStream.write(processLogLines(cleanMessage));
+		logStream?.write(processLogLines(cleanMessage));
 	});
 
 	// Handle stderr
@@ -163,39 +183,42 @@ function startServer(name: string, command: string, args: string[], color: strin
 
 		// Strip ANSI codes before writing to file
 		const cleanMessage = stripAnsi(message);
-		errorStream.write(processLogLines(cleanMessage));
+		errorStream?.write(processLogLines(cleanMessage));
 	});
 
 	// Handle process exit
 	proc.on('close', (code: null | number) => {
 		const stdoutTail = stdoutScrubber.finish();
 		const stderrTail = stderrScrubber.finish();
-		if (stdoutTail) logStream.write(processLogLines(stripAnsi(stdoutTail)));
-		if (stderrTail) errorStream.write(processLogLines(stripAnsi(stderrTail)));
+		if (stdoutTail) logStream?.write(processLogLines(stripAnsi(stdoutTail)));
+		if (stderrTail) errorStream?.write(processLogLines(stripAnsi(stderrTail)));
 		const exitColor = code === 0 ? colors['green'] : colors['red'];
 		log(name, `Process exited with code ${code}`, exitColor ?? '');
-		removePidFile(logsDir, name);
-		logStream.end();
-		errorStream.end();
+		// A server can outlive the process launched for it. stop.ts still needs its record then.
+		if (recordedProcesses(logsDir, name).length === 0) removePidFile(logsDir, name);
+		logStream?.end();
+		errorStream?.end();
 	});
 
 	// Handle process errors
 	proc.on('error', (error: Error) => {
 		log(name, `Process error: ${error.message}`, colors['red'] ?? '');
 		// Add timestamp for process errors since they don't come from Winston
-		errorStream.write(
+		errorStream?.write(
 			`[${new Date().toISOString()}] ERROR: ${redactText(error.message, configuredSecrets)}\n`,
 		);
 	});
 
-	return proc;
+	return service ? { proc, service } : { proc };
 }
 
 // Start servers
 console.log(
 	`${colors['bright']}${colors['cyan']}🚀 Starting Development Servers${colors['reset']}`,
 );
-console.log(`${colors['dim']}Logs directory: ${logsDir}${colors['reset']}\n`);
+console.log(
+	`${colors['dim']}${flags.quick ? 'No log files' : `Logs directory: ${logsDir}`}${colors['reset']}\n`,
+);
 
 const backend = startServer(
 	'backend',
@@ -216,17 +239,41 @@ const shutdown = (signal: string): void => {
 		`\n${colors['yellow']}Received ${signal}, shutting down gracefully...${colors['reset']}`,
 	);
 
-	backend.kill('SIGTERM');
-	frontend.kill('SIGTERM');
+	backend.proc.kill('SIGTERM');
+	frontend.proc.kill('SIGTERM');
 
 	// Force kill after 5 seconds if processes don't exit
 	setTimeout(() => {
 		console.log(`${colors['red']}Force killing processes...${colors['reset']}`);
-		backend.kill('SIGKILL');
-		frontend.kill('SIGKILL');
-		process.exit(1);
+		endServers();
 	}, 5000);
 };
+
+/** End both servers and what they started, and leave with a failure. */
+function endServers(): never {
+	for (const { service } of [frontend, backend]) if (service) stopLaunched(logsDir, service);
+	process.exit(1);
+}
+
+/**
+ * Record the process that listens for a server, once it does. A server that isn't up yet may take
+ * as long as it needs, because its code may be waiting for a fix. An answer from anything else
+ * ends the launch: the browser would talk to the wrong program.
+ */
+async function watchStart(service: LaunchedService, port: number): Promise<void> {
+	const { name } = service;
+	for (;;) {
+		const result = await waitForService(service, { label: name, logsDir, port });
+		if (result === 'listening') return;
+		if (result !== 'timeout' && !(await isPortFree(port, 3_000))) break;
+		if (result === 'exited') return;
+		log(name, `Still not listening on port ${String(port)}`, colors['yellow']);
+	}
+	log(name, `Port ${String(port)} answers, but not from this ${name}`, colors['red']);
+	const setting = `server.${name}Port in ${configPath}`;
+	console.error(describePortHolder({ launchedPid: service.pid, port, setting }));
+	endServers();
+}
 
 process.on('SIGINT', () => shutdown('SIGINT'));
 process.on('SIGTERM', () => shutdown('SIGTERM'));
@@ -243,6 +290,10 @@ process.on('unhandledRejection', (reason: unknown, promise: Promise<unknown>) =>
 	console.error(`${colors['red']}Unhandled rejection at:${colors['reset']}`, promise);
 	console.error(`${colors['red']}Reason:${colors['reset']}`, reason);
 });
+
+const { backendPort = 3331, frontendPort = 3330 } = config.server ?? {};
+if (backend.service) void watchStart(backend.service, backendPort);
+if (frontend.service) void watchStart(frontend.service, frontendPort);
 
 // Keep the process alive
 process.stdin.resume();

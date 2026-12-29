@@ -268,15 +268,9 @@ bun run --cwd backend db:studio
 
 ### Port Already in Use
 
-```bash
-# Find process using port
-lsof -i :3331  # or :3330
-
-# Kill process
-kill -9 <PID>
-
-# Or change ports in config/{appname}.json
-```
+`bun run start`, `bun run dev` and `bun run dev:quick` name the program that has the port and start nothing. Stop that
+program, or change `server.backendPort` or `server.frontendPort` in `config/{appname}.json`. See
+[TROUBLESHOOTING.md](TROUBLESHOOTING.md) if the program can't be read.
 
 ### Database Issues
 

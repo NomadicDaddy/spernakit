@@ -940,9 +940,10 @@ cat config/spernakit.json | jq '.security'
 
 ### Port Conflicts
 
-**Problem:** "Port already in use" error
+**Problem:** "Port already in use" error, or `bun run start` says that a port is in use
 
-**Solution:**
+**Solution:** stop the program it names, or choose other ports. Two checkouts that run at the same time each need
+their own.
 
 ```json
 {

@@ -1,85 +1,5 @@
-/**
- * Port-based process discovery (stop.ts) and readiness polling (start.ts).
- *
- * Extracted from scripts/start.ts and scripts/stop.ts.
- */
-import { spawnSync } from 'node:child_process';
+/** Readiness polling: wait for a port to accept connections. */
 import net from 'node:net';
-
-/** Read a Windows listening row for the requested local port. */
-export function parseWindowsListeningPid(output: string, port: number): null | string {
-	for (const line of output.split('\n')) {
-		const match = line.match(new RegExp(`:\\s*${port}\\s+.*LISTENING\\s+(\\d+)`));
-		if (match?.[1] && Number.isSafeInteger(Number(match[1])) && Number(match[1]) > 0)
-			return match[1];
-	}
-	return null;
-}
-
-/**
- * Find process ID using a port (Windows).
- */
-export function findPidOnPortWindows(port: number): null | string {
-	try {
-		const result = spawnSync('netstat', ['-ano'], {
-			encoding: 'utf8',
-			stdio: ['pipe', 'pipe', 'pipe'],
-		});
-
-		if (result.status !== 0 || !result.stdout) {
-			return null;
-		}
-
-		return parseWindowsListeningPid(result.stdout, port);
-	} catch {
-		return null;
-	}
-}
-
-/** Read a positive process owner from lsof output. */
-export function parseUnixPortPid(output: string): null | string {
-	for (const line of output.split('\n')) {
-		const pid = line.trim();
-		if (/^\d+$/.test(pid) && Number.isSafeInteger(Number(pid)) && Number(pid) > 0)
-			return String(Number(pid));
-	}
-	return null;
-}
-
-/** Find a positive process owner from lsof's port lookup. */
-export function findPidOnPortUnix(port: number): null | string {
-	try {
-		const result = spawnSync('lsof', ['-ti', `:${port}`], {
-			encoding: 'utf8',
-			stdio: ['pipe', 'pipe', 'pipe'],
-		});
-
-		if (result.status !== 0 || !result.stdout) {
-			return null;
-		}
-
-		return parseUnixPortPid(result.stdout);
-	} catch {
-		return null;
-	}
-}
-
-/** A response from either loopback address proves that an HTTP service still occupies the port. */
-export async function probeHttpPort(port: number): Promise<boolean> {
-	for (const host of ['127.0.0.1', 'localhost']) {
-		try {
-			const response = await fetch(`http://${host}:${port}/`, {
-				redirect: 'manual',
-				signal: AbortSignal.timeout(750),
-			});
-			await response.body?.cancel();
-			return true;
-		} catch {
-			// Refused connection or a non-HTTP listener; try the other loopback address.
-		}
-	}
-	return false;
-}
 
 /**
  * How long a service that is still running may take to start listening. A cold backend start
@@ -95,6 +15,8 @@ export type PortWaitResult = 'exited' | 'listening' | 'timeout';
 export interface WaitForPortOptions {
 	/** Returns false once the watched process has exited, so a crash fails fast instead of waiting out the deadline. */
 	isAlive?: () => boolean;
+	/** Asked when the port answers. While it returns false, the wait goes on. */
+	isReady?: () => boolean;
 	/**
 	 * Returns true while the service is updating its database, which can take as long as it needs:
 	 * the deadline starts anew once it returns false.
@@ -147,11 +69,11 @@ export async function waitForPort(
 			socket.connect(port, '127.0.0.1');
 		});
 
-		if (available) {
+		if (available && (options.isReady?.() ?? true)) {
 			console.log(`   ✓ ${serviceName} listening on port ${port}`);
 			return 'listening';
 		}
-		// A refused connection returns at once; pause so the wait does not spin on the CPU the
+		// A connection that is refused or not ours returns at once; pause so the wait does not spin on the CPU the
 		// starting service needs.
 		await new Promise((done) => setTimeout(done, PORT_CHECK_INTERVAL_MS));
 	}

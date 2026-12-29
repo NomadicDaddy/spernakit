@@ -208,8 +208,9 @@ the UI or settings services. Static infrastructure settings belong in JSON confi
 ## Development Commands
 
 ```bash
-# Start both services with log aggregation
+# Start both services with log aggregation, or without log files
 bun run dev
+bun run dev:quick
 
 # Start individual services
 bun run dev:backend
@@ -218,9 +219,12 @@ bun run dev:frontend
 # Build both workspaces
 bun run build
 
-# Stop local or docker development services
+# Stop what start, dev or dev:quick started here, or this app's Docker containers
 bun run stop
 ```
+
+`start`, `dev` and `dev:quick` start nothing while another program has one of the app's ports. They name it and leave it
+running, and so does `stop`. That includes a server you started with `dev:backend` or `dev:frontend`.
 
 Database commands:
 

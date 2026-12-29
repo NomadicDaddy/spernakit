@@ -530,19 +530,34 @@ bun run db:migrate
 # Restart backend server
 ```
 
-### "EADDRINUSE: address already in use"
+### "Port 3331 is in use" or "EADDRINUSE: address already in use"
 
-**Solution:**
+`bun run start`, `bun run dev` and `bun run dev:quick` start nothing while another program has one of the app's ports,
+and `bun run stop` ends with an error. They name the program and its process number (PID), but don't stop it: they only
+stop servers that they started and recorded in this checkout's `logs/` folder.
+
+**It is often one of these:**
+
+- A server that you started with `bun run dev:backend` or `bun run dev:frontend`. Press Ctrl+C in its terminal.
+- Another checkout, or another app with the same ports. Run `bun run stop` there.
+- A server from before an update to Spernakit 3.58, or one whose files in `logs/` were deleted. Stop it by its number.
+
+**Solution:** stop the program, or change `server.backendPort` or `server.frontendPort` in `config/<app>.json`. Look at
+what runs under that number before you end it:
 
 ```bash
-# Find process using port
-lsof -i :3331  # or :3330
+# Linux and macOS
+lsof -nP -iTCP:3331 -sTCP:LISTEN
+kill <PID>
 
-# Kill process
-kill -9 <PID>
-
-# Or change ports in config/<app>.json (server.backendPort/server.frontendPort)
+# Windows
+netstat -ano | findstr :3331
+tasklist /FI "PID eq <PID>"
+taskkill /T /F /PID <PID>
 ```
+
+If the message says that the program can't be read, it belongs to another account or to the system. Run the first command
+as an administrator, or with `sudo`.
 
 ### "Module not found: Can't resolve"
 

@@ -9,18 +9,19 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { processStart } from './process-start.ts';
+import { isSameProcess, type ProcessIdentity, processStart } from './process-start.ts';
 
 /**
- * Check if a process with a given PID is alive.
+ * Check if a process with a given PID is alive. One that we may not signal is: only "no such
+ * process" means that it has ended.
  */
 export function isProcessAlive(pid: number): boolean {
 	if (!Number.isSafeInteger(pid) || pid <= 0) return false;
 	try {
 		process.kill(pid, 0);
 		return !isUncollected(pid);
-	} catch {
-		return false;
+	} catch (err) {
+		return (err as NodeJS.ErrnoException).code !== 'ESRCH';
 	}
 }
 
@@ -29,7 +30,7 @@ export function isProcessAlive(pid: number): boolean {
  * answers signal 0 for one, and a parent that waits without returning to its event loop, as
  * waitForExit does, never collects it.
  */
-export function isUncollected(pid: number): boolean {
+function isUncollected(pid: number): boolean {
 	if (process.platform !== 'linux') return false;
 	try {
 		const stat = fs.readFileSync(`/proc/${String(pid)}/stat`, 'utf8');
@@ -45,30 +46,56 @@ function startPath(logsDir: string, name: string): string {
 	return path.join(logsDir, `${name}.start.pid`);
 }
 
+/** Where the process that listens on the service's port is recorded, once it does. */
+function listenerPath(logsDir: string, name: string): string {
+	return path.join(logsDir, `${name}.listener.pid`);
+}
+
+function writeIdentity(file: string, pid: number): ProcessIdentity {
+	const start = processStart(pid);
+	fs.writeFileSync(file, start === null ? '' : `${String(pid)} ${start}`, 'utf8');
+	return { pid, start };
+}
+
+function readIdentity(file: string): null | ProcessIdentity {
+	try {
+		const [, pid, start] = /^(\d+) (.+)$/.exec(fs.readFileSync(file, 'utf8')) ?? [];
+		return pid && start ? { pid: Number(pid), start } : null;
+	} catch {
+		return null;
+	}
+}
+
 /**
  * Write a PID file for later process management, and beside it when that process started. The PID
  * file itself holds only the number, because other tools read it as one.
  * @returns The start, or null when it can't be read
  */
 export function writePidFile(logsDir: string, name: string, pid: number): null | string {
-	const start = processStart(pid);
-	fs.writeFileSync(startPath(logsDir, name), start === null ? '' : `${pid} ${start}`, 'utf8');
+	// The one from an earlier run says nothing about this one.
+	fs.rmSync(listenerPath(logsDir, name), { force: true });
+	const { start } = writeIdentity(startPath(logsDir, name), pid);
 	fs.writeFileSync(path.join(logsDir, `${name}.pid`), String(pid), 'utf8');
 	return start;
 }
 
 /**
- * Is the process now running as `pid` the one recorded for this service? A PID file left by a
+ * Record which process listens for a service. It can outlive the one that was launched, and then
+ * this is all that tells `bun run stop` that the server is ours.
+ */
+export function recordListener(logsDir: string, name: string, pid: number): ProcessIdentity {
+	return writeIdentity(listenerPath(logsDir, name), pid);
+}
+
+/**
+ * The processes recorded for a service that still run, the launched one first. A file left by a
  * crash or a reboot can name any later process, so without a matching start it is never ours.
  */
-export function isRecordedProcess(logsDir: string, name: string, pid: number): boolean {
-	const start = processStart(pid);
-	if (start === null) return false;
-	try {
-		return fs.readFileSync(startPath(logsDir, name), 'utf8') === `${pid} ${start}`;
-	} catch {
-		return false;
-	}
+export function recordedProcesses(logsDir: string, name: string): ProcessIdentity[] {
+	return [startPath(logsDir, name), listenerPath(logsDir, name)]
+		.map(readIdentity)
+		.filter((identity) => identity !== null)
+		.filter(isSameProcess);
 }
 
 /**
@@ -83,10 +110,11 @@ export function readPidFile(logsDir: string, name: string): null | number {
 }
 
 /**
- * Remove a PID file and the start recorded beside it.
+ * Remove a PID file and what is recorded beside it.
  */
 export function removePidFile(logsDir: string, name: string): void {
-	for (const file of [path.join(logsDir, `${name}.pid`), startPath(logsDir, name)]) {
+	const recorded = [startPath(logsDir, name), listenerPath(logsDir, name)];
+	for (const file of [path.join(logsDir, `${name}.pid`), ...recorded]) {
 		try {
 			fs.rmSync(file, { force: true });
 		} catch {

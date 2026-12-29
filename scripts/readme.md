@@ -150,10 +150,13 @@ If you run scripts in a derived application repo, ensure:
 ### `dev-with-logs.ts`
 
 - **Purpose**
-    - Starts backend and frontend dev servers and writes rotating logs into `./logs/`.
+    - Starts backend and frontend dev servers and writes rotating logs into `./logs/`. With `--quick` it writes no log files.
+    - Records each server in `logs/` for `stop.ts`: the process it launched, and the one that listens.
+    - Ends both servers and exits with an error when a port is answered by another program than the server launched for it.
     - Calls `loadJsonConfig()` to ensure the child processes have the correct env.
 - **Run**
-    - `bun run dev` (this script is called by the `dev` script)
+    - `bun run dev` (stops this checkout's earlier servers first, and starts nothing while another program has a port)
+    - `bun run dev:quick` (the same with `--quick`)
     - `bun scripts/dev-with-logs.ts`
 
 ### `start.ts`
@@ -161,8 +164,9 @@ If you run scripts in a derived application repo, ensure:
 - **Purpose**
     - Starts both backend and frontend servers as detached background processes.
     - Output is appended to `<name>.log` and `<name>.error.log` in `logs/`. These files aren't rotated; `bun scripts/clear-logs.ts` removes them.
-    - PID files are written for reliable process management by `stop.ts`.
-    - Automatically stops existing processes before starting new ones.
+    - Records each server in `logs/` for `stop.ts`: the process it launched, and the one that listens. `<name>.pid` holds only the number of the launched one.
+    - Stops the servers this checkout started earlier. When any other program has one of the ports, it names the program and the setting for the port, starts nothing and exits with an error.
+    - Reports success only when the servers it launched listen on the ports themselves.
 - **Run**
     - `bun run start` (runs check-application before starting)
     - `bun scripts/start.ts --check` (explicit check flag)
@@ -171,10 +175,9 @@ If you run scripts in a derived application repo, ensure:
 ### `stop.ts`
 
 - **Purpose**
-    - Stops running spernakit processes by:
-        1. Reading PID files from `logs/` directory (written by `start.ts`)
-        2. Falling back to port-based detection if PID files are missing
-        3. Running `docker-compose down` if Docker containers are running
+    - Runs `docker compose down` if this app's Docker containers are running.
+    - Stops the servers that `start.ts` and `dev-with-logs.ts` recorded in `logs/`, if the process with that number is still the recorded one.
+    - Names any other program on a configured port, leaves it running and exits with an error. That includes a server started with `dev:backend` or `dev:frontend`.
     - Supports stopping both services, or just backend or frontend individually.
 - **Run**
     - `bun run stop` (stop both backend and frontend)

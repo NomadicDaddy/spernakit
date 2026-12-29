@@ -121,7 +121,7 @@
 		"dev": "bun run check-application && bun run stop -- --from-start && bun scripts/dev-with-logs.ts",
 		"dev:backend": "bun run check-application && bun run --cwd backend dev",
 		"dev:frontend": "bun run --cwd frontend dev",
-		"dev:quick": "bun run check-application && bun run stop -- --from-start && bun run --parallel dev:backend dev:frontend",
+		"dev:quick": "bun run check-application && bun run stop -- --from-start && bun scripts/dev-with-logs.ts --quick",
 		"docker:build": "docker compose build",
 		"docker:down": "docker compose down",
 		"docker:down:test": "docker compose -f docker-compose.yml -f docker-compose.test.yml down",
