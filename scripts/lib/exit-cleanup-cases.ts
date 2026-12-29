@@ -13,6 +13,8 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
 
+import { buildOsChildEnv } from '../../backend/src/config/configSecrets.ts';
+
 type Assert = (condition: boolean, message: string) => void;
 
 const HELPERS = ['database', 'fixture'] as const;
@@ -67,6 +69,8 @@ console.log('DIR=' + dir);
 ${ending}`;
 	const child = Bun.spawn([process.execPath, '-e', code, repoRoot, import.meta.dir, PREFIX], {
 		cwd,
+		// The system's variables only, and the temp folder under the name Linux reads.
+		env: { ...buildOsChildEnv(), TMPDIR: tmpdir() },
 		stderr: 'pipe',
 		stdout: 'pipe',
 		windowsHide: true,
