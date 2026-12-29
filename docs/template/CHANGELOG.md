@@ -3,6 +3,16 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- **On Windows, the config folder and the files with secrets are limited to your account by its ID, no longer by its
+  name.** When Windows gave no name, as in a start without `USERNAME`, the app stopped with an icacls error; until
+  3.53.41 such a start could even leave the folder closed to everybody. The ID is read before anything changes, and if
+  that fails, the app says so and leaves the permissions as they are. A folder or file that lets in only your account
+  today stays as it is.
+
 ## [3.56.0] - 2026-12-28
 
 ### Fixed (data loss)

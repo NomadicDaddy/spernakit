@@ -4,7 +4,7 @@
  * (audit-security-1792503686-windows-secret-permission-repair-inherits-the-complete-application-
  * environment).
  *
- * runIcacls launched icacls with no explicit environment, so Bun forwarded the whole parent
+ * icacls was launched with no explicit environment, so Bun forwarded the whole parent
  * environment, deployment secrets injected as {SLUG}_* variables included. It now passes
  * buildOsChildEnv() from configSecrets.ts, which copies only the OS variables a system tool needs.
  * It asserts:
@@ -13,8 +13,10 @@
  *  2. A real child process started with that environment reports, as fixed booleans only, that it
  *     can't see the synthetic secrets and still sees PATH (and SystemRoot on Windows), so a system
  *     executable can start. It never prints its environment.
- *  3. runIcacls in secretPermissions.ts passes env: buildOsChildEnv().
- * test:secret-permissions repairs a disposable fixture through runIcacls itself on this OS.
+ *  3. windowsPrograms.ts starts icacls and whoami with that environment, by their System32 path.
+ *  4. On Windows, the repair itself: by SID, without USERNAME, and past programs planted on PATH
+ *     (lib/acl-hardening-cases.ts).
+ * test:secret-permissions repairs a disposable fixture through the same code on this OS.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -22,6 +24,7 @@ import { join, resolve } from 'node:path';
 import { platform } from 'node:process';
 
 import { buildOsChildEnv } from '../backend/src/config/configSecrets.ts';
+import { checkAclHardening } from './lib/acl-hardening-cases.ts';
 
 const ROOT = resolve(import.meta.dir, '..');
 const ALLOWED = new Set(['PATH', 'PATHEXT', 'SystemRoot', 'TEMP', 'TMP', 'WINDIR']);
@@ -79,15 +82,16 @@ assert(report?.[2] === 'false', 'the child cannot see any synthetic parent secre
 assert(report?.[1] === 'true', 'the child sees PATH');
 if (platform === 'win32') assert(report?.[3] === 'true', 'the child sees SystemRoot');
 
-const source = readFileSync(join(ROOT, 'backend/src/config/secretPermissions.ts'), 'utf8');
-assert(
-	/spawnSync\(ICACLS, args, \{[^}]*env: buildOsChildEnv\(\)/.test(source),
-	'runIcacls passes env: buildOsChildEnv() to icacls',
-);
-assert(
-	/const ICACLS = system32Program\('icacls\.exe'\);/.test(source),
-	'runIcacls runs icacls by its System32 path, never a bare name',
-);
+const source = readFileSync(join(ROOT, 'backend/src/config/windowsPrograms.ts'), 'utf8');
+for (const program of ['icacls', 'whoami']) {
+	const call = new RegExp(
+		`spawnSync\\(system32Program\\('${program}\\.exe'\\), [^{]*\\{[^}]*env: buildOsChildEnv\\(\\)`,
+	);
+	assert(call.test(source), `${program} runs by its System32 path, with buildOsChildEnv()`);
+}
+assert(source.split('spawnSync(').length === 3, 'windowsPrograms.ts starts no other program');
+
+await checkAclHardening(assert);
 
 if (failures.length === 0) {
 	console.log(`[OK] acl-child-environment: ${String(checks)} assertions.`);

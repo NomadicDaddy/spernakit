@@ -136,14 +136,14 @@ function parseDacl(sddl: string): ParsedDacl {
  *
  * @param sddl - The DACL as SDDL
  * @param sid - The only account that may appear
- * @param path - The directory, for the error message
+ * @param path - The file or directory, for the error message
  * @throws Error naming the path when the DACL is broader or holds an entry it cannot classify
  */
 function verifyPrivateDacl(sddl: string, sid: string, path: string): void {
 	const dacl = parseDacl(sddl);
 	if (dacl.unclassified.length > 0) {
 		throw new Error(
-			`Backup staging refused: ${path} has an access entry this check cannot classify`,
+			`Cannot confirm who can reach ${path}: it has an access entry this check cannot classify`,
 		);
 	}
 	const onlyThisAccount =

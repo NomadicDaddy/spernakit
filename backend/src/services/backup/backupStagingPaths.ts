@@ -10,11 +10,8 @@ import { lstatSync, realpathSync, statSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
 import { secureSecretPath } from '../../config/secretPermissions.ts';
-import {
-	currentWindowsSid,
-	makeWindowsDirectoryPrivate,
-	windowsOwnerSid,
-} from '../../config/windowsAccess.ts';
+import { makeWindowsPathPrivate, windowsOwnerSid } from '../../config/windowsAccess.ts';
+import { currentWindowsSid } from '../../config/windowsPrograms.ts';
 import { warnWindowsWritableAncestors } from './backupAncestorWarning.ts';
 
 /**
@@ -45,7 +42,7 @@ function assertTrustedDirectory(path: string): void {
 
 /**
  * Repair a trusted directory so this account alone can reach it, and confirm it. On Windows that is
- * done and checked by SID (makeWindowsDirectoryPrivate), never by account name. On POSIX,
+ * done and checked by SID (makeWindowsPathPrivate), never by account name. On POSIX,
  * secureSecretPath sets 0o700 and the mode must then read exactly that: secureSecretPath accepts
  * unchanged bits inside the config mount, and backups take no such exception.
  *
@@ -54,7 +51,7 @@ function assertTrustedDirectory(path: string): void {
  */
 function makePrivate(path: string): void {
 	if (process.platform === 'win32') {
-		makeWindowsDirectoryPrivate(path);
+		makeWindowsPathPrivate(path, 'directory');
 		return;
 	}
 	secureSecretPath(path, 'directory');

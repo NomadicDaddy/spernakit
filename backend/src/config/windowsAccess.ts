@@ -4,18 +4,17 @@
  * Node's stat reports no owner on Windows, and icacls prints names, which another principal can
  * share. So the owner and the DACL are read as SDDL through advapi32 (GetNamedSecurityInfoW, then
  * ConvertSecurityDescriptorToStringSecurityDescriptorW over bun:ffi), and every comparison is made
- * on SIDs. The current account's SID comes from System32's whoami.exe.
+ * on SIDs. The current account's SID comes from windowsPrograms.ts.
  *
  * @module windowsAccess
  */
 
 import { dlopen, FFIType, type Pointer, ptr, read, toArrayBuffer } from 'bun:ffi';
-import { spawnSync } from 'node:child_process';
 import { rmSync } from 'node:fs';
 import { toNamespacedPath } from 'node:path';
 
-import { buildOsChildEnv, system32Program } from './configSecrets.ts';
 import { parseDacl, toSid, verifyPrivateDacl } from './windowsDaclParse.ts';
+import { currentWindowsSid, icacls } from './windowsPrograms.ts';
 
 const SE_FILE_OBJECT = 1;
 const OWNER_SECURITY_INFORMATION = 1;
@@ -77,7 +76,6 @@ function openWin32() {
 }
 
 let win32: ReturnType<typeof openWin32> | undefined;
-let currentSid: string | undefined;
 
 function wide(text: string): Uint8Array {
 	const bytes = Buffer.from(`${text}\0`, 'utf16le');
@@ -161,52 +159,22 @@ function windowsDaclSddl(path: string): string {
 }
 
 /**
- * The SID of the account this process runs as, read once from System32's whoami.exe.
- *
- * @returns The current account's SID
- * @throws Error when whoami.exe gives no SID
- */
-function currentWindowsSid(): string {
-	if (currentSid) return currentSid;
-	// An explicit environment: whoami needs the OS variables, never the application's secrets.
-	const result = spawnSync(system32Program('whoami.exe'), ['/user', '/fo', 'csv', '/nh'], {
-		encoding: 'utf8',
-		env: buildOsChildEnv(),
-		windowsHide: true,
-	});
-	const sid = /"(S-1-[\d-]+)"\s*$/.exec(result.stdout.trim())?.[1];
-	if (result.status !== 0 || !sid) {
-		throw new Error(
-			`Cannot read the current account's SID (whoami exit ${String(result.status)})`,
-		);
-	}
-	currentSid = sid;
-	return sid;
-}
-
-function icacls(args: string[]): void {
-	// System32's icacls, never a bare name, and the OS variables only, never the app's secrets.
-	const result = spawnSync(system32Program('icacls.exe'), args, {
-		encoding: 'utf8',
-		env: buildOsChildEnv(),
-		windowsHide: true,
-	});
-	if (result.status !== 0) {
-		throw new Error(`Unable to secure ${args[0] ?? ''} (icacls exit ${String(result.status)})`);
-	}
-}
-
-/**
- * Make a directory reachable by this account alone, by SID. It grants this SID full control,
- * cuts inheritance, removes every other SID's entries, then reads the DACL back: it must be
+ * Make a file or directory reachable by this account alone, by SID. It grants this SID full
+ * control, cuts inheritance, removes every other SID's entries, then reads the DACL back: it must be
  * protected, hold this SID and no other, and contain no entry the parser cannot classify.
  *
- * @param path - A directory that this account owns (checked by the caller first)
+ * The SID is read before anything changes, so a failed lookup leaves the path as it was. The grant
+ * comes first, because this account may have nothing but inherited access (an elevated terminal
+ * created the file): once that is gone, no later step could give it back.
+ *
+ * @param path - The path to repair
+ * @param kind - A directory's grant also covers what is created in it later
  * @throws Error naming the path when the DACL does not end up this account's alone
  */
-function makeWindowsDirectoryPrivate(path: string): void {
+function makeWindowsPathPrivate(path: string, kind: 'directory' | 'file'): void {
 	const sid = currentWindowsSid();
-	icacls([path, '/grant:r', `*${sid}:(OI)(CI)F`]);
+	const inheritance = kind === 'directory' ? '(OI)(CI)' : '';
+	icacls([path, '/grant:r', `*${sid}:${inheritance}F`]);
 	icacls([path, '/inheritance:r']);
 	for (const other of new Set(
 		parseDacl(windowsDaclSddl(path)).entries.map((entry) => entry.sid),
@@ -288,8 +256,7 @@ function createWindowsPrivateFile(path: string): void {
 export {
 	assertWindowsPrivate,
 	createWindowsPrivateFile,
-	currentWindowsSid,
-	makeWindowsDirectoryPrivate,
+	makeWindowsPathPrivate,
 	windowsDaclSddl,
 	windowsOwnerSid,
 };

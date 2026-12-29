@@ -1,8 +1,6 @@
-import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { userInfo } from 'node:os';
 
-import { buildOsChildEnv, system32Program } from './configSecrets.ts';
+import { makeWindowsPathPrivate } from './windowsAccess.ts';
 
 type SecretPathKind = 'directory' | 'file';
 type SecretPathOutcome = 'repaired' | 'trusted-mount';
@@ -26,55 +24,6 @@ interface PosixSecretIo {
 	mode: (filePath: string) => number;
 	/** Mount points of the current mount namespace (`/proc/self/mountinfo` field five). */
 	mountPoints: () => ReadonlySet<string>;
-}
-
-/** icacls by its System32 path, never searched for in the current directory or PATH. */
-const ICACLS = system32Program('icacls.exe');
-
-function runIcacls(args: string[]): string {
-	// An explicit environment: icacls needs the OS variables, never the application's secrets.
-	const result = spawnSync(ICACLS, args, {
-		encoding: 'utf8',
-		env: buildOsChildEnv(),
-		windowsHide: true,
-	});
-	if (result.status !== 0) {
-		throw new Error(
-			`Unable to secure secret path ${args[0]} (icacls exit ${result.status ?? 1})`,
-		);
-	}
-	return result.stdout;
-}
-
-function aclIdentities(filePath: string, output: string): string[] {
-	return output
-		.split(/\r?\n/)
-		.map((line, index) => (index === 0 ? line.replace(filePath, '') : line).trim())
-		.map((line) => line.match(/^(.+?):\(/)?.[1])
-		.filter((identity): identity is string => identity !== undefined);
-}
-
-function isCurrentIdentity(identity: string, username: string): boolean {
-	const normalized = identity.toLowerCase();
-	const user = username.toLowerCase();
-	return normalized === user || normalized.endsWith(`\\${user}`);
-}
-
-function secureWindowsPath(filePath: string, kind: SecretPathKind): void {
-	const username = userInfo().username;
-	const permission = kind === 'directory' ? '(OI)(CI)F' : '(F)';
-	// First, because this account may have nothing but inherited access (an elevated terminal created
-	// the file): once that is gone, no later step could give it back.
-	runIcacls([filePath, '/grant:r', `${username}:${permission}`]);
-	runIcacls([filePath, '/inheritance:r']);
-	const existing = aclIdentities(filePath, runIcacls([filePath]));
-	for (const identity of existing) {
-		if (!isCurrentIdentity(identity, username)) runIcacls([filePath, '/remove', identity]);
-	}
-	const remaining = aclIdentities(filePath, runIcacls([filePath]));
-	if (remaining.length === 0 || remaining.some((entry) => !isCurrentIdentity(entry, username))) {
-		throw new Error(`Secret path permissions remain broader than owner-only: ${filePath}`);
-	}
 }
 
 /**
@@ -151,7 +100,7 @@ function securePosixSecretPath(
 function secureSecretPath(filePath: string, kind: SecretPathKind): void {
 	if (!existsSync(filePath)) return;
 	if (process.platform === 'win32') {
-		secureWindowsPath(filePath, kind);
+		makeWindowsPathPrivate(filePath, kind);
 		return;
 	}
 	securePosixSecretPath(filePath, kind);

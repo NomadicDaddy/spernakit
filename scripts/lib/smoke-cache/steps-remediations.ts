@@ -4,10 +4,14 @@ import { type StepDependencies } from './types.ts';
 
 export const REMEDIATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	// Imports configSecrets.ts, which reaches the config logger and the log redaction modules, and
-	// reads secretPermissions.ts, so the whole backend source tree is the input.
+	// repairs fixtures through secretPermissions.ts, so the whole backend source tree is the input.
 	'test:acl-child-environment': {
 		excludes: COMMON_EXCLUDES,
-		globs: ['backend/src/**', 'scripts/test-acl-child-environment.ts'],
+		globs: [
+			'backend/src/**',
+			'scripts/lib/acl-hardening-cases.ts',
+			'scripts/test-acl-child-environment.ts',
+		],
 	},
 	// In-process temp-DB gate over the admin password service, with the mail sender substituted.
 	'test:admin-reset-email': {
