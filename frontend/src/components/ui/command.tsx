@@ -40,6 +40,10 @@ function CommandDialog({
 	showCloseButton?: boolean;
 	title?: string;
 } & React.ComponentProps<typeof Dialog>) {
+	/*
+	 * The panel has no padding and begins with a 48px search row, so the close button moves up from
+	 * the dialog's 16px to 8px, the middle of that row, and the search field ends before it.
+	 */
 	return (
 		<Dialog {...props}>
 			<DialogHeader className="sr-only">
@@ -47,7 +51,11 @@ function CommandDialog({
 				<DialogDescription>{description}</DialogDescription>
 			</DialogHeader>
 			<DialogContent
-				className={cn('overflow-hidden p-0', className)}
+				className={cn(
+					'overflow-hidden p-0 [&>[data-slot=dialog-close]]:top-2',
+					showCloseButton && '**:data-[slot=command-input-wrapper]:pr-14',
+					className,
+				)}
 				showCloseButton={showCloseButton}>
 				<Command className="**:data-[slot=command-input-wrapper]:h-12 [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground [&_[cmdk-group]]:px-2 [&_[cmdk-group]:not([hidden])_~[cmdk-group]]:pt-0 [&_[cmdk-input-wrapper]_svg]:h-5 [&_[cmdk-input-wrapper]_svg]:w-5 [&_[cmdk-input]]:h-12 [&_[cmdk-item]]:px-2 [&_[cmdk-item]]:py-3 [&_[cmdk-item]_svg]:h-5 [&_[cmdk-item]_svg]:w-5">
 					{children}

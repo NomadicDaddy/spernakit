@@ -44,6 +44,7 @@ import {
 	type WorkspaceSettingsInput,
 } from './workspace-audit.ts';
 import { findWorkspaceOrThrow, type SetWithStatus } from './workspace-helpers.ts';
+import { settingsToStore, workspaceSettingsSchema } from './workspace-settings.ts';
 
 interface CreateWorkspaceBody {
 	description?: string;
@@ -109,10 +110,11 @@ function handleUpdateWorkspace({ body, params, set, user }: UpdateWorkspaceConte
 	const refusedLogo = before && refuseNewLogo(body, before, set, authUser);
 	if (refusedLogo) return refusedLogo;
 
+	const settings = settingsToStore(body.settings, beforeSettings);
 	const result = update(id, {
 		description: body.description,
 		name: body.name,
-		settings: body.settings,
+		settings,
 		updatedBy: authUser.id,
 	});
 	if (!result) {
@@ -120,7 +122,10 @@ function handleUpdateWorkspace({ body, params, set, user }: UpdateWorkspaceConte
 		return notFoundError('Workspace');
 	}
 
-	const auditDetails = buildWorkspaceUpdateAuditDetails(body, beforeSettings);
+	const auditDetails = buildWorkspaceUpdateAuditDetails(
+		{ ...body, ...(settings && { settings }) },
+		beforeSettings,
+	);
 
 	logAudit({
 		action: 'WORKSPACE_UPDATE',
@@ -259,19 +264,7 @@ const workspaceCrudRoutes = new Elysia({
 		body: t.Object({
 			description: t.Optional(t.String({ maxLength: 1000 })),
 			name: t.Optional(t.String({ maxLength: 255, minLength: 1 })),
-			settings: t.Optional(
-				t.Object({
-					branding: t.Optional(
-						t.Object({
-							accentColor: t.Optional(t.String({ maxLength: 7 })),
-							logoFileId: t.Optional(t.Integer()),
-						}),
-					),
-					currency: t.Optional(t.String({ maxLength: 10 })),
-					defaultDashboardId: t.Optional(t.Integer()),
-					timezone: t.Optional(t.String({ maxLength: 100 })),
-				}),
-			),
+			settings: t.Optional(workspaceSettingsSchema),
 		}),
 		detail: updateWorkspaceDocs,
 		params: t.Object({ id: t.Numeric({ minimum: 1 }) }),

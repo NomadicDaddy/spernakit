@@ -94,6 +94,9 @@ function DialogContent({
 	 * doesn't scroll while a dialog is open, so without the limit the title and the buttons of a long
 	 * form lay outside the window, out of reach. A dialog where only one part should scroll names its
 	 * rows with `grid-rows-*`.
+	 *
+	 * The close button lies over the last 24px of the title's row, so beside it the title stops
+	 * short. On a phone the title is centered and gives up as much on the left, to stay in the middle.
 	 */
 	return (
 		<DialogPortal data-slot="dialog-portal">
@@ -102,6 +105,8 @@ function DialogContent({
 				aria-describedby={undefined}
 				className={cn(
 					'fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overscroll-contain rounded-xl border bg-card p-6 text-card-foreground shadow-[var(--shadow-elevated)] duration-200 outline-none data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 sm:max-w-lg',
+					showCloseButton &&
+						'[&_[data-slot=dialog-title]]:px-8 sm:[&_[data-slot=dialog-title]]:pl-0',
 					className,
 				)}
 				data-slot="dialog-content"
@@ -172,7 +177,7 @@ function DialogFooter({
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
 	return (
 		<DialogPrimitive.Title
-			className={cn('text-lg leading-none font-semibold', className)}
+			className={cn('text-lg leading-tight font-semibold', className)}
 			data-slot="dialog-title"
 			{...props}
 		/>

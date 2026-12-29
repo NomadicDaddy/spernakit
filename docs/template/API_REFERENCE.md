@@ -1565,6 +1565,10 @@ Returns all workspaces the authenticated user is a member of. SYSOP users see al
 
 Slug cannot be changed via this endpoint.
 
+`settings` replaces `branding`, `currency`, `defaultDashboardId` and `timezone` together, so send all
+that should stay: one left out is cleared. Any other setting an app has stored there is kept, and
+cannot be changed with this request. Without `settings`, none changes.
+
 A new `settings.branding.logoFileId` must name a file of this workspace that the caller may read.
 Returns 403 if they may not read it, and 404 if this workspace has no such file.
 

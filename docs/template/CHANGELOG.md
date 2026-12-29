@@ -7,6 +7,15 @@ this release.
 
 ### Fixed
 
+- Saving a tab of the workspace settings keeps every stored setting that the form doesn't know. It used to delete them
+  without a word. The template stores none of its own there, but a derived app may. A request can't set or change such a
+  setting, and the audit log no longer names it as removed.
+- A page that somebody may not open says so at once. It asked the server three more times first, about seven seconds in
+  which one saw only a loading page.
+- A dialog's title ends beside its close button. On a phone a title that filled its row ran on under the X, and so did a
+  very long one on a wide screen. A dialog without the X keeps the whole width. A title of several lines is set looser.
+- In the search window (Ctrl+K) the X stands at the height of the search field, no longer 8 px below it, and a long
+  search ends before it.
 - A restore no longer writes over the running database. The backup is made ready beside it, checked, and put in place in
   one step, so if the app stops in the middle, the next start finds the old database or the new one, never a part of one. A
   backup that is damaged or can't be brought up to date is refused before anything changes.
@@ -27,6 +36,10 @@ this release.
 
 ### Upgrade notes
 
+- **An app that protected such settings itself can drop that.** In Quorumail these are `owned-settings.ts` and the line
+  for `backend/src/routes/workspaces/crud.ts` in `.templateoverrides`. An app that added a setting to the request's
+  schema adds it in `backend/src/routes/workspaces/workspace-settings.ts` now. A setting named there is cleared when a
+  request leaves it out, as before.
 - **A restore needs more room on the data disk:** one more copy of the database, or about two when an update runs. A backup
   from a newer version of the app may be refused, and so is a database file that is mounted into a container by itself.
 
