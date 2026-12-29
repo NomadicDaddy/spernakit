@@ -3555,6 +3555,52 @@
 						".claude/**"
 					],
 					"inputs": [
+						"backend/drizzle/**",
+						"scripts/check-migration-copies.ts",
+						"scripts/lib/migrate/statements.ts",
+						"scripts/lib/migration-copies.ts"
+					]
+				},
+				"description": "Copy steps of rebuilt tables read only columns that the old table has",
+				"name": "check:migration-copies",
+				"run": ["bun", "run", "check:migration-copies"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
+						"scripts/check-migration-copies.ts",
+						"scripts/lib/migrate/statements.ts",
+						"scripts/lib/migration-copies.ts",
+						"scripts/test-migration-copies.ts"
+					]
+				},
+				"description": "The check of copied columns finds a new column however it is quoted, and lets a right rebuild pass",
+				"name": "test:migration-copies",
+				"run": ["bun", "run", "test:migration-copies"]
+			},
+			{
+				"cache": {
+					"excludes": [
+						"**/node_modules/**",
+						"**/dist/**",
+						".git/**",
+						"logs/**",
+						"backups/**",
+						"artifacts/**",
+						".aidd/**",
+						".claude/**"
+					],
+					"inputs": [
 						"backend/src/services/backup/backupCompressionService.ts",
 						"backend/src/services/backup/backupEncryptionService.ts",
 						"scripts/lib/template/*.ts",

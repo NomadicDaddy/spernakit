@@ -489,53 +489,57 @@ Steps (in order):
      - Feature integration rejects unmounted flat route modules.
 166. `bun run check:schema-parity`
      - SQLite/PG schema parity check.
-167. `bun run test:backup-compression`
+167. `bun run check:migration-copies`
+     - Copy steps of rebuilt tables read only columns that the old table has.
+168. `bun run test:migration-copies`
+     - The check of copied columns finds a new column however it is quoted, and lets a right rebuild pass.
+169. `bun run test:backup-compression`
      - Backup decompression guard rejects high-ratio archives and cleans up.
-168. `bun run test:backup-route-contract`
+170. `bun run test:backup-route-contract`
      - A failed restore answers 500 with the standard error, the code SERVER_RESTORE_FAILED and the reason, and the page shows that reason instead of a general server error.
-169. `bun run test:backup-staging`
+171. `bun run test:backup-staging`
      - Every backup, restore and key rotation stages plaintext in an owner-only folder and publishes only finished archives; with encryption on only encrypted archives are listed.
-170. `bun run test:bundle-budget`
+172. `bun run test:bundle-budget`
      - Bundle budget stays app-owned and is only enforced with matching provenance.
-171. `bun run test:crawl-credentials`
+173. `bun run test:crawl-credentials`
      - Crawl login resolves from the seed account and never from a tracked config file.
-172. `bun run test:crawltest-empty-crawl`
+174. `bun run test:crawltest-empty-crawl`
      - A crawl that finds no routes, or whose --start-from matches none, fails; only a real route content assertion lets a crawl pass.
-173. `bun run test:critical-path-budget`
+175. `bun run test:critical-path-budget`
      - Critical-path budget stays app-owned and regenerates both recorded limits.
-174. `bun run test:lost-lines`
+176. `bun run test:lost-lines`
      - Upgrade audit reports app-authored lines the template copy deleted.
-175. `bun run test:override-deltas`
+177. `bun run test:override-deltas`
      - Override report names the template content each .templateoverrides entry withholds.
-176. `bun run test:override-ahead-expiry`
+178. `bun run test:override-ahead-expiry`
      - An AHEAD .templateoverrides entry fails the upgrade check once the selected target reaches its expiry version or blob.
-177. `bun run test:regression-suite-parser`
+179. `bun run test:regression-suite-parser`
      - The regression-suite parser refuses commented-out, unfailable, gapped, off-origin and CSS-selector cases.
-178. `bun run test:smoke-steps`
+180. `bun run test:smoke-steps`
      - Smoke step comparison names a template step a derived app's runbook lost.
-179. `bun run test:reset-packages`
+181. `bun run test:reset-packages`
      - Package reset preserves dependencies when the frozen-install preflight fails.
-180. `bun run test:clear-logs`
+182. `bun run test:clear-logs`
      - Clearing logs removes this repository's own runtime and runbook output and nothing else.
-181. `bun run test:scaffolded-hooks`
+183. `bun run test:scaffolded-hooks`
      - Scaffolded pre-push hook replays refs through both release guards.
-182. `bun run test:gate-scripts`
+184. `bun run test:gate-scripts`
      - Sanctioned gate-command mapping holds: exact forms only, drift-equal.
-183. `bun run test:template-drift`
+185. `bun run test:template-drift`
      - Drift reports build-critical structural lines and files removed by the template.
-184. `bun run format:check`
+186. `bun run format:check`
      - Format check.
-185. `bun run test:aidd-format`
+187. `bun run test:aidd-format`
      - aidd metadata format gate self-test (synthetic fixtures).
-186. `bun run check:aidd-format`
+188. `bun run check:aidd-format`
      - Tracked .aidd metadata matches the repository Prettier shape.
-187. `bun run check-deps`
+189. `bun run check-deps`
      - Check dependency versions.
-188. `bun run report:advisories`
+190. `bun run report:advisories`
      - Report each bun audit advisory with its package, locked version, path from a direct dependency and fixed version; report only, never fails.
-189. `bun run test:report-advisories`
+191. `bun run test:report-advisories`
      - The advisory report names the locked version, the path from a direct dependency and the fixed version for a known-advisory lockfile, drops a fixed one, and skips without failing when the audit cannot run.
-190. `bun run check:dead-code`
+192. `bun run check:dead-code`
      - Dead code detection (knip).
 
 App-owned steps (scripts/smokestack/smokestack.json):

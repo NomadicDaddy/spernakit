@@ -204,6 +204,15 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 		excludes: COMMON_EXCLUDES,
 		globs: [...SOURCE_GLOBS, 'scripts/**/*.ts'],
 	},
+	'check:migration-copies': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/drizzle/**',
+			'scripts/check-migration-copies.ts',
+			'scripts/lib/migrate/statements.ts',
+			'scripts/lib/migration-copies.ts',
+		],
+	},
 	'check:nginx-security': {
 		excludes: COMMON_EXCLUDES,
 		globs: [
@@ -257,6 +266,15 @@ export const CHECK_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'docs/template/README.md',
 			'package.json',
 			'scripts/check-version-refs.ts',
+		],
+	},
+	'test:migration-copies': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'scripts/check-migration-copies.ts',
+			'scripts/lib/migrate/statements.ts',
+			'scripts/lib/migration-copies.ts',
+			'scripts/test-migration-copies.ts',
 		],
 	},
 };

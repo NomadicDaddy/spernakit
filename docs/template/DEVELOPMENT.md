@@ -118,8 +118,9 @@ that changes the gate pipeline still takes one full `bun run smoke:qc`.
 18. `bun run check:api-types` - API type contract validation (OpenAPI spec vs frontend types)
 19. `bun run check:feature-integration` - Route and page reachability (no unwired routes or orphan pages)
 20. `bun run check:schema-parity` - SQLite/PG schema structural parity (no column or index drift)
-21. `bun run format:check` - Prettier formatting check
-22. `bun run check-deps` - Dependency version check
+21. `bun run check:migration-copies` - Copy steps of rebuilt tables read only columns the old table has
+22. `bun run format:check` - Prettier formatting check
+23. `bun run check-deps` - Dependency version check
 
 Additional verification commands (not part of `smoke:qc`):
 
@@ -1062,6 +1063,7 @@ Spernakit v3 runs on SQLite. Keep `database.dialect` set to `sqlite`.
 - **Schema management (development)**: `db:generate` followed by `db:migrate`
 - **Schema management (production)**: `db:migrate` via custom `scripts/migrate.ts` with transaction-wrapped migrations
 - **Runner safety (both runners)**: the startup runner and `db:migrate` refuse to run when a `.sql` file is missing from `_journal.json`, or when `__drizzle_migrations` holds a hash that matches no journal tag. Both check integrity and foreign keys inside each migration's transaction, before it commits, so a failed check rolls back the migration and its journal row. The startup runner checks the whole database once more when every pending migration is applied. Both runners record each migration's `content_hash`, and both warn when an applied file has changed since. Both, and `db:migrate --rollback`, keep the highest id an `AUTOINCREMENT` table ever gave out when a migration rebuilds it, so a migration can't lower that counter. If the post-migration check fails on startup, the server refuses to start, and the error says whether a pre-migration backup was restored, failed to restore, or did not exist.
+- **A generated migration that rebuilds a table** (`__new_<table>`) needs two looks before you keep it. drizzle-kit copies a column that is new in the same migration as well, so remove it from the `SELECT` or give it a value there; `check:migration-copies` finds it. And it drops the table's triggers without a word, which no check finds: create them again in the same migration. A copy step with an expression can't be checked by the gate; name it with a reason in `backend/drizzle/checked-copies.json`.
 - **Pre-migration backups**: `db:migrate` takes a `VACUUM INTO` copy beside the database (`<db>.pre-migrate-<time>.bak`) only when migrations are pending, then keeps that copy plus the four newest older timestamped copies (regular files only, either naming) and deletes the rest, including the per-start `<db>.pre-migrate.<14 digits>.bak` files older container images left. The startup runner writes one fixed-name `<db>.pre-migrate.bak` and deletes it once its migrations succeed. If that file is still there on a later start, the runner checks the database first and refuses to start while it fails. The container entrypoint no longer copies the database on every start.
 
 ---

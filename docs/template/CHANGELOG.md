@@ -5,6 +5,13 @@ this release.
 
 ## [Unreleased]
 
+### Added
+
+- **The gate reads every migration that rebuilds a table.** When a table gets a new column in the same migration,
+  drizzle-kit also copies that column from the old table, which lacks it. SQLite takes the name as text, so every old
+  row would hold the column's name as its value. `check:migration-copies` now fails with the file, the table and the
+  column. Spernakit and its apps had 178 such copies on December 28, 2026, and none had the fault.
+
 ### Fixed
 
 - Saving a tab of the workspace settings keeps every stored setting that the form doesn't know. It used to delete them
@@ -19,6 +26,11 @@ this release.
 
 ### Upgrade notes
 
+- **A copy step with an expression has to be named once.** `check:migration-copies` can't read it, so somebody looks at it
+  and names it with a reason in `backend/drizzle/checked-copies.json`:
+  `{ "<migration>.sql": { "<table>": "<reason>" } }`. On December 28, 2026 these were
+  `20260912020612_complex_golden_guardian.sql` (`messages`) in Quorumail and `20260718020801_right_umar.sql`
+  (`managed_tasks`) in Skedman.
 - **An app that protected such settings itself can drop that.** In Quorumail these are `owned-settings.ts` and the line
   for `backend/src/routes/workspaces/crud.ts` in `.templateoverrides`. An app that added a setting to the request's
   schema adds it in `backend/src/routes/workspaces/workspace-settings.ts` now. A setting named there is cleared when a

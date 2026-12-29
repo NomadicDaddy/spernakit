@@ -816,6 +816,14 @@
 					"description": "SQLite/PG schema parity check"
 				},
 				{
+					"command": "bun run check:migration-copies",
+					"description": "Copy steps of rebuilt tables read only columns that the old table has"
+				},
+				{
+					"command": "bun run test:migration-copies",
+					"description": "The check of copied columns finds a new column however it is quoted, and lets a right rebuild pass"
+				},
+				{
 					"command": "bun run test:backup-compression",
 					"description": "Backup decompression guard rejects high-ratio archives and cleans up"
 				},
