@@ -165,7 +165,7 @@ If you run scripts in a derived application repo, ensure:
     - Starts both backend and frontend servers as detached background processes.
     - Output is appended to `<name>.log` and `<name>.error.log` in `logs/`. These files aren't rotated; `bun scripts/clear-logs.ts` removes them.
     - Records each server in `logs/` for `stop.ts`: the process it launched, and the one that listens. `<name>.pid` holds only the number of the launched one.
-    - Stops the servers this checkout started earlier. When any other program has one of the ports, it names the program and the setting for the port, starts nothing and exits with an error.
+    - Stops the servers this checkout started earlier. When any other program has one of the ports, it names the setting for the port, and the program when it can identify it, starts nothing and exits with an error.
     - Reports success only when the servers it launched listen on the ports themselves.
 - **Run**
     - `bun run start` (runs check-application before starting)
@@ -177,7 +177,7 @@ If you run scripts in a derived application repo, ensure:
 - **Purpose**
     - Runs `docker compose down` if this app's Docker containers are running.
     - Stops the servers that `start.ts` and `dev-with-logs.ts` recorded in `logs/`, if the process with that number is still the recorded one.
-    - Names any other program on a configured port, leaves it running and exits with an error. That includes a server started with `dev:backend` or `dev:frontend`.
+    - Leaves any other program on a configured port running, names it when it can identify it, and exits with an error. That includes a server started with `dev:backend` or `dev:frontend`.
     - Supports stopping both services, or just backend or frontend individually.
 - **Run**
     - `bun run stop` (stop both backend and frontend)

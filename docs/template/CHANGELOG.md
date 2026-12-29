@@ -38,8 +38,8 @@ this release.
 - `findPidOnPortWindows`, `findPidOnPortUnix` and `probeHttpPort` are gone from `scripts/lib/process/ports.ts`. An app's
   own script that asked who has a port calls `findListeners` in `port-listeners.ts`. It returns a list of process
   numbers now, which can be empty. One that asked whether a port is taken calls `isPortFree` in `port-holder.ts`. It
-  answers the other way around, and any program that accepts a connection counts. To wait until a server answers HTTP,
-  use `scripts/wait-for-http.ts`.
+  answers the other way around, and any program that accepts a connection counts. To wait for a successful HTTP
+  response, use `scripts/wait-for-http.ts`.
 
 ## [3.57.0] - 2026-12-29
 

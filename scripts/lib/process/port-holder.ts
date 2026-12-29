@@ -62,13 +62,21 @@ export function describePortHolder(options: PortHolderOptions): string {
 	const programs = pids.map(
 		(pid) => `${programName(pid) ?? "a program whose name can't be read"} (PID ${String(pid)})`,
 	);
-	const lines = [
+	const holder =
 		programs.length > 0
 			? `Port ${String(port)} is in use by ${programs.join(' and ')}.`
-			: `Port ${String(port)} is in use, but the program that has it can't be read.`,
-		"This checkout has no record of starting it, so it isn't stopped.",
-		`Stop it yourself, or change ${setting}.`,
-	];
+			: `Port ${String(port)} is in use, but the program that has it can't be read.`;
+	const isMaybeLaunched = programs.length === 0 && launchedPid !== undefined;
+	const advice = isMaybeLaunched
+		? [
+				"It may be the server that was just launched, but that can't be confirmed.",
+				'What was launched is stopped. See "Port 3331 is in use" in docs/template/TROUBLESHOOTING.md.',
+			]
+		: [
+				"This checkout has no record of starting it, so it isn't stopped.",
+				`Stop it yourself, or change ${setting}.`,
+			];
+	const lines = [holder, ...advice];
 	if (filePid !== null && pids.some((pid) => isProcessBeneath(pid, filePid)))
 		lines.push('The PID file points to it: it may have been started before an update.');
 	return lines.map((line) => `   ${line}`).join('\n');

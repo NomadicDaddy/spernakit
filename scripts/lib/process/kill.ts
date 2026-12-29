@@ -34,8 +34,7 @@ function isStillRunning({ pid, start }: ProcessIdentity): boolean {
 	return isProcessAlive(pid) && (start === null || processStart(pid) === start);
 }
 
-function waitForAll(processes: ProcessIdentity[], timeoutMs: number): ProcessIdentity[] {
-	const deadline = Date.now() + timeoutMs;
+function waitForAll(processes: ProcessIdentity[], deadline: number): ProcessIdentity[] {
 	let left = processes.filter(isStillRunning);
 	while (left.length > 0 && Date.now() < deadline) {
 		Bun.sleepSync(100);
@@ -44,23 +43,37 @@ function waitForAll(processes: ProcessIdentity[], timeoutMs: number): ProcessIde
 	return left;
 }
 
+/** Send a signal to a process that may have ended in the meantime, or that we may not signal. */
+function trySignal(pid: number, signal: NodeJS.Signals): void {
+	try {
+		process.kill(pid, signal);
+	} catch {
+		// The wait after it tells whether the process is still there.
+	}
+}
+
 /**
  * Ask a process to stop, and end by force what is left of it and everything beneath it. The tree is
  * read first: once the launched process is gone, nothing leads to a server that ignored the request.
+ *
+ * The launched process passes the request on and ends after its server. If it ends first, a shell in
+ * between swallowed the request, so what is left is asked directly. It isn't asked twice otherwise,
+ * because its shutdown would then run twice at once.
  */
 function stopUnixTree(root: number): void {
 	const tree = unixProcessTree(root).map((pid) => ({ pid, start: processStart(pid) }));
+	const deadline = Date.now() + GRACEFUL_EXIT_TIMEOUT_MS;
 	process.kill(root, 'SIGTERM');
-	const stubborn = waitForAll(tree, GRACEFUL_EXIT_TIMEOUT_MS);
+	const launched = tree.filter(({ pid }) => pid === root);
+	if (waitForAll(launched, deadline).length === 0)
+		for (const { pid } of tree.filter(isStillRunning)) trySignal(pid, 'SIGTERM');
+	const stubborn = waitForAll(tree, deadline);
 	for (const { pid } of stubborn) {
 		console.log(`   ⚠ Process ${String(pid)} did not exit after SIGTERM, sending SIGKILL`);
-		try {
-			process.kill(pid, 'SIGKILL');
-		} catch {
-			// It has just ended, or we may not end it. The wait below tells which.
-		}
+		trySignal(pid, 'SIGKILL');
 	}
-	const left = waitForAll(stubborn, FORCED_EXIT_TIMEOUT_MS).map(({ pid }) => pid);
+	const forcedDeadline = Date.now() + FORCED_EXIT_TIMEOUT_MS;
+	const left = waitForAll(stubborn, forcedDeadline).map(({ pid }) => pid);
 	if (left.length > 0) throw new Error(`Still running: ${left.join(', ')}`);
 }
 

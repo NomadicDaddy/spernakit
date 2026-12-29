@@ -105,6 +105,11 @@ export async function checkPortHolders(context: PortHolderContext): Promise<void
 			describePortHolder(unread).includes("can't be read"),
 			"a program that can't be read must be reported as such",
 		);
+		const own = describePortHolder({ ...unread, launchedPid: launched.pid });
+		assert(
+			own.includes('What was launched is stopped') && !own.includes("isn't stopped"),
+			`after a launch, the message must not say that the server is left alone: ${own}`,
+		);
 		const stopped = await stopService({ ...unread, logsDir, name: 'backend' });
 		assert(
 			stopped.occupied && !stopped.killed,

@@ -223,8 +223,8 @@ bun run build
 bun run stop
 ```
 
-`start`, `dev` and `dev:quick` start nothing while another program has one of the app's ports. They name it and leave it
-running, and so does `stop`. That includes a server you started with `dev:backend` or `dev:frontend`.
+`start`, `dev` and `dev:quick` start nothing while another program has one of the app's ports. They leave it running
+and name it when they can identify it, and so does `stop`. That includes a server you started with `dev:backend` or `dev:frontend`.
 
 Database commands:
 

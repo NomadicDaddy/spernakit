@@ -35,11 +35,18 @@ export const SERVICES = ['backend', 'frontend'] as const;
 type Service = (typeof SERVICES)[number];
 export type Ports = Record<Service, number>;
 
-/** A server that answers with its own process number, and can be told to ignore a polite stop. */
+/**
+ * A server that answers with its own process number. It notes a polite stop in `<service>.asked`,
+ * and can be told to ignore it.
+ */
 function serverSource(service: Service): string {
-	return `import { existsSync, readFileSync } from 'node:fs';
+	return `import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 const root = import.meta.dirname.split(/[\\\\/]${service}/)[0];
-if (existsSync(root + '/stubborn')) process.on('SIGTERM', () => {});
+process.on('SIGTERM', () => {
+	if (existsSync(root + '/stubborn')) return;
+	writeFileSync(root + '/${service}.asked', '');
+	process.exit(0);
+});
 const { server } = JSON.parse(readFileSync(root + '/config/app.json', 'utf8'));
 Bun.serve({ fetch: () => new Response(String(process.pid)), hostname: '127.0.0.1', port: server.${service}Port });
 `;
@@ -73,7 +80,7 @@ export class Checkout {
 			});
 		// Its app name would lead the launchers to another config file than the one below.
 		rmSync(path.join(folder, 'backend/src/config/defaults.json'), { force: true });
-		const { dev, 'dev:quick': quick, start, stop } = scriptsOf(repoRoot);
+		const { dev: devLauncher, 'dev:quick': quick, start, stop } = scriptsOf(repoRoot);
 		const write = (file: string, content: unknown): void => {
 			mkdirSync(path.dirname(path.join(folder, file)), { recursive: true });
 			const text = typeof content === 'string' ? content : JSON.stringify(content);
@@ -82,7 +89,7 @@ export class Checkout {
 		write('package.json', {
 			scripts: {
 				'check-application': 'bun -e 0',
-				dev,
+				dev: devLauncher,
 				'dev:backend': 'bun run --cwd backend dev',
 				'dev:frontend': 'bun run --cwd frontend dev',
 				'dev:quick': quick,
@@ -98,7 +105,9 @@ export class Checkout {
 		write('backend/src/config/configLogger.ts', 'export const configLogger = console;\n');
 		write('backend/package.json', { scripts: { dev: scriptsOf(repoRoot, 'backend')['dev'] } });
 		write('backend/src/app.ts', serverSource('backend'));
-		write('frontend/package.json', { scripts: { dev: 'bun server.ts' } });
+		// The second command keeps a shell between `bun run` and the server. It passes no signal on.
+		const dev = process.platform === 'win32' ? 'bun server.ts' : 'bun server.ts; exit $?';
+		write('frontend/package.json', { scripts: { dev } });
 		write('frontend/server.ts', serverSource('frontend'));
 	}
 

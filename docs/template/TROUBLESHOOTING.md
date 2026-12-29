@@ -533,8 +533,8 @@ bun run db:migrate
 ### "Port 3331 is in use" or "EADDRINUSE: address already in use"
 
 `bun run start`, `bun run dev` and `bun run dev:quick` start nothing while another program has one of the app's ports,
-and `bun run stop` ends with an error. They name the program and its process number (PID) when they can read them, but don't stop it: they only
-stop servers that they started and recorded in this checkout's `logs/` folder.
+and `bun run stop` ends with an error. They name the program and its process number (PID) when they can read them, but
+don't stop it: they only stop servers that they started and recorded in this checkout's `logs/` folder.
 
 **It is often one of these:**
 
@@ -559,6 +559,10 @@ If these don't show the program either, run them as an administrator, or with `s
 
 Once you are sure that it may be stopped, end it with `kill <PID>`, or on Windows with `taskkill /T /F /PID <PID>`.
 Otherwise change `server.backendPort` or `server.frontendPort` in `config/<app>.json`.
+
+**If `start` and `dev` always end with "can't be confirmed":** this computer doesn't let them see which program listens
+on a port, so they can't tell their own server from another one and stop what they launched. Run `bun run dev:backend` and
+`bun run dev:frontend` in two terminals instead, and end each with Ctrl+C.
 
 ### "Module not found: Can't resolve"
 

@@ -102,7 +102,9 @@ async function reportStartFailure(
 	if (result === 'exited') {
 		console.error(`   ❌ ${label} exited before it started listening`);
 	} else if (result === 'occupied') {
-		console.error(`   ❌ Port ${String(port)} answers, but after ${waited} not from ${label}`);
+		console.error(
+			`   ❌ Port ${String(port)} answers, but ${label} wasn't confirmed as its server in ${waited}`,
+		);
 	} else {
 		console.error(`   ❌ ${label} was still starting after ${waited}; stopping it`);
 		console.error(

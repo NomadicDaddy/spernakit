@@ -269,7 +269,7 @@ async function watchStart(service: LaunchedService, port: number): Promise<void>
 		if (result === 'exited') return;
 		log(name, `Still not listening on port ${String(port)}`, colors['yellow']);
 	}
-	log(name, `Port ${String(port)} answers, but not from this ${name}`, colors['red']);
+	log(name, `Port ${String(port)} answers, but not confirmed as this ${name}`, colors['red']);
 	const setting = `server.${name}Port in ${configPath}`;
 	console.error(describePortHolder({ launchedPid: service.pid, port, setting }));
 	endServers();

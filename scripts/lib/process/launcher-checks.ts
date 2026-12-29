@@ -120,6 +120,13 @@ async function checkQuick({ assert, first, ports }: Case): Promise<void> {
 			code === 0 && (await arePortsFree(ports)),
 			`stop must end what dev:quick started: ${output}`,
 		);
+		// Windows has no polite stop for these programs.
+		if (process.platform !== 'win32')
+			for (const service of SERVICES)
+				assert(
+					existsSync(path.join(first.root, `${service}.asked`)),
+					`the ${service} must be asked to stop, not only ended by force: ${output}`,
+				);
 	} finally {
 		killProcess(quick.pid, 'dev:quick');
 		await quick.exited;
