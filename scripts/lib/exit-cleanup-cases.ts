@@ -58,6 +58,7 @@ async function endWithoutDispose(
 ): Promise<Outcome> {
 	const code = `
 const [root, lib, prefix] = process.argv.slice(1);
+const startDir = process.cwd();
 ${START[helper]}
 const { getDb } = await import(root + '/backend/src/db/index.ts');
 const { users } = await import(root + '/backend/src/db/schema/users.ts');
@@ -66,7 +67,6 @@ console.log('DIR=' + dir);
 ${ending}`;
 	const child = Bun.spawn([process.execPath, '-e', code, repoRoot, import.meta.dir, PREFIX], {
 		cwd,
-		env: { ...process.env, START_DIR: cwd },
 		stderr: 'pipe',
 		stdout: 'pipe',
 		windowsHide: true,
@@ -116,7 +116,7 @@ async function checkLostStart(repoRoot: string, assert: Assert): Promise<void> {
 	const start = mkdtempSync(join(tmpdir(), PREFIX));
 	const ending = `
 const { rmSync } = await import('node:fs');
-rmSync(process.env.START_DIR, { recursive: true });
+rmSync(startDir, { recursive: true });
 process.exit(3);`;
 	const seen = await endWithoutDispose(repoRoot, 'fixture', ending, start);
 	assert(!existsSync(start), `lost start: the child removes its first folder (${seen.output})`);
@@ -132,9 +132,9 @@ async function checkNowhereToGo(repoRoot: string, assert: Assert): Promise<void>
 	const ending = `
 const { rmSync } = await import('node:fs');
 const { tmpdir } = await import('node:os');
-rmSync(process.env.START_DIR, { recursive: true });
-for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = process.env.START_DIR;
-console.log('TEMP_MOVED=' + (tmpdir() === process.env.START_DIR));
+rmSync(startDir, { recursive: true });
+for (const name of ['TEMP', 'TMP', 'TMPDIR']) process.env[name] = startDir;
+console.log('TEMP_MOVED=' + (tmpdir() === startDir));
 process.exit(3);`;
 	const seen = await endWithoutDispose(repoRoot, 'fixture', ending, start);
 	assert(seen.output.includes('TEMP_MOVED=true'), `nowhere to go: ${seen.output}`);
