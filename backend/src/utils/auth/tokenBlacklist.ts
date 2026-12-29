@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { MAX_CLEANUP_BATCH_SIZE } from '../../constants/scheduler.ts';
 import { getDb } from '../../db/index.ts';
 import { tokenBlacklist } from '../../db/schema/tokenBlacklist.ts';
+import { isBeforeSignInCutoff } from './signInCutoff.ts';
 
 /**
  * Persistent token blacklist for JWT revocation.
@@ -101,13 +102,15 @@ function revokeAllUserTokens(userId: number, expiresAt: Date): void {
  * Check if all tokens for a user have been revoked after a given timestamp.
  * Returns true if there's an account-wide revocation (a revokeAllUserTokens sentinel) that was
  * created after the token was issued and hasn't expired yet. A single revoked token, such as a
- * logout, is not one: it must not sign the user's other browsers out.
+ * logout, is not one: it must not sign the user's other browsers out. A token from before a restore,
+ * which ends every sign-in, counts as revoked for any user.
  *
  * @param userId - User ID to check
  * @param tokenIssuedAt - When the token was issued (from JWT `iat` claim)
  * @returns true if a blanket revocation was created after the token was issued
  */
 function isUserTokensRevokedAfter(userId: number, tokenIssuedAt: Date): boolean {
+	if (isBeforeSignInCutoff(tokenIssuedAt)) return true;
 	const db = getDb();
 	const now = new Date();
 	const entry = db

@@ -30,6 +30,8 @@
  *    that names no image of that workspace answers 404.
  * 8. One user listed twice in a bulk member request changes one membership, and the rest of the
  *    batch goes through (lib/workspace-bulk-member-claims.ts).
+ * 9. Saving the workspace settings changes the settings the form knows, and keeps every other one
+ *    (lib/workspace-settings-claims.ts).
  *
  * Run: `bun run test:workspace-subresource-existence`
  */
@@ -38,6 +40,7 @@ import { fileURLToPath } from 'node:url';
 
 import { checkRepeatedUserCountsOnce } from './lib/workspace-bulk-member-claims.ts';
 import { checkMemberSeesLogo } from './lib/workspace-logo-claims.ts';
+import { checkFormKeepsOtherSettings } from './lib/workspace-settings-claims.ts';
 import {
 	checkAbsentAnswers404,
 	checkAbsentUserIsNotAConflict,
@@ -93,6 +96,7 @@ try {
 	await checkDuplicateStillConflicts(app, world);
 	await checkMemberSeesLogo(app, world);
 	await checkRepeatedUserCountsOnce(app, world);
+	await checkFormKeepsOtherSettings(app, world);
 	checkOneOwner();
 } finally {
 	await dispose();

@@ -128,15 +128,16 @@ function openStagingAreaIn(backupDir: string): StagingArea {
 	liveJobs.add(dir);
 	return {
 		dispose: () => {
+			// The job is over either way: a folder that can't be removed now is swept by the next job.
+			liveJobs.delete(dir);
 			try {
 				rmSync(dir, { force: true, recursive: true });
-				liveJobs.delete(dir);
 			} catch (err) {
 				// Runs in a finally, so it must not replace the job's own outcome. The folder is
 				// owner-only and outside the archive listing, but it may hold plaintext: say so loudly.
 				logger.error(
 					{ dir, error: err instanceof Error ? err.message : 'Unknown error' },
-					'Could not remove a backup staging folder; it may hold plaintext database bytes',
+					'Could not remove a backup staging folder; it may hold plaintext database bytes. The next backup or restore tries again',
 				);
 			}
 		},

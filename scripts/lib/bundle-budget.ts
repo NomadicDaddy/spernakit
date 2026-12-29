@@ -36,7 +36,7 @@ export interface BudgetInput {
 	totalJsBytes: number;
 }
 
-/** Headroom applied when writing a new budget so hash/chunk churn doesn't flap the gate. */
+/** Room for growth when writing a new budget: 10 percent, the same for every app (DEVELOPMENT.md). */
 export const BUDGET_HEADROOM = 1.1;
 
 const BUDGET_LABEL = 'scripts/bundle-budget.json';

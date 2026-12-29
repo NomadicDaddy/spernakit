@@ -132,6 +132,26 @@ Additional verification commands (not part of `smoke:qc`):
 - `bun run qc:fix` - Repair lint/format drift, then run the check-only QC gate
 - `bun run qc:status` - Show cached, pending, and intentionally uncacheable `smoke:qc` steps
 
+### Size Limits of the Frontend Build
+
+Two limits warn when the build grows suddenly. They hold for every app in the same way:
+
+- **The first page** may be 3 KB larger than on the day its limit is set. That is everything the browser needs before it
+  shows anything: `scripts/critical-path-budget.json`, both numbers.
+- **All pages together** may be 10 percent larger: `scripts/bundle-budget.json`.
+
+When an ordinary change needs more, the app's lead sets both limits again on the finished build, in a commit of its own
+with a line in the changelog:
+
+```bash
+bun run build:bundle
+bun scripts/check-critical-path.ts --update-budget
+bun scripts/verify-minification.ts --update-budget
+```
+
+If a single change makes the first page more than 3 KB larger, look for the cause first, usually a library that should
+load with its own page. Such a step needs the owner's word.
+
 ### Container Image Publication
 
 Spernakit builds container images as **local verification artifacts only** (`<slug>-test:<version>`)

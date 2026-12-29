@@ -179,8 +179,7 @@ async function updateSmtpConfig(updates: Partial<SmtpConfig>, userId: number): P
 
 	const configToStore = { ...merged, password };
 
-	cachedSmtpConfig = null;
-	smtpCacheExpiresAt = 0;
+	clearSmtpConfigCache();
 
 	update({
 		description: 'SMTP server configuration (host, port, credentials)',
@@ -194,8 +193,15 @@ async function updateSmtpConfig(updates: Partial<SmtpConfig>, userId: number): P
 	});
 }
 
+/** Forget the cached configuration, so the next read takes it from the database. */
+function clearSmtpConfigCache(): void {
+	cachedSmtpConfig = null;
+	smtpCacheExpiresAt = 0;
+}
+
 export type { SmtpConfig };
 export {
+	clearSmtpConfigCache,
 	DEFAULT_SMTP_CONFIG,
 	ensureSmtpConfigSeeded,
 	getSmtpConfig,

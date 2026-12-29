@@ -43,6 +43,7 @@ export const WORKSPACE_REGRESSION_STEP_DEPENDENCIES: Record<string, StepDependen
 			'backend/src/**',
 			'scripts/lib/workspace-bulk-member-claims.ts',
 			'scripts/lib/workspace-logo-claims.ts',
+			'scripts/lib/workspace-settings-claims.ts',
 			'scripts/lib/workspace-subresource-claims.ts',
 			'scripts/lib/workspace-subresource-scan.ts',
 			'scripts/lib/workspace-subresource-tally.ts',

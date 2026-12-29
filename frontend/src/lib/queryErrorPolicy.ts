@@ -47,14 +47,25 @@ function isBadRequest(failure: FailedResponse): boolean {
 }
 
 /**
+ * A 403 is the server saying that this person may not have this.
+ *
+ * The same person asking again is refused again. A page used to ask three more times, so somebody
+ * without access looked at skeletons for about seven seconds before it said so.
+ */
+function isForbidden(failure: FailedResponse): boolean {
+	return failure.status === 403;
+}
+
+/**
  * Never retry 429 at this level: the fetch-level retryHandler already retries 429 with Retry-After
- * backoff, and stacking retries on top of that only widens the rate-limit window. A 404 and a 400
- * are final answers rather than transient ones and are not retried either.
+ * backoff, and stacking retries on top of that only widens the rate-limit window. A 404, a 400 and
+ * a 403 are final answers rather than transient ones and are not retried either.
  */
 function shouldRetryFailedQuery(failureCount: number, failure: FailedResponse): boolean {
 	if (failure.status === 429) return false;
 	if (isNotFound(failure)) return false;
 	if (isBadRequest(failure)) return false;
+	if (isForbidden(failure)) return false;
 	return failureCount < 3;
 }
 
@@ -70,7 +81,7 @@ function shouldRetryFailedQuery(failureCount: number, failure: FailedResponse): 
  * to it.
  */
 function shouldThrowFailedQuery(failure: FailedResponse): boolean {
-	if (failure.status === 401 || failure.status === 403) return false;
+	if (failure.status === 401 || isForbidden(failure)) return false;
 	if (isNotFound(failure)) return false;
 	if (isBadRequest(failure)) return false;
 	return true;

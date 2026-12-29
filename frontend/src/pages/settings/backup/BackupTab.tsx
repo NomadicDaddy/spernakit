@@ -12,10 +12,17 @@ import { Button } from '@/components/ui/button';
 import { useAuthorization } from '@/hooks/useAuthorization';
 import { useFormatters } from '@/hooks/useFormatters';
 import { formatBytes } from '@/lib/formatters';
+import { useAuthStore } from '@/stores/authStore';
 
 import { describeRestoreError, type RestoreError } from './restoreError';
 import { RestoreErrorAlert } from './RestoreErrorAlert';
 import { useBackupColumns } from './useBackupColumns';
+
+/** The restore ended every sign-in, this one too. The sign-in page says what is left to do. */
+function leaveForSignIn(): void {
+	useAuthStore.getState().logout();
+	window.location.href = '/login?restored=1';
+}
 
 export function BackupTab() {
 	const { can } = useAuthorization();
@@ -55,10 +62,7 @@ export function BackupTab() {
 		// because after a failed rollback the server can't answer and the page would be lost.
 		onError: (err) => setRestoreError(describeRestoreError(err)),
 		onMutate: () => setRestoreError(null),
-		onSuccess: (res) => {
-			for (const warning of res.data.warnings ?? []) toast.warning(warning);
-			toast.success('Database restored successfully. Restart may be required.');
-		},
+		onSuccess: leaveForSignIn,
 	});
 
 	const columns = useBackupColumns({
@@ -182,8 +186,9 @@ export function BackupTab() {
 				description={
 					<>
 						This will replace the current database with the backup{' '}
-						<strong>{restoreTarget?.filename}</strong>. This action is destructive and
-						cannot be undone. Are you sure?
+						<strong>{restoreTarget?.filename}</strong>. The current database is saved as
+						a backup first. Everybody is signed out, and scheduled tasks need a restart
+						of the app afterward.
 					</>
 				}
 				isOpen={restoreTarget !== null}

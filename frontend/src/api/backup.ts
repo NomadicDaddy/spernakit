@@ -39,7 +39,6 @@ interface BackupResult {
 
 interface RestoreResult {
 	success: boolean;
-	warnings?: string[];
 }
 
 function getBackupStatus(): Promise<DataResponse<BackupStatus>> {

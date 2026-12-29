@@ -7,6 +7,27 @@ this release.
 
 ### Fixed
 
+- Saving a tab of the workspace settings keeps every stored setting that the form doesn't know. It used to delete them
+  without a word. The template stores none of its own there, but a derived app may. A request can't set or change such a
+  setting, and the audit log no longer names it as removed.
+- A page that somebody may not open says so at once. It asked the server three more times first, about seven seconds in
+  which one saw only a loading page.
+- A dialog's title ends beside its close button. On a phone a title that filled its row ran on under the X, and so did a
+  very long one on a wide screen. A dialog without the X keeps the whole width. A title of several lines is set looser.
+- In the search window (Ctrl+K) the X stands at the height of the search field, no longer 8 px below it, and a long
+  search ends before it.
+- A restore no longer writes over the running database. The backup is made ready beside it, checked, and put in place in
+  one step, so if the app stops in the middle, the next start finds the old database or the new one, never a part of one. A
+  backup that is damaged or can't be brought up to date is refused before anything changes.
+- An older backup gets all pending database updates during the restore. It used to run on its old tables until the next
+  restart.
+- After a restore, and after a restore that was rolled back, the app no longer answers for some minutes from settings
+  and user profiles of the database that is gone.
+- A restore signs everybody out at once, open pages included. Before, a page went on until its access token expired,
+  after 15 minutes by default, even for an account that had been switched off or made since the backup. Whoever
+  restores gets to the sign-in page, which says what is left to do.
+- If the working folder of a backup or restore can't be removed at once, the next backup or restore removes it. It could
+  stay, with unencrypted data in it, until the backend was restarted.
 - **A scheduled task never runs twice at once.** "Run now" on a task that is running answers "This task is already
   running". It used to start a second run beside the first.
 - A task that is switched off while it runs stays off. It used to go on running until the app was restarted, and one
@@ -28,8 +49,21 @@ this release.
 - Used and expired links for changing an email address are deleted each day. They were kept until the account was
   deleted, each with the address somebody had asked for.
 
+### Changed
+
+- `check-critical-path.ts --update-budget` leaves 3 KB of room for the first page instead of 2. The rule for both size
+  limits, the same for every app, now stands in `DEVELOPMENT.md` under "Size Limits of the Frontend Build".
+- The template's own size limits are set by that rule: 185.56 KB for the first page and 196.19 KB for its scripts, today's
+  size plus 3 KB, and today's size plus 10 percent for all pages together.
+
 ### Upgrade notes
 
+- **An app that protected such settings itself can drop that.** In Quorumail these are `owned-settings.ts` and the line
+  for `backend/src/routes/workspaces/crud.ts` in `.templateoverrides`. An app that added a setting to the request's
+  schema adds it in `backend/src/routes/workspaces/workspace-settings.ts` now. A setting named there is cleared when a
+  request leaves it out, as before.
+- **A restore needs more room on the data disk:** one more copy of the database, or about two when an update runs. A backup
+  from a newer version of the app may be refused, and so is a database file that is mounted into a container by itself.
 - **Deeper** can drop its own `schedulerRunHistory.ts`, its test and their lines in `.templateoverrides`.
 - An app's own code that waits for `healthCheckCleanupTask` has to `await` it now.
 

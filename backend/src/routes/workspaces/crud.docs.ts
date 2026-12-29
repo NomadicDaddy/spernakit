@@ -111,7 +111,9 @@ const createWorkspaceDocs = {
 const updateWorkspaceDocs = {
 	description:
 		"Updates a workspace's name, description, and/or settings. Requires workspace ADMIN role " +
-		"or a signed-in SYSOP session; a SYSOP's API key does not count as one. A new " +
+		"or a signed-in SYSOP session; a SYSOP's API key does not count as one. The settings object " +
+		'replaces branding, currency, defaultDashboardId and timezone, so one left out is cleared; ' +
+		'any other stored setting is kept and cannot be changed here. A new ' +
 		'settings.branding.logoFileId must name a file of this workspace that the caller may read: ' +
 		'403 if they may not, 404 if there is no such file. Returns 404 if the workspace is not found.',
 	responses: {
