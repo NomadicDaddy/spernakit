@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 
-import { splitStatements } from '../../backend/src/db/migrate/statements.ts';
+import { splitStatements, turnsForeignKeysOff } from '../../backend/src/db/migrate/statements.ts';
 import { executeStatements } from './migrate/statements.ts';
 
 /** A migration as the runner reads it. */
@@ -73,6 +73,16 @@ function copyErrors(
 	return { errors, isUnreadable: false };
 }
 
+// The runners refuse such a file, so it's said here and not at the first start.
+function pragmaErrors(statements: string[], name: string): string[] {
+	try {
+		turnsForeignKeysOff(statements, name);
+		return [];
+	} catch (err) {
+		return [err instanceof Error ? err.message : String(err)];
+	}
+}
+
 // A reason that no copy step needs anymore would hide the next one.
 function idleReasons(checked: CheckedCopies, needed: Set<string>): string[] {
 	return Object.entries(checked).flatMap(([name, tables]) =>
@@ -96,8 +106,10 @@ function checkMigrationCopies(migrations: Migration[], checked: CheckedCopies = 
 	const report: CopyReport = { copies: 0, errors: [], reviewed: 0 };
 	const needed = new Set<string>();
 	try {
-		for (const { name, sql } of migrations)
-			for (const statement of splitStatements(sql)) {
+		for (const { name, sql } of migrations) {
+			const statements = splitStatements(sql);
+			report.errors.push(...pragmaErrors(statements, name));
+			for (const statement of statements) {
 				const [, into, as] = COPY.exec(statement) ?? [];
 				const table = into ?? as;
 				if (table !== undefined) {
@@ -112,6 +124,7 @@ function checkMigrationCopies(migrations: Migration[], checked: CheckedCopies = 
 				// As the runner does it, which skips what is there already.
 				executeStatements(db, [statement]);
 			}
+		}
 	} catch (err) {
 		report.errors.push(`a migration can't be applied to an empty database: ${String(err)}`);
 	} finally {

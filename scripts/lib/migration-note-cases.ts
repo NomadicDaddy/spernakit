@@ -2,7 +2,8 @@
  * Case 30 of scripts/test-migration-runner-safety.ts: a table is rebuilt while rows of another table hang on it with
  * ON DELETE CASCADE. They stay however the migration turns foreign keys off, also with a person's note before the
  * pragma, in the CLI runner, the startup runner and a rollback. A pragma that shares a piece with other statements is
- * refused, because those would be skipped along with it.
+ * refused, because those would be skipped along with it. However the pragma is spelled, the runner sets what SQLite
+ * would, or refuses the file.
  */
 import { Database } from 'bun:sqlite';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { join } from 'node:path';
 import type { Paths } from './migrate/types.ts';
 
 import { runAutoMigrations } from '../../backend/src/db/autoMigrate.ts';
+import { splitStatements, turnsForeignKeysOff } from '../../backend/src/db/migrate/statements.ts';
 import { executeRollback } from './migrate/rollback.ts';
 import {
 	type ApplyModule,
@@ -39,6 +41,14 @@ const CARDS = 3;
 
 const KEPT: Record<string, string[]> = {
 	'a block note': ['/* rebuilt\n   by hand */ PRAGMA foreign_keys=OFF;', ...REBUILD],
+	'a comment for a space': ['PRAGMA/**/foreign_keys=OFF;', ...REBUILD],
+	'a note about it elsewhere': [
+		'PRAGMA foreign_keys=OFF;',
+		`${REBUILD[0] ?? ''} -- needs PRAGMA foreign_keys=OFF`,
+		`/* after PRAGMA foreign_keys=OFF */ ${REBUILD[1] ?? ''}`,
+		"INSERT INTO `__new_boards` SELECT 2 WHERE 'it''s -- PRAGMA foreign_keys=ON' = '';",
+		...REBUILD.slice(2),
+	],
 	'a note after it': ['PRAGMA foreign_keys=OFF; -- see the record', ...REBUILD],
 	'a note line': [
 		'-- the new column has a value\n\n-- see the record\nPRAGMA foreign_keys=OFF;',
@@ -49,6 +59,7 @@ const KEPT: Record<string, string[]> = {
 	zero: ['pragma foreign_keys = 0', ...REBUILD],
 };
 const REFUSED: Record<string, string[]> = {
+	'a comment inside, a quoted name': ["PRAGMA/* why */'foreign_keys'=OFF;", ...REBUILD],
 	'another statement after it': [
 		`PRAGMA foreign_keys=OFF; ${REBUILD[0] ?? ''}`,
 		...REBUILD.slice(1),
@@ -57,7 +68,78 @@ const REFUSED: Record<string, string[]> = {
 		`${REBUILD[0] ?? ''} PRAGMA foreign_keys=OFF;`,
 		...REBUILD.slice(1),
 	],
+	'a quoted name after a text with a dash': [
+		`INSERT INTO boards SELECT 2 WHERE '-- a' = ''; PRAGMA "foreign_keys"=OFF;`,
+		...REBUILD,
+	],
+	'a word SQLite reads as off': ['PRAGMA foreign_keys = disabled;', ...REBUILD],
 };
+
+const NAMES = [
+	' foreign_keys',
+	' main.foreign_keys',
+	' /* why */ foreign_keys',
+	'/**/foreign_keys',
+	' -- why\n foreign_keys',
+	...['"', '`', "'"].flatMap((q) => [
+		`${q}foreign_keys${q}`,
+		` ${q}main${q}.${q}foreign_keys${q}`,
+	]),
+	'[foreign_keys]',
+	' [main] . [foreign_keys]',
+];
+const VALUES = [
+	'OFF',
+	'on',
+	'no',
+	'yes',
+	'false',
+	'true',
+	'0',
+	'1',
+	'2',
+	'00',
+	'0x0',
+	'0.0',
+	'-0',
+	'+1',
+];
+VALUES.push(
+	"'OFF'",
+	'"off"',
+	'disabled',
+	'none',
+	'enabled',
+	'OFF /* why */',
+	'/* why */ OFF',
+	'OFF;',
+);
+
+/** Every spelling against SQLite itself. Returns those where the runner would set something else. */
+function spellings(): { accepted: number; refused: number; wrong: string[] } {
+	const result = { accepted: 0, refused: 0, wrong: [] as string[] };
+	const db = new Database(':memory:');
+	for (const name of NAMES)
+		for (const value of VALUES)
+			for (const sql of [
+				`PRAGMA${name}=${value}`,
+				`pragma${name} (${value.replace(';', '')})`,
+			]) {
+				db.exec('PRAGMA foreign_keys = ON');
+				if (errorMessage(() => db.exec(sql)) !== null) continue;
+				const state = db.query<{ foreign_keys: number }, []>('PRAGMA foreign_keys').get();
+				let isOff = false;
+				if (
+					errorMessage(() => (isOff = turnsForeignKeysOff(splitStatements(sql), 'x'))) !==
+					null
+				)
+					result.refused++;
+				else if (isOff === (state?.foreign_keys === 0)) result.accepted++;
+				else result.wrong.push(sql);
+			}
+	db.close(true);
+	return result;
+}
 
 function withCards(root: string, run: (paths: Paths) => void): Paths {
 	const paths = writeMigrations(root, BEFORE);
@@ -120,6 +202,11 @@ export function noteCases(
 	cli: ApplyModule,
 	assert: (condition: boolean, message: string) => void,
 ): void {
+	const { accepted, refused, wrong } = spellings();
+	assert(
+		wrong.length === 0 && accepted > 50 && refused > 50,
+		`30: every spelling does what SQLite does or is refused: ${String(accepted)} accepted, ${String(refused)} refused, wrong: ${wrong.slice(0, 5).join(' | ')}`,
+	);
 	const runners = {
 		cli: (paths: Paths) => cli.runMigrations(paths),
 		startup: (paths: Paths) => runAutoMigrations(paths.database, paths.migrationsDir),

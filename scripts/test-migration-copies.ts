@@ -65,6 +65,14 @@ for (const select of ['"id", "text", lower("text")', '"id", "text", "id" || "tex
 		`${select}: a person's reason lets it pass`,
 	);
 }
+const pragma = checkMigrationCopies([
+	{ name: '1.sql', sql: 'PRAGMA foreign_keys=OFF;' },
+	{ name: '2.sql', sql: 'PRAGMA foreign_keys=OFF; CREATE TABLE `notes` (`id` integer);' },
+]).errors;
+assert(
+	pragma.length === 1 && pragma[0]?.startsWith('2.sql: PRAGMA foreign_keys') === true,
+	`a pragma that the runners refuse is found, a plain one isn't: ${pragma.join('; ')}`,
+);
 assert(
 	rebuild('"id", "text", "kind"', { '2.sql': { notes: 'wrong' } }).length === 2,
 	"a reason can't excuse a column that isn't there, and is named as idle itself",

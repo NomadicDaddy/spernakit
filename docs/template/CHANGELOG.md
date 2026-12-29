@@ -12,8 +12,9 @@ this release.
   stayed on, and dropping the old table of a rebuild also deleted every row that hung on it with `ON DELETE CASCADE`.
   drizzle-kit writes no such comment, and on December 28, 2026 none of the apps had one. The runners now read past
   comments, at startup, in `db:migrate` and in a rollback.
-- A migration in which that line shares a piece with other statements is refused by name, and nothing is changed. Those
-  statements were skipped before.
+- **The runners refuse a migration by name, before anything runs, if that line shares a piece with other statements or
+  isn't plainly `=OFF` or `=ON`.** The other statements were skipped before, and SQLite reads a word it doesn't know,
+  such as `disabled`, as off while the runners took it as on. `check:migration-copies` reports such a file in the gate.
 
 ### Added
 
