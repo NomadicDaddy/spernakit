@@ -6,17 +6,19 @@ Workspace management UI components.
 
 ### WorkspaceSwitcher
 
-Dropdown for switching between the current user's workspaces. Displayed in the Sidebar and the TopBar. It reads the collapsed state from `sidebarStore` and renders icon-only when the sidebar is collapsed. Returns `null` when the user has one workspace or none.
+Dropdown for switching between the current user's workspaces. Displayed in the Sidebar and the TopBar. Returns `null` when the user has one workspace or none.
 
 ```tsx
 import { WorkspaceSwitcher } from '@/components/workspace/WorkspaceSwitcher';
 
-<WorkspaceSwitcher />;
+<WorkspaceSwitcher presentation="full" />;
 ```
 
 #### Props
 
-None. Collapsed state comes from `useSidebarStore`.
+| Prop           | Values                      | What it does                                                                                                             |
+| -------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `presentation` | `'full' \| 'bar' \| 'icon'` | Fills its width, takes only what the name needs, or leaves out the name. The sidebar passes `icon` when it is collapsed. |
 
 ## Dependencies
 
@@ -26,4 +28,4 @@ None. Collapsed state comes from `useSidebarStore`.
 ## Related
 
 - [layout/Sidebar](../layout/) - hosts the workspace switcher
-- Backend workspace API - `GET /api/v1/workspaces`, `PUT /api/v1/workspaces/:id`
+- Backend workspace API - `GET /api/v1/workspaces`. Switching sends no request of its own: `useWorkspace` stores the choice and reads the pages' data again.
