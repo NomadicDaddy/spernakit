@@ -10,7 +10,7 @@ this release.
 - **The gate reads every migration that rebuilds a table.** When a table gets a new column in the same migration,
   drizzle-kit also copies that column from the old table, which lacks it. SQLite takes the name as text, so every old
   row would hold the column's name as its value. `check:migration-copies` now fails with the file, the table and the
-  column. Spernakit and its apps had 178 such copies on December 28, 2026, and none had the fault.
+  column. Spernakit and its apps had 182 such copies on December 28, 2026, and none had the fault.
 
 ### Removed
 

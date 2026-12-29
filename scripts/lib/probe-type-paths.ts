@@ -26,15 +26,29 @@ function declarationOf(root: string, target: ExportTarget | undefined): string |
 	return undefined;
 }
 
+/** Without `exports`: the named declaration, with or without its ending, then the one beside the program, then index. */
+function mainDeclarationOf(root: string, names: (string | undefined)[]): string | undefined {
+	for (const name of [...names, 'index']) {
+		if (!name) continue;
+		const own =
+			declarationOf(root, name) ??
+			declarationOf(root, `${name}.d.ts`) ??
+			declarationOf(root, `${name}/index.d.ts`);
+		if (own) return own;
+	}
+	return undefined;
+}
+
 function pathsOfPackage(name: string, root: string): Record<string, string[]> {
 	const manifest = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
 		exports?: ExportTarget;
+		main?: string;
 		types?: string;
 		typings?: string;
 	};
-	const { exports } = manifest;
+	const { exports, main, types, typings } = manifest;
 	if (exports === undefined || exports === null) {
-		const own = declarationOf(root, manifest.types ?? manifest.typings);
+		const own = mainDeclarationOf(root, [types, typings, main]);
 		return own ? { [`${name}/*`]: [`${slashes(root)}/*`], [name]: [own] } : {};
 	}
 	const entries =

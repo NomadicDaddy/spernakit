@@ -19,7 +19,7 @@ function assert(condition: boolean, message: string): void {
 
 /** Two migrations: a table, then its rebuild with the new column "kind", copied by the given SELECT list. */
 function rebuild(select: string, checked?: CheckedCopies): string[] {
-	const { copies, errors } = checkMigrationCopies(
+	const { copies, errors, reviewed } = checkMigrationCopies(
 		[
 			{ name: '1.sql', sql: 'CREATE TABLE `notes` (`id` integer, `text` text);' },
 			{
@@ -35,6 +35,10 @@ function rebuild(select: string, checked?: CheckedCopies): string[] {
 		checked,
 	);
 	assert(copies === 1, `${select}: one copy step is counted, not ${String(copies)}`);
+	assert(
+		reviewed === (checked && errors.length === 0 ? 1 : 0),
+		`${select}: what a person checked is counted apart, not as read: ${String(reviewed)}`,
+	);
 	return errors;
 }
 
@@ -46,7 +50,7 @@ for (const select of ['"id", "text", "kind"', '`id`, `text`, `kind`', 'id, text,
 		`${select}: the new column is found, with file, table and column: ${errors.join('; ')}`,
 	);
 }
-for (const value of ['NULL', "'plain'", '0', '-1.5']) {
+for (const value of ['NULL', "'plain'", '0', '-1.5', 'CURRENT_TIMESTAMP', 'rowid', 'TEXT']) {
 	const errors = rebuild(`"id", "text", ${value}`);
 	assert(errors.length === 0, `${value} is a value on purpose: ${errors.join('; ')}`);
 }
@@ -64,6 +68,68 @@ for (const select of ['"id", "text", lower("text")', '"id", "text", "id" || "tex
 assert(
 	rebuild('"id", "text", "kind"', { '2.sql': { notes: 'wrong' } }).length === 2,
 	"a reason can't excuse a column that isn't there, and is named as idle itself",
+);
+
+// However the step is written, it is counted, and what isn't the plain form needs a person.
+const FAULT = '("id", "kind") SELECT "id", "kind" FROM `a`;';
+const FORMS: [name: string, statement: string, finding: string][] = [
+	[
+		'a note before it',
+		`-- kind is new\n/* see the record */\nINSERT INTO \`__new_a\`${FAULT}`,
+		'reads "kind"',
+	],
+	['OR REPLACE', `INSERT OR REPLACE INTO \`__new_a\`${FAULT}`, 'name it with a reason'],
+	['OR IGNORE', `INSERT OR IGNORE INTO \`__new_a\`${FAULT}`, 'name it with a reason'],
+	['REPLACE INTO', `REPLACE INTO \`__new_a\`${FAULT}`, 'name it with a reason'],
+	['the schema before it', `INSERT INTO main.\`__new_a\`${FAULT}`, 'name it with a reason'],
+	[
+		'a statement before it',
+		`DELETE FROM a; INSERT INTO \`__new_a\`${FAULT}`,
+		'name it with a reason',
+	],
+	[
+		'a statement after it',
+		`INSERT INTO \`__new_a\`${FAULT} DELETE FROM a;`,
+		'name it with a reason',
+	],
+	['WITH', `WITH b AS (SELECT 1) INSERT INTO \`__new_a\`${FAULT}`, 'name it with a reason'],
+	['brackets', `INSERT INTO [__new_a]${FAULT}`, 'name it with a reason'],
+	[
+		'CREATE TABLE AS',
+		'CREATE TABLE `__new_b` AS SELECT "id", "kind" FROM `a`;',
+		'name it with a reason',
+	],
+];
+for (const [name, statement, finding] of FORMS) {
+	const { copies, errors } = checkMigrationCopies([
+		{ name: '1.sql', sql: 'CREATE TABLE a (id integer);' },
+		{
+			name: '2.sql',
+			sql: ['CREATE TABLE `__new_a` (id integer, kind text);', statement].join(BREAKPOINT),
+		},
+	]);
+	assert(
+		copies === 1 && errors.length === 1 && errors[0]?.includes(finding) === true,
+		`${name}: ${String(copies)} copy step(s), ${errors.join('; ') || 'nothing found'}`,
+	);
+}
+const again = checkMigrationCopies([
+	{ name: '1.sql', sql: 'CREATE TABLE a (id integer, twice integer AS (id * 2));' },
+	{
+		name: '2.sql',
+		sql: ['CREATE INDEX i ON a (id);', 'CREATE INDEX i ON a (id);'].join(BREAKPOINT),
+	},
+	{
+		name: '3.sql',
+		sql: [
+			'CREATE TABLE `__new_a` (id integer, twice integer);',
+			'INSERT INTO `__new_a`("id", "twice") SELECT "id", "twice" FROM `a`;',
+		].join(BREAKPOINT),
+	},
+]);
+assert(
+	again.copies === 1 && again.errors.length === 0,
+	`what the runner skips is skipped, and a computed column is one: ${again.errors.join('; ')}`,
 );
 
 const plain = checkMigrationCopies([{ name: '1.sql', sql: 'CREATE TABLE a (id integer);' }]);

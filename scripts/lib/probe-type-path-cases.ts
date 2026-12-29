@@ -13,11 +13,16 @@ const manifest = (rest: object): string => JSON.stringify({ version: '1.0.0', ..
 const FILES: Record<string, string> = {
 	'back/@scope/tool/lib/main.d.ts': own('scoped'),
 	'back/@scope/tool/package.json': manifest({ exports: { types: './lib/main.d.ts' } }),
+	'back/@types/bare/index.d.ts': OLD,
 	'back/@types/beside/index.d.ts': OLD,
 	'back/@types/beside/lib/part/index.d.ts': OLD,
 	'back/@types/condition/index.d.ts': OLD,
+	'back/@types/ending/index.d.ts': OLD,
+	'back/@types/program/index.d.ts': OLD,
 	'back/@types/scope__tool/index.d.ts': OLD,
 	'back/@types/untyped/index.d.ts': own('only @types'),
+	'back/bare/index.d.ts': own('bare index'),
+	'back/bare/package.json': manifest({}),
 	'back/beside/dist/index.d.ts': own('beside the program'),
 	'back/beside/dist/part.d.ts': own('beside the part'),
 	'back/beside/package.json': manifest({
@@ -32,6 +37,10 @@ const FILES: Record<string, string> = {
 		exports: { '.': { import: { default: './index.js', types: './types/main.d.ts' } } },
 	}),
 	'back/condition/types/main.d.ts': own('types condition'),
+	'back/ending/package.json': manifest({ types: './types/main' }),
+	'back/ending/types/main.d.ts': own('no ending'),
+	'back/program/lib/main.d.ts': own('beside main'),
+	'back/program/package.json': manifest({ main: 'lib/main.js' }),
 	'back/untyped/package.json': manifest({ main: './index.js' }),
 	'root/@types/both/index.d.ts': OLD,
 	'root/both/index.d.ts': own('root folder'),
@@ -44,6 +53,9 @@ const EXPECTED: [module: string, types: string][] = [
 	['condition', 'types condition'],
 	['both', 'backend first'],
 	['@scope/tool', 'scoped'],
+	['program', 'beside main'],
+	['bare', 'bare index'],
+	['ending', 'no ending'],
 	['untyped', 'only @types'],
 ];
 

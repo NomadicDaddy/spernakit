@@ -57,7 +57,7 @@ export function runMigrationCopies(root = resolve(import.meta.dir, '..')): numbe
 	const folder = resolve(root, FOLDER);
 	try {
 		const migrations = readMigrations(folder);
-		const { copies, errors } = checkMigrationCopies(migrations, readReasons(folder));
+		const { copies, errors, reviewed } = checkMigrationCopies(migrations, readReasons(folder));
 		// The template ships migrations, so none means that they weren't found.
 		if (migrations.length === 0) errors.push('meta/_journal.json: names no migration');
 		if (errors.length > 0) {
@@ -66,7 +66,7 @@ export function runMigrationCopies(root = resolve(import.meta.dir, '..')): numbe
 			return 1;
 		}
 		console.log(
-			`[OK] ${String(migrations.length)} migration(s) examined; ${String(copies)} copy step(s) read only columns that the old table has.`,
+			`[OK] ${String(migrations.length)} migration(s) examined; ${String(copies - reviewed)} copy step(s) read only columns that the old table has, ${String(reviewed)} more checked by hand.`,
 		);
 		return 0;
 	} catch (err) {

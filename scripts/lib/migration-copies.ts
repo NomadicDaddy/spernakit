@@ -1,6 +1,6 @@
 import { Database } from 'bun:sqlite';
 
-import { splitStatements } from './migrate/statements.ts';
+import { executeStatements, splitStatements } from './migrate/statements.ts';
 
 /** A migration as the runner reads it. */
 interface Migration {
@@ -11,17 +11,25 @@ interface Migration {
 interface CopyReport {
 	copies: number;
 	errors: string[];
+	/** Copy steps that passed only because a person checked them. */
+	reviewed: number;
 }
 
 /** Copy steps that a person has checked, because this can't read them: migration, then table, then the reason. */
 type CheckedCopies = Record<string, Record<string, string>>;
 
-const COPY = /^INSERT\s+INTO\s+[`"]?__new_(\w+)[`"]?/i;
+/** What stands before a statement: a person's note on a step they changed. */
+const NOTE = /^(?:\s+|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)+/;
+/** Any way to write into the new table. Only the form of READABLE is read; every other one needs a person. */
+const COPY =
+	/\bINTO\s+(?:[`"[]?\w+[`"\]]?\s*\.\s*)?[`"[]?__new_(\w+)|\bCREATE\s+TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?(?:[`"[]?\w+[`"\]]?\s*\.\s*)?[`"[]?__new_(\w+)[`"\]]?\s+AS\b/i;
 const READABLE =
 	/^INSERT\s+INTO\s+[`"]?__new_\w+[`"]?\s*\([^()]*\)\s*SELECT\s+([\s\S]+?)\s+FROM\s+[`"]?(\w+)[`"]?\s*;?$/i;
 const COLUMN = /^(?:"(\w+)"|`(\w+)`|([a-z_]\w*))$/i;
 /** A fixed value that somebody wrote on purpose. In double quotes it would be the fault this looks for. */
-const VALUE = /^(?:NULL|TRUE|FALSE|-?\d+(?:\.\d+)?|'[^',]*')$/i;
+const VALUE = /^(?:NULL|TRUE|FALSE|CURRENT_(?:DATE|TIME|TIMESTAMP)|-?\d+(?:\.\d+)?|'[^',]*')$/i;
+/** Every table without WITHOUT ROWID answers to these. */
+const ROW_NUMBER = new Set(['_rowid_', 'oid', 'rowid']);
 
 /**
  * The columns that a copy step reads.
@@ -54,11 +62,11 @@ function copyErrors(
 		return { errors: [error], isUnreadable: true };
 	}
 	const rows = db
-		.query<{ name: string }, [string]>('SELECT name FROM pragma_table_info(?)')
+		.query<{ name: string }, [string]>('SELECT name FROM pragma_table_xinfo(?)')
 		.all(copy.from);
-	const has = new Set(rows.map(({ name }) => name));
+	const has = new Set([...ROW_NUMBER, ...rows.map(({ name }) => name.toLowerCase())]);
 	const errors = copy.columns
-		.filter((column) => !has.has(column))
+		.filter((column) => !has.has(column.toLowerCase()))
 		.map(
 			(column) =>
 				`${where} reads "${column}", which the old table "${copy.from}" doesn't have`,
@@ -86,12 +94,14 @@ function idleReasons(checked: CheckedCopies, needed: Set<string>): string[] {
  */
 function checkMigrationCopies(migrations: Migration[], checked: CheckedCopies = {}): CopyReport {
 	const db = new Database(':memory:');
-	const report: CopyReport = { copies: 0, errors: [] };
+	const report: CopyReport = { copies: 0, errors: [], reviewed: 0 };
 	const needed = new Set<string>();
 	try {
 		for (const { name, sql } of migrations)
-			for (const statement of splitStatements(sql)) {
-				const table = COPY.exec(statement)?.[1];
+			for (const written of splitStatements(sql)) {
+				const statement = written.replace(NOTE, '');
+				const [, into, as] = COPY.exec(statement) ?? [];
+				const table = into ?? as;
 				if (table !== undefined) {
 					report.copies++;
 					const found = copyErrors(db, name, statement, table);
@@ -101,13 +111,15 @@ function checkMigrationCopies(migrations: Migration[], checked: CheckedCopies = 
 					// Not applied: SQLite would take the name as text, or stop with less to go by.
 					if (found.errors.length > 0 && !found.isUnreadable) continue;
 				}
-				db.run(statement);
+				// As the runner does it, which skips what is there already.
+				if (statement !== '') executeStatements(db, [statement]);
 			}
 	} catch (err) {
 		report.errors.push(`a migration can't be applied to an empty database: ${String(err)}`);
 	} finally {
 		db.close();
 	}
+	report.reviewed = needed.size;
 	report.errors.push(...idleReasons(checked, needed));
 	return report;
 }
