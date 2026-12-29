@@ -41,7 +41,6 @@
 		"prettier-plugin-sort-json": "4.3.0",
 		"prettier-plugin-tailwindcss": "0.8.1",
 		"puppeteer": "26.3.0",
-		"rotating-file-stream": "4.0.0",
 		"typescript": "6.0.3",
 		"typescript-eslint": "8.76.0"
 	},

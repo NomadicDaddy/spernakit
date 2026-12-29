@@ -7,6 +7,7 @@
  * keep their seven newest parts, no line is lost on the way out, no secret reaches a file, and
  * clear-logs.ts removes all of it.
  */
+import { Database } from 'bun:sqlite';
 import {
 	copyFileSync,
 	existsSync,
@@ -22,6 +23,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { exit } from 'node:process';
 
+import { RotatingLog } from './lib/process/dev-log-rotation.ts';
 import { scrubbedChildPath } from './lib/process/scrubbed-child.ts';
 import { scrubbedEnv } from './lib/regression/scrubbed-env.ts';
 
@@ -62,7 +64,7 @@ process.exitCode = 3;
 async function runServer(label: string, lines: number): Promise<void> {
 	const args = [root, logsDir, 'backend', root, 'bun', '-e', SERVER, label, String(lines)];
 	const call = `const { runScrubbedChild } = await import(${JSON.stringify(scrubbedChildPath)});
-runScrubbedChild(${JSON.stringify(args)}, '${String(LIMIT_BYTES)}B');`;
+runScrubbedChild(${JSON.stringify(args)}, ${String(LIMIT_BYTES)});`;
 	const child = Bun.spawn(['bun', '-e', call], {
 		cwd: root,
 		env: { ...scrubbedEnv(), APP_SLUG: 'app', APP_VERSION: SECRET },
@@ -115,6 +117,64 @@ function addOldFiles(): void {
 	for (const name of FOREIGN) writeFileSync(join(logsDir, name), 'not ours\n');
 }
 
+/**
+ * On Windows SQLite keeps other programs from moving or removing a file that it has open. A log held
+ * like that goes on in the same file, from the first line of a start on, and is moved once it's free.
+ */
+async function heldLogCase(): Promise<void> {
+	if (process.platform !== 'win32') return;
+	const reported: string[] = [];
+	const report = {
+		error: (message: string): void => void reported.push(message),
+		info: (message: string): void => void reported.push(message),
+	};
+	const dir = join(root, 'held');
+	const log = join(dir, 'backend.log');
+	mkdirSync(dir);
+	writeFileSync(log, 'full before the start\n');
+	const old = Array.from({ length: 10 }, (_, day) =>
+		join(dir, `backend-2026-11-1${String(day)}T12-00-00.log`),
+	);
+	for (const [day, file] of old.entries()) {
+		writeFileSync(file, 'old\n');
+		utimesSync(file, day, day);
+	}
+	const holders = [log, old[2] ?? ''].map((file) => new Database(file));
+
+	const retryMs = 400;
+	const writer = new RotatingLog(dir, 'backend.log', report, 10, retryMs);
+	const lines = Array.from({ length: 30 }, (_, index) => `line ${String(index)}\n`);
+	for (const line of lines.slice(0, 20)) writer.write(line);
+	const held = readFileSync(log, 'utf8');
+	assert(
+		held.startsWith('full before the start\n') && held.includes(lines.slice(0, 20).join('')),
+		`a log that is held open must go on in the same file: ${held}`,
+	);
+	const refusals = held.split('goes on in the same file').length - 1;
+	assert(refusals === 1, `the log tells of one try, not one a line: ${String(refusals)}`);
+	assert(held.includes('older files stay for now'), 'the log names an old file it must leave');
+	const left = old.map((file) => existsSync(file)).join();
+	assert(
+		left === 'false,false,true,true,true,true,true,true,true,true',
+		`one old file that is held must not keep the older ones: ${left}`,
+	);
+
+	for (const holder of holders) holder.close();
+	await Bun.sleep(retryMs + 100);
+	for (const line of lines.slice(20)) writer.write(line);
+	writer.end();
+	const moved = readdirSync(dir).filter((file) => !old.includes(join(dir, file)));
+	const all = moved.map((file) => readFileSync(join(dir, file), 'utf8')).join('');
+	assert(moved.length > 1, 'a log that is free again must be moved aside');
+	assert(!existsSync(old[2] ?? ''), 'an old file that is free again must go');
+	const wrong = lines.filter((line) => all.split(line).length !== 2);
+	assert(wrong.length === 0, `no line may be missing or doubled: ${wrong.join('')}`);
+	assert(
+		reported.some((message) => message.startsWith('Moved backend.log')),
+		`the launcher hears of the move: ${reported.join('; ')}`,
+	);
+}
+
 async function main(): Promise<void> {
 	for (const folder of ['config', 'logs', 'scripts'])
 		mkdirSync(join(root, folder), { recursive: true });
@@ -123,6 +183,7 @@ async function main(): Promise<void> {
 		JSON.stringify({ apiKeys: { apiKey: SECRET } }),
 	);
 	addOldFiles();
+	await heldLogCase();
 
 	await runServer('first', 3);
 	forEachLog((log) => {

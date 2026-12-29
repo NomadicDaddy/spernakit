@@ -7,7 +7,6 @@ import { killProcess } from './kill.ts';
 const COPIED = [
 	'backend/src/config',
 	'backend/src/db/migrate/lock.ts',
-	'node_modules/rotating-file-stream',
 	'scripts/dev-with-logs.ts',
 	'scripts/lib/app-config-types.ts',
 	'scripts/lib/crypto-keys.ts',

@@ -18,7 +18,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
-import { createRotatingStream, type RotationReport } from './lib/process/dev-log-rotation.ts';
+import { RotatingLog, type RotationReport } from './lib/process/dev-log-rotation.ts';
 import { waitForService } from './lib/process/launch-wait.ts';
 import { recordedProcesses, removePidFile, writePidFile } from './lib/process/pid-files.ts';
 import { describePortHolder, isPortFree } from './lib/process/port-holder.ts';
@@ -143,7 +143,7 @@ function startServer(name: string, command: string, args: string[], color: strin
 
 	// Create rotating log streams
 	const openLog = (file: string) =>
-		flags.quick ? null : createRotatingStream(logsDir, file, rotationReport);
+		flags.quick ? null : new RotatingLog(logsDir, file, rotationReport);
 	const logStream = openLog(`${name}.log`);
 	const errorStream = openLog(`${name}.error.log`);
 	const stdoutScrubber = new SecretScrubber(configuredSecrets);
