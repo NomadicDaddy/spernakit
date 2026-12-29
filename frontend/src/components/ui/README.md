@@ -16,6 +16,7 @@ The license gate fails when a generated primitive has not been added to that rec
 | Badge            | `badge.tsx`         | -                     |
 | Button           | `button.tsx`        | -                     |
 | Card             | `card.tsx`          | -                     |
+| Checkbox         | `checkbox.tsx`      | Radix Checkbox        |
 | Command          | `command.tsx`       | cmdk                  |
 | Dialog           | `dialog.tsx`        | Radix Dialog          |
 | DropdownMenu     | `dropdown-menu.tsx` | Radix DropdownMenu    |
@@ -29,6 +30,8 @@ The license gate fails when a generated primitive has not been added to that rec
 | Skeleton         | `skeleton.tsx`      | -                     |
 | Switch           | `switch.tsx`        | Radix Switch          |
 | Table            | `table.tsx`         | -                     |
+| Tabs             | `tabs.tsx`          | Radix Tabs            |
+| Textarea         | `textarea.tsx`      | -                     |
 | Toaster (Sonner) | `sonner.tsx`        | sonner                |
 | Tooltip          | `tooltip.tsx`       | Radix Tooltip         |
 

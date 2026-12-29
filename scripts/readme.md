@@ -3,9 +3,10 @@
 **Scope.** This manual covers the scripts you invoke directly: lifecycle, setup, testing, and the
 utilities behind them. It is not an inventory of `scripts/`, which holds far more files than are
 listed here — most of them `check:*` and `test:*` gates that only ever run as part of a mode. For
-those, read `scripts/smoke.md`, which is generated from `scripts/smoke.json` by
-`bun run smoke:docs` and enumerates every step of every mode in the order it runs. Adding a gate
-does not obligate you to add a section here; leaving one out of `smoke.json` is what would hide it.
+those, read `scripts/smoke.md`, whose step lists `bun run smoke:docs` generates from
+`scripts/smoke.json`. What `bun run smoke:qc` really runs, and in which order, stands in
+`scripts/smokestack/smokestack.json`; `bun scripts/smokestack/smokestack.ts --list` prints it. A gate
+that isn't in there doesn't run, so add a new one to that file. It needs no section here.
 
 **Before you write or change a gate**, read `scripts/smokestack/docs/gate-conventions.md`. It is the contract
 every `check*` script in this repository follows: entry shape, exit codes, output, arguments,
@@ -52,9 +53,9 @@ has to land with.
 | Check every gate follows the gate conventions    | `bun run check:gate-conventions`                      | `scripts/smokestack/check-gate-conventions.ts` |
 | Check every package.json script resolves         | `bun run check:script-targets`                        | `scripts/smokestack/check-script-targets.ts`   |
 | Initialize or re-template a derived app repo     | `bun run setup`                                       | `scripts/setup.ts`                             |
-| Run check-only local quality chain (mode-based)  | `bun run smoke:qc`                                    | `scripts/smoke.ts` + `scripts/smoke.json`      |
-| Run the cached inner-loop quality subset         | `bun run smoke:qc:fast`                               | `scripts/smoke.ts` + `scripts/smoke.json`      |
-| Repair lint/format drift, then validate          | `bun run qc:fix`                                      | `package.json` + `scripts/smoke.json`          |
+| Run the check-only quality gate                  | `bun run smoke:qc`                                    | `scripts/smokestack/smokestack.ts`             |
+| Run the cached inner-loop quality subset         | `bun run smoke:qc:fast`                               | `scripts/smokestack/smokestack.ts`             |
+| Repair lint/format drift, then validate          | `bun run qc:fix`                                      | `package.json`                                 |
 | Start dev servers with logs                      | `bun run dev`                                         | `scripts/dev-with-logs.ts`                     |
 | Start services in background                     | `bun run start`                                       | `scripts/start.ts`                             |
 | Stop running services                            | `bun run stop`                                        | `scripts/stop.ts`                              |
@@ -86,6 +87,7 @@ Most scripts load configuration from `config/<slug>.json` (via `scripts/load-jso
 
 1. `VITE_APP_SLUG` or `APP_SLUG` environment variable
 2. `backend/src/config/defaults.json` → `app.slug`
+3. The only JSON file in `config/`, when there is exactly one
 
 If you run scripts in a derived application repo, ensure:
 
@@ -121,7 +123,7 @@ If you run scripts in a derived application repo, ensure:
 
 - **Purpose**
     - Runs `bun audit` and lists each advisory with its package, the version `bun.lock` holds, the path from a workspace's direct dependency, and the first fixed version.
-    - Reports only: it always exits 0, and the full gate runs it on every run. Advisories are decided at release (release-readiness D1); those reached only through development tooling are accepted by rule.
+    - Reports only: whatever it finds, it exits 0, and the full gate runs it on every run. It takes no arguments and exits 2 when it gets one. Advisories are decided at release (release-readiness D1); those reached only through development tooling are accepted by rule.
     - When the audit cannot run (offline, or no JSON report), it prints `[SKIP]` and tells the gate runner that the step looked at nothing.
 - **Run**
     - `bun run report:advisories`
@@ -158,7 +160,7 @@ If you run scripts in a derived application repo, ensure:
 
 - **Purpose**
     - Starts both backend and frontend servers as detached background processes.
-    - Output is redirected to rotating log files in the `/logs` directory.
+    - Output is appended to `<name>.log` and `<name>.error.log` in `logs/`. These files aren't rotated; `bun scripts/clear-logs.ts` removes them.
     - PID files are written for reliable process management by `stop.ts`.
     - Automatically stops existing processes before starting new ones.
 - **Run**
@@ -218,16 +220,14 @@ If you run scripts in a derived application repo, ensure:
 - **Purpose**
     - Mode-driven smoke runner that executes a chain of commands described in `scripts/smoke.json`.
     - `scripts/smoke.md` documents the modes and intent.
-    - `qc` mode is check-only. It uses `lint` and `format:check`; it does not rewrite the working tree.
+    - The quality gate is not one of them any more: `bun run smoke:qc` and `bun run smoke:qc:fast` run `scripts/smokestack/smokestack.ts` with its own step list. `bun scripts/smoke.ts --mode qc` still runs the older list. Both are check-only and don't rewrite the working tree.
 - **Run**
     - `bun run smoke:dev`
     - `bun run smoke:preview`
     - `bun run smoke:docker-local`
     - `bun run smoke:docker-prod`
-    - `bun run smoke:qc`
-    - `bun run smoke:qc:fast` during the implementation loop
     - `bun run smoke:reset`
-    - `bun run qc:fix` when you explicitly want lint and formatting repairs before `smoke:qc`
+    - `bun run smoke:screenshots`
 
 ### `smoke-cache.ts` / `smoke-cache.json`
 
@@ -237,7 +237,7 @@ If you run scripts in a derived application repo, ensure:
     - Stores cache in `scripts/smoke-cache.json`.
     - Caches every step that has an entry in `STEP_DEPENDENCIES` (`scripts/lib/smoke-cache/dependencies.ts`), including `build:bundle`, `check-application`, `check-deps`, `format:check`, `lint` and `typecheck`. Steps in `UNCACHEABLE_STEPS` always run.
 - **Used by**
-    - `smoke.ts`, to skip unchanged steps during quality checks.
+    - `bun scripts/smoke.ts --mode qc`, to skip unchanged steps. The gate itself, `bun run smoke:qc`, keeps its own cache in `.smokestack-cache.json` at the repository root.
 
 ### `test-auth-reset-api.ts`
 
@@ -373,6 +373,7 @@ If you run scripts in a derived application repo, ensure:
       `spernakit_version` is stamped and before the upgrade commit.
     - `spernakit.psd1` is gitignored, so nothing else keeps it current; reconciling it by hand after
       `bun run check:fleet-manifest` has already failed is the failure this command exists to end.
+      A derived app has neither the manifest nor that check, so there the command has nothing to do.
 
 ### `tsconfig.json`
 
