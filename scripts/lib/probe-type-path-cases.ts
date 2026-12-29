@@ -9,7 +9,7 @@ const OLD = "export declare const from: 'old types';\n";
 const own = (from: string): string => `export declare const from: '${from}';\n`;
 const manifest = (rest: object): string => JSON.stringify({ version: '1.0.0', ...rest });
 
-/** Each package has an outdated @types package beside it, but for the last, which has nothing else. */
+/** Each package has an outdated @types package beside it, but for inner (none) and untyped (nothing else). */
 const FILES: Record<string, string> = {
 	'back/@scope/tool/lib/main.d.ts': own('scoped'),
 	'back/@scope/tool/package.json': manifest({ exports: { types: './lib/main.d.ts' } }),
@@ -39,9 +39,14 @@ const FILES: Record<string, string> = {
 	'back/condition/types/main.d.ts': own('types condition'),
 	'back/ending/package.json': manifest({ types: './types/main' }),
 	'back/ending/types/main.d.ts': own('no ending'),
+	'back/inner/dist/part.d.ts': own('inner part'),
+	'back/inner/package.json': manifest({
+		exports: { './lib/part': { import: './dist/part.js' } },
+	}),
 	'back/program/lib/main.d.ts': own('beside main'),
 	'back/program/package.json': manifest({ main: 'lib/main.js' }),
 	'back/untyped/package.json': manifest({ main: './index.js' }),
+	'package.json': manifest({ dependencies: { inner: '1.0.0' } }),
 	'root/@types/both/index.d.ts': OLD,
 	'root/both/index.d.ts': own('root folder'),
 	'root/both/package.json': manifest({ types: './index.d.ts' }),
@@ -57,6 +62,7 @@ const EXPECTED: [module: string, types: string][] = [
 	['bare', 'bare index'],
 	['ending', 'no ending'],
 	['untyped', 'only @types'],
+	['inner/lib/part', 'inner part'],
 ];
 
 /**

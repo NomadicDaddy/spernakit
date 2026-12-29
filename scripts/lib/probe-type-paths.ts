@@ -3,10 +3,11 @@
  *
  * TypeScript takes a package's own types before an @types package beside it. A `paths` match skips that rule and
  * knows nothing of a package's `exports`, so an outdated @types package would win: nodemailer brings its own types
- * from version 10 on, and an app may still have @types/nodemailer 8.
+ * from version 10 on, and an app may still have @types/nodemailer 8. Without an @types package, an inner module such as
+ * nodemailer/lib/addressparser is found through `exports` alone, so the packages that a manifest names count, too.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 type ExportTarget = { [condition: string]: ExportTarget } | null | string;
 
@@ -63,11 +64,23 @@ function pathsOfPackage(name: string, root: string): Record<string, string[]> {
 	);
 }
 
+/** The packages that the manifest beside a node_modules folder names. */
+function dependenciesBeside(folder: string): string[] {
+	const file = join(dirname(folder), 'package.json');
+	if (!existsSync(file)) return [];
+	const { dependencies, devDependencies } = JSON.parse(readFileSync(file, 'utf8')) as {
+		dependencies?: Record<string, string>;
+		devDependencies?: Record<string, string>;
+	};
+	return Object.keys({ ...dependencies, ...devDependencies });
+}
+
 /**
  * The `paths` of the throwaway app's tsconfig.
  *
  * @param dependencyFolders - The node_modules folders, the one that counts first at the front
- * @returns A package's own types wherever an @types package lies beside it, then the @types folders, then the packages
+ * @returns The own types of each package that a manifest names or an @types package lies beside, then the @types
+ *   folders, then the packages
  */
 function probeTypePaths(dependencyFolders: string[]): Record<string, string[]> {
 	const paths: Record<string, string[]> = {
@@ -80,7 +93,7 @@ function probeTypePaths(dependencyFolders: string[]): Record<string, string[]> {
 		.filter((dir) => existsSync(dir))
 		.flatMap((dir) => readdirSync(dir))
 		.map((name) => (name.includes('__') ? `@${name.replace('__', '/')}` : name));
-	for (const name of new Set(typed)) {
+	for (const name of new Set([...typed, ...dependencyFolders.flatMap(dependenciesBeside)])) {
 		const root = dependencyFolders
 			.map((dir) => join(dir, name))
 			.find((dir) => existsSync(join(dir, 'package.json')));
