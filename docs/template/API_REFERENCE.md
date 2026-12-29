@@ -1810,9 +1810,12 @@ Returns a dashboard with all its widget configurations.
 | `widgets[].col`             | integer | Yes      | Grid column position (>= 0)        |
 | `widgets[].width`           | integer | Yes      | Widget width (1-12)                |
 | `widgets[].height`          | integer | Yes      | Widget height (>= 1)               |
-| `widgets[].timeRange`       | string  | No       | One of WIDGET_TIME_RANGES, as `6h` |
+| `widgets[].timeRange`       | string  | No       | Time range (see below)             |
 | `widgets[].refreshInterval` | integer | No       | Refresh interval in seconds (>= 5) |
 | `widgets[].options`         | object  | No       | Additional widget options          |
+
+`timeRange` is `1h`, `6h`, `12h`, `24h`, `7d` or `30d`. Creating, updating and importing a dashboard answer HTTP 400 to
+any other value.
 
 **Response:** 201 Created with the dashboard data.
 
