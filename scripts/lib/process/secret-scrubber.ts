@@ -61,29 +61,41 @@ function redactText(text: string, secrets: readonly string[]): string {
 }
 
 /**
- * Stateful text scrubber. It retains complete lines and enough literal overlap that a secret split
- * across arbitrary child-process chunks cannot be written before the full match is visible.
+ * Stateful text scrubber. It gives out each line as soon as the line is complete, so that the short
+ * message of a server that then waits is seen at once. The rest stays until more text arrives, and
+ * so do the lines that hold a part of a secret with a line break in it.
  */
 class SecretScrubber {
 	private readonly decoder = new TextDecoder();
-	private readonly overlap: number;
+	/** Only a secret with a line break can be cut in two at the end of a line. */
+	private readonly multiline: readonly string[];
 	private readonly secrets: readonly string[];
 	private pending = '';
 
 	constructor(secrets: readonly string[]) {
 		this.secrets = secrets;
-		this.overlap = Math.max(1, ...secrets.map((value) => value.length)) - 1;
+		this.multiline = secrets.filter((value) => value.includes('\n'));
 	}
 
 	push(chunk: Uint8Array): string {
 		this.pending += this.decoder.decode(chunk, { stream: true });
-		const safeBoundary = this.pending.length - this.overlap;
-		if (safeBoundary <= 0) return '';
-		const end = this.pending.lastIndexOf('\n', safeBoundary - 1) + 1;
-		if (end <= 0) return '';
+		const end = this.safeEnd();
 		const ready = this.pending.slice(0, end);
 		this.pending = this.pending.slice(end);
 		return redactText(ready, this.secrets);
+	}
+
+	/** The end of the last complete line before which no secret begins that goes on after it. */
+	private safeEnd(): number {
+		let end = this.pending.lastIndexOf('\n') + 1;
+		for (let start = end - 1; start >= 0; start--) {
+			const isCut = this.multiline.some((secret) => {
+				const seen = this.pending.slice(start, start + secret.length);
+				return start + secret.length > end && secret.startsWith(seen);
+			});
+			if (isCut) end = start === 0 ? 0 : this.pending.lastIndexOf('\n', start - 1) + 1;
+		}
+		return end;
 	}
 
 	finish(): string {

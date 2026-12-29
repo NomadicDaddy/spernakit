@@ -28,6 +28,16 @@ if ((output.match(/\[REDACTED\]/g) ?? []).length < 4) {
 const assignment = redactText('token = split-token-value', []);
 if (assignment.includes('split-token-value')) failures.push('token assignment was not redacted');
 
+const early = new SecretScrubber([secret, 'x'.repeat(64)]);
+const push = (text: string): string => early.push(Buffer.from(text));
+if (push('No database\nretr') !== 'No database\n') failures.push('a complete line was held back');
+if (push('y\nkey line-one\nline-two/tok') !== 'retry\n')
+	failures.push('half a secret was given out');
+if (push('en=value') !== '') failures.push('a secret was cut at its line break');
+if (push('\nkey line-one\nother\n') !== 'key [REDACTED]\nkey line-one\nother\n') {
+	failures.push('a complete secret, or the text after it, was held back');
+}
+
 const encryptionKey = 'e'.repeat(64);
 const backupEncryptionKey = 'b'.repeat(64);
 const collected = collectConfiguredSecrets(resolve(import.meta.dir, '..'), {

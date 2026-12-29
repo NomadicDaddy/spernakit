@@ -130,6 +130,8 @@ function processLogLines(cleanMessage: string): string {
 }
 
 interface DevServer {
+	/** Resolves when the process has ended and all it printed is out. */
+	closed: Promise<unknown>;
 	proc: ChildProcess;
 	/** Missing when the process could not be started at all. */
 	service?: LaunchedService;
@@ -164,34 +166,22 @@ function startServer(name: string, command: string, args: string[], color: strin
 			? undefined
 			: { name, pid: proc.pid, start: writePidFile(logsDir, name, proc.pid) };
 
-	// Handle stdout
-	proc.stdout?.on('data', (data: Buffer) => {
-		const message = stdoutScrubber.push(data);
-		if (!message) return;
+	/** Show what a server printed, and copy it to its log without the colors. */
+	const showOutput = (message: string): void => {
 		log(name, message, color);
-
-		// Strip ANSI codes before writing to file
-		const cleanMessage = stripAnsi(message);
-		logStream?.write(processLogLines(cleanMessage));
-	});
-
-	// Handle stderr
-	proc.stderr?.on('data', (data: Buffer) => {
-		const message = stderrScrubber.push(data);
-		if (!message) return;
-		log(name, message, colors['red'] ?? '');
-
-		// Strip ANSI codes before writing to file
-		const cleanMessage = stripAnsi(message);
-		errorStream?.write(processLogLines(cleanMessage));
-	});
+		logStream?.write(processLogLines(stripAnsi(message)));
+	};
+	const showError = (message: string): void => {
+		log(name, message, colors['red']);
+		errorStream?.write(processLogLines(stripAnsi(message)));
+	};
+	proc.stdout?.on('data', (data: Buffer) => showOutput(stdoutScrubber.push(data)));
+	proc.stderr?.on('data', (data: Buffer) => showError(stderrScrubber.push(data)));
 
 	// Handle process exit
 	proc.on('close', (code: null | number) => {
-		const stdoutTail = stdoutScrubber.finish();
-		const stderrTail = stderrScrubber.finish();
-		if (stdoutTail) logStream?.write(processLogLines(stripAnsi(stdoutTail)));
-		if (stderrTail) errorStream?.write(processLogLines(stripAnsi(stderrTail)));
+		showOutput(stdoutScrubber.finish());
+		showError(stderrScrubber.finish());
 		const exitColor = code === 0 ? colors['green'] : colors['red'];
 		log(name, `Process exited with code ${code}`, exitColor ?? '');
 		// A server can outlive the process launched for it. stop.ts still needs its record then.
@@ -207,9 +197,11 @@ function startServer(name: string, command: string, args: string[], color: strin
 		errorStream?.write(
 			`[${new Date().toISOString()}] ERROR: ${redactText(error.message, configuredSecrets)}\n`,
 		);
+		if (!service) endServers();
 	});
 
-	return service ? { proc, service } : { proc };
+	const closed = new Promise((resolve) => proc.on('close', resolve));
+	return service ? { closed, proc, service } : { closed, proc };
 }
 
 // Start servers
@@ -257,16 +249,22 @@ function endServers(): never {
 
 /**
  * Record the process that listens for a server, once it does. A server that isn't up yet may take
- * as long as it needs, because its code may be waiting for a fix. An answer from anything else
- * ends the launch: the browser would talk to the wrong program.
+ * as long as it needs, because its code may be waiting for a fix. The launch fails when its process
+ * ends before that, or when anything else answers: the browser would talk to the wrong program.
  */
-async function watchStart(service: LaunchedService, port: number): Promise<void> {
+async function watchStart({ closed, service }: DevServer, port: number): Promise<void> {
+	if (!service) return;
 	const { name } = service;
 	for (;;) {
 		const result = await waitForService(service, { label: name, logsDir, port });
 		if (result === 'listening') return;
+		// What it printed last says why. A program it left behind can keep its output open.
+		if (result === 'exited') await Promise.race([closed, Bun.sleep(2_000)]);
 		if (result !== 'timeout' && !(await isPortFree(port, 3_000))) break;
-		if (result === 'exited') return;
+		if (result === 'exited') {
+			log(name, `Ended before it listened on port ${String(port)}`, colors['red']);
+			endServers();
+		}
 		log(name, `Still not listening on port ${String(port)}`, colors['yellow']);
 	}
 	log(name, `Port ${String(port)} answers, but not confirmed as this ${name}`, colors['red']);
@@ -292,8 +290,8 @@ process.on('unhandledRejection', (reason: unknown, promise: Promise<unknown>) =>
 });
 
 const { backendPort = 3331, frontendPort = 3330 } = config.server ?? {};
-if (backend.service) void watchStart(backend.service, backendPort);
-if (frontend.service) void watchStart(frontend.service, frontendPort);
+void watchStart(backend, backendPort);
+void watchStart(frontend, frontendPort);
 
 // Keep the process alive
 process.stdin.resume();

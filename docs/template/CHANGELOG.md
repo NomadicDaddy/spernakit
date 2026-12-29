@@ -14,6 +14,8 @@ this release.
 - **A start counts only when the app's own server has the port.** `start` used to report "listening" and "running" when
   another program answered there.
 - `dev:quick` records its servers like `dev`, so `bun run stop` finds them. It still writes no log files.
+- `dev` ends with an error, and ends the other server too, when the backend or the frontend ends before it has its port.
+  It used to go on with the one that was left.
 - **The logs of `bun run start` no longer grow without end.** The backend's and the frontend's logs are moved aside at 10 MB
   and with the first line on a new day, and the seven newest are kept for each. The logs of `dev` follow the same rule.
   What is moved aside from now on has a new kind of name, such as `backend-2026-12-29T13-31-05-1.log`. On Windows, a log
@@ -27,6 +29,7 @@ this release.
 
 - On Linux and macOS, a server that ignores the request to stop is ended together with the process that started it. It
   could stay behind.
+- `dev` shows the last lines of a server that ends or waits for a fix, which often say why. They stood only in the log.
 - A process that belongs to another account no longer counts as ended just because this account may not touch it.
 - A second request to stop no longer starts the backend's shutdown again while the first one is still running, for example
   when Ctrl+C is pressed twice.
@@ -53,6 +56,19 @@ this release.
   numbers now, which can be empty. One that asked whether a port is taken calls `isPortFree` in `port-holder.ts`. It
   answers the other way around, and any program that accepts a connection counts. To wait for a successful HTTP
   response, use `scripts/wait-for-http.ts`.
+
+### Known issues
+
+- The code audits were not rerun for this release. Security and logic were last checked on 2026-12-24, the other audits
+  on 2026-12-09 or earlier; everything since then has had its own review.
+- The dialog that turns on two-factor authentication can be closed before the recovery codes are saved. It is already
+  on by then, and those codes aren't shown again. Replace them under Profile > Security.
+- Up to 3.54.0, the Docker Compose example in the deployment guide contained a field-encryption key and a cookie secret
+  that work, and the app accepts both. **If you copied one of them, replace it:** CONFIGURATION.md describes how, under
+  Key Rotation.
+- This list isn't complete. Our reviews have 223 open findings. None are rated high or critical. Some concern what
+  users or operators can meet, most of them small; the others concern tests and tools. They are planned for later
+  versions.
 
 ## [3.57.0] - 2026-12-29
 

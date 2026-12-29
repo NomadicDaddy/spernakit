@@ -30,13 +30,18 @@ const ENV_KEYS = [
 	'USERPROFILE',
 	'WINDIR',
 ];
+/** Far more than any launcher needs. One that hangs must not hang the test. */
+const RUN_MS = 90_000;
+/** Stands in the config, so the launchers have to keep it out of what they print. */
+export const MADE_UP_KEY = 'made-up-key-'.repeat(6);
 export const SERVICES = ['backend', 'frontend'] as const;
 type Service = (typeof SERVICES)[number];
 export type Ports = Record<Service, number>;
 
 /**
  * A server that answers with its own process number. It notes a polite stop in `<service>.asked`,
- * and can be told to ignore it.
+ * and can be told to ignore it, or to fail at its start with a short message that holds a secret.
+ * With `ending`, that message has no line end, and the process ends.
  */
 function serverSource(service: Service): string {
 	return `import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -46,7 +51,15 @@ process.on('SIGTERM', () => {
 	writeFileSync(root + '/${service}.asked', '');
 	process.exit(0);
 });
-const { server } = JSON.parse(readFileSync(root + '/config/app.json', 'utf8'));
+const { security, server } = JSON.parse(readFileSync(root + '/config/app.json', 'utf8'));
+if (existsSync(root + '/broken-${service}')) {
+	const reason = 'No ${service} today: ' + security.encryptionKey;
+	if (existsSync(root + '/ending')) {
+		process.stderr.write(reason);
+		process.exit(3);
+	}
+	throw new Error(reason);
+}
 Bun.serve({ fetch: () => new Response(String(process.pid)), hostname: '127.0.0.1', port: server.${service}Port });
 `;
 }
@@ -98,6 +111,7 @@ export class Checkout {
 			type: 'module',
 		});
 		write('config/app.json', {
+			security: { encryptionKey: MADE_UP_KEY },
 			server: { backendPort: ports.backend, frontendPort: ports.frontend },
 		});
 		// The real one needs an installed package, and nothing here depends on what it writes.
@@ -142,11 +156,13 @@ export class Checkout {
 
 	async run(script: string): Promise<{ code: number; output: string }> {
 		const child = this.launch(script);
+		const limit = setTimeout(() => killProcess(child.pid, `${script}, which hangs`), RUN_MS);
 		const [out, err, code] = await Promise.all([
 			new Response(child.stdout).text(),
 			new Response(child.stderr).text(),
 			child.exited,
 		]);
+		clearTimeout(limit);
 		return { code, output: out + err };
 	}
 

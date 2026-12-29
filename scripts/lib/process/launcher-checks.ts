@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { killProcess } from './kill.ts';
-import { Checkout, type Ports, SERVICES } from './launcher-checkout.ts';
+import { Checkout, MADE_UP_KEY, type Ports, SERVICES } from './launcher-checkout.ts';
 import { isProcessAlive } from './pid-files.ts';
 import { isPortFree } from './port-holder.ts';
 
@@ -133,6 +133,43 @@ async function checkQuick({ assert, first, ports }: Case): Promise<void> {
 	}
 }
 
+/** A server whose process ends at its start: the reason is shown, and the launch fails as a whole. */
+async function checkFailedStart({ assert, first, ports }: Case): Promise<void> {
+	for (const file of ['broken-frontend', 'ending'])
+		writeFileSync(path.join(first.root, file), '');
+	for (const script of ['dev', 'dev:quick']) {
+		const { code, output } = await first.run(script);
+		assert(code !== 0, `${script} must fail when a server ends at its start`);
+		assert(output.includes('No frontend today'), `${script} must show the reason: ${output}`);
+		assert(!output.includes(MADE_UP_KEY), `${script} must keep the secret out of it`);
+		assert(await arePortsFree(ports), `${script} must leave no server behind`);
+	}
+}
+
+/** The backend's process stays and waits for a fix, so its short message has to appear meanwhile. */
+async function checkWaitingStart({ assert, first }: Case): Promise<void> {
+	writeFileSync(path.join(first.root, 'broken-backend'), '');
+	const quick = first.launch('dev:quick');
+	let output = '';
+	const read = async (stream: ReadableStream<Uint8Array>): Promise<void> => {
+		const decoder = new TextDecoder();
+		for await (const chunk of stream) output += decoder.decode(chunk, { stream: true });
+	};
+	const isRead = Promise.all([read(quick.stdout), read(quick.stderr)]);
+	try {
+		assert(
+			await until(() => output.includes('No backend today')),
+			`dev:quick must show why the backend waits: ${output}`,
+		);
+		assert(quick.exitCode === null, 'dev:quick must wait for the fix');
+		assert(!output.includes(MADE_UP_KEY), 'dev:quick must keep the secret out of it');
+	} finally {
+		await first.run('stop');
+		killProcess(quick.pid, 'dev:quick');
+		await Promise.all([isRead, quick.exited]);
+	}
+}
+
 /** A server that ignores the polite stop must not outlive the process launched for it. */
 async function checkStubbornServer({ assert, first, ports }: Case): Promise<void> {
 	writeFileSync(path.join(first.root, 'stubborn'), '');
@@ -169,6 +206,8 @@ export async function checkLaunchers(context: LauncherContext): Promise<void> {
 		checkServerLeftAlone,
 		checkFirstStartAfterUpdate,
 		checkQuick,
+		checkFailedStart,
+		checkWaitingStart,
 		// Windows has no polite stop for these programs.
 		...(process.platform === 'win32' ? [] : [checkStubbornServer]),
 	];
