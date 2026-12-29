@@ -541,6 +541,8 @@ stop servers that they started and recorded in this checkout's `logs/` folder.
 - A server that you started with `bun run dev:backend` or `bun run dev:frontend`. Press Ctrl+C in its terminal.
 - Another checkout, or another app with the same ports. Run `bun run stop` there.
 - A server from before an update to Spernakit 3.58, or one whose files in `logs/` were deleted. Stop it by its number.
+- On Windows, a backend that was left behind when the process `bun run dev` launched for it was ended alone. The backend
+  gets a new process each time a file is saved, so its record can be out of date. Stop it by its number.
 
 **Solution:** find out which program has the port:
 

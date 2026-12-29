@@ -72,6 +72,33 @@ function tlsServerName(configuredUrl: string, pinned: boolean): string | undefin
 	return pinned && parsed.protocol === 'https:' ? parsed.hostname : undefined;
 }
 
+/**
+ * The part of a webhook URL that is safe to log: its host and port, without the userinfo, path or
+ * query, any of which can carry the credential an incoming-webhook URL embeds.
+ * @param url The configured webhook URL.
+ * @returns The URL's host, or `[unparseable]` when it is not a valid URL.
+ */
+function webhookLogHost(url: string): string {
+	try {
+		return new URL(url).host;
+	} catch {
+		return '[unparseable]';
+	}
+}
+
+/**
+ * Why a request failed, in words of our own or the error's code. The message and the error itself
+ * can hold the whole address, and a webhook's path is often its credential, so neither is passed on.
+ * @param err - What the request threw
+ * @returns The code when it is a plain word, `timed out`, or `request failed`
+ */
+function failureReason(err: unknown): string {
+	if (!(err instanceof Error)) return 'request failed';
+	if (err.name === 'AbortError' || err.name === 'TimeoutError') return 'timed out';
+	const { code } = err as { code?: unknown } & Error;
+	return typeof code === 'string' && /^\w+$/.test(code) ? code : 'request failed';
+}
+
 async function sendWebhookRequest(
 	url: string,
 	payload: object,
@@ -99,21 +126,7 @@ async function sendWebhookRequest(
 		};
 	} catch (err) {
 		clearTimeout(timeout);
-		return { error: err instanceof Error ? err.message : 'Unknown error', ok: false };
-	}
-}
-
-/**
- * The part of a webhook URL that is safe to log: its host and port, without the userinfo, path or
- * query, any of which can carry the credential an incoming-webhook URL embeds.
- * @param url The configured webhook URL.
- * @returns The URL's host, or `[unparseable]` when it is not a valid URL.
- */
-function webhookLogHost(url: string): string {
-	try {
-		return new URL(url).host;
-	} catch {
-		return '[unparseable]';
+		return { error: failureReason(err), ok: false };
 	}
 }
 
@@ -188,11 +201,17 @@ async function sendWebhookAlert(alert: AlertData): Promise<AlertNotificationResu
 	}
 
 	logger.error(
-		{ alertId: alert.id, channel: 'webhook', error: result.error, statusCode: result.status },
+		{
+			alertId: alert.id,
+			channel: 'webhook',
+			error: result.error,
+			host: webhookLogHost(alerting.webhook.url),
+			statusCode: result.status,
+		},
 		'Webhook failed',
 	);
 	return { channel: 'webhook', error: result.error ?? 'Unknown error', success: false };
 }
 
-export { sendWebhookAlert, tlsServerName, webhookLogHost };
+export { failureReason, sendWebhookAlert, sendWebhookRequest, tlsServerName, webhookLogHost };
 export type { AlertData, AlertNotificationResult };

@@ -1,3 +1,4 @@
+import { webhookLogHost } from '../services/notification/alertWebhook.ts';
 import { getConfig } from './configLoader.ts';
 
 /**
@@ -23,6 +24,13 @@ function presence(value: string | undefined): string {
 	return value ? REDACTED : NOT_SET;
 }
 
+/** The host of the alert webhook. The rest of its address often holds the credential. */
+function webhookHost(url: string): string {
+	if (!url) return NOT_SET;
+	// A URL such as mailto: has no host.
+	return (URL.canParse(url) && webhookLogHost(url)) || REDACTED;
+}
+
 /** Replace every header value with the redaction placeholder, preserving key names. */
 function redactHeaderValues(headers: Record<string, string>): Record<string, string> {
 	const result: Record<string, string> = {};
@@ -41,7 +49,8 @@ function redactHeaderValues(headers: Record<string, string>): Record<string, str
  * are whitelisted into the snapshot; the security, oauth, email, apiKeys,
  * roles, dashboards and testing sections are excluded entirely.
  * Remaining secret-bearing leaves (database URL, S3 credentials, alerting
- * webhook secret and headers) are masked with `[REDACTED]`.
+ * webhook secret and headers) are masked with `[REDACTED]`, and of the
+ * alerting webhook's URL only the host is shown.
  */
 function getRedactedConfigSnapshot(): RuntimeConfigSnapshot {
 	const c = getConfig();
@@ -59,7 +68,7 @@ function getRedactedConfigSnapshot(): RuntimeConfigSnapshot {
 				headers: redactHeaderValues(c.alerting.webhook.headers),
 				secret: presence(c.alerting.webhook.secret),
 				timeoutMs: c.alerting.webhook.timeoutMs,
-				url: c.alerting.webhook.url,
+				url: webhookHost(c.alerting.webhook.url),
 			},
 		},
 		app: {

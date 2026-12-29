@@ -410,7 +410,7 @@ them.
 **Required Role:** SYSOP only
 
 Read-only view of the configuration the app started with: the config file merged with the defaults. A filter finds
-sections and keys. Keys, secrets and credentials are redacted. To change a value, edit the config file and restart.
+sections and keys. Keys, secrets and credentials are redacted, and of the alert webhook's address only the host is shown. To change a value, edit the config file and restart.
 
 ---
 

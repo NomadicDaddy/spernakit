@@ -15,7 +15,9 @@
  * It also holds the webhook URL out of the logs. An incoming-webhook URL often carries its
  * credential in the path or the userinfo, and a failed URL validation logged the whole URL on every
  * retry. The validation failure now logs only the host, and the configured URL is registered for
- * value redaction, so it is censored wherever else it appears in a log line.
+ * value redaction, so it is censored wherever else it appears in a log line. Runtime Config shows
+ * only its host, and a failed request passes on only the error's code
+ * (lib/webhook-address-checks.ts).
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -35,6 +37,7 @@ import {
 	pinToAddress,
 	validateWebhookUrl,
 } from '../backend/src/utils/urlValidator.ts';
+import { checkWebhookAddress } from './lib/webhook-address-checks.ts';
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const failures: string[] = [];
@@ -134,6 +137,8 @@ equal(
 	'A url under an unregistered path is left as it was',
 );
 
+await checkWebhookAddress(equal, logged);
+
 // The SSRF validator (webhook-ssrf-ipv6-hardening). Literal IPs only, so nothing here resolves DNS.
 const bare = new URL('https://hooks.example.com/x');
 bare.hostname = '2606:4700::1111';
@@ -152,6 +157,13 @@ equal(
 	pinToAddress('https://hooks.example.com/x', 'hooks.example.com'),
 	null,
 	'A pin that leaves the host unchanged is refused',
+);
+equal(
+	/error: result\.error,\s+host: webhookLogHost\(alerting\.webhook\.url\),\s+statusCode/.test(
+		source,
+	),
+	true,
+	'A failed request logs the reason and the host, and nothing else about the address',
 );
 equal(
 	/resolvedUrl \?\? alerting\.webhook\.url/.test(source),

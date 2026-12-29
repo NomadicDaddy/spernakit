@@ -651,7 +651,12 @@
 						".aidd/**",
 						".claude/**"
 					],
-					"inputs": ["backend/src/**", "scripts/test-webhook-tls-name.ts"]
+					"inputs": [
+						"backend/src/**",
+						"scripts/lib/isolated-config.ts",
+						"scripts/lib/webhook-address-checks.ts",
+						"scripts/test-webhook-tls-name.ts"
+					]
 				},
 				"description": "An alert webhook pinned to a resolved IP verifies its certificate against the configured hostname, IPv6 pins keep their brackets, and blocked IPv4 and IPv6 literals are refused at startup and at call time",
 				"name": "test:webhook-tls-name",

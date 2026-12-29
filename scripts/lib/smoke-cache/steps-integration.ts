@@ -1,7 +1,8 @@
 /**
- * Cache dependencies for the feature-integration guard and its real-CLI regression.
+ * Cache dependencies for the feature-integration guard and its real-CLI regression, and for the
+ * checks that run real servers.
  *
- * These entries move together because the regression exercises the guard against an isolated
+ * The first two move together because the regression exercises the guard against an isolated
  * project root. Keeping them outside `steps-checks.ts` leaves that broader guard map below the
  * repository's 300-line ceiling.
  */
@@ -69,6 +70,15 @@ export const INTEGRATION_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 			'scripts/start.ts',
 			'scripts/stop.ts',
 			'scripts/test-wait-for-port.ts',
+		],
+	},
+	'test:webhook-tls-name': {
+		excludes: COMMON_EXCLUDES,
+		globs: [
+			'backend/src/**',
+			'scripts/lib/isolated-config.ts',
+			'scripts/lib/webhook-address-checks.ts',
+			'scripts/test-webhook-tls-name.ts',
 		],
 	},
 };
