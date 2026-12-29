@@ -72,8 +72,8 @@ function DatabaseTab() {
 
 	const { error: schemaError } = useQuery({
 		enabled: databaseAdminEnabled,
-		// Each panel that reads the tables shows the failure.
-		meta: LIST_SAYS_SO,
+		// Each panel shows the failure, except Data once a table is chosen: it only misses the picker.
+		...(!(activePanel === 'data' && selectedTable) && { meta: LIST_SAYS_SO }),
 		queryFn: getSchema,
 		queryKey: ['database-admin', 'schema'],
 		retry: (failureCount, error) => {

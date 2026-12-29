@@ -19,7 +19,8 @@ this release.
 - A list that couldn't be loaded says so, instead of saying that it is empty. After a refusal Users read "No users yet.
   Create the first account", and System Health read "No active alerts. Health checks are passing". Now it says "You don't
   have access to the users", or "Couldn't load the users" with "Try again", or with "Clear filters" after a filter the
-  server refused. This holds for the template's lists, and nothing is announced a second time in the corner. Rows from
+  server refused. This holds for the template's lists, and a
+  failure that a page shows this way isn't announced in the corner as well. Rows from
   before stay when a refresh fails, and a list that was empty before no longer says so then.
 - On a phone the text of a table without rows stays in view. It was centered in the whole width of the table, which is
   wider than the screen, and was cut off on the right.

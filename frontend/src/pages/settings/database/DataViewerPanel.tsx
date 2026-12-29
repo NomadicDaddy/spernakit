@@ -86,7 +86,8 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 		error: schemaError,
 		refetch: refetchSchema,
 	} = useQuery({
-		meta: LIST_SAYS_SO,
+		// Only the state without a table has a place to say so.
+		...(!tableName && { meta: LIST_SAYS_SO }),
 		queryFn: getSchema,
 		queryKey: ['database-admin', 'schema'],
 		staleTime: STALE_TIME_SHORT,

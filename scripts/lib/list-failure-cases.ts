@@ -135,6 +135,65 @@ async function earlierRowsStay({ assert }: Checks): Promise<void> {
 	);
 }
 
+interface Place {
+	enabled?: boolean;
+	meta?: Record<string, boolean>;
+}
+
+/** A refusal is announced in the corner unless a place that is waiting for the answer shows it. */
+async function cornerSpeaksForSilentPlaces(
+	ApiError: ApiErrorClass,
+	{ assert }: Checks,
+): Promise<void> {
+	const { QueryObserver } = await loadFromFrontend<{
+		QueryObserver: new (
+			client: unknown,
+			options: object,
+		) => { subscribe: (listener: () => void) => () => void };
+	}>('@tanstack/react-query');
+	const { queryClient } = await loadFromFrontend<{
+		queryClient: { invalidateQueries: (filter: object) => Promise<void> };
+	}>('./src/lib/queryClient.ts');
+	const { LIST_SAYS_SO } = await loadFromFrontend<{ LIST_SAYS_SO: Record<string, boolean> }>(
+		'./src/lib/loadFailure.ts',
+	);
+	const { toast } = await loadFromFrontend<{ toast: { error: unknown } }>('sonner');
+	const shown: string[] = [];
+	toast.error = (message: string) => shown.push(message);
+	const queryFn = () => Promise.reject(new ApiError('Refused', 403, 'AUTH_PERMISSION_DENIED'));
+	const watch = (queryKey: string[], places: Place[]) =>
+		places.map((place) =>
+			new QueryObserver(queryClient, { queryFn, queryKey, ...place }).subscribe(
+				() => undefined,
+			),
+		);
+
+	const silent: Place = {};
+	const list: Place = { meta: LIST_SAYS_SO };
+	const cases: [name: string, places: Place[], isAnnounced: boolean][] = [
+		['a place without a word of its own', [silent], true],
+		['a list beside a silent place', [silent, list], false],
+		['a list that is switched off', [{ ...list, enabled: false }, silent], true],
+	];
+	for (const [name, places, isAnnounced] of cases) {
+		shown.length = 0;
+		const leave = watch(['corner', name], places);
+		await Bun.sleep(5);
+		assert(shown.length > 0 === isAnnounced, `${name}: the corner says "${shown.join()}"`);
+		for (const stop of leave) stop();
+	}
+
+	const queryKey = ['corner', 'a page that is gone'];
+	const [stay, leave] = watch(queryKey, [silent, list]);
+	await Bun.sleep(5);
+	leave?.();
+	shown.length = 0;
+	await queryClient.invalidateQueries({ queryKey });
+	await Bun.sleep(5);
+	assert(shown.length > 0, 'a list whose page is gone still keeps the corner quiet');
+	stay?.();
+}
+
 const SOURCE = resolve(import.meta.dir, '../../frontend/src');
 /** The parts themselves, which show what they are given. */
 const PARTS = ['components/shared/data-table/', 'components/shared/LoadFailed.tsx'];
@@ -204,5 +263,6 @@ export async function listFailureCases(
 	app.useWorkspace(1);
 	await pagesSaySo(app, ApiError, checks);
 	await earlierRowsStay(checks);
+	await cornerSpeaksForSilentPlaces(ApiError, checks);
 	everyListIsCovered(checks);
 }
