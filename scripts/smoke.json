@@ -294,7 +294,7 @@
 				},
 				{
 					"command": "bun run test:temp-db-teardown",
-					"description": "A temp-database gate removes exactly the directory it created, and a leftover is reported as a [WARN] with its path and error code instead of hidden"
+					"description": "A temp-database gate removes exactly the directory it created, however the gate ends, and a leftover is reported as a [WARN] with its path and error code instead of hidden"
 				},
 				{
 					"command": "bun run test:security-txt",
@@ -390,7 +390,7 @@
 				},
 				{
 					"command": "bun run test:acl-child-environment",
-					"description": "The Windows ACL helper starts icacls with only the OS variables it needs, so injected application secrets never reach the child"
+					"description": "The Windows ACL helper starts icacls and whoami by their System32 path with only the OS variables they need, and makes a path owner-only by SID, even without USERNAME"
 				},
 				{
 					"command": "bun run test:scheduler-long-interval",
@@ -518,7 +518,7 @@
 				},
 				{
 					"command": "bun run test:dashboard-share-revoke",
-					"description": "A dashboard share link can be revoked, answers like an unknown token afterwards, rotates on the next share, and is cleared when the dashboard is deleted"
+					"description": "A dashboard share link can be revoked, answers like an unknown token afterward, rotates on the next share, and is cleared when the dashboard is deleted; a widget's time range comes from the shared list"
 				},
 				{
 					"command": "bun run test:view-transition-abort",

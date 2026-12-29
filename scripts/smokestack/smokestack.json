@@ -2166,7 +2166,7 @@
 						"backend/drizzle/**"
 					]
 				},
-				"description": "A dashboard share link can be revoked, answers like an unknown token afterwards, rotates on the next share, and is cleared when the dashboard is deleted; a widget's time range comes from the shared list",
+				"description": "A dashboard share link can be revoked, answers like an unknown token afterward, rotates on the next share, and is cleared when the dashboard is deleted; a widget's time range comes from the shared list",
 				"name": "test:dashboard-share-revoke",
 				"run": ["bun", "run", "test:dashboard-share-revoke"]
 			},

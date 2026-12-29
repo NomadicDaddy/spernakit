@@ -232,7 +232,7 @@ Steps (in order):
 37. `bun run test:audit-secret-redaction`
     - Audit rows never store a credential: provider keys, Bearer tokens, credential fields and URL userinfo or query are removed from details, and identifiers survive.
 38. `bun run test:temp-db-teardown`
-    - A temp-database gate removes exactly the directory it created, and a leftover is reported as a [WARN] with its path and error code instead of hidden.
+    - A temp-database gate removes exactly the directory it created, however the gate ends, and a leftover is reported as a [WARN] with its path and error code instead of hidden.
 39. `bun run test:security-txt`
     - security.txt names a contact that reaches somebody, or answers 404.
 40. `bun run test:smtp-silent-server`
@@ -280,7 +280,7 @@ Steps (in order):
 61. `bun run test:config-key-files`
     - New keys go only into owner-only files: the container's first start and generate-keys secure a file before they write to it, and generate-keys rotates and backs up the config that CONFIG_DIR selects.
 62. `bun run test:acl-child-environment`
-    - The Windows ACL helper starts icacls with only the OS variables it needs, so injected application secrets never reach the child.
+    - The Windows ACL helper starts icacls and whoami by their System32 path with only the OS variables they need, and makes a path owner-only by SID, even without USERNAME.
 63. `bun run test:scheduler-long-interval`
     - A scheduled task whose interval passes setTimeout's 24.8-day ceiling waits in chunks and runs once at its deadline, cancels cleanly mid-wait, and an interval past 2^53 - 1 is refused.
 64. `bun run test:scheduler-catch-up`
@@ -344,7 +344,7 @@ Steps (in order):
 93. `bun run test:alert-list-widget`
     - The custom dashboard Alert List shows unresolved health alerts to an ADMIN in a private view, says all clear only after a successful response, shows an error state for a failed request, and shows no alert content in a public view or below ADMIN even with a warm cache.
 94. `bun run test:dashboard-share-revoke`
-    - A dashboard share link can be revoked, answers like an unknown token afterwards, rotates on the next share, and is cleared when the dashboard is deleted.
+    - A dashboard share link can be revoked, answers like an unknown token afterward, rotates on the next share, and is cleared when the dashboard is deleted; a widget's time range comes from the shared list.
 95. `bun run test:view-transition-abort`
     - Navigating again before a view transition has finished raises nothing, a transition that failed for another reason is still reported, a navigation that ran no transition is untouched, the cross-document opt-in stays out of the stylesheet, and the crawl is not taught to ignore the message.
 96. `bun run test:dialog-focus-return`
