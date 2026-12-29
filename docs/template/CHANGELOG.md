@@ -33,6 +33,8 @@ this release.
 
 - `check-critical-path.ts --update-budget` leaves 3 KB of room for the first page instead of 2. The rule for both size
   limits, the same for every app, now stands in `DEVELOPMENT.md` under "Size Limits of the Frontend Build".
+- The template's own size limits are set by that rule: 185.56 KB for the first page and 196.19 KB for its scripts, today's
+  size plus 3 KB, and today's size plus 10 percent for all pages together.
 
 ### Upgrade notes
 
