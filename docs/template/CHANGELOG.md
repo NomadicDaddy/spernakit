@@ -3,14 +3,14 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.57.0] - 2026-12-29
 
 ### Changed
 
 - **The API takes a dashboard widget's time range only from the list on the page:** 1h, 6h, 12h, 24h, 7d and 30d. It
   used to store any short text, and answers 400 now. A widget that already holds something else still opens. Saving the
-  widgets in the dashboard editor replaces that value with 6h, and an export writes 6h into its file. An app that offers a range of its own adds it to `WIDGET_TIME_RANGES` in
-  `shared/src/dashboardWidgets.ts`.
+  widgets in the dashboard editor replaces that value with 6h, and an export writes 6h into its file. An app
+  that offers a range of its own adds it to `WIDGET_TIME_RANGES` in `shared/src/dashboardWidgets.ts`.
 
 ### Fixed
 
@@ -21,8 +21,8 @@ this release.
   SID when it reports who has access, and the check for backups refused what it couldn't read. It now asks Windows for
   the full SID.
 - **The helpers for temporary test databases try to remove their folders when the process exits,** including after an
-  error or an early exit. They warn if they can't confirm the removal. An app's own tests get this through `startTempDatabase` and `startFixture`,
-  without a change.
+  error or an early exit. They warn if they can't confirm the removal. An app's own tests get
+  this through `startTempDatabase` and `startFixture`, without a change.
 - **Two tests no longer read the project's own config.** A webhook address or a key in it could change the result of
   `test:audit-secret-redaction`. `initializeIsolatedConfig` in `scripts/lib/isolated-config.ts` is there for an app's own
   tests, too.
