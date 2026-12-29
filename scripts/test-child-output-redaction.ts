@@ -38,6 +38,31 @@ if (push('\nkey line-one\nother\n') !== 'key [REDACTED]\nkey line-one\nother\n')
 	failures.push('a complete secret, or the text after it, was held back');
 }
 
+if (push('Missing password\n') !== 'Missing password\n') failures.push('a message was held back');
+
+// A made-up value on a line of its own, which only the words before it give away.
+for (const text of [
+	'password:\nmade-up-value\nnext\n',
+	'password:\n\n \t\n\nmade-up-value\nnext\n',
+	'token =\r\nmade-up-value\r\nnext\r\n',
+	'first\nAuthorization: Bearer\nmade-up-value\nnext\n',
+	'password:\nbearer\nmade-up-value\nnext\n',
+	'api_key:\nline-one\nline-two/token=value\nnext\n',
+]) {
+	const whole = redactText(text, [secret]);
+	if (whole.includes('made-up-value')) failures.push(`control: ${JSON.stringify(whole)}`);
+	for (let cut = 0; cut <= text.length; cut++) {
+		const cutScrubber = new SecretScrubber([secret]);
+		const pieces = [text.slice(0, cut), ...text.slice(cut)];
+		const seen = pieces.map((piece) => cutScrubber.push(Buffer.from(piece))).join('');
+		if (seen + cutScrubber.finish() !== whole) {
+			failures.push(
+				`cut at ${String(cut)}, ${JSON.stringify(text)} is not redacted as a whole`,
+			);
+		}
+	}
+}
+
 const encryptionKey = 'e'.repeat(64);
 const backupEncryptionKey = 'b'.repeat(64);
 const collected = collectConfiguredSecrets(resolve(import.meta.dir, '..'), {
@@ -54,5 +79,5 @@ if (failures.length > 0) {
 	process.exit(1);
 }
 console.log(
-	'[OK] chunked, multiline, escaped, bearer, assignment, and encryption-key secrets are redacted',
+	'[OK] chunked, multiline, next-line, escaped, bearer, assignment, and encryption-key secrets are redacted',
 );

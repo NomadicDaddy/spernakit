@@ -6,6 +6,9 @@ const SECRET_KEY =
 const ASSIGNMENT =
 	/((?:api[_-]?key|authorization|credential|password|secret|token)\s*[:=]\s*["']?)([^\s,"']+)/gi;
 const BEARER = /(bearer\s+)[A-Za-z0-9._~+/=-]+/gi;
+/** The end of complete lines whose secret, by the two rules above, stands on a line still to come. */
+const OPEN_END =
+	/(?:(?:api[_-]?key|authorization|credential|password|secret|token)\s*[:=]|bearer)\s+$/i;
 const REDACTED = '[REDACTED]';
 
 function collectObjectSecrets(value: unknown, includeEveryString = false): string[] {
@@ -62,8 +65,9 @@ function redactText(text: string, secrets: readonly string[]): string {
 
 /**
  * Stateful text scrubber. It gives out each line as soon as the line is complete, so that the short
- * message of a server that then waits is seen at once. The rest stays until more text arrives, and
- * so do the lines that hold a part of a secret with a line break in it.
+ * message of a server that then waits is seen at once. The rest stays until more text arrives. So do
+ * lines that hold a part of a secret with a line break in it, and lines that end in "password:" or
+ * the like, because the value can follow on the next line.
  */
 class SecretScrubber {
 	private readonly decoder = new TextDecoder();
@@ -85,17 +89,29 @@ class SecretScrubber {
 		return redactText(ready, this.secrets);
 	}
 
-	/** The end of the last complete line before which no secret begins that goes on after it. */
+	/** The end of the last complete line after which nothing goes on that began before it. */
 	private safeEnd(): number {
 		let end = this.pending.lastIndexOf('\n') + 1;
+		let start = this.unfinishedFrom(end);
+		while (start !== -1) {
+			end = start === 0 ? 0 : this.pending.lastIndexOf('\n', start - 1) + 1;
+			start = this.unfinishedFrom(end);
+		}
+		return end;
+	}
+
+	/** Where something begins that a cut at `end` would take apart, or -1. */
+	private unfinishedFrom(end: number): number {
+		const open = this.pending.slice(0, end).search(OPEN_END);
+		if (open !== -1) return open;
 		for (let start = end - 1; start >= 0; start--) {
 			const isCut = this.multiline.some((secret) => {
 				const seen = this.pending.slice(start, start + secret.length);
 				return start + secret.length > end && secret.startsWith(seen);
 			});
-			if (isCut) end = start === 0 ? 0 : this.pending.lastIndexOf('\n', start - 1) + 1;
+			if (isCut) return start;
 		}
-		return end;
+		return -1;
 	}
 
 	finish(): string {
