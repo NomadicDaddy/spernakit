@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router';
 
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Button } from '@/components/ui/button';
 import { useDashboards } from '@/hooks/dashboards/useDashboards';
@@ -28,6 +29,7 @@ function DashboardListPage() {
 		createMutation,
 		dashboards,
 		deleteMutation,
+		failure,
 		fileInputRef,
 		handleExport,
 		handleImportFile,
@@ -92,6 +94,8 @@ function DashboardListPage() {
 
 			{isLoading ? (
 				<DashboardCardSkeleton cardCount={3} />
+			) : failure ? (
+				<LoadFailed {...failure} what="the dashboards" />
 			) : !dashboards?.data.length ? (
 				/*
 				 * No action pair here. "From Template" and "New Dashboard" rendered twice in one

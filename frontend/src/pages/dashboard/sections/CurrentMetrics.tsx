@@ -5,7 +5,9 @@ import type { DashboardData } from '@/api/types';
 
 import { listWorkspaces } from '@/api/workspaces';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { useUnreadCount } from '@/hooks/notifications/useUnreadCount';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 
 import { MetricsSummary } from './MetricsSummary';
 import { SystemMetrics } from './SystemMetrics';
@@ -26,7 +28,8 @@ interface CurrentMetricsProps {
  * The cards with current numbers, or what stands in for them when they have nothing to count.
  *
  * With no active workspace, the switcher selects one as soon as the list has loaded. So only a list
- * that is empty or failed to load means that there is nothing to show; until then the cards load.
+ * that is empty means that there is nothing to show, and one that failed says so; until then the
+ * cards load.
  */
 function CurrentMetrics({
 	cpuData,
@@ -37,12 +40,21 @@ function CurrentMetrics({
 	metricsHours,
 }: CurrentMetricsProps) {
 	const unread = useUnreadCount(hasScope);
-	const { data: workspaces, isPending } = useQuery({
+	const {
+		data: workspaces,
+		error,
+		isPending,
+		refetch,
+	} = useQuery({
 		enabled: !hasScope,
+		meta: LIST_SAYS_SO,
 		queryFn: listWorkspaces,
 		queryKey: ['workspaces'],
 		throwOnError: false,
 	});
+
+	const failure = getLoadFailure({ data: workspaces, error, refetch });
+	if (!hasScope && failure) return <LoadFailed {...failure} what="your workspaces" />;
 
 	if (!hasScope && !isPending && !workspaces?.data.length) {
 		return (

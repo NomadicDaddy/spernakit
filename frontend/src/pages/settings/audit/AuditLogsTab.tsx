@@ -18,6 +18,7 @@ import {
 import { detailsId, useAuditColumns } from '@/hooks/settings/useAuditColumns';
 import { useUrlFilters } from '@/hooks/useUrlFilters';
 import { useUrlSorting } from '@/hooks/useUrlSorting';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 
 import { AuditLogDetails } from './AuditLogDetails';
@@ -75,8 +76,9 @@ function AuditLogsTab() {
 	// arrives already marked descending rather than reading as unordered.
 	const { onSortingChange, sortBy, sortDir, sorting } = useUrlSorting('createdAt');
 
-	const { data, isLoading } = useQuery<PaginatedResponse<AuditLog>>({
+	const { data, error, isLoading, refetch } = useQuery<PaginatedResponse<AuditLog>>({
 		enabled: activeWorkspaceId !== null,
+		meta: LIST_SAYS_SO,
 		queryFn: () =>
 			listAuditLogs({
 				limit: String(limit),
@@ -99,6 +101,8 @@ function AuditLogsTab() {
 			sortDir,
 		],
 	});
+
+	const failure = getLoadFailure({ data, error, refetch });
 
 	const columns = useAuditColumns({ expandedRow, setExpandedRow });
 
@@ -131,6 +135,7 @@ function AuditLogsTab() {
 					},
 					title: 'No audit entries yet',
 				}}
+				failure={failure && { ...failure, what: 'the audit log' }}
 				isLoading={isLoading}
 				pagination={{
 					limit,

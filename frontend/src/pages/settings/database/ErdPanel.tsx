@@ -5,9 +5,11 @@ import { useEffect, useRef, useState } from 'react';
 import type { TableMetadata } from '@/api/databaseAdmin';
 
 import { getRelationships, getSchema } from '@/api/databaseAdmin';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useContainerWidth } from '@/hooks/useContainerWidth';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 
 import type { NodePosition } from './ErdGraphPrimitives';
@@ -121,23 +123,23 @@ function ErdPanel({ onSelectTable }: ErdPanelProps) {
 		};
 	};
 
-	const { data: schemaResponse, isLoading: isLoadingSchema } = useQuery({
+	const schema = useQuery({
+		meta: LIST_SAYS_SO,
 		queryFn: getSchema,
 		queryKey: ['database-admin', 'schema'],
 		staleTime: STALE_TIME_SHORT,
 	});
-
-	const { data: relResponse, isLoading: isLoadingRels } = useQuery({
+	const relations = useQuery({
+		meta: LIST_SAYS_SO,
 		queryFn: getRelationships,
 		queryKey: ['database-admin', 'relationships'],
 		staleTime: STALE_TIME_SHORT,
 	});
-
-	const tables = schemaResponse?.data ?? [];
-	const relationships = relResponse?.data ?? [];
+	const tables = schema.data?.data ?? [];
+	const relationships = relations.data?.data ?? [];
 	const positions = computeLayout(tables, getColumnCount(viewportWidth));
 
-	const isLoading = isLoadingSchema || isLoadingRels;
+	const isLoading = schema.isLoading || relations.isLoading;
 
 	// Compute SVG dimensions
 	let svgWidth = 800;
@@ -190,6 +192,9 @@ function ErdPanel({ onSelectTable }: ErdPanelProps) {
 		hasFitRef.current = true;
 		fitToView();
 	});
+
+	const failure = getLoadFailure(schema) ?? getLoadFailure(relations);
+	if (failure) return <LoadFailed {...failure} what="the diagram" />;
 
 	return (
 		<Card>

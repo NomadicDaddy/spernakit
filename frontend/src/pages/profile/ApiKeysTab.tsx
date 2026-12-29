@@ -6,9 +6,11 @@ import type { ApiKey } from '@/api/types';
 
 import { listApiKeys } from '@/api/apiKeys';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { CardSkeleton } from '@/components/shared/skeletons/CardSkeleton';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { useAuthStore } from '@/stores/authStore';
 
 import { ApiKeyCard, CreateApiKeyDialog, RevokeApiKeyDialog } from './api-keys';
@@ -20,12 +22,14 @@ function ApiKeysTab() {
 	const [showCreate, setShowCreate] = useState(false);
 	const [revokeTarget, setRevokeTarget] = useState<ApiKey | null>(null);
 
-	const { data, isLoading } = useQuery({
+	const { data, error, isLoading, refetch } = useQuery({
 		enabled: userId > 0,
+		meta: LIST_SAYS_SO,
 		queryFn: () => listApiKeys(userId),
 		queryKey: ['api-keys', userId],
 	});
 
+	const failure = getLoadFailure({ data, error, refetch });
 	const keys = data?.data ?? [];
 
 	if (isLoading) {
@@ -66,7 +70,9 @@ function ApiKeysTab() {
 					</Button>
 				</CardHeader>
 				<CardContent>
-					{keys.length === 0 ? (
+					{failure ? (
+						<LoadFailed {...failure} headingLevel="h3" what="your API keys" />
+					) : keys.length === 0 ? (
 						/*
 						 * The shared EmptyState, not a hand-rolled stack. The inline version put its
 						 * title and its description at the same size, weight and colour, so the

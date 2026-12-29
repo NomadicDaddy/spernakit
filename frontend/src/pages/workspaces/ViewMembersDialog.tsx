@@ -1,5 +1,7 @@
 import type { WorkspaceMember } from '@/api/types';
+import type { LoadFailure } from '@/lib/loadFailure';
 
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import {
 	AlertDialog,
 	AlertDialogCancel,
@@ -13,12 +15,29 @@ import {
 import { ViewMemberRow } from './ViewMemberRow';
 
 interface ViewMembersDialogProps {
+	failure: LoadFailure | undefined;
 	isOpen: boolean;
 	members: WorkspaceMember[];
 	onOpenChange: (open: boolean) => void;
 }
 
-function ViewMembersDialog({ isOpen, members, onOpenChange }: ViewMembersDialogProps) {
+function Members({ failure, members }: Pick<ViewMembersDialogProps, 'failure' | 'members'>) {
+	if (failure) {
+		return <LoadFailed {...failure} headingLevel="h3" variant="compact" what="the members" />;
+	}
+	if (members.length === 0) {
+		return <div className="py-4 text-center text-muted-foreground">No members yet</div>;
+	}
+	return (
+		<div className="divide-y divide-border/60 overflow-hidden rounded-lg border">
+			{members.map((member) => (
+				<ViewMemberRow key={`${member.workspaceId}-${member.userId}`} member={member} />
+			))}
+		</div>
+	);
+}
+
+function ViewMembersDialog({ failure, isOpen, members, onOpenChange }: ViewMembersDialogProps) {
 	return (
 		<AlertDialog onOpenChange={onOpenChange} open={isOpen}>
 			{/* Same two corrections as ManageMembersDialog: the width goes through the component's
@@ -31,20 +50,7 @@ function ViewMembersDialog({ isOpen, members, onOpenChange }: ViewMembersDialogP
 				</AlertDialogHeader>
 				<div className="space-y-4">
 					<div className="max-h-96 overflow-y-auto">
-						{members.length === 0 ? (
-							<div className="py-4 text-center text-muted-foreground">
-								No members yet
-							</div>
-						) : (
-							<div className="divide-y divide-border/60 overflow-hidden rounded-lg border">
-								{members.map((member) => (
-									<ViewMemberRow
-										key={`${member.workspaceId}-${member.userId}`}
-										member={member}
-									/>
-								))}
-							</div>
-						)}
+						<Members failure={failure} members={members} />
 					</div>
 				</div>
 				<AlertDialogFooter>

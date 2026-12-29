@@ -1,8 +1,10 @@
 import { Gauge } from 'lucide-react';
 
 import type { WebVitalSummary } from '@/api/health';
+import type { LoadFailure } from '@/lib/loadFailure';
 
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { SectionHeader } from '@/components/shared/SectionHeader';
 import { ContentListSkeleton } from '@/components/shared/skeletons/ContentListSkeleton';
 
@@ -10,10 +12,15 @@ import { VitalCard } from './VitalCard';
 
 interface HealthVitalsSectionProps {
 	vitalsData: undefined | WebVitalSummary[];
+	vitalsFailure: LoadFailure | undefined;
 	vitalsLoading: boolean;
 }
 
-export function HealthVitalsSection({ vitalsData, vitalsLoading }: HealthVitalsSectionProps) {
+export function HealthVitalsSection({
+	vitalsData,
+	vitalsFailure,
+	vitalsLoading,
+}: HealthVitalsSectionProps) {
 	return (
 		<div className="space-y-3">
 			<SectionHeader
@@ -23,6 +30,13 @@ export function HealthVitalsSection({ vitalsData, vitalsLoading }: HealthVitalsS
 			/>
 			{vitalsLoading ? (
 				<ContentListSkeleton lineCount={5} lineHeight="h-16" spacing="space-y-2" />
+			) : vitalsFailure ? (
+				<LoadFailed
+					{...vitalsFailure}
+					headingLevel="h4"
+					variant="compact"
+					what="the Web Vitals"
+				/>
 			) : vitalsData && vitalsData.length > 0 ? (
 				<div className="space-y-2">
 					{vitalsData.map((vital) => (

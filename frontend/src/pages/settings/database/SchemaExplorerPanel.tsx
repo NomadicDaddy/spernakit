@@ -4,9 +4,11 @@ import { useDeferredValue, useEffect, useRef, useState } from 'react';
 
 import { getSchema, getTableDetails } from '@/api/databaseAdmin';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { ContentListSkeleton } from '@/components/shared/skeletons/ContentListSkeleton';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 import { scrollIntoViewWithin } from '@/lib/scrollIntoViewWithin';
 
@@ -40,14 +42,26 @@ function SchemaExplorerPanel({ onSelectTable, selectedTable }: SchemaExplorerPan
 	const tableListRef = useRef<HTMLDivElement>(null);
 	const detailsCardRef = useRef<HTMLDivElement>(null);
 
-	const { data: schemaResponse, isLoading: isLoadingSchema } = useQuery({
+	const {
+		data: schemaResponse,
+		error: schemaError,
+		isLoading: isLoadingSchema,
+		refetch: refetchSchema,
+	} = useQuery({
+		meta: LIST_SAYS_SO,
 		queryFn: getSchema,
 		queryKey: ['database-admin', 'schema'],
 		staleTime: STALE_TIME_SHORT,
 	});
 
-	const { data: detailsResponse, isLoading: isLoadingDetails } = useQuery({
+	const {
+		data: detailsResponse,
+		error: detailsError,
+		isLoading: isLoadingDetails,
+		refetch: refetchDetails,
+	} = useQuery({
 		enabled: !!selectedTable,
+		meta: LIST_SAYS_SO,
 		queryFn: () => getTableDetails(selectedTable!),
 		queryKey: ['database-admin', 'table', selectedTable],
 		staleTime: STALE_TIME_SHORT,
@@ -55,6 +69,16 @@ function SchemaExplorerPanel({ onSelectTable, selectedTable }: SchemaExplorerPan
 
 	const tables = schemaResponse?.data ?? [];
 	const details = detailsResponse?.data;
+	const schemaFailure = getLoadFailure({
+		data: schemaResponse,
+		error: schemaError,
+		refetch: refetchSchema,
+	});
+	const detailsFailure = getLoadFailure({
+		data: detailsResponse,
+		error: detailsError,
+		refetch: refetchDetails,
+	});
 
 	const deferredSearch = useDeferredValue(search);
 	const filteredTables = deferredSearch
@@ -114,7 +138,7 @@ function SchemaExplorerPanel({ onSelectTable, selectedTable }: SchemaExplorerPan
 					 * an icon, so the rail is where the iconography lives; repeating it on one card
 					 * header out of four read as an oversight rather than as emphasis.
 					 */}
-					<CardTitle>Tables ({tables.length})</CardTitle>
+					<CardTitle>{schemaFailure ? 'Tables' : `Tables (${tables.length})`}</CardTitle>
 					<div className="relative">
 						<Search
 							aria-hidden="true"
@@ -158,7 +182,15 @@ function SchemaExplorerPanel({ onSelectTable, selectedTable }: SchemaExplorerPan
 								/>
 							))
 						)}
-						{!isLoadingSchema && filteredTables.length === 0 && (
+						{schemaFailure && (
+							<LoadFailed
+								{...schemaFailure}
+								headingLevel="h3"
+								variant="compact"
+								what="the tables"
+							/>
+						)}
+						{!isLoadingSchema && !schemaFailure && filteredTables.length === 0 && (
 							<p className="py-4 text-center text-sm text-muted-foreground">
 								No tables found
 							</p>
@@ -199,6 +231,14 @@ function SchemaExplorerPanel({ onSelectTable, selectedTable }: SchemaExplorerPan
 					)}
 					{selectedTable && isLoadingDetails && (
 						<ContentListSkeleton lineCount={5} lineHeight="h-12" spacing="space-y-2" />
+					)}
+					{detailsFailure && (
+						<LoadFailed
+							{...detailsFailure}
+							headingLevel="h3"
+							variant="compact"
+							what="the columns"
+						/>
 					)}
 					{details && (
 						<ColumnList columns={details.columns} foreignKeys={details.foreignKeys} />

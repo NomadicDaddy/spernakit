@@ -1,4 +1,5 @@
 import type { WorkspaceMember } from '@/api/types';
+import type { LoadFailure } from '@/lib/loadFailure';
 
 import { useAuthorization } from '@/hooks/useAuthorization';
 import { type useWorkspaceMembers } from '@/hooks/useWorkspaces';
@@ -14,6 +15,7 @@ function WorkspaceMembersSection({
 	dialogType,
 	memberHooks,
 	members,
+	membersFailure,
 	selectedWorkspace,
 	setAddMemberForm,
 	setRemoveMemberTarget,
@@ -31,6 +33,7 @@ function WorkspaceMembersSection({
 		updateMemberRole: ReturnType<typeof useWorkspaceMembers>['updateMemberRole'];
 	};
 	members: WorkspaceMember[];
+	membersFailure: LoadFailure | undefined;
 	selectedWorkspace: null | number;
 	setAddMemberForm: React.Dispatch<React.SetStateAction<{ role: string; userId: number }>>;
 	setRemoveMemberTarget: React.Dispatch<
@@ -42,6 +45,7 @@ function WorkspaceMembersSection({
 	if (!can('MANAGER')) {
 		return (
 			<ViewMembersDialog
+				failure={membersFailure}
 				isOpen={dialogType === 'members'}
 				members={members}
 				onOpenChange={(open) => {
@@ -57,6 +61,7 @@ function WorkspaceMembersSection({
 				add: memberHooks.bulkAddMembersIsPending,
 				remove: memberHooks.bulkRemoveMembersIsPending,
 			}}
+			failure={membersFailure}
 			formState={{
 				addMemberForm,
 				onUpdateAddMemberForm: (update) =>

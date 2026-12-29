@@ -1,20 +1,38 @@
 import { Building2 } from 'lucide-react';
 
 import type { Workspace } from '@/api/types';
+import type { LoadFailure } from '@/lib/loadFailure';
 
 import { DataTable } from '@/components/shared/data-table/DataTable';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { useAuthorization } from '@/hooks/useAuthorization';
 
 import { useWorkspaceColumns } from './useWorkspaceColumns';
 
 interface WorkspaceListProps {
+	failure: LoadFailure | undefined;
 	isLoading: boolean;
 	onDeleteWorkspace: (id: number, name: string) => void;
 	onEditWorkspace: (workspace: { description: null | string; id: number; name: string }) => void;
 	onManageMembers: (id: number) => void;
 	onWorkspaceSettings: (id: number) => void;
 	workspaces: Workspace[];
+}
+
+function NoWorkspaces() {
+	const { can } = useAuthorization();
+	return (
+		<EmptyState
+			description={
+				can('ADMIN')
+					? 'Create a workspace to get started.'
+					: 'You are not a member of any workspace.'
+			}
+			icon={Building2}
+			title="No workspaces found"
+		/>
+	);
 }
 
 /**
@@ -28,6 +46,7 @@ interface WorkspaceListProps {
  * opinion about.
  */
 export function WorkspaceList({
+	failure,
 	isLoading,
 	onDeleteWorkspace,
 	onEditWorkspace,
@@ -35,7 +54,6 @@ export function WorkspaceList({
 	onWorkspaceSettings,
 	workspaces,
 }: WorkspaceListProps) {
-	const { can } = useAuthorization();
 	const columns = useWorkspaceColumns({
 		onDeleteWorkspace,
 		onEditWorkspace,
@@ -51,19 +69,11 @@ export function WorkspaceList({
 		);
 	}
 
-	if (workspaces.length === 0) {
-		return (
-			<EmptyState
-				description={
-					can('ADMIN')
-						? 'Create a workspace to get started.'
-						: 'You are not a member of any workspace.'
-				}
-				icon={Building2}
-				title="No workspaces found"
-			/>
-		);
+	if (failure) {
+		return <LoadFailed {...failure} what="the workspaces" />;
 	}
+
+	if (workspaces.length === 0) return <NoWorkspaces />;
 
 	return (
 		<DataTable

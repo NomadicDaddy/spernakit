@@ -9,6 +9,7 @@ import { listBugs, updateBugStatus } from '@/api/bugs';
 import { DataTable } from '@/components/shared/data-table/DataTable';
 import { SectionHeader } from '@/components/shared/SectionHeader';
 import { useUrlFilters } from '@/hooks/useUrlFilters';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 
 import { BugDetailDialog } from './BugDetailDialog';
 import { isBugKind, isBugStatus, STATUS_LABEL } from './bugMeta';
@@ -30,7 +31,8 @@ function BugsTab() {
 	// retained, and a triager auditing a merge needs to be able to see both halves of one.
 	const includeSuperseded = getFilter('superseded') === 'include';
 
-	const { data, isLoading } = useQuery<PaginatedResponse<BugReport>>({
+	const { data, error, isLoading, refetch } = useQuery<PaginatedResponse<BugReport>>({
+		meta: LIST_SAYS_SO,
 		// `search` is part of the query key, so every keystroke started a new query. Without
 		// placeholderData that makes `isPending` — and therefore `isLoading` — true again, the
 		// early return below unmounted the search input and focus fell to BODY, so the field
@@ -65,6 +67,7 @@ function BugsTab() {
 		},
 	});
 
+	const failure = getLoadFailure({ data, error, refetch });
 	const bugs = data?.data ?? [];
 	const total = data?.total ?? 0;
 
@@ -118,6 +121,7 @@ function BugsTab() {
 					},
 					title: 'No submissions yet',
 				}}
+				failure={failure && { ...failure, what: 'the submissions' }}
 				pagination={{
 					limit,
 					onPageChange: setPage,

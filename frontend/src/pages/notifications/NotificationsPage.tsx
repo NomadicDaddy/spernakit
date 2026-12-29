@@ -59,7 +59,7 @@ function NotificationsPage() {
 		bulkDeleteMutation,
 		data,
 		deleteMutation,
-		hasFailed,
+		failure,
 		isLoading,
 		markAllReadMutation,
 		markReadMutation,
@@ -73,6 +73,7 @@ function NotificationsPage() {
 		if (statsFailed) void refetchStats();
 	}
 
+	const isFiltered = readFilter !== 'all' || typeFilter !== 'all';
 	const notifications = data?.data ?? [];
 
 	// Both filters are server-side, so `notifications` is exactly what is on screen and a selected
@@ -114,8 +115,15 @@ function NotificationsPage() {
 			<NotificationStatsGrid hasFailed={statsFailed} stats={stats} />
 
 			{isLoading && <TableSkeleton />}
-			{hasFailed && <LoadFailed onRetry={retry} what="your notifications" />}
-			{!isLoading && !hasFailed && (
+			{failure && (
+				<LoadFailed
+					{...failure}
+					onClearFilters={isFiltered ? clearFilters : undefined}
+					onRetry={retry}
+					what="your notifications"
+				/>
+			)}
+			{!isLoading && !failure && (
 				<DataTable
 					columns={columns}
 					data={notifications}
@@ -124,7 +132,7 @@ function NotificationsPage() {
 							'Alerts about your workspace arrive here. There is nothing to catch up on.',
 						icon: BellOff,
 						// Both filters are server-side, so the table cannot read them itself.
-						isFiltered: readFilter !== 'all' || typeFilter !== 'all',
+						isFiltered,
 						onClearFilters: clearFilters,
 						title: 'You are all caught up',
 					}}

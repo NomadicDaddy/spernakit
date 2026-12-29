@@ -29,6 +29,7 @@ import {
 	markNotificationAsRead,
 	notificationKeys,
 } from '@/api/notifications';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 import { useWorkspaceStore } from '@/stores/workspaceStore';
 
@@ -140,9 +141,9 @@ export function useNotifications({
 	};
 	const queryKey = notificationKeys.list(activeWorkspaceId, params);
 
-	const { data, isError, isLoading, refetch } = useQuery<PaginatedResponse<Notification>>({
+	const { data, error, isLoading, refetch } = useQuery<PaginatedResponse<Notification>>({
 		enabled: activeWorkspaceId !== null,
-		meta: { showsOwnError: true },
+		meta: LIST_SAYS_SO,
 		// Every filter and pagination value is in the key, so without this each change
 		// empties `data` and swaps the table for a skeleton, unmounting it and discarding
 		// the row selection that drives the header's bulk delete.
@@ -246,7 +247,7 @@ export function useNotifications({
 		bulkDeleteMutation,
 		data,
 		deleteMutation,
-		hasFailed: isError && !data,
+		failure: getLoadFailure({ data, error, refetch }),
 		isLoading,
 		markAllReadMutation,
 		markReadMutation,

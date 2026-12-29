@@ -6,6 +6,7 @@ import { Table, TableBody } from '@/components/ui/table';
 import type { DataTableFeatures } from './features';
 import type {
 	DataTableEmpty as DataTableEmptyType,
+	DataTableFailure,
 	DataTablePagination as DataTablePaginationType,
 	DataTableVirtualize,
 } from './types';
@@ -45,6 +46,11 @@ interface DataTableProps<TData extends RowData> {
 	 * that a filter is what emptied it. See `DataTableEmpty`.
 	 */
 	empty?: DataTableEmptyType;
+	/**
+	 * Set when the rows couldn't be loaded, from `getLoadFailure`. The body then says so instead of
+	 * `empty`, which would claim that there are none.
+	 */
+	failure?: DataTableFailure | undefined;
 	/** Placeholder text for the search input (default: "Search…") */
 	filterPlaceholder?: string;
 	/** Rows are on their way: the body says so, and the toolbar stays usable and keeps its focus. */
@@ -154,6 +160,7 @@ function DataTable<TData extends RowData>({
 	columns,
 	data,
 	empty,
+	failure,
 	filterPlaceholder = 'Search…',
 	isLoading = false,
 	onRowSelectionChange,
@@ -206,6 +213,7 @@ function DataTable<TData extends RowData>({
 			<DataTableToolbar
 				actions={toolbarActions}
 				filterPlaceholder={filterPlaceholder}
+				hasFailed={failure !== undefined}
 				rowSummary={isLoading ? 'Loading…' : rowSummary}
 				searchColumn={searchColumn}
 				table={table}>
@@ -233,6 +241,7 @@ function DataTable<TData extends RowData>({
 							containerHeight={virtualize.containerHeight ?? 400}
 							containerRef={virtualContainerRef}
 							empty={empty}
+							failure={failure}
 							isFiltered={isFiltered}
 							onClearFilters={clearFilters}
 							onScrollBarWidth={setScrollBarWidth}
@@ -255,6 +264,7 @@ function DataTable<TData extends RowData>({
 								<DataTableEmptyRow
 									colSpan={visibleColumnCount}
 									empty={empty}
+									failure={failure}
 									isFiltered={isFiltered}
 									onClearFilters={clearFilters}
 								/>

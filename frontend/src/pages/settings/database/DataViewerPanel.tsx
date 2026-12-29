@@ -5,10 +5,12 @@ import { useState } from 'react';
 import { getSafeMode, getSchema, getTableData, getTableDetails } from '@/api/databaseAdmin';
 import { ConfirmAlertDialog } from '@/components/shared/ConfirmAlertDialog';
 import { EmptyState } from '@/components/shared/EmptyState';
+import { LoadFailed } from '@/components/shared/LoadFailed';
 import { Card, CardContent } from '@/components/ui/card';
 import { useDataViewerMutations } from '@/hooks/settings/useDataViewerMutations';
 import { useAuthorization } from '@/hooks/useAuthorization';
 import { useUrlFilters } from '@/hooks/useUrlFilters';
+import { getLoadFailure, LIST_SAYS_SO } from '@/lib/loadFailure';
 import { STALE_TIME_SHORT } from '@/lib/queryConfig';
 
 import { CreateRowDialog } from './CreateRowDialog';
@@ -79,10 +81,20 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 	// the ERD. Fetched unconditionally rather than only for the empty state, because the toolbar
 	// picker needs the same list once a table IS selected — that is the whole point of it being
 	// able to switch — and a deep link to `?table=users` never passes through the empty state.
-	const { data: schemaResponse } = useQuery({
+	const {
+		data: schemaResponse,
+		error: schemaError,
+		refetch: refetchSchema,
+	} = useQuery({
+		meta: LIST_SAYS_SO,
 		queryFn: getSchema,
 		queryKey: ['database-admin', 'schema'],
 		staleTime: STALE_TIME_SHORT,
+	});
+	const schemaFailure = getLoadFailure({
+		data: schemaResponse,
+		error: schemaError,
+		refetch: refetchSchema,
 	});
 	const tables = schemaResponse?.data ?? [];
 	const tableNames = tables.map((table) => table.tableName);
@@ -98,8 +110,14 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 	const safeMode = safeModeResponse?.data.enabled ?? true;
 	const canMutate = isSysop() && !safeMode && isTableMutable === true;
 
-	const { data: dataResponse, isLoading } = useQuery({
+	const {
+		data: dataResponse,
+		error,
+		isLoading,
+		refetch,
+	} = useQuery({
 		enabled: !!tableName,
+		meta: LIST_SAYS_SO,
 		queryFn: () =>
 			getTableData(tableName!, {
 				includeDeleted: includeDeleted ? 'true' : 'false',
@@ -132,22 +150,27 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 		return (
 			<Card>
 				<CardContent>
-					<EmptyState
-						action={
-							<DataViewerTablePicker
-								onSelect={(value) => onSelectTable?.(value)}
-								tableNames={tableNames}
-							/>
-						}
-						description="Choose a table to browse its rows."
-						icon={Eye}
-						title="No table selected"
-					/>
+					{schemaFailure ? (
+						<LoadFailed {...schemaFailure} what="the tables" />
+					) : (
+						<EmptyState
+							action={
+								<DataViewerTablePicker
+									onSelect={(value) => onSelectTable?.(value)}
+									tableNames={tableNames}
+								/>
+							}
+							description="Choose a table to browse its rows."
+							icon={Eye}
+							title="No table selected"
+						/>
+					)}
 				</CardContent>
 			</Card>
 		);
 	}
 
+	const failure = getLoadFailure({ data: dataResponse, error, refetch });
 	const rows = dataResponse?.data ?? [];
 	const total = dataResponse?.total ?? 0;
 	const totalPages = Math.ceil(total / limit);
@@ -184,40 +207,44 @@ function DataViewerPanel({ onSelectTable, tableName }: DataViewerPanelProps) {
 				tableNames={tableNames}
 			/>
 
-			<DataViewerTable
-				actions={{
-					onCellDoubleClick: (rowId, column, value) =>
-						setEditingCell({ column, rowId, value }),
-					onDeleteClick: (rowId, hasIsDeletedCol) =>
-						setDeleteTarget({ hasIsDeleted: hasIsDeletedCol, rowId }),
-					onEditCancel: () => setEditingCell(null),
-					onEditCommit: (rowId, column, value) =>
-						updateMutation.mutate(
-							{ column, rowId, tableName, value },
-							// Close the cell this write came from, not one opened since.
-							{
-								onSuccess: () =>
-									setEditingCell((c) => (c === editingCell ? null : c)),
-							},
-						),
-				}}
-				columnNames={visibleColumnNames}
-				editingCell={editingCell}
-				footer={
-					<DataViewerPagination
-						onPageChange={setPage}
-						page={page}
-						total={total}
-						totalPages={totalPages}
-					/>
-				}
-				rows={rows}
-				state={{
-					canMutate,
-					hasIsDeleted,
-					isLoading,
-				}}
-			/>
+			{failure ? (
+				<LoadFailed {...failure} what="the rows" />
+			) : (
+				<DataViewerTable
+					actions={{
+						onCellDoubleClick: (rowId, column, value) =>
+							setEditingCell({ column, rowId, value }),
+						onDeleteClick: (rowId, hasIsDeletedCol) =>
+							setDeleteTarget({ hasIsDeleted: hasIsDeletedCol, rowId }),
+						onEditCancel: () => setEditingCell(null),
+						onEditCommit: (rowId, column, value) =>
+							updateMutation.mutate(
+								{ column, rowId, tableName, value },
+								// Close the cell this write came from, not one opened since.
+								{
+									onSuccess: () =>
+										setEditingCell((c) => (c === editingCell ? null : c)),
+								},
+							),
+					}}
+					columnNames={visibleColumnNames}
+					editingCell={editingCell}
+					footer={
+						<DataViewerPagination
+							onPageChange={setPage}
+							page={page}
+							total={total}
+							totalPages={totalPages}
+						/>
+					}
+					rows={rows}
+					state={{
+						canMutate,
+						hasIsDeleted,
+						isLoading,
+					}}
+				/>
+			)}
 
 			<ConfirmAlertDialog
 				confirmText="Delete"

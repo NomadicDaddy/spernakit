@@ -1,4 +1,4 @@
-import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
+import { MutationCache, type Query, QueryCache, QueryClient } from '@tanstack/react-query';
 
 import { ApiError } from '@/api/apiError';
 import { showMutationErrorToast, showQueryErrorToast } from '@/api/errorHandling';
@@ -33,6 +33,17 @@ function shouldThrowOnError(error: Error): boolean {
 }
 
 /**
+ * Whether any place that is waiting for this query shows its failure. The query's own `meta` is that
+ * of only one of them: the workspace switcher asks for the list that the Workspaces page shows.
+ */
+function isSaidOnPage(
+	{ meta, observers }: Query<unknown, unknown>,
+	what: 'showsOwnError' | 'showsOwnRefusal',
+): boolean {
+	return [meta, ...observers.map(({ options }) => options.meta)].some((m) => m?.[what] === true);
+}
+
+/**
  * Global QueryClient with optimized defaults for caching and deduplication.
  *
  * - staleTime: Data is fresh for 5 minutes (reduces refetches)
@@ -45,7 +56,8 @@ function shouldThrowOnError(error: Error): boolean {
  *   mutations with their own onError handler, or with `meta: { showsOwnError: true }`, say it
  *   themselves
  * - a query with `meta: { showsOwnError: true }` has a page that says so while it has no data; only
- *   a message that names a cause, such as an expired session, is then added
+ *   a message that names a cause, such as an expired session, is then added. With
+ *   `showsOwnRefusal: true` the page also says when access is missing (`lib/loadFailure.ts`)
  *
  * TanStack Query automatically deduplicates in-flight requests with the same query key.
  */
@@ -74,8 +86,9 @@ const queryClient = new QueryClient({
 	queryCache: new QueryCache({
 		onError: (error, query) => {
 			if (!(error instanceof ApiError)) return;
-			const pageSaysSo = query.meta?.showsOwnError === true && query.state.data === undefined;
-			showQueryErrorToast(error, pageSaysSo);
+			const says = (what: 'showsOwnError' | 'showsOwnRefusal') => isSaidOnPage(query, what);
+			const pageSaysSo = says('showsOwnError') && query.state.data === undefined;
+			showQueryErrorToast(error, pageSaysSo, says('showsOwnRefusal'));
 		},
 	}),
 });
