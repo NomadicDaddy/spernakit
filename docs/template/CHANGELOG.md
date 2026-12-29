@@ -13,8 +13,9 @@ this release.
   drizzle-kit writes no such comment, and on December 28, 2026 none of the apps had one. The runners now read past
   comments, at startup, in `db:migrate` and in a rollback.
 - **The runners refuse a migration by name, before anything runs, if that line shares a piece with other statements or
-  is spelled in a way they don't support.** Plain values such as `=OFF` and `=ON` are fine. The other statements were skipped before, and SQLite reads a word it doesn't know,
-  such as `disabled`, as off while the runners took it as on. `check:migration-copies` reports such a file in the gate.
+  is spelled in a way they don't support.** Plain values such as `=OFF` and `=ON` are fine. The other statements were
+  skipped before, and SQLite reads a word it doesn't know, such as `disabled`, as off while the runners took it as on.
+  `check:migration-copies` reports such a file in the gate.
 
 ### Added
 
@@ -38,9 +39,13 @@ this release.
   very long one on a wide screen. A dialog without the X keeps the whole width. A title of several lines is set looser.
 - In the search window (Ctrl+K) the X stands at the height of the search field, no longer 8 px below it, and a long
   search ends before it.
+- The passwords that the first start shows once stand under "First Sign-Ins". They were headed "Development Credentials",
+  in production, too.
 
 ### Upgrade notes
 
+- **The first start's passwords have a new heading,** `=== First Sign-Ins ===`. Change it where a script, a guide or a
+  note of your own looks for `=== Development Credentials ===`.
 - **Remove `@types/nodemailer` from `backend/package.json`.** The route test's throwaway app read it in place of nodemailer's
   own types and could refuse correct mail code. An app that changed `scripts/test-domain-route-aggregator.ts` for that,
   as Quorumail did, can drop its change.

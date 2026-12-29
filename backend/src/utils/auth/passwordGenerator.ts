@@ -133,13 +133,14 @@ function getSeedUsersWithPasswords(
 }
 
 function formatCredentialsForDisplay(credentials: GeneratedCredential[]): string {
-	const lines = ['\n=== Development Credentials ===\n'];
+	const heading = '=== First Sign-Ins ===';
+	const lines = [`\n${heading}\n`];
 
 	for (const cred of credentials) {
 		lines.push(`  ${cred.username.padEnd(10)} | ${cred.password}`);
 	}
 
-	lines.push('\n===============================\n');
+	lines.push(`\n${'='.repeat(heading.length)}\n`);
 	return lines.join('\n');
 }
 
