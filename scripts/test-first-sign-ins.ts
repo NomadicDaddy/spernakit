@@ -28,7 +28,7 @@ import {
 	writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 
 import { getConfig, initializeConfig } from '../backend/src/config/configLoader.ts';
 import {
@@ -44,6 +44,7 @@ import { createFirstAccounts } from '../backend/src/db/seed/firstAccounts.ts';
 import { accountsOf, start } from './lib/first-sign-ins-start.ts';
 import { isOwnerOnly } from './lib/owner-only.ts';
 import { createRun, removeRun } from './lib/regression/instance.ts';
+import { ensureDockerTestDirs } from './lib/smoke/config-fixups.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
 const ROOT = resolve(import.meta.dir, '..');
@@ -58,7 +59,8 @@ function assert(condition: boolean, message: string): void {
 initializeConfig();
 const config = getConfig();
 config.security.bcryptRounds = 4;
-const FILE = `${config.app.slug}-first-sign-ins.txt`;
+const SLUG = config.app.slug;
+const FILE = `${SLUG}-first-sign-ins.txt`;
 const folders = mkdtempSync(join(tmpdir(), PREFIX));
 
 function newFolder(name: string): string {
@@ -130,6 +132,29 @@ function testProductionStart(): void {
 	} finally {
 		assert(removeRun(run).length === 0, 'the instance is removed');
 	}
+}
+
+/** The container test resets a staging database each time, also behind a config from before 3.59. */
+function testStagingConfig(): void {
+	const appdata = join(newFolder('appdata'), 'staging');
+	const path = join(appdata, SLUG, 'config', `${SLUG}.json`);
+	const before = {
+		cors: { allowedOrigins: ['https://app.test'] },
+		security: { bcryptRounds: 12 },
+	};
+	mkdirSync(dirname(path), { recursive: true });
+	writeFileSync(path, JSON.stringify(before));
+
+	Object.assign(process.env, { APP_SLUG: SLUG, APPDATA_ROOT: appdata, BACKUPS_ROOT: appdata });
+	ensureDockerTestDirs(ROOT, 'docker-prod');
+	const security = { ...before.security, firstSignInsFolder: '/first-sign-ins' };
+	const written = readFileSync(path, 'utf8');
+	assert(
+		Bun.deepEquals(JSON.parse(written), { ...before, security }),
+		'a staging config gets the setting and keeps the rest',
+	);
+	ensureDockerTestDirs(ROOT, 'docker-prod');
+	assert(readFileSync(path, 'utf8') === written, 'and is left alone from then on');
 }
 
 async function testRefusals(): Promise<void> {
@@ -237,6 +262,7 @@ try {
 	} else {
 		await testDevelopment(false);
 		testProductionStart();
+		testStagingConfig();
 		await testRefusals();
 		testFolderWithoutPermissions();
 		await testAllOrNothing();

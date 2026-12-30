@@ -3,6 +3,10 @@
 # Layout matches docker-compose.production.yml: ${APPDATA_ROOT}/${APP_SLUG}/{data,config,logs,backups}.
 #
 # Apply: docker compose -f docker-compose.yml -f docker-compose.test.yml up -d
+
+# A project of its own: `docker:down:test` also removes volumes, and only this test's may go.
+name: ${APP_SLUG:?APP_SLUG is required}-smoke
+
 services:
     spernakit:
         volumes:

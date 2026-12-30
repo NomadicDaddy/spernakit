@@ -16,6 +16,9 @@ this release.
 - A container keeps that file in a new volume, `first-sign-ins`. An app with compose files or a Dockerfile of its own
   adds the volume and the folder `/first-sign-ins`. `deploy:local-prod` prints the commands that show and delete the file.
 - A container stops when it can't create the first accounts. It used to go on without them.
+- `smoke:docker-local` and `smoke:docker-prod` run in a Compose project of their own, `<slug>-smoke`, and remove its volume
+  before and after. They no longer replace a running container that has the same name: Docker refuses, and the test
+  stops. `smoke:docker-prod` adds `security.firstSignInsFolder` to a staging config that lacks it.
 - For an app's own seed code: `executeSeedOrchestration`, `seedUsersIfEmpty` and `resetDevSeedPasswords` no longer
   return a promise, and `executeSeedOrchestration` takes `isProduction`. `productionSeedNotice` is gone.
 
@@ -23,6 +26,8 @@ this release.
 
 - **The first accounts are created all together or not at all.** After an error halfway, some of them stayed, and the next
   start took the database for a finished one.
+- `smoke:docker-prod` overwrote a staging config with the one of the checkout when `APPDATA_ROOT` ended in `staging`
+  without a slash.
 - When the app can't start, the reason also stands in its log file. It was only on the console.
 
 ## [3.58.0] - 2026-12-29

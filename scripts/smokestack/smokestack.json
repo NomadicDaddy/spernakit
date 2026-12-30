@@ -4365,6 +4365,7 @@
 						"scripts/lib/first-sign-ins-start.ts",
 						"scripts/lib/owner-only.ts",
 						"scripts/lib/regression/**",
+						"scripts/lib/smoke/**",
 						"scripts/lib/temp-db-app.ts",
 						"scripts/test-first-sign-ins.ts",
 						"package.json"

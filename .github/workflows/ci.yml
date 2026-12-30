@@ -182,9 +182,8 @@ jobs:
                   docker logs spernakit-dev 2>&1 | tail -200 || true
 
             # Tear down the stack even if the crawl fails so a hung container never
-            # masks the real failure. The base compose alone shares the same default
-            # project name, so `down` removes the stack without the test override's
-            # required APPDATA_ROOT/APP_SLUG vars (unset in this cleanup step).
+            # masks the real failure. The runner has no other containers, and by name
+            # this needs none of the variables that the compose files require.
             - name: Tear down docker-local stack
               if: always()
-              run: docker compose -f docker-compose.yml down --remove-orphans || true
+              run: docker ps -aq | xargs -r docker rm -f || true

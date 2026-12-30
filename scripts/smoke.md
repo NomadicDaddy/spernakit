@@ -583,9 +583,9 @@ Steps (in order):
     - License notices present in the built image; base-image inventory current.
 4. `bun scripts/reset-database.ts --force`
     - Reset database for clean Docker state.
-5. `docker compose -f docker-compose.production.yml down -v`
+5. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v`
     - Remove an earlier run's container and the first sign-ins that went with its database.
-6. `docker compose -f docker-compose.production.yml up -d`
+6. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml up -d`
     - docker compose up (prod).
 7. `bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}`
     - Wait for docker-prod stack to be ready.
@@ -593,7 +593,7 @@ Steps (in order):
     - Crawl test (docker-prod).
 9. `bun run verify-compression --mode docker-prod`
     - Verify gzip compression on backend responses (required).
-10. `docker compose -f docker-compose.production.yml down -v`
+10. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v`
     - docker compose down (prod), with the volume of the first sign-ins.
 
 ### 6. Reset

@@ -105,6 +105,8 @@ Staging mirrors the production layout on the development workstation. All apps s
 └── ...
 ```
 
+`bun run smoke:docker-prod` with this `APPDATA_ROOT` runs the production image as a new installation: it keeps the staging config, clears the database and removes its own volume with the first sign-ins, before and after the run. If the config doesn't name `security.firstSignInsFolder`, it adds that setting. It uses a Compose project of its own, `<slug>-smoke`, so no other project loses a volume.
+
 **Staging MUST NOT use a volatile drive letter** (e.g., `A:` via `subst` or RAM disk). Drive letters are non-portable, conflict with USB/network devices, and lose data on reboot if backed by a RAM disk. Point `APPDATA_ROOT` at a stable path instead — `%ProgramData%\appdata\` by default, or any fixed directory on persistent storage.
 
 ### Production (self-hosted instance)
