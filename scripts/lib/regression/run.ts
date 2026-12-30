@@ -95,6 +95,7 @@ async function runCase(
 		};
 		const opts = {
 			baseUrl: frontend.origin,
+			capturesVitals: false,
 			contentMinLength: 0,
 			interactionDelay: 0,
 			loginCredentials: null,

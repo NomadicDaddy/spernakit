@@ -6,7 +6,9 @@ import type { Page } from 'puppeteer';
 import type { TestResults } from './crawltest-results';
 import type { ContentAssertionEntry, CrawlerOpts } from './crawltest-types';
 
-import { AUTH_PATH_PATTERNS, waitForContent } from './crawltest-types';
+import { appLinks } from './crawltest-rules';
+import { waitForContent } from './crawltest-types';
+import { RELEASE_VIEWPORT } from './lib/release-capture.ts';
 
 // ---------------------------------------------------------------------------
 // Route discovery — multi-pass link scraping
@@ -118,32 +120,22 @@ function addNewLinks(
 }
 
 async function scrapeInternalLinks(page: Page, baseUrl: string): Promise<string[]> {
-	const currentOrigin = new URL(baseUrl).origin;
-
-	const hrefs = await page.evaluate((origin: string) => {
+	const hrefs = await page.evaluate(() => {
 		const links: string[] = [];
 		for (const el of document.querySelectorAll('a[href]')) {
 			const href = el.getAttribute('href');
 			if (!href) continue;
 			if (href.startsWith('#') || href.startsWith('javascript:')) continue;
 
-			let fullUrl: string;
 			try {
-				fullUrl = new URL(href, window.location.origin).toString();
+				links.push(new URL(href, window.location.origin).toString());
 			} catch {
-				continue;
+				// Not an address
 			}
-
-			if (!fullUrl.startsWith(origin)) continue;
-			links.push(fullUrl);
 		}
 		return links;
-	}, currentOrigin);
-
-	return hrefs.filter((url) => {
-		const pathname = new URL(url).pathname;
-		return !AUTH_PATH_PATTERNS.some((p) => p.test(pathname));
 	});
+	return appLinks(hrefs, baseUrl);
 }
 
 // ---------------------------------------------------------------------------
@@ -179,6 +171,7 @@ export async function assertPageContent(
 			is404Page,
 			isErrorPage,
 			textLength: trimmedLength,
+			viewport: { height: window.innerHeight, width: window.innerWidth },
 		};
 	});
 
@@ -190,8 +183,17 @@ export async function assertPageContent(
 		textLength: result.textLength,
 		timestamp: new Date().toISOString(),
 		url,
+		viewport: result.viewport,
 	};
 	results.addContentAssertion(entry);
+
+	const { height, width } = result.viewport;
+	if (height !== RELEASE_VIEWPORT.height || width !== RELEASE_VIEWPORT.width) {
+		results.addError(
+			'VIEWPORT_ERROR',
+			`${url} was shown at ${width}x${height}, not at ${RELEASE_VIEWPORT.width}x${RELEASE_VIEWPORT.height}`,
+		);
+	}
 
 	if (result.isErrorPage) {
 		results.addError('CONTENT_ERROR', `Error page detected at ${url}`);

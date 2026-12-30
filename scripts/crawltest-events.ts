@@ -7,6 +7,7 @@ import type { ConsoleMessage, Dialog, HTTPRequest, HTTPResponse, Page } from 'pu
 import type { TestResults } from './crawltest-results';
 import type { CrawlerState } from './crawltest-types';
 
+import { isSignInRequest } from './crawltest-rules';
 import { IGNORED_WARNING_PATTERNS } from './crawltest-types';
 import { BLOCKED_HEADER } from './crawltest-writeguard';
 
@@ -16,7 +17,6 @@ import { BLOCKED_HEADER } from './crawltest-writeguard';
 
 export interface CrawlEventContext {
 	isLoggedIn: boolean;
-	loginCredentials: { email: string; password: string } | null;
 	page: null | Page;
 	results: TestResults;
 	state: CrawlerState;
@@ -164,7 +164,7 @@ function handleResponse(ctx: CrawlEventContext, response: HTTPResponse): void {
 		// This run's own read-only guard refusing a write, not the application refusing one.
 		if (response.headers()[BLOCKED_HEADER]) return;
 		if (!ctx.isLoggedIn && response.status() === 401) return;
-		if (response.status() === 401 && ctx.loginCredentials) return;
+		if (response.status() === 401 && (ctx.state.recycling || isSignInRequest(url))) return;
 		if (ctx.state.testing404 && response.status() === 404) return;
 		if (ctx.state.cleaningUp) return;
 		if (response.status() === 429) return;

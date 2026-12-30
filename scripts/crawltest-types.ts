@@ -142,6 +142,8 @@ export interface ContentAssertionEntry {
 	textLength: number;
 	timestamp: string;
 	url: string;
+	/** The size the page was really shown at, read from the page. */
+	viewport: { height: number; width: number };
 }
 
 export type InteractionType = 'button' | 'dialog-trigger' | 'link' | 'select' | 'switch';
@@ -185,11 +187,14 @@ export interface CrawlReport {
 	/** Which build the Web Vitals below were measured against. Set by crawltest.ts. */
 	servedBuild?: 'dev' | 'production';
 	summary: ReportSummary;
+	/** The pages that were shown, by the address each ended at. */
 	visitedUrls: string[];
 	webVitals: WebVitalEntry[];
 }
 
 export interface CrawlerOptions {
+	/** The served build prints its Web Vitals, so wait for each page's. Only a dev build does. */
+	capturesVitals?: boolean;
 	contentMinLength?: number;
 	interactionDelay?: number;
 	maxDepth?: number;
@@ -211,6 +216,7 @@ export interface CrawlerOptions {
 
 export interface CrawlerOpts {
 	baseUrl: string;
+	capturesVitals: boolean;
 	contentMinLength: number;
 	interactionDelay: number;
 	loginCredentials: { email: string; password: string } | null;
@@ -236,6 +242,8 @@ export interface CrawlerState {
 	createdTestDashboardId: null | number;
 	csrfToken: null | string;
 	navigationCount: number;
+	/** The browser is being replaced and signs in again, so any request may answer 401. */
+	recycling: boolean;
 	screenshotDirCreated: boolean;
 	testing404: boolean;
 }

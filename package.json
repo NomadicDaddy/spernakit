@@ -226,6 +226,7 @@
 		"test:config-preflight": "bun scripts/test-config-preflight.ts",
 		"test:cookie-headers": "bun scripts/test-cookie-headers.ts",
 		"test:crawl-credentials": "bun scripts/test-crawl-credentials.ts",
+		"test:crawl-rules": "bun scripts/test-crawl-rules.ts",
 		"test:crawltest-empty-crawl": "bun scripts/test-crawltest-empty-crawl.ts",
 		"test:critical-path-budget": "bun scripts/test-critical-path-budget.ts",
 		"test:dashboard-not-found": "bun scripts/test-dashboard-not-found.ts",

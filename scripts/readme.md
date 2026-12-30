@@ -204,6 +204,7 @@ If you run scripts in a derived application repo, ensure:
 - **Purpose**
     - Crawler-based test that traverses and interacts with the application.
     - Designed to catch console errors, network failures, and navigation issues.
+    - `crawltest-rules.ts` says where a page may end, which 401 is part of signing in and which links belong to the app. `bun run test:crawl-rules` checks it in a browser against a small server.
 - **Run**
     - `bun run crawltest`
     - `bun run crawltest:preview`

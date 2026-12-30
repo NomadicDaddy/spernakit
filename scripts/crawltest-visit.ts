@@ -8,8 +8,10 @@ import type { CrawlerOpts, CrawlerState } from './crawltest-types';
 
 import { assertImageDimensions, assertPageContent } from './crawltest-discovery';
 import { getInteractiveElements, testInteractiveElements } from './crawltest-interactions';
+import { isExpectedLanding } from './crawltest-rules';
 import { screenshotPage, screenshotSubTabs } from './crawltest-screenshots';
 import { isOnLoginPage, waitForContent } from './crawltest-types';
+import { captureLcp } from './crawltest-vitals';
 
 // ---------------------------------------------------------------------------
 // Per-route visit: navigate → assert → test elements
@@ -24,7 +26,10 @@ export async function visitRoute(
 	url: string,
 	recycle: () => Promise<boolean>,
 ): Promise<void> {
-	if (!session.page) return;
+	if (!session.page) {
+		results.addError('VISIT_ERROR', 'No browser is left to visit it with.', { url });
+		return;
+	}
 
 	console.log(`\n📄 Testing: ${url}`);
 
@@ -79,17 +84,20 @@ export async function visitRoute(
 			}
 		}
 
-		if (!session.page) return;
+		if (!session.page) throw new Error('The browser did not come back.');
 
 		const finalUrl = session.page.url();
-		results.visitedUrls.add(finalUrl);
-		if (finalUrl !== url) {
-			results.visitedUrls.add(url);
-			console.log(`   Redirected to: ${finalUrl}`);
+		if (!isExpectedLanding(url, finalUrl)) {
+			results.addError('REDIRECT_ERROR', `${url} ended at ${finalUrl}`);
+			console.log(`   ❌ Redirected to: ${finalUrl}`);
+			return;
 		}
+		results.visitedUrls.add(finalUrl);
+		if (finalUrl !== url) console.log(`   Redirected to: ${finalUrl}`);
 
 		// Content assertion
 		await assertPageContent(session.page, results, opts.contentMinLength, finalUrl);
+		if (opts.capturesVitals) await captureLcp(session.page, results);
 
 		// CLS guard: every <img> must declare explicit dimensions (or CSS aspect-ratio)
 		await assertImageDimensions(session.page, results, finalUrl);

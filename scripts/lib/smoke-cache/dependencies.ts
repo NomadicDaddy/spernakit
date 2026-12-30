@@ -72,6 +72,8 @@ export const UNCACHEABLE_STEPS = new Set([
 	// Migrates a throwaway database and runs real backups, restores and a key rotation; a few
 	// seconds, so it always runs.
 	'test:backup-staging',
+	// Drives the installed browser, which no file in the tree names; a few seconds.
+	'test:crawl-rules',
 	// Runs the real deployer into temp roots without Docker; under a second, so it always runs.
 	'test:deploy-local-prod-config',
 	// It initializes an app from the live HEAD tree and typechecks it with the documented route

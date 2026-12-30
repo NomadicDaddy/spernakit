@@ -3760,6 +3760,14 @@
 			},
 			{
 				"cache": {
+					"uncacheable": "drives the installed browser, which no file in the tree names; a few seconds"
+				},
+				"description": "The crawl refuses a page that ends somewhere else, counts only sign-in answers of 401 as expected, follows only links of the app, opens every public page and records LCP",
+				"name": "test:crawl-rules",
+				"run": ["bun", "run", "test:crawl-rules"]
+			},
+			{
+				"cache": {
 					"excludes": [
 						"**/node_modules/**",
 						"**/dist/**",

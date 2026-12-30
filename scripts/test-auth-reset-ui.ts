@@ -18,6 +18,7 @@ import { fileURLToPath } from 'node:url';
 import puppeteer, { type Page } from 'puppeteer';
 
 import { parseMode } from './crawltest-config.ts';
+import { RELEASE_VIEWPORT } from './lib/release-capture.ts';
 import { getFrontendUrl, loadJsonConfig } from './load-json-config';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -47,6 +48,7 @@ async function run(): Promise<void> {
 		headless: true,
 	});
 	const page: Page = await browser.newPage();
+	await page.setViewport(RELEASE_VIEWPORT);
 
 	page.on('console', (msg) => {
 		const type = msg.type();

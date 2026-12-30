@@ -20,14 +20,9 @@ import {
 	testBugReport,
 	workspaceSettingsRoutes,
 } from './crawltest-pages';
+import { visitPublicPages } from './crawltest-public';
 import { TestResults } from './crawltest-results';
-import {
-	flushRateLimits,
-	launchSession,
-	loginSession,
-	recycleBrowser,
-	screenshotPreLoginPages,
-} from './crawltest-session';
+import { flushRateLimits, launchSession, loginSession, recycleBrowser } from './crawltest-session';
 import { BROWSER_RECYCLE_INTERVAL } from './crawltest-types';
 import { visitRoute } from './crawltest-visit';
 import { summarizeBlockedWrites } from './crawltest-writeguard';
@@ -38,6 +33,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 export class WebCrawler {
 	private baseUrl: string;
+	private capturesVitals: boolean;
 	private contentMinLength: number;
 	private interactionDelay: number;
 	private maxDepth: number;
@@ -56,6 +52,7 @@ export class WebCrawler {
 
 	constructor(baseUrl: string, options: CrawlerOptions = {}) {
 		this.baseUrl = baseUrl;
+		this.capturesVitals = options.capturesVitals ?? false;
 		this.maxDepth = options.maxDepth ?? 3;
 		this.timeout = options.timeout ?? 30000;
 		this.interactionDelay = options.interactionDelay ?? 400;
@@ -83,6 +80,7 @@ export class WebCrawler {
 			createdTestDashboardId: null,
 			csrfToken: null,
 			navigationCount: 0,
+			recycling: false,
 			screenshotDirCreated: false,
 			testing404: false,
 		};
@@ -95,6 +93,7 @@ export class WebCrawler {
 	private get opts(): CrawlerOpts {
 		return {
 			baseUrl: this.baseUrl,
+			capturesVitals: this.capturesVitals,
 			contentMinLength: this.contentMinLength,
 			interactionDelay: this.interactionDelay,
 			loginCredentials: this.session.loginCredentials,
@@ -109,7 +108,6 @@ export class WebCrawler {
 	private get eventCtx(): CrawlEventContext {
 		return {
 			isLoggedIn: this.session.isLoggedIn,
-			loginCredentials: this.session.loginCredentials,
 			page: this.session.page,
 			results: this.results,
 			state: this.state,
@@ -143,8 +141,10 @@ export class WebCrawler {
 		return this.results;
 	}
 
-	async screenshotPreLoginPages(): Promise<void> {
-		await screenshotPreLoginPages(this.session, this.results, this.opts, this.state);
+	/** Before signing in, and only in a whole crawl: --page and --start-from ask for less. */
+	async visitPublicPages(): Promise<void> {
+		if (this.singlePage || this.startFromRoute) return;
+		await visitPublicPages(this.session, this.results, this.opts, this.state, ROOT_DIR);
 	}
 
 	async login(email: string, password: string): Promise<void> {
@@ -271,26 +271,6 @@ export class WebCrawler {
 		// Phase 2c: Test bug report submission (if --bug flag is set)
 		if (this.testBugFlag && this.session.page) {
 			await testBugReport(this.session.page, this.results, this.opts, this.state, ROOT_DIR);
-		}
-
-		// Phase 3: Flush web vitals
-		await this.flushWebVitals();
-	}
-
-	// -----------------------------------------------------------------------
-	// Web Vitals flush
-	// -----------------------------------------------------------------------
-
-	private async flushWebVitals(): Promise<void> {
-		if (!this.session.page) return;
-
-		try {
-			await this.session.page.evaluate(() => {
-				document.dispatchEvent(new Event('visibilitychange'));
-			});
-			await Bun.sleep(500);
-		} catch {
-			// Page context may have been destroyed after a failed navigation
 		}
 	}
 }

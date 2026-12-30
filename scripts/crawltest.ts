@@ -190,6 +190,7 @@ async function run(): Promise<void> {
 	});
 
 	const crawler = new WebCrawler(baseUrl, {
+		capturesVitals: servedBuild === 'dev',
 		contentMinLength,
 		interactionDelay,
 		maxDepth,
@@ -215,7 +216,7 @@ async function run(): Promise<void> {
 		}
 		// Skipped entirely on a read-only crawl; see flushRateLimits for why it takes the flag.
 		flushRateLimits(readOnly);
-		await crawler.screenshotPreLoginPages();
+		await crawler.visitPublicPages();
 		await crawler.login(login.email, login.password);
 		await crawler.crawl();
 

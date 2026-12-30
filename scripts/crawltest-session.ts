@@ -1,6 +1,6 @@
 /**
  * Browser session management for crawltest: launch, login, start navigation,
- * pre-login screenshots, browser recycling, and rate-limit flushing.
+ * browser recycling, and rate-limit flushing.
  */
 import { Database } from 'bun:sqlite';
 import fs from 'node:fs';
@@ -11,7 +11,6 @@ import puppeteer, { type Browser, type Page } from 'puppeteer';
 import type { TestResults } from './crawltest-results';
 import type { CrawlerOpts, CrawlerState } from './crawltest-types';
 
-import { screenshotPage } from './crawltest-screenshots';
 import { waitForContent } from './crawltest-types';
 import { BUG_REPORT_WRITE, installWriteGuard } from './crawltest-writeguard';
 import { RELEASE_VIEWPORT } from './lib/release-capture.ts';
@@ -81,9 +80,7 @@ export async function launchSession(
 	// after the first sign-in, and from then on the tab takes no typing and no clicks.
 	const context = await session.browser.createBrowserContext();
 	session.page = await context.newPage();
-	await session.page.setViewport(
-		opts.screenshotDir ? RELEASE_VIEWPORT : { height: 1080, width: 1920 },
-	);
+	await session.page.setViewport(RELEASE_VIEWPORT);
 	// Before `attach`, and before anything navigates: request interception has to be in place from
 	// the page's first request, and this is the only place a page is made — including the replacement
 	// `recycleBrowser` builds mid-crawl, which is why the guard needs no second call site.
@@ -91,41 +88,6 @@ export async function launchSession(
 		await installWriteGuard(session.page, state, opts.testBug ? [BUG_REPORT_WRITE] : []);
 	}
 	attach(session.page);
-}
-
-// ---------------------------------------------------------------------------
-// Pre-login: screenshot unauthenticated pages before logging in
-// ---------------------------------------------------------------------------
-
-export async function screenshotPreLoginPages(
-	session: CrawlSession,
-	results: TestResults,
-	opts: CrawlerOpts,
-	state: CrawlerState,
-): Promise<void> {
-	if (!session.page || !opts.screenshotDir) return;
-
-	// /login is added to visitedUrls by loginSession below, and a release capture requires an image
-	// for every route it visited, so the sign-in page has to be photographed here rather than only
-	// walked through on the way to a session.
-	const preLoginRoutes = ['/login', '/register'];
-	console.log('📷 Screenshotting pre-login pages...');
-
-	for (const route of preLoginRoutes) {
-		const url = `${opts.baseUrl}${route}`;
-		try {
-			await session.page.goto(url, {
-				timeout: opts.timeout,
-				waitUntil: 'networkidle2',
-			});
-			await waitForContent(session.page, opts.pageSettleDelay);
-			const ssPath = await screenshotPage(session.page, results, opts, state, ROOT_DIR, url);
-			if (ssPath) console.log(`   📸 Screenshot: ${ssPath}`);
-		} catch {
-			results.addError('SCREENSHOT', `Failed to capture required pre-login page ${route}`);
-			console.log(`   ⚠️  Failed to screenshot ${route}`);
-		}
-	}
 }
 
 // ---------------------------------------------------------------------------
@@ -176,7 +138,6 @@ export async function loginSession(
 		console.log('✅ Login successful');
 		session.isLoggedIn = true;
 		session.loginCredentials = { email, password };
-		results.visitedUrls.add(`${opts.baseUrl}/login`);
 	} catch (err: unknown) {
 		const typedErr = err instanceof Error ? err : new Error(String(err));
 		console.log(`❌ Login failed: ${typedErr.message}`);
@@ -208,6 +169,7 @@ export async function recycleBrowser(
 
 	console.log('   ♻️  Recycling browser (CDP reset)...');
 	flushRateLimits(opts.readOnly);
+	state.recycling = true;
 	try {
 		if (session.browser) {
 			try {
@@ -277,5 +239,7 @@ export async function recycleBrowser(
 		console.log(`   ⚠️  Browser recycle failed: ${msg}`);
 		session.reLoginFailed = true;
 		return false;
+	} finally {
+		state.recycling = false;
 	}
 }

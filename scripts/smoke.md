@@ -509,47 +509,49 @@ Steps (in order):
      - Bundle budget stays app-owned and is only enforced with matching provenance.
 175. `bun run test:crawl-credentials`
      - Crawl login resolves from the seed account and never from a tracked config file.
-176. `bun run test:crawltest-empty-crawl`
+176. `bun run test:crawl-rules`
+     - The crawl refuses a page that ends somewhere else, counts only sign-in answers of 401 as expected, follows only links of the app, opens every public page and records LCP.
+177. `bun run test:crawltest-empty-crawl`
      - A crawl that finds no routes, or whose --start-from matches none, fails; only a real route content assertion lets a crawl pass.
-177. `bun run test:critical-path-budget`
+178. `bun run test:critical-path-budget`
      - Critical-path budget stays app-owned and regenerates both recorded limits.
-178. `bun run test:lost-lines`
+179. `bun run test:lost-lines`
      - Upgrade audit reports app-authored lines the template copy deleted.
-179. `bun run test:override-deltas`
+180. `bun run test:override-deltas`
      - Override report names the template content each .templateoverrides entry withholds.
-180. `bun run test:override-ahead-expiry`
+181. `bun run test:override-ahead-expiry`
      - An AHEAD .templateoverrides entry fails the upgrade check once the selected target reaches its expiry version or blob.
-181. `bun run test:regression-suite-parser`
+182. `bun run test:regression-suite-parser`
      - The regression-suite parser refuses commented-out, unfailable, gapped, off-origin and CSS-selector cases.
-182. `bun run test:smoke-steps`
+183. `bun run test:smoke-steps`
      - Smoke step comparison names a template step a derived app's runbook lost.
-183. `bun run test:reset-packages`
+184. `bun run test:reset-packages`
      - Package reset preserves dependencies when the frozen-install preflight fails.
-184. `bun run test:clear-logs`
+185. `bun run test:clear-logs`
      - Clearing logs removes this repository's own runtime and runbook output and nothing else.
-185. `bun run test:detached-log-retention`
+186. `bun run test:detached-log-retention`
      - The logs of bun run start rotate, keep seven older files and hold no secret.
-186. `bun run test:scaffolded-hooks`
+187. `bun run test:scaffolded-hooks`
      - Scaffolded pre-push hook replays refs through both release guards.
-187. `bun run test:gate-scripts`
+188. `bun run test:gate-scripts`
      - Sanctioned gate-command mapping holds: exact forms only, drift-equal.
-188. `bun run test:template-drift`
+189. `bun run test:template-drift`
      - Drift reports build-critical structural lines and files removed by the template.
-189. `bun run test:template-sync-plan-config`
+190. `bun run test:template-sync-plan-config`
      - Planning a template sync finds the app's branding and changes nothing in the app.
-190. `bun run format:check`
+191. `bun run format:check`
      - Format check.
-191. `bun run test:aidd-format`
+192. `bun run test:aidd-format`
      - aidd metadata format gate self-test (synthetic fixtures).
-192. `bun run check:aidd-format`
+193. `bun run check:aidd-format`
      - Tracked .aidd metadata matches the repository Prettier shape.
-193. `bun run check-deps`
+194. `bun run check-deps`
      - Check dependency versions.
-194. `bun run report:advisories`
+195. `bun run report:advisories`
      - Report each bun audit advisory with its package, locked version, path from a direct dependency and fixed version; report only, never fails.
-195. `bun run test:report-advisories`
+196. `bun run test:report-advisories`
      - The advisory report names the locked version, the path from a direct dependency and the fixed version for a known-advisory lockfile, drops a fixed one, and skips without failing when the audit cannot run.
-196. `bun run check:dead-code`
+197. `bun run check:dead-code`
      - Dead code detection (knip).
 
 App-owned steps (scripts/smokestack/smokestack.json):

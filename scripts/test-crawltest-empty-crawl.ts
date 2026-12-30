@@ -55,6 +55,7 @@ function assertion(url: string, hasContent: boolean): ContentAssertionEntry {
 		textLength: hasContent ? 200 : 0,
 		timestamp: new Date().toISOString(),
 		url,
+		viewport: { height: 1309, width: 2250 },
 	};
 }
 
@@ -81,12 +82,12 @@ async function runChild(name: string): Promise<void> {
 			if (fixture.assertContent) results.addContentAssertion(assertion(route, true));
 		},
 	}));
+	mock.module('./crawltest-public', () => ({ visitPublicPages: noop }));
 	mock.module('./crawltest-session', () => ({
 		flushRateLimits: () => {},
 		launchSession: noop,
 		loginSession: noop,
 		recycleBrowser: noop,
-		screenshotPreLoginPages: noop,
 	}));
 	mock.module('./crawltest-pages', () => ({
 		cleanupTestData: noop,

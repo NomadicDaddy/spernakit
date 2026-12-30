@@ -30,6 +30,14 @@ this release.
 - `smoke:docker-prod` overwrote a staging config with the one of the checkout when `APPDATA_ROOT` ended in `staging`
   without a slash.
 - When the app can't start, the reason also stands in its log file. It was only on the console.
+- **A crawl fails when a page sends it somewhere else.** A page that led to the sign-in page or to the dashboard counted
+  as visited, so a broken page could pass. A page may still open its first tab, as `/settings` does.
+- **A crawl opens the pages that need no sign-in,** for example those for a new password or a shared dashboard. It never
+  looked at them.
+- A crawl counted every answer "401" as part of signing in. Now only the requests that check, start or renew a session
+  may answer so.
+- A crawl no longer follows links to other sites, and it says so when its browser is gone and can't be started again.
+- A crawl of a dev build waits for each page's LCP, and the analysis says how many pages gave one. Most were missing.
 
 ## [3.58.0] - 2026-12-29
 

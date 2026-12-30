@@ -106,7 +106,14 @@ bun scripts/crawltest.ts --page /dashboard --screenshot-pages
 ### What Crawl Tests Check
 
 - **Content assertions**: Pages have meaningful content (min 50 chars) and headings
-- **Error detection**: Console errors, uncaught exceptions, network failures, error boundaries
+- **Where a page ends**: a page may end at itself, at a page below it (`/settings` opens its first
+  tab) or, for `/`, `/dashboard` and `/admin`, where those lead. Anywhere else is a
+  `REDIRECT_ERROR`, and the page doesn't count as visited. The rules are in `scripts/crawltest-rules.ts`
+- **Public pages**: Before it signs in, a full crawl opens every path in
+  `frontend/src/routes/publicPaths.ts`, without the token its link would carry. The page must show its
+  own message or, in the middle of signing in, lead to `/login`. `--page` and `--start-from` skip this
+- **Error detection**: Console errors, uncaught exceptions, network failures, error boundaries. A 401
+  is expected only from the requests that check, start or renew a session
 - **Interactive elements**: Clicks buttons, toggles switches, opens select dropdowns
 - **Dialog detection**: Identifies and safely closes modal dialogs
 - **Web Vitals**: Captures CLS, FCP, INP, LCP, TTFB measurements — **dev builds only**, see below
@@ -118,6 +125,10 @@ The crawler harvests Web Vitals from `[Web Vitals] ` console lines, and
 `frontend/src/lib/webVitals.ts` emits those only under `import.meta.env.DEV`. A production build
 buffers metrics and POSTs them to the backend silently instead, so **a crawl against a production
 build captures zero Web Vitals** — that is expected, not a failure.
+
+LCP is settled by the first real input, so on a dev build the crawler presses Shift on each page and
+waits up to five seconds for the number. The analysis says how many of the visited pages gave one, and
+warns below 80 percent. That never fails a crawl.
 
 Two consequences worth internalising before acting on these numbers:
 

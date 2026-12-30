@@ -15,6 +15,7 @@ import path from 'node:path';
 
 import type { CrawlReport } from './crawltest-types';
 
+const EXPECTED_LCP_COVERAGE = 0.8;
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const TOP_N = 5;
 const RATING_SCORE: Record<string, number> = {
@@ -87,6 +88,24 @@ function printTopSlowest(
 			`   ${flagFor(entry.rating)} ${formatValue(metricName, entry.value).padStart(7)}  ${entry.page}`,
 		);
 	}
+}
+
+/**
+ * How many of the pages that were shown reported an LCP. It informs, and never fails the crawl. The
+ * app reports a page without its query and with `:id` for a number (frontend/src/lib/webVitals.ts).
+ */
+function printLcpCoverage(
+	crawl: CrawlReport,
+	byPage: Map<string, Map<string, MetricSnapshot>>,
+): void {
+	const pages = new Set(
+		crawl.contentAssertions.map((entry) =>
+			new URL(entry.url).pathname.replace(/\/\d+/g, '/:id'),
+		),
+	);
+	const covered = [...pages].filter((page) => byPage.get(page)?.has('LCP')).length;
+	const flag = covered >= pages.size * EXPECTED_LCP_COVERAGE ? '✓' : '⚠';
+	console.log(`\n${flag} LCP measured on ${covered} of ${pages.size} pages shown`);
 }
 
 // ---------------------------------------------------------------------------
@@ -187,6 +206,7 @@ if (pagesWithIssues.length === 0) {
 	}
 }
 
+printLcpCoverage(report, byPage);
 printTopSlowest(byPage, 'LCP');
 printTopSlowest(byPage, 'FCP');
 

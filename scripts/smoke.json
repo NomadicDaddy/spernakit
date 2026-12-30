@@ -860,6 +860,10 @@
 					"description": "Crawl login resolves from the seed account and never from a tracked config file"
 				},
 				{
+					"command": "bun run test:crawl-rules",
+					"description": "The crawl refuses a page that ends somewhere else, counts only sign-in answers of 401 as expected, follows only links of the app, opens every public page and records LCP"
+				},
+				{
 					"command": "bun run test:crawltest-empty-crawl",
 					"description": "A crawl that finds no routes, or whose --start-from matches none, fails; only a real route content assertion lets a crawl pass"
 				},
