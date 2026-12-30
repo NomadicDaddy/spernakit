@@ -122,15 +122,16 @@ try {
 		'bun run docker:image:build',
 		'bun run check:image-licenses',
 		'bun scripts/reset-database.ts --force',
+		'docker compose -f docker-compose.production.yml down -v',
 		'docker compose -f docker-compose.production.yml up -d',
 		'bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}',
 		'bun scripts/crawltest.ts --mode docker-prod',
 		'bun run verify-compression --mode docker-prod',
-		'docker compose -f docker-compose.production.yml down',
+		'docker compose -f docker-compose.production.yml down -v',
 	];
 	assert(
 		JSON.stringify(commands) === JSON.stringify(expected),
-		`Expected preflight first and the existing docker-prod order unchanged: ${JSON.stringify(commands)}`,
+		`Expected preflight first and the docker-prod steps in their order: ${JSON.stringify(commands)}`,
 	);
 
 	console.log(`Config production-preflight test passed (${checks} assertions).`);

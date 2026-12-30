@@ -79,7 +79,7 @@ function writeFirstSignInsFile(
 	const path = join(folder, `${slug}-first-sign-ins.txt`);
 	if (lstatSync(path, { throwIfNoEntry: false })) {
 		throw refuse(
-			`${path} is there already, and the database has no accounts. The file is from a start that didn't finish, and then its passwords never worked, or from another installation.`,
+			`${path} is there already, and the database has no accounts. The file belongs to an earlier database or another installation, or to a start that didn't finish. Its passwords don't work here.`,
 			"Delete it if you don't need it, or move it away.",
 		);
 	}

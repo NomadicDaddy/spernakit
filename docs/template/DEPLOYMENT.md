@@ -203,7 +203,7 @@ docker exec your-app rm /first-sign-ins/your-app-first-sign-ins.txt
 
 Keep the volume. In its place, a folder mounted from a Windows host is refused, because nobody can limit a file in it to one account from inside the container.
 
-**If the message says that the file is there already,** the database has no accounts. Either an earlier start ended before it had created them, and then those passwords never worked, or the file belongs to another installation. Delete it, or move it away, and start again. The app never overwrites it. A container that stops for this reason can't run `docker exec`. Use this in the deploy folder, with the name of the service from the compose file:
+**If the message says that the file is there already,** the database has no accounts, so the passwords in the file don't work here. An earlier start ended before it had created the accounts, the database was reset or replaced since, or the file belongs to another installation. Delete it, or move it away, and start again. The app never overwrites it. A container that stops for this reason can't run `docker exec`. Use this in the deploy folder, with the name of the service from the compose file:
 
 ```bash
 docker compose --env-file compose.vars run --rm --entrypoint rm your-app /first-sign-ins/your-app-first-sign-ins.txt

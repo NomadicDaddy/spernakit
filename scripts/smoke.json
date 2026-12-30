@@ -60,6 +60,10 @@
 		"docker-local": {
 			"steps": [
 				{
+					"command": "bun run docker:down:test",
+					"description": "Remove an earlier run's container and the first sign-ins that went with its database"
+				},
+				{
 					"command": "bun run docker:up:test",
 					"description": "Docker up (local build, TST mounts under APPDATA_ROOT)"
 				},
@@ -101,6 +105,10 @@
 					"description": "Reset database for clean Docker state"
 				},
 				{
+					"command": "docker compose -f docker-compose.production.yml down -v",
+					"description": "Remove an earlier run's container and the first sign-ins that went with its database"
+				},
+				{
 					"command": "docker compose -f docker-compose.production.yml up -d",
 					"description": "docker compose up (prod)"
 				},
@@ -118,8 +126,8 @@
 					"description": "Verify gzip compression on backend responses (required)"
 				},
 				{
-					"command": "docker compose -f docker-compose.production.yml down",
-					"description": "docker compose down (prod)"
+					"command": "docker compose -f docker-compose.production.yml down -v",
+					"description": "docker compose down (prod), with the volume of the first sign-ins"
 				}
 			]
 		},

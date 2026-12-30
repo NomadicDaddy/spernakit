@@ -4362,7 +4362,9 @@
 						"backend/drizzle/**",
 						"backend/src/**",
 						"scripts/lib/first-sign-ins-probe.ts",
+						"scripts/lib/first-sign-ins-start.ts",
 						"scripts/lib/owner-only.ts",
+						"scripts/lib/regression/**",
 						"scripts/lib/temp-db-app.ts",
 						"scripts/test-first-sign-ins.ts",
 						"package.json"

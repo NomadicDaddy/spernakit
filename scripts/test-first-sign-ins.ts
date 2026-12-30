@@ -5,8 +5,9 @@
  * (`.aidd/features/seed-password-change-enforcement`, criteria 2 and 13, and
  * `.aidd/features/demo-account-seeding`, criterion 18).
  *
- *  1. A production start writes the file once and new, for this account alone. Its passwords are the
- *     accounts' passwords, every account must change its own, and no output holds one.
+ *  1. A real production start writes the file once and new, for this account alone. Its passwords are
+ *     the accounts' passwords, every account must change its own, and neither the console nor the log
+ *     file holds one. Without the folder it stops, and both say why.
  *  2. A folder that is not set, not a full path, missing or inside the application stops the seed,
  *     and so does a file that is there already, which stays as it is.
  *  3. A folder where the file can't be made private is refused before a password is written.
@@ -40,7 +41,9 @@ import { settings } from '../backend/src/db/schema/settings.ts';
 import { users } from '../backend/src/db/schema/users.ts';
 import { workspaceMembers, workspaces } from '../backend/src/db/schema/workspaces.ts';
 import { createFirstAccounts } from '../backend/src/db/seed/firstAccounts.ts';
+import { accountsOf, start } from './lib/first-sign-ins-start.ts';
 import { isOwnerOnly } from './lib/owner-only.ts';
+import { createRun, removeRun } from './lib/regression/instance.ts';
 import { startTempDatabase } from './lib/temp-db-app.ts';
 
 const ROOT = resolve(import.meta.dir, '..');
@@ -87,48 +90,46 @@ function assertRefused(folder: string, reason: string, remedy: string): void {
 	assert(getDb().select().from(users).all().length === 0, `no account exists: ${reason}`);
 }
 
-async function testProductionStart(): Promise<void> {
-	const { dbPath, dispose } = startTempDatabase(ROOT, PREFIX);
-	const folder = newFolder('start');
-	const path = join(folder, FILE);
-	const start = (at: string) => {
-		const run = spawnSync(
-			process.execPath,
-			[join(ROOT, 'scripts/lib/first-sign-ins-probe.ts'), dbPath, at],
-			{ cwd: ROOT, encoding: 'utf8', windowsHide: true },
-		);
-		return { output: `${run.stdout}${run.stderr}`, status: run.status };
-	};
+function testProductionStart(): void {
+	const run = createRun();
+	try {
+		const folder = newFolder('start');
+		const path = join(folder, FILE);
 
-	const refused = start('');
-	assert(refused.status === 1, 'without a folder the start fails');
-	assert(refused.output.includes('security.firstSignInsFolder'), 'and names the setting');
+		const refused = start(run, '');
+		assert(refused.status === 1, `without a folder the start fails: ${refused.console}`);
+		for (const output of [refused.console, refused.log]) {
+			assert(output.includes('Set security.firstSignInsFolder'), `and says why: ${output}`);
+		}
+		assert(accountsOf(run).length === 0, 'and creates no account');
 
-	const { output, status } = start(folder);
-	assert(status === 0, `the start works: ${output}`);
-	assert(readdirSync(folder).join() === FILE, 'one file is in the folder');
-	assert(isOwnerOnly(path), 'only this account can read it');
-	const content = readFileSync(path, 'utf8');
-	assert(content.includes('delete this file'), 'the file says that it has to go');
-	assert(output.includes(FILE), 'the log says where the file is');
+		const started = start(run, folder);
+		assert(started.status === 0, `the start works: ${started.console}`);
+		assert(readdirSync(folder).join() === FILE, 'one file is in the folder');
+		assert(isOwnerOnly(path), 'only this account can read it');
+		const content = readFileSync(path, 'utf8');
+		assert(content.includes('delete this file'), 'the file says that it has to go');
+		assert(started.console.includes(FILE), 'the console says where the file is');
+		assert(started.log.includes(FILE), 'and so does the log file');
 
-	const accounts = getDb().select().from(users).all();
-	assert(accounts.length === 5, `five accounts exist, got ${accounts.length}`);
-	for (const account of accounts) {
-		const password = new RegExp(`^${account.username} +(\\S{24})$`, 'm').exec(content)?.[1];
-		assert(password !== undefined, `the file holds the password of ${account.username}`);
-		assert(
-			Bun.password.verifySync(password ?? '', account.passwordHash),
-			`and it is the password of ${account.username}`,
-		);
-		assert(!output.includes(password ?? ''), `no output holds it for ${account.username}`);
-		assert(account.requiresPasswordChange, `${account.username} must change it`);
+		const accounts = accountsOf(run);
+		assert(accounts.length === 5, `five accounts exist, got ${accounts.length}`);
+		for (const { hash, mustChange, username } of accounts) {
+			const password = new RegExp(`^${username} +(\\S{24})$`, 'm').exec(content)?.[1] ?? '';
+			assert(password !== '', `the file holds the password of ${username}`);
+			assert(Bun.password.verifySync(password, hash), `and ${username} can use it`);
+			assert(
+				!started.console.includes(password) && !started.log.includes(password),
+				`neither the console nor the log holds it for ${username}`,
+			);
+			assert(mustChange === 1, `${username} must change it`);
+		}
+
+		assert(start(run, '').status === 0, 'with accounts it starts without the setting');
+		assert(readFileSync(path, 'utf8') === content, 'and the file is as it was');
+	} finally {
+		assert(removeRun(run).length === 0, 'the instance is removed');
 	}
-
-	const again = start('');
-	assert(again.status === 0, 'a database with accounts starts without the setting');
-	assert(readFileSync(path, 'utf8') === content, 'and the file is as it was');
-	await dispose();
 }
 
 async function testRefusals(): Promise<void> {
@@ -144,7 +145,7 @@ async function testRefusals(): Promise<void> {
 
 	const used = newFolder('used');
 	writeFileSync(join(used, FILE), 'from a start that ended too early');
-	assertRefused(used, 'passwords never worked', 'Delete it');
+	assertRefused(used, "passwords don't work here", 'Delete it');
 	assert(
 		readFileSync(join(used, FILE), 'utf8') === 'from a start that ended too early',
 		'the file that was there is untouched',
@@ -235,7 +236,7 @@ try {
 		await testDevelopment(true);
 	} else {
 		await testDevelopment(false);
-		await testProductionStart();
+		testProductionStart();
 		await testRefusals();
 		testFolderWithoutPermissions();
 		await testAllOrNothing();

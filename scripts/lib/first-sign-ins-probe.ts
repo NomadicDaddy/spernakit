@@ -1,30 +1,17 @@
 /**
- * Child process of test-first-sign-ins.ts: the app's own first-start seed on an existing database
- * file, so the test can read everything a real start writes to its console and its log.
+ * Child process of test-first-sign-ins.ts: a real start of the backend with the config in the given
+ * directory, ended as soon as it listens, so the test can read everything a start writes.
  *
- * Usage: bun scripts/lib/first-sign-ins-probe.ts <database file> <folder>
+ * Usage: bun scripts/lib/first-sign-ins-probe.ts <config directory>
  */
-import { getConfig, initializeConfig } from '../../backend/src/config/configLoader.ts';
-import { runAutoSeed } from '../../backend/src/db/autoSeed.ts';
-import { closeDatabase, initializeDatabase } from '../../backend/src/db/index.ts';
-import { configureLogger } from '../../backend/src/utils/logger.ts';
+import { startBackend } from '../../backend/src/app.ts';
+import { closeDatabase } from '../../backend/src/db/index.ts';
+import { logger } from '../../backend/src/utils/logger.ts';
 
-const [dbPath = '', folder = ''] = process.argv.slice(2);
-initializeConfig();
-const config = getConfig();
-config.logging.file.enabled = false;
-config.security.bcryptRounds = 4;
-config.security.firstSignInsFolder = folder;
-config.server.nodeEnv = 'production';
-configureLogger(config);
-// Even a console must not show them.
+// Even a console must not show the passwords.
 process.stdout.isTTY = true;
-initializeDatabase(dbPath);
-try {
-	runAutoSeed(config);
-} catch (err) {
-	console.error(err instanceof Error ? err.message : err);
-	process.exitCode = 1;
-} finally {
-	await closeDatabase();
-}
+const port = await startBackend(process.argv[2]);
+console.log(`listening: ${String(port !== undefined)}`);
+await closeDatabase();
+logger.flush();
+process.exit(0);
