@@ -150,6 +150,7 @@ export interface AppConfig {
 		csrfTokenTtlMs?: number;
 		encryptionKey?: string;
 		encryptionKeyPrevious?: string;
+		firstSignInsFolder?: string;
 		jwtExpiresIn?: string;
 		jwtPrivateKey?: string;
 		jwtPublicKey?: string;

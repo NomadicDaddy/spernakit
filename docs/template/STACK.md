@@ -61,7 +61,8 @@ bun run db:migrate:status              # Show migration status
 bun run db:migrate:baseline            # Mark migrations as applied (for existing dbs)
 
 # Note: SQLite databases auto-apply pending migrations on startup (autoMigrate.ts)
-# and auto-seed when the users table is empty (autoSeed.ts).
+# and auto-seed when the users table is empty (autoSeed.ts). In production that needs
+# security.firstSignInsFolder, see DEPLOYMENT.md.
 # Use db:migrate/db:seed when deliberately running the SQLite steps by hand.
 ```
 

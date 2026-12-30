@@ -102,18 +102,16 @@ function getSeedIdentity(role: UserRole): undefined | UserInfo {
  * Change on First Login" setting ON seeds sysop with the flag set, and every request the crawl
  * makes is then bounced by passwordChangeGuard.
  *
- * Production is excluded deliberately. There the seed generates a random password, so crawltest
- * cannot use this account anyway, and clearing the flag would leave a default-addressed SYSOP
- * account with no first-login password change.
+ * Production is excluded, also when an email is configured. There every account gets a generated
+ * password that must be changed at the first sign-in, and no account is exempt.
  *
- * @param configuredEmail - `testing.crawlLoginEmail` as configured; wins whenever it is non-empty.
+ * @param configuredEmail - `testing.crawlLoginEmail` as configured; wins outside production.
  * @param isProduction - Whether this seed run is creating production accounts.
  * @returns The crawl account's email, or undefined when there is nothing to exempt.
  */
 function resolveCrawlEmail(configuredEmail: string, isProduction: boolean): string | undefined {
-	if (configuredEmail) return configuredEmail;
 	if (isProduction) return undefined;
-	return getSeedCredential('SYSOP')?.email;
+	return configuredEmail || getSeedCredential('SYSOP')?.email;
 }
 
 function getCredentials(): GeneratedCredential[] {

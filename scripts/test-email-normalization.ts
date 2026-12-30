@@ -246,9 +246,10 @@ async function seedCase(): Promise<void> {
 				value: JSON.stringify({ requirePasswordChange: true }),
 			})
 			.run();
-		await executeSeedOrchestration(getDb(), {
+		executeSeedOrchestration(getDb(), {
 			bcryptRounds: 4,
 			crawlEmail: 'SYSOP@Example.com',
+			isProduction: false,
 			seedUsers: [
 				{
 					email: 'Sysop@Example.com',

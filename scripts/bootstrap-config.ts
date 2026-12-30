@@ -14,6 +14,7 @@ import type { SecuritySection } from './lib/key-groups.ts';
 
 import { createSecretFile, secureSecretPath } from '../backend/src/config/secretPermissions.ts';
 import { GROUP_NAMES, KEY_GROUPS } from './lib/key-groups.ts';
+import { SIGN_INS_FOLDER } from './lib/local-prod-next-steps.ts';
 
 const DEFAULTS_PATH = resolve(
 	import.meta.dirname,
@@ -45,7 +46,7 @@ function buildConfig(defaults: AppConfig, isStaging: boolean): AppConfig {
 			...defaults.cors,
 			...(isStaging ? { frontendDevOrigins: [], inheritFrontendUrl: true } : {}),
 		},
-		security: { ...defaults.security, ...keys },
+		security: { ...defaults.security, ...keys, firstSignInsFolder: SIGN_INS_FOLDER },
 		server: {
 			...defaults.server,
 			nodeEnv: process.env['NODE_ENV'] || 'production',

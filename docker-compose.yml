@@ -13,6 +13,7 @@ services:
             - ./config:/app/config
             - ./logs:/app/logs
             - ./backups:/app/backups
+            - first-sign-ins:/first-sign-ins
         environment:
             - BACKEND_PORT=3331
             - FRONTEND_PORT=3330
@@ -45,3 +46,5 @@ services:
             options:
                 max-file: '5'
                 max-size: 10m
+volumes:
+    first-sign-ins:

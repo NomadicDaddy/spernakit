@@ -49,8 +49,8 @@ if [ ! -f /app/data/.seeded ]; then
         touch /app/data/.seeded
         echo "Database seeded successfully"
     else
-        echo "⚠ WARNING: Database seed failed. Default accounts may not exist."
-        echo "  Re-run seed manually: docker exec <container> bun run --cwd backend db:seed"
+        echo "❌ Database seed failed. Refusing to start without accounts; the reason stands above."
+        exit 1
     fi
 fi
 

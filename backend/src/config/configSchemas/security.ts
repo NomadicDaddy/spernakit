@@ -26,6 +26,14 @@ export const securitySchema = Type.Object({
 	}),
 	encryptionKey: Type.String({ minLength: 64 }),
 	encryptionKeyPrevious: Type.Optional(Type.String({ minLength: 64 })),
+	firstSignInsFolder: Type.String({
+		default: '',
+		description:
+			'Full path of an existing folder outside the application. The first start of a production ' +
+			'installation writes the generated passwords of its first accounts there, once, into a file ' +
+			'that only the account of the server can read. While it is empty, that first start stops. ' +
+			'An installation that has accounts never reads it.',
+	}),
 	impersonationEnabled: Type.Boolean({
 		default: true,
 		description:

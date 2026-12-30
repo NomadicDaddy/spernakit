@@ -436,9 +436,9 @@ Steps (in order):
 139. `bun run test:seed-credentials-never-logged`
      - Seed credentials never reach a log file: display is a TTY-gated direct console write.
 140. `bun run test:seed-rerun-honesty`
-     - Seed reruns display only credentials they apply and the non-TTY pointer is first-start-only.
-141. `bun run test:seed-announcement`
-     - The production seed notice states the password-change requirement only when the toggle that sets it is on.
+     - A seed rerun shows no credentials it does not apply, and a development seed shows its known ones on a console only.
+141. `bun run test:first-sign-ins`
+     - A new production installation writes its first passwords into a file that only the account of the server can read, or creates no account; a failure halfway leaves neither.
 142. `bun run test:alert-cooldown`
      - A check that stays degraded or unhealthy keeps one open alert and reminds from it once per cooldown, escalation sends a critical at once, and a healthy check resolves its alert.
 143. `bun run test:ws-revalidation-ceiling`

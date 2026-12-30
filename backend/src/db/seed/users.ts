@@ -7,28 +7,40 @@ import { logDatabase } from '../../utils/logger.ts';
 import { normalizeEmail } from '../../utils/validation.ts';
 import { users } from '../schema/users.ts';
 
-async function seedUsersIfEmpty(
+/**
+ * Create the first accounts when there are none. It doesn't await anything, so it can run inside a
+ * SQLite transaction, which commits at the first await.
+ *
+ * @param db - Drizzle database handle or transaction
+ * @param seedUsers - The accounts to create
+ * @param bcryptRounds - Bcrypt cost factor
+ * @param isProduction - A production seed makes every account change its password
+ * @returns The created users, or null if there were users already
+ */
+function seedUsersIfEmpty(
 	db: SeedDb,
 	seedUsers: SeedUser[],
 	bcryptRounds: number,
-): Promise<CreatedUser[] | null> {
+	isProduction = false,
+): CreatedUser[] | null {
 	const existingUsers = db.select().from(users).all();
 	if (existingUsers.length > 0) {
 		logDatabase('info', `Database already has ${existingUsers.length} users. Skipping seed.`);
 		return null;
 	}
 
-	// requiresPasswordChange follows the active "Require Password Change on First Login"
+	// In production every account must change its generated password at the first sign-in. Outside
+	// production requiresPasswordChange follows the active "Require Password Change on First Login"
 	// auth security toggle (Settings > Authentication, persisted via authSecurityService).
 	// When the toggle is OFF (default), seed users land directly on /dashboard so crawltests
 	// and first-login flows aren't blocked. When ON, seed users must change their password.
 	// emailVerified is always true so email-verification gates never trip
 	// the seeded admin/manager/operator/viewer accounts.
-	const requiresPasswordChange = getAuthSettings().requirePasswordChange;
+	const requiresPasswordChange = isProduction || getAuthSettings().requirePasswordChange;
 
 	const createdUsers: CreatedUser[] = [];
 	for (const seedUser of seedUsers) {
-		const passwordHash = await Bun.password.hash(seedUser.password, {
+		const passwordHash = Bun.password.hashSync(seedUser.password, {
 			algorithm: 'bcrypt',
 			cost: bcryptRounds,
 		});
@@ -71,11 +83,7 @@ async function seedUsersIfEmpty(
  * @param bcryptRounds - Bcrypt cost factor
  * @returns Number of users whose passwords were reset
  */
-async function resetDevSeedPasswords(
-	db: SeedDb,
-	seedUsers: SeedUser[],
-	bcryptRounds: number,
-): Promise<number> {
+function resetDevSeedPasswords(db: SeedDb, seedUsers: SeedUser[], bcryptRounds: number): number {
 	const clearRequiresPasswordChange = !getAuthSettings().requirePasswordChange;
 	let resetCount = 0;
 	for (const seedUser of seedUsers) {
@@ -86,7 +94,7 @@ async function resetDevSeedPasswords(
 			.get();
 		if (!existing) continue;
 
-		const passwordHash = await Bun.password.hash(seedUser.password, {
+		const passwordHash = Bun.password.hashSync(seedUser.password, {
 			algorithm: 'bcrypt',
 			cost: bcryptRounds,
 		});

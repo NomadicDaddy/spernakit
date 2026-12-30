@@ -78,6 +78,8 @@ export const UNCACHEABLE_STEPS = new Set([
 	// extension applied, so every template file is an input, as for test:init-exclusions. About
 	// ten seconds, so it always runs.
 	'test:domain-route-aggregator',
+	// Seeds throwaway databases, also in a process of its own; about four seconds, so it always runs.
+	'test:first-sign-ins',
 	'test:fleet-manifest',
 	// It imports the release-notes and sync-plan tools whole and reads the release workflow, so its
 	// inputs are most of `scripts/`. It runs in a fraction of a second; a cache would save nothing.
@@ -109,7 +111,6 @@ export const UNCACHEABLE_STEPS = new Set([
 	'test:scheduler-run-history',
 	'test:scheduler-task-changes',
 	// Small seed-security fixtures always run; the rerun test also starts a disposable process.
-	'test:seed-announcement',
 	'test:seed-credentials-never-logged',
 	'test:seed-rerun-honesty',
 	// Drives the CSS fallback-strip Vite plugin on fixture strings; well under a second, so it always

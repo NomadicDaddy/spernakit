@@ -48,6 +48,7 @@ import { parseArgs } from 'node:util';
 import { generateEcKeyPair, generateHexKey, generateSecureKey } from './lib/crypto-keys.ts';
 import { isPort, type KeptConfig, settleBackendPort } from './lib/local-prod-backend-port.ts';
 import { frontendUrlRefusal } from './lib/local-prod-frontend-url.ts';
+import { printNextSteps, SIGN_INS_FOLDER } from './lib/local-prod-next-steps.ts';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const projectRoot = join(__dirname, '..');
@@ -250,6 +251,7 @@ if (isConfigKept) {
 	security['cookieSecret'] = generateSecureKey(32);
 	security['applicationApiKey'] = generateSecureKey(48);
 	security['cookieSecure'] = true;
+	security['firstSignInsFolder'] = SIGN_INS_FOLDER;
 
 	server['nodeEnv'] = 'production';
 	server['frontendUrl'] = frontendUrl;
@@ -280,11 +282,7 @@ if (isConfigKept) {
 	console.log(`✓ Wrote ${configPath} (production-authored, secrets generated)`);
 }
 
-console.log('\nNext steps:');
-console.log(`  cd ${deployDir}`);
-console.log(`  docker compose --env-file compose.vars up -d`);
-console.log(`  docker compose --env-file compose.vars logs -f`);
-console.log(`\nApp will be reachable at ${frontendUrl}`);
+printNextSteps(deployDir, frontendUrl, APP_SLUG);
 
 if (values.up) {
 	console.log('\n--up: starting the selected image now...');

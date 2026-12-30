@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 
-import { makeWindowsPathPrivate } from './windowsAccess.ts';
+import { createWindowsPrivateFile, makeWindowsPathPrivate } from './windowsAccess.ts';
 
 type SecretPathKind = 'directory' | 'file';
 type SecretPathOutcome = 'repaired' | 'trusted-mount';
@@ -126,7 +126,9 @@ function createSecretFile(
 	content: string,
 	io: SecretFileIo = secretFileIo,
 ): void {
-	writeFileSync(filePath, '', { flag: 'wx', mode: 0o600 });
+	// Private from its first moment: whoever opens a file before it is private can read on afterward.
+	if (process.platform === 'win32') createWindowsPrivateFile(filePath);
+	else writeFileSync(filePath, '', { flag: 'wx', mode: 0o600 });
 	try {
 		io.secure(filePath);
 		io.write(filePath, content);

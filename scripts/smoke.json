@@ -706,11 +706,11 @@
 				},
 				{
 					"command": "bun run test:seed-rerun-honesty",
-					"description": "Seed reruns display only credentials they apply and the non-TTY pointer is first-start-only"
+					"description": "A seed rerun shows no credentials it does not apply, and a development seed shows its known ones on a console only"
 				},
 				{
-					"command": "bun run test:seed-announcement",
-					"description": "The production seed notice states the password-change requirement only when the toggle that sets it is on"
+					"command": "bun run test:first-sign-ins",
+					"description": "A new production installation writes its first passwords into a file that only the account of the server can read, or creates no account; a failure halfway leaves neither"
 				},
 				{
 					"command": "bun run test:alert-cooldown",

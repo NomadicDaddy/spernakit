@@ -1,28 +1,24 @@
 import type { AppConfig } from '../config/configSchema.ts';
 
-import {
-	getCredentials,
-	getSeedUsersWithPasswords,
-	resolveCrawlEmail,
-} from '../utils/auth/passwordGenerator.ts';
+import { getSeedUsersWithPasswords } from '../utils/auth/passwordGenerator.ts';
 import { logger } from '../utils/logger.ts';
 import { getDb } from './index.ts';
 import { users } from './schema/users.ts';
+import { createFirstAccounts } from './seed/firstAccounts.ts';
 import { resetDevSeedPasswords } from './seed/index.ts';
-import { executeSeedOrchestration } from './seed/orchestration.ts';
-import { printSeedCredentialsToConsole } from './seedCredentialDisplay.ts';
 
 /**
  * Auto-seed on startup when the users table is empty (SQLite only).
  *
  * This handles fresh installs where auto-migrations created the schema
- * but no seed data exists yet. Skips silently if users already exist.
+ * but no seed data exists yet. Skips silently if users already exist. Throws when a production
+ * seed can't hand its passwords over, and then the app doesn't start.
  *
  * PostgreSQL note: This module uses synchronous Drizzle methods (.all(), .get(), .run())
  * which are only available with the SQLite dialect. PostgreSQL deployments must
  * run seeding manually via `bun run db:seed` adapted for async queries.
  */
-async function runAutoSeed(config: AppConfig): Promise<void> {
+function runAutoSeed(config: AppConfig): void {
 	const db = getDb();
 
 	const existingUsers = db.select().from(users).limit(1).all();
@@ -32,41 +28,8 @@ async function runAutoSeed(config: AppConfig): Promise<void> {
 
 	logger.info('No users found - auto-seeding database...');
 
-	const isProduction = config.server.nodeEnv === 'production';
-	const seedUserList = getSeedUsersWithPasswords(isProduction);
-	const credentials = isProduction
-		? seedUserList.map((u) => ({ password: u.password, username: u.username }))
-		: getCredentials();
-
-	const createdUsers = await executeSeedOrchestration(db, {
-		bcryptRounds: config.security.bcryptRounds,
-		crawlEmail: resolveCrawlEmail(config.testing.crawlLoginEmail, isProduction),
-		seedUsers: seedUserList,
-	});
-
-	if (createdUsers) {
-		// Credential plaintext never goes through the logger: log files are the exact place it
-		// must not live. The display is the TTY-gated direct write (the documented first-run
-		// console channel); a non-interactive environment sees the pointer line only.
-		// demo-account-seeding criterion 18.
-		const consoleIsInteractive = process.stdout.isTTY === true;
-		if (consoleIsInteractive) {
-			printSeedCredentialsToConsole(credentials);
-		} else if (isProduction) {
-			logger.warn(
-				'Production seed credentials were generated but stdout is not an interactive console. ' +
-					'They are displayed only on first start from an interactive console; on an already ' +
-					'running installation use the password-reset flow. Credentials are never written to ' +
-					'log files.',
-			);
-		}
-		logger.info(`Auto-seed complete: ${createdUsers.length} users created`);
-		if (isProduction) {
-			logger.warn(
-				'IMPORTANT: Save the displayed production credentials now - they cannot be retrieved later.',
-			);
-		}
-	}
+	const createdUsers = createFirstAccounts(db, config);
+	if (createdUsers) logger.info(`Auto-seed complete: ${createdUsers.length} users created`);
 }
 
 /**
@@ -79,7 +42,7 @@ async function runAutoSeed(config: AppConfig): Promise<void> {
  * hashes in-place without altering roles, emails, workspace membership, or
  * requiresPasswordChange policy. No-op in production.
  */
-async function resetDevPasswordsIfDev(config: AppConfig): Promise<void> {
+function resetDevPasswordsIfDev(config: AppConfig): void {
 	if (config.server.nodeEnv !== 'development') {
 		return;
 	}
@@ -87,8 +50,8 @@ async function resetDevPasswordsIfDev(config: AppConfig): Promise<void> {
 	const db = getDb();
 	const seedUserList = getSeedUsersWithPasswords(false);
 
-	await db.transaction(async (tx) => {
-		await resetDevSeedPasswords(tx, seedUserList, config.security.bcryptRounds);
+	db.transaction((tx) => {
+		resetDevSeedPasswords(tx, seedUserList, config.security.bcryptRounds);
 	});
 }
 

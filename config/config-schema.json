@@ -848,6 +848,11 @@
 					"minLength": 64,
 					"type": "string"
 				},
+				"firstSignInsFolder": {
+					"default": "",
+					"description": "Full path of an existing folder outside the application. The first start of a production installation writes the generated passwords of its first accounts there, once, into a file that only the account of the server can read. While it is empty, that first start stops. An installation that has accounts never reads it.",
+					"type": "string"
+				},
 				"impersonationEnabled": {
 					"default": true,
 					"description": "Kill-switch for `POST /users/:id/impersonate`. When false the route answers 403 for every caller, SYSOP included; `/users/impersonate/stop` stays available so a session that was already impersonating can still return. Audit rows written under impersonation carry `impersonatedBy` regardless of this flag.",
@@ -937,6 +942,7 @@
 				"emailChangeTokenExpiryMs",
 				"emailVerificationTokenExpiryMs",
 				"encryptionKey",
+				"firstSignInsFolder",
 				"impersonationEnabled",
 				"jwtExpiresIn",
 				"jwtPrivateKey",

@@ -108,11 +108,11 @@ async function createApp(
 		initializeDatabase(absoluteDbPath, 'sqlite', undefined, config.database.busyTimeoutMs);
 
 		// Auto-seed when users table is empty (fresh installs)
-		await runAutoSeed(config);
+		runAutoSeed(config);
 
 		// Dev-only: reset seed-user passwords to documented values on every startup.
 		// Safety net for password drift — no-op in production.
-		await resetDevPasswordsIfDev(config);
+		resetDevPasswordsIfDev(config);
 	}
 
 	// Seed app feature defaults once at startup (not per-request)
@@ -208,7 +208,10 @@ export async function startBackend(configDirOverride?: string): Promise<number |
 	try {
 		app = await createApp(configDirOverride);
 	} catch (err) {
-		// Use console.error as fallback — logger may not be initialized yet
+		// The log file too: a server without a window has no console that anybody reads. And
+		// console.error as fallback, because the logger may not be configured yet.
+		logger.fatal({ err }, 'Startup failed');
+		logger.flush?.();
 		console.error('Startup failed:', err instanceof Error ? err.message : err);
 		process.exit(1);
 	}

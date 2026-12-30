@@ -18,6 +18,8 @@ services:
             - ${APPDATA_ROOT}/${APP_SLUG}/data:/app/data
             - ${APPDATA_ROOT}/${APP_SLUG}/logs:/app/logs
             - ${BACKUPS_ROOT:?BACKUPS_ROOT is required}/${APP_SLUG}:/app/backups
+            # A named volume, so that the file with the first sign-ins can be limited to one account
+            - first-sign-ins:/first-sign-ins
         environment:
             - BACKEND_PORT=${BACKEND_PORT:-3331}
             - FRONTEND_PORT=${FRONTEND_PORT:-3330}
@@ -51,3 +53,5 @@ services:
             options:
                 max-file: '5'
                 max-size: 10m
+volumes:
+    first-sign-ins:
