@@ -130,9 +130,9 @@ bun scripts/smoke.ts --mode docker-local
 
 Steps (in order):
 
-1. `bun run docker:down:test`
+1. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml down -v`
     - Remove an earlier run's container and the first sign-ins that went with its database.
-2. `bun run docker:up:test`
+2. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml up -d --build`
     - Docker up (local build, TST mounts under APPDATA_ROOT).
 3. `bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}-dev`
     - Wait for docker-local stack to be ready.
@@ -140,7 +140,7 @@ Steps (in order):
     - Crawl test (docker-local).
 5. `bun run verify-compression --mode docker-local`
     - Verify gzip compression on backend responses (required).
-6. `bun run docker:down:test`
+6. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml down -v`
     - Docker down (local).
 
 ### 4. QC (typecheck, lint, format, build)

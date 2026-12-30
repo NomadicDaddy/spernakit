@@ -60,11 +60,11 @@
 		"docker-local": {
 			"steps": [
 				{
-					"command": "bun run docker:down:test",
+					"command": "docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml down -v",
 					"description": "Remove an earlier run's container and the first sign-ins that went with its database"
 				},
 				{
-					"command": "bun run docker:up:test",
+					"command": "docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml up -d --build",
 					"description": "Docker up (local build, TST mounts under APPDATA_ROOT)"
 				},
 				{
@@ -81,7 +81,7 @@
 					"description": "Verify gzip compression on backend responses (required)"
 				},
 				{
-					"command": "bun run docker:down:test",
+					"command": "docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml down -v",
 					"description": "Docker down (local)"
 				}
 			]

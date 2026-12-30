@@ -18,7 +18,8 @@ this release.
 - A container stops when it can't create the first accounts. It used to go on without them.
 - `smoke:docker-local` and `smoke:docker-prod` run in a Compose project of their own, `<slug>-smoke`, and remove its volume
   before and after. They no longer replace a running container that has the same name: Docker refuses, and the test
-  stops. `smoke:docker-prod` adds `security.firstSignInsFolder` to a staging config that lacks it.
+  stops. `smoke:docker-prod` adds `security.firstSignInsFolder` to a staging config that lacks it. The package scripts
+  `docker:up:test` and `docker:down:test`, which only `smoke:docker-local` used, are gone.
 - For an app's own seed code: `executeSeedOrchestration`, `seedUsersIfEmpty` and `resetDevSeedPasswords` no longer
   return a promise, and `executeSeedOrchestration` takes `isProduction`. `productionSeedNotice` is gone.
 

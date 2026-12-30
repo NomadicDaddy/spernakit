@@ -182,8 +182,10 @@ jobs:
                   docker logs spernakit-dev 2>&1 | tail -200 || true
 
             # Tear down the stack even if the crawl fails so a hung container never
-            # masks the real failure. The runner has no other containers, and by name
-            # this needs none of the variables that the compose files require.
+            # masks the real failure. This is the project smoke:docker-local uses; the
+            # base compose file alone needs none of the variables the test overlay requires.
             - name: Tear down docker-local stack
               if: always()
-              run: docker ps -aq | xargs -r docker rm -f || true
+              run: |
+                  slug=$(jq -r .app.slug backend/src/config/defaults.json)
+                  docker compose -p "$slug-smoke" -f docker-compose.yml down -v --remove-orphans || true
