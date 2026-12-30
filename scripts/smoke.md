@@ -45,7 +45,6 @@ The wrapper reads its steps from `scripts/smoke.json` with the following structu
 Currently defined modes:
 
 - `dev` - full dev smoke (crawl test)
-- `preview` - preview smoke (auth reset UI, crawl)
 - `docker-local` - docker dev stack smoke
 - `docker-prod` - docker prod stack smoke
 - `qc` - check-only quality checks: drift, typecheck, lint, build, api-types, format check, deps
@@ -58,7 +57,8 @@ Each step maps directly to a `command` plus a human-readable `description` used 
 
 ### 1. Dev
 
-Runs the main dev smoke flow against existing (non-docker) dev servers.
+Runs the main dev smoke flow with the (non-docker) dev servers. Nothing starts this mode by itself: it is a loop for whoever
+develops. It is also the only one whose crawl measures Web Vitals, because only a dev build prints them.
 
 Command:
 
@@ -97,26 +97,7 @@ Steps (in order):
 13. `bun run stop`
     - Stop services.
 
-### 2. Preview
-
-Targets the preview environment endpoints.
-
-Command:
-
-```bash
-bun run smoke:preview
-# or directly:
-bun scripts/smoke.ts --mode preview
-```
-
-Steps (in order):
-
-1. `bun run test:auth-reset-ui-preview`
-    - Test auth reset UI (preview).
-2. `bun scripts/crawltest.ts --mode preview`
-    - Crawl test (preview).
-
-### 3. Docker Local
+### 2. Docker Local
 
 Builds and runs the local docker stack, then smoke-tests it using the crawl test.
 
@@ -143,7 +124,7 @@ Steps (in order):
 6. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml down -v`
     - Docker down (local).
 
-### 4. QC (typecheck, lint, format, build)
+### 3. QC (typecheck, lint, format, build)
 
 Runs the check-only quality gate chain listed below (the authoritative list is `scripts/smoke.json` mode `qc`; this document is generated from it). It does not rewrite source files. Use `bun run qc:fix` when you explicitly want lint and formatting repairs before validation.
 
@@ -563,7 +544,7 @@ App-owned steps (scripts/smokestack/smokestack.json):
 3. `bun run test:credential-change-cancels-links`
     - Changing an account's password or email cancels the email-change and password-reset links issued before it.
 
-### 5. Docker Prod
+### 4. Docker Prod
 
 Builds the production image locally, verifies its license notices, then runs the production docker-compose stack and crawl-tests it. Nothing is pulled from or pushed to a registry: Spernakit builds container images as local verification artifacts only (see `licenses/CONTAINER-DISTRIBUTION.md`).
 
@@ -591,14 +572,16 @@ Steps (in order):
     - docker compose up (prod).
 7. `bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}`
     - Wait for docker-prod stack to be ready.
-8. `bun scripts/crawltest.ts --mode docker-prod`
+8. `bun run test:auth-reset-api --base-url http://localhost:{{FRONTEND_PORT}}`
+    - Password reset endpoint, through the only port of the container.
+9. `bun scripts/crawltest.ts --mode docker-prod`
     - Crawl test (docker-prod).
-9. `bun run verify-compression --mode docker-prod`
+10. `bun run verify-compression --mode docker-prod`
     - Verify gzip compression on backend responses (required).
-10. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v`
+11. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v`
     - docker compose down (prod), with the volume of the first sign-ins.
 
-### 6. Reset
+### 5. Reset
 
 Performs a complete package reset and rebuild, including local Docker image verification. Spernakit does not provide an image publication command.
 
@@ -627,7 +610,7 @@ Steps (in order):
 7. `bun run docker:build && bun run docker:image:build`
     - Docker build (local and prod).
 
-### 7. Screenshots
+### 6. Screenshots
 
 Builds and serves the production frontend, then captures the full crawl at 2250×1309. Each run
 keeps its images and analyzer verdict in a separate versioned run directory. Release evidence
@@ -655,9 +638,11 @@ Steps (in order):
     - Wait for backend to be ready.
 6. `bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}} --timeoutMs 30000`
     - Wait for frontend to be ready.
-7. `bun scripts/crawltest.ts --mode preview --screenshot-pages --404 --bug`
+7. `bun run test:auth-reset-ui-preview`
+    - Sign-in and password reset pages of the production frontend.
+8. `bun scripts/crawltest.ts --mode preview --screenshot-pages --404 --bug`
     - Crawl test with screenshots.
-8. `bun run stop`
+9. `bun run stop`
     - Stop services.
 
 ## Exit Codes and Logs
@@ -670,7 +655,7 @@ Steps (in order):
     - `logs/crawltest-docker-local.log` - crawl tests (docker-local)
     - `logs/crawltest-docker-prod.log` - crawl tests (docker-prod)
 
-Use this script and doc as the canonical way to run release smoke tests across dev, preview, docker-local, docker-prod, qc, and reset modes.
+Use this script and doc as the canonical way to run release smoke tests across dev, docker-local, docker-prod, qc, and reset modes.
 
 ## Available bun Scripts
 
@@ -679,7 +664,6 @@ The following bun scripts are available in `package.json`:
 | Script                       | Description                                                          |
 | ---------------------------- | -------------------------------------------------------------------- |
 | `bun run smoke:dev`          | Run dev smoke tests                                                  |
-| `bun run smoke:preview`      | Run preview smoke tests                                              |
 | `bun run smoke:docker-local` | Run docker local smoke tests                                         |
 | `bun run smoke:docker-prod`  | Run docker prod smoke tests                                          |
 | `bun run smoke:qc`           | Run check-only quality checks (typecheck, lint, format check, build) |

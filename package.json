@@ -162,7 +162,6 @@
 		"smoke:docker-local": "bun scripts/smoke.ts --mode docker-local",
 		"smoke:docker-prod": "bun scripts/smoke.ts --mode docker-prod",
 		"smoke:docs": "bun scripts/sync-smoke-docs.ts",
-		"smoke:preview": "bun scripts/smoke.ts --mode preview",
 		"smoke:qc": "bun scripts/smokestack/smokestack.ts",
 		"smoke:qc:fast": "bun scripts/smokestack/smokestack.ts --fast",
 		"smoke:reset": "bun scripts/smoke.ts --mode reset",

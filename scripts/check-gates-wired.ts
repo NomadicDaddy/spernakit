@@ -1,7 +1,8 @@
 #!/usr/bin/env bun
 /**
  * Require every `test:*` script in `package.json` to be run by a QC step in
- * `scripts/smokestack/smokestack.json` or by a step in `scripts/smoke.json`.
+ * `scripts/smokestack/smokestack.json`, or by a mode in `scripts/smoke.json` that something starts
+ * without being asked: `bun run supertest`, a workflow or the commit hook.
  *
  * Enforces: no regression test exists as a package script that nothing runs. No assertion ID; this
  * is a wiring invariant rather than a catalog rule.
@@ -11,7 +12,10 @@
  * repository had `test:fresh-release`. Nothing ran any of them, so none could catch a regression
  * (Carl, 2026-09-30, whose Deeper check this is).
  *
- * A script that genuinely cannot run in any smoke mode is excused in `scripts/smoke.json` under
+ * A mode that only a person starts wires nothing. The password-reset tests stood in two such modes and
+ * ran when somebody remembered them.
+ *
+ * A script that genuinely cannot run by itself is excused in `scripts/smoke.json` under
  * `excusedTests`, by name and with a reason. The list lives there rather than here because an
  * application with its own test scripts already keeps its own `smoke.json` (a `KEEP` in
  * `.templateoverrides`) to register their steps, so an excuse costs it no further override. A list
@@ -29,11 +33,11 @@
  * it to each repository, so an application adds its own QC steps there without overriding any
  * delivered file. Its `qc.steps` are what a full gate runs, so a step whose `run` is `bun run <name>`
  * wires that script. A step whose `onlyIn` names another repository is skipped here, so it wires
- * nothing; that decision is the runner's own `skipReason`. Steps in `scripts/smoke.json` still
- * count, and its `excusedTests` stays the one place to excuse a script.
+ * nothing; that decision is the runner's own `skipReason`. Steps of the modes named above
+ * count too, and its `excusedTests` stays the one place to excuse a script.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { cwd, exit } from 'node:process';
 import { parseArgs } from 'node:util';
@@ -58,24 +62,54 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** Every script a smoke step runs with `bun run <name>`, across all modes. */
-function wiredScripts(smoke: Record<string, unknown>): Set<string> {
-	const wired = new Set<string>();
-	const modes = isRecord(smoke.modes) ? Object.values(smoke.modes) : [];
-	for (const mode of modes) {
-		const steps = isRecord(mode) && Array.isArray(mode.steps) ? mode.steps : [];
-		for (const step of steps) {
-			if (!isRecord(step) || typeof step.command !== 'string') continue;
-			const tokens = step.command.split(/\s+/);
-			for (let i = 0; i + 2 < tokens.length + 1; i++) {
-				const name = tokens[i + 2];
-				if (tokens[i] === 'bun' && tokens[i + 1] === 'run' && name !== undefined) {
-					wired.add(name);
-				}
-			}
+/** What starts by itself: the whole chain, the workflows and the hook that git runs on a commit. */
+function automaticCommands(root: string, scripts: Record<string, unknown>): string[] {
+	const workflows = join(root, '.github', 'workflows');
+	const files = existsSync(workflows)
+		? readdirSync(workflows)
+				.filter((name) => /\.ya?ml$/.test(name))
+				.map((name) => join(workflows, name))
+		: [];
+	files.push(join(root, 'scripts', 'smokestack', 'hooks', 'pre-commit'));
+	const commands = files.filter(existsSync).map((path) =>
+		// A comment that names a script runs nothing.
+		readFileSync(path, 'utf8').replace(/^\s*#.*$/gm, ''),
+	);
+	if (typeof scripts.supertest === 'string') commands.push(scripts.supertest);
+	return commands;
+}
+
+function modeCommands(smoke: Record<string, unknown>, mode: string): string[] {
+	const entry = isRecord(smoke.modes) ? smoke.modes[mode] : undefined;
+	const steps = isRecord(entry) && Array.isArray(entry.steps) ? entry.steps : [];
+	return steps.flatMap((step) =>
+		isRecord(step) && typeof step.command === 'string' ? [step.command] : [],
+	);
+}
+
+/** Every script reached from an automatic command, through other scripts and smoke modes. */
+function reachedScripts(
+	root: string,
+	scripts: Record<string, unknown>,
+	smoke: Record<string, unknown>,
+): Set<string> {
+	const reached = new Set<string>();
+	const modes = new Set<string>();
+	const queue = automaticCommands(root, scripts);
+	for (let command = queue.pop(); command !== undefined; command = queue.pop()) {
+		for (const [, name = ''] of command.matchAll(/\bbun run ([\w:.-]+)/g)) {
+			if (reached.has(name)) continue;
+			reached.add(name);
+			const script = scripts[name];
+			if (typeof script === 'string') queue.push(script);
+		}
+		for (const [, mode = ''] of command.matchAll(/\bsmoke\.ts --mode[= ]([\w-]+)/g)) {
+			if (modes.has(mode)) continue;
+			modes.add(mode);
+			queue.push(...modeCommands(smoke, mode));
 		}
 	}
-	return wired;
+	return reached;
 }
 
 /** Every script a full-gate step in the repository's own Smokestack plan runs here. */
@@ -104,7 +138,7 @@ export function runGatesWiredCheck(root: string): GatesWiredResult {
 	const smokePath = join(root, 'scripts', 'smoke.json');
 	const smoke = existsSync(smokePath) ? readObject(smokePath) : {};
 	const packageName = typeof manifest.name === 'string' ? manifest.name : null;
-	const wired = wiredScripts(smoke);
+	const wired = reachedScripts(root, commands, smoke);
 	for (const name of smokestackWired(root, packageName)) wired.add(name);
 	// A wired script that chains another script's whole command runs that script too:
 	// `test:template-drift` is `<drift test> && <deletions test>`, so `test:template-deletions` runs.
@@ -137,7 +171,7 @@ export function runGatesWiredCheck(root: string): GatesWiredResult {
 		excused.add(script);
 		if (typeof reason !== 'string' || reason.trim() === '') {
 			findings.push(
-				`${script} is excused without a reason. Say why no smoke mode can run it.`,
+				`${script} is excused without a reason. Say why nothing can run it by itself.`,
 			);
 		}
 		if (!gates.includes(script)) {
@@ -150,7 +184,7 @@ export function runGatesWiredCheck(root: string): GatesWiredResult {
 	for (const gate of gates) {
 		if (wired.has(gate) || excused.has(gate)) continue;
 		findings.push(
-			`${gate} is run by no step in scripts/smokestack/smokestack.json (qc) or scripts/smoke.json. Add a step, or excuse it in scripts/smoke.json under excusedTests with a reason.`,
+			`${gate} is run by no step in scripts/smokestack/smokestack.json (qc), and by no smoke mode that supertest, a workflow or the commit hook starts. Add a step, or excuse it in scripts/smoke.json under excusedTests with a reason.`,
 		);
 	}
 	return { code: findings.length === 0 ? 0 : 1, examined: gates.length, findings };

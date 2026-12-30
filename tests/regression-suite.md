@@ -184,3 +184,22 @@ own button can open it again.
 	]
 }
 ```
+
+## TC-009: A wrong password says so on the sign-in page
+
+Role: SYSOP (not used: this case never gets in). The page stays where it is and names what is wrong,
+without saying whether the account exists.
+
+```tc
+{
+	"role": "SYSOP",
+	"steps": [
+		{ "goto": "/login" },
+		{ "fill": { "name": "Username", "role": "textbox" }, "value": "sysop" },
+		{ "fill": { "testId": "login-password" }, "value": "not-the-password" },
+		{ "click": { "name": "Sign in", "role": "button" } },
+		{ "expectText": "Invalid username or password" },
+		{ "expectUrl": "/login" }
+	]
+}
+```

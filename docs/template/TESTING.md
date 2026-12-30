@@ -13,7 +13,6 @@ Spernakit uses smoke tests, crawl tests, and integration scripts to check applic
 | `bun run smoke:qc`                   | Check-only quality gate - typecheck, lint, build, format check, dependency checks |
 | `bun run qc:fix`                     | Repair lint/format drift, then run `smoke:qc`                                     |
 | `bun run smoke:dev`                  | Start services, crawltest in dev mode, stop                                       |
-| `bun run smoke:preview`              | Auth-reset UI check + crawltest in preview mode                                   |
 | `bun run smoke:docker-local`         | Docker Compose local stack + crawltest                                            |
 | `bun run smoke:docker-prod`          | Production Docker stack + crawltest                                               |
 | `bun run smoke:reset`                | Full reset - clear logs, reset packages, QC, Docker build                         |
@@ -124,7 +123,8 @@ bun scripts/crawltest.ts --page /dashboard --screenshot-pages
 The crawler harvests Web Vitals from `[Web Vitals] ` console lines, and
 `frontend/src/lib/webVitals.ts` emits those only under `import.meta.env.DEV`. A production build
 buffers metrics and POSTs them to the backend silently instead, so **a crawl against a production
-build captures zero Web Vitals** — that is expected, not a failure.
+build captures zero Web Vitals** — that is expected, not a failure. Only `bun run smoke:dev` and
+`bun run crawltest`, both started by hand, measure any.
 
 LCP is settled by the first real input, so on a dev build the crawler presses Shift on each page and
 waits up to five seconds for the number. The analysis says how many of the visited pages gave one, and

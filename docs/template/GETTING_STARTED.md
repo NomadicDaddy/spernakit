@@ -294,9 +294,6 @@ After installing and running Spernakit, run the smoke tests to confirm everythin
 # Run smoke tests for development environment
 bun run smoke:dev
 
-# Run smoke tests for preview environment
-bun run smoke:preview
-
 # Run quality control checks
 bun run smoke:qc
 

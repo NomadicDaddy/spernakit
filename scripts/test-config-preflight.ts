@@ -125,6 +125,7 @@ try {
 		'docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v',
 		'docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml up -d',
 		'bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}',
+		'bun run test:auth-reset-api --base-url http://localhost:{{FRONTEND_PORT}}',
 		'bun scripts/crawltest.ts --mode docker-prod',
 		'bun run verify-compression --mode docker-prod',
 		'docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v',

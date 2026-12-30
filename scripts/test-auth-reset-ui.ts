@@ -11,12 +11,13 @@
 
   Config (env overrides):
     FRONTEND_ORIGIN | VITE_FRONTEND_ORIGIN  -> base URL
-    testing.crawlLoginEmail                  -> login email (default: sysop@example.com)
+    testing.crawlLoginEmail                  -> login email (default: the SYSOP seed account)
 */
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import puppeteer, { type Page } from 'puppeteer';
 
+import { getSeedCredential } from '../backend/src/utils/auth/passwordGenerator.ts';
 import { parseMode } from './crawltest-config.ts';
 import { RELEASE_VIEWPORT } from './lib/release-capture.ts';
 import { getFrontendUrl, loadJsonConfig } from './load-json-config';
@@ -33,10 +34,10 @@ async function run(): Promise<void> {
 
 	// Get configuration values from returned config
 	const baseUrl = getFrontendUrl(config, mode);
-	const loginEmail = config.testing?.crawlLoginEmail;
+	const loginEmail = config.testing?.crawlLoginEmail || getSeedCredential('SYSOP')?.email;
 
 	if (!loginEmail) {
-		console.error('testing.crawlLoginEmail must be set in JSON config.');
+		console.error('testing.crawlLoginEmail is blank, and no seed account is a SYSOP.');
 		process.exit(1);
 	}
 

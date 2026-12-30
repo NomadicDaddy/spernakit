@@ -131,6 +131,7 @@ function LoginPage() {
 						</div>
 						<RevealablePasswordInput
 							autoComplete="current-password"
+							data-testid="login-password"
 							id="password"
 							name="password"
 							placeholder="Enter your password…"

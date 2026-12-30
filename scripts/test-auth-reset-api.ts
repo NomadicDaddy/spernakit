@@ -2,7 +2,8 @@
 /**
  * Lightweight HTTP tests for the password reset endpoint.
  *
- * Runs against an already-running backend, in the `dev` smoke mode. Covers the rejections that need
+ * Runs against an already-running backend, in the `dev` and `docker-prod` smoke modes. `--base-url`
+ * names another address, for the container, which publishes only the port of its frontend. Covers the rejections that need
  * no SMTP configuration and no real reset token.
  *
  * This file sat outside every smoke mode until 2026-09-30 and had rotted unseen: it called
@@ -12,6 +13,7 @@
  */
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
 import { getBackendUrl, getFrontendUrl, loadJsonConfig } from './load-json-config';
 
@@ -28,7 +30,8 @@ interface RequestResult {
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { config } = loadJsonConfig(rootDir);
-const endpoint = `${getBackendUrl(config)}/api/v1/auth/reset-password`;
+const { values } = parseArgs({ options: { 'base-url': { type: 'string' } }, strict: true });
+const endpoint = `${values['base-url'] ?? getBackendUrl(config)}/api/v1/auth/reset-password`;
 // State-changing requests are refused without an Origin the backend trusts.
 const origin = getFrontendUrl(config, 'dev');
 

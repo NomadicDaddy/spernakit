@@ -1,4 +1,10 @@
 {
+	"excusedTests": [
+		{
+			"reason": "Needs the dev server of `bun run smoke:dev`, a loop that a developer starts. The same checks run against the production frontend as test:auth-reset-ui-preview.",
+			"script": "test:auth-reset-ui-dev"
+		}
+	],
 	"modes": {
 		"dev": {
 			"steps": [
@@ -117,6 +123,10 @@
 					"description": "Wait for docker-prod stack to be ready"
 				},
 				{
+					"command": "bun run test:auth-reset-api --base-url http://localhost:{{FRONTEND_PORT}}",
+					"description": "Password reset endpoint, through the only port of the container"
+				},
+				{
 					"command": "bun scripts/crawltest.ts --mode docker-prod",
 					"description": "Crawl test (docker-prod)",
 					"logFile": "logs/crawltest-docker-prod.log"
@@ -128,19 +138,6 @@
 				{
 					"command": "docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v",
 					"description": "docker compose down (prod), with the volume of the first sign-ins"
-				}
-			]
-		},
-		"preview": {
-			"steps": [
-				{
-					"command": "bun run test:auth-reset-ui-preview",
-					"description": "Test auth reset UI (preview)"
-				},
-				{
-					"command": "bun scripts/crawltest.ts --mode preview",
-					"description": "Crawl test (preview)",
-					"logFile": "logs/crawltest-preview.log"
 				}
 			]
 		},
@@ -1009,6 +1006,10 @@
 				{
 					"command": "bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}} --timeoutMs 30000",
 					"description": "Wait for frontend to be ready"
+				},
+				{
+					"command": "bun run test:auth-reset-ui-preview",
+					"description": "Sign-in and password reset pages of the production frontend"
 				},
 				{
 					"command": "bun scripts/crawltest.ts --mode preview --screenshot-pages --404 --bug",

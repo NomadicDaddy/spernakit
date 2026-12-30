@@ -95,7 +95,8 @@ step cache, runs to the end, and names every test that failed or did not run. A 
 counts as not run, and the run exits 1. Its list is
 `qc.steps` itself, so a new test step joins it with no second list to update, and a derived app's
 own test steps run too; derived apps receive the script through their next template upgrade. The
-dev and preview auth-reset tests run only in their own smoke modes and are outside it. A merge
+auth-reset tests need a running app: `smoke:screenshots` and `smoke:docker-prod` run them, `smoke:dev`
+its own. They are outside this list. A merge
 that changes the gate pipeline still takes one full `bun run smoke:qc`.
 
 1. `bun run check:drift` - Template drift check; a skip means that nothing was compared
@@ -1260,9 +1261,6 @@ Spernakit does not use unit test frameworks (vitest, jest, @testing-library, or 
 # Run smoke tests (development environment)
 bun run smoke:dev
 
-# Run smoke tests (preview environment)
-bun run smoke:preview
-
 # Run quality control tests
 bun run smoke:qc
 
@@ -1297,7 +1295,6 @@ Smoke tests verify that the application is running correctly:
 | Mode          | Command                      | Purpose                                          |
 | ------------- | ---------------------------- | ------------------------------------------------ |
 | dev           | `bun run smoke:dev`          | Development environment checks                   |
-| preview       | `bun run smoke:preview`      | Preview environment checks                       |
 | docker-local  | `bun run smoke:docker-local` | Local Docker environment                         |
 | docker-prod   | `bun run smoke:docker-prod`  | Production Docker environment                    |
 | qc            | `bun run smoke:qc`           | Full quality control suite                       |

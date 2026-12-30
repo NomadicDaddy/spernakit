@@ -3,7 +3,7 @@
 import { strict as assert } from 'node:assert';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { runGatesWiredCheck } from './check-gates-wired.ts';
 
@@ -19,7 +19,7 @@ function fixture(scripts: string[], commands: string[], excusedTests?: Excuse[])
 	fixtures += 1;
 	const root = join(fixtureParent, `case-${String(fixtures)}`);
 	mkdirSync(join(root, 'scripts'), { recursive: true });
-	const scriptMap: Record<string, string> = {};
+	const scriptMap: Record<string, string> = { supertest: 'bun scripts/smoke.ts --mode qc' };
 	for (const name of scripts) {
 		const [script, command] = name.split('=');
 		if (script !== undefined) scriptMap[script] = command ?? `bun scripts/${script}.ts`;
@@ -96,6 +96,40 @@ try {
 		/test:a is run by no step/,
 		'naming the file is not running the script',
 	);
+
+	// A mode counts when something starts it: the whole chain, a workflow or the commit hook.
+	const byHand = { modes: { dev: { steps: [{ command: 'bun run test:a' }] } } };
+	function modeFixture(files: Record<string, string>, supertest = 'bun run smoke:qc'): string {
+		const root = fixture(['test:a'], []);
+		const scripts = {
+			'smoke:dev': 'bun scripts/smoke.ts --mode dev',
+			'smoke:qc': 'bun scripts/smokestack/smokestack.ts',
+			supertest,
+			'test:a': 'bun scripts/test-a.ts',
+		};
+		const all = {
+			'package.json': JSON.stringify({ scripts }),
+			'scripts/smoke.json': JSON.stringify(byHand),
+			...files,
+		};
+		for (const [path, text] of Object.entries(all)) {
+			mkdirSync(dirname(join(root, path)), { recursive: true });
+			writeFileSync(join(root, path), text);
+		}
+		return root;
+	}
+	const unwired = /test:a is run by no step/;
+	assert.match(findings(modeFixture({})), unwired, 'a mode that only a person starts');
+	assert.equal(findings(modeFixture({}, 'bun run smoke:dev')), '', 'a mode in the whole chain');
+	const workflow = '.github/workflows/ci.yml';
+	assert.equal(findings(modeFixture({ [workflow]: 'run: bun run smoke:dev' })), '', 'a workflow');
+	assert.match(
+		findings(modeFixture({ [workflow]: '    # like `bun run smoke:dev`' })),
+		unwired,
+		'a comment in a workflow runs nothing',
+	);
+	const hook = 'scripts/smokestack/hooks/pre-commit';
+	assert.equal(findings(modeFixture({ [hook]: 'bun run smoke:dev' })), '', 'the commit hook');
 
 	const chain = 'test:both=bun scripts/test:part.ts && bun scripts/other.ts';
 	assert.equal(

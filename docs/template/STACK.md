@@ -76,8 +76,8 @@ bun run build
 bun run build:frontend
 bun run build:backend
 
-# Validate the preview/staging-like smoke target
-bun run smoke:preview
+# Build the production frontend and crawl it, with a picture of each page
+bun run smoke:screenshots
 ```
 
 ### Code Quality

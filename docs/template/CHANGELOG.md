@@ -16,6 +16,13 @@ this release.
 - A container keeps that file in a new volume, `first-sign-ins`. An app with compose files or a Dockerfile of its own
   adds the volume and the folder `/first-sign-ins`. `deploy:local-prod` prints the commands that show and delete the file.
 - A container stops when it can't create the first accounts. It used to go on without them.
+- **`check:gates-wired` counts a test only when something runs it without being asked:** the full gate, or a smoke mode
+  that `supertest`, a workflow or the commit hook starts. A test in any other mode needs an `excusedTests` entry with a
+  reason in `scripts/smoke.json`. An app's own tests against a running server are such tests.
+- `smoke:screenshots` now checks the sign-in and password reset pages, and `smoke:docker-prod` the password reset
+  endpoint. Both stood in modes that nothing started. `smoke:preview` is gone: `smoke:screenshots` builds, starts and
+  crawls the same frontend.
+- The browser suite tries a wrong password, as its ninth case.
 - `smoke:docker-local` and `smoke:docker-prod` run in a Compose project of their own, `<slug>-smoke`, and remove its volume
   before and after. They no longer replace a running container that has the same name: Docker refuses, and the test
   stops. `smoke:docker-prod` adds `security.firstSignInsFolder` to a staging config that lacks it. The package scripts

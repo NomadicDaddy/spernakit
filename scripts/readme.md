@@ -227,7 +227,6 @@ If you run scripts in a derived application repo, ensure:
     - The quality gate is no longer one of them: `bun run smoke:qc` and `bun run smoke:qc:fast` run `scripts/smokestack/smokestack.ts` with its own step list. `bun scripts/smoke.ts --mode qc` still runs the older list. Both are check-only and don't rewrite the working tree.
 - **Run**
     - `bun run smoke:dev`
-    - `bun run smoke:preview`
     - `bun run smoke:docker-local`
     - `bun run smoke:docker-prod`
     - `bun run smoke:reset`
