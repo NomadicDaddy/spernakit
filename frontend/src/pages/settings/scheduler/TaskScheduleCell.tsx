@@ -5,7 +5,12 @@ import type { TaskInfo } from '@/api/tasks';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { intervalInWords, intervalLength, shortInterval } from '@/lib/taskInterval';
+import {
+	INTERVAL_MAX_CHARS,
+	intervalInWords,
+	isEnterableInterval,
+	shortInterval,
+} from '@/lib/taskInterval';
 
 import { useTaskUpdate } from './useTaskUpdate';
 
@@ -13,7 +18,7 @@ const FORMAT_HINT = 'Number and unit: s, m, h or d. For example 30m or 6h.';
 
 /** Why the editor won't save this interval, or null when it will. */
 function intervalProblem(value: string): null | string {
-	if (/[a-z]$/.test(value) && intervalLength(value) !== null) return null;
+	if (isEnterableInterval(value)) return null;
 	return value === '' ? 'Enter an interval.' : `“${value}” is not an interval.`;
 }
 
@@ -37,12 +42,14 @@ function TaskScheduleEditor({ onClose, task }: { onClose: () => void; task: Task
 	function handleSave() {
 		if (isSaving) return;
 		const trimmed = value.trim();
+		if (trimmed === opened) {
+			onClose();
+			return;
+		}
 		const found = intervalProblem(trimmed);
 		if (found) {
 			setProblem(found);
 			inputRef.current?.focus();
-		} else if (trimmed === opened) {
-			onClose();
 		} else {
 			updateMutation.mutate({ cronExpression: trimmed }, { onSuccess: onClose });
 		}
@@ -62,6 +69,7 @@ function TaskScheduleEditor({ onClose, task }: { onClose: () => void; task: Task
 					aria-label={`Schedule of ${task.title}`}
 					autoComplete="off"
 					className="h-7 min-w-0 flex-1 px-2 text-sm"
+					maxLength={INTERVAL_MAX_CHARS}
 					onChange={(event) => {
 						setValue(event.target.value);
 						setProblem(null);

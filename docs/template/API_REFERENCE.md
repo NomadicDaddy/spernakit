@@ -2063,7 +2063,7 @@ Scheduled task management. All endpoints require ADMIN+ role.
 	"data": [
 		{
 			"cronExpression": "5m",
-			"description": "Runs all health checks and sends a warning when one fails.",
+			"description": "Runs the health checks that are turned on and warns of problems, as set under System Health.",
 			"enabled": true,
 			"lastExecution": {
 				"completedAt": "2026-01-15T10:25:01.000Z",

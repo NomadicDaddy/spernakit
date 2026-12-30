@@ -15,10 +15,10 @@ const UNITS = [
 const LONGEST = 2 ** 52;
 
 /**
- * How long an interval is. The server also stores a bare number, which means milliseconds.
+ * How long an interval is. The scheduler also reads a bare number, which means milliseconds.
  *
  * @param expression - The interval, such as `6h`.
- * @returns Milliseconds, or null for anything the server would refuse.
+ * @returns Milliseconds, or null for anything the scheduler would refuse.
  */
 function intervalLength(expression: string): null | number {
 	const [, digits, suffix = 'ms'] = /^(\d+)(ms|[dhms])?$/.exec(expression) ?? [];
@@ -39,6 +39,21 @@ function inLargestUnit(
 	return { amount: length / unit.length, suffix: unit.suffix, word: unit.word };
 }
 
+/** The longest text that `PATCH /tasks/:name` takes for an interval. */
+const INTERVAL_MAX_CHARS = 20;
+
+/**
+ * Whether the editor takes this interval: in the units its hint names, and never one that the server
+ * would refuse. The API takes `ms` as well.
+ */
+function isEnterableInterval(value: string): boolean {
+	return (
+		/^\d+[dhms]$/.test(value) &&
+		value.length <= INTERVAL_MAX_CHARS &&
+		intervalLength(value) !== null
+	);
+}
+
 /** What the editor opens with: `60000ms` as `1m`. Anything unknown stays as it is. */
 function shortInterval(expression: string): string {
 	const found = inLargestUnit(expression);
@@ -54,4 +69,4 @@ function intervalInWords(expression: string): string {
 		: `every ${String(found.amount)} ${found.word}s`;
 }
 
-export { intervalInWords, intervalLength, shortInterval };
+export { INTERVAL_MAX_CHARS, intervalInWords, intervalLength, isEnterableInterval, shortInterval };

@@ -15,7 +15,8 @@
  * 4. A change whose setting or audit entry can't be stored leaves the stored setting, the task list
  *    and the timer as they were. One that is stored changes all three.
  * 5. The page reads an interval as the server does: it refuses the same ones, sorts by the same
- *    length, and says each in words (`.aidd/features/scheduled-tasks-say-what-they-do`).
+ *    length, and says each in words. The editor takes none that the API refuses
+ *    (`.aidd/features/scheduled-tasks-say-what-they-do`).
  * 6. The task list sends the title and the sentence that a task was registered with.
  */
 import { resolve } from 'node:path';
@@ -32,7 +33,7 @@ import { getTaskList, registerTask } from '../backend/src/services/scheduler/sch
 import { startTicks, stopTicks } from '../backend/src/services/scheduler/schedulerTicks.ts';
 import { type Claim, patch, post, seedUserId, startFixture } from './lib/auth-ordering-fixture.ts';
 import { holdLongTimers } from './lib/scheduler-held-timers.ts';
-import { intervalCases } from './lib/scheduler-interval-cases.ts';
+import { enteredIntervalCases, intervalCases } from './lib/scheduler-interval-cases.ts';
 
 const HOUR = 3_600_000;
 
@@ -256,6 +257,9 @@ try {
 	listedTextCase();
 	auditCases();
 	await refusedChangeCases();
+	await enteredIntervalCases(assert, (cronExpression) =>
+		change('refuses-changes', { cronExpression }),
+	);
 } catch (err) {
 	failures.push(`unexpected: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`);
 } finally {

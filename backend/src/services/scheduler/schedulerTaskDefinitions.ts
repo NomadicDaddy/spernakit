@@ -59,7 +59,8 @@ function getBuiltInTaskDefinitions(): TaskDefinition[] {
 		},
 		{
 			cronExpression: `${HEALTH_CHECK_EXECUTION_INTERVAL_MINUTES}m`,
-			description: 'Runs all health checks and sends a warning when one fails.',
+			description:
+				'Runs the health checks that are turned on and warns of problems, as set under System Health.',
 			enabled: true,
 			handler: healthCheckExecutionTask,
 			name: 'health-check-execution',
@@ -102,7 +103,7 @@ function getBuiltInTaskDefinitions(): TaskDefinition[] {
 		{
 			cronExpression: `${SOFT_DELETED_FILES_CLEANUP_INTERVAL_HOURS}h`,
 			description:
-				'Removes deleted files for good after the retention time, and leftovers of broken uploads.',
+				'Removes deleted files for good after the retention time, and clears leftover local uploads.',
 			enabled: true,
 			handler: softDeletedFilesCleanupTask,
 			name: 'soft-deleted-files-cleanup',

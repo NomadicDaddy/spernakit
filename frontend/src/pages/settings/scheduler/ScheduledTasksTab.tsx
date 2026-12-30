@@ -119,7 +119,7 @@ function ScheduledTasksTab() {
 															? 'secondary'
 															: 'destructive'
 												}>
-												{entry.status}
+												<span className="capitalize">{entry.status}</span>
 											</Badge>
 										</TableCell>
 										<TableCell className="text-right text-muted-foreground tabular-nums">
