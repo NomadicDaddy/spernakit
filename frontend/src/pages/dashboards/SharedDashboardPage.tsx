@@ -112,7 +112,7 @@ function SharedDashboardPage() {
 		);
 	}
 
-	if (isError) {
+	if (isError && !(error instanceof ApiError && error.status === 404)) {
 		return (
 			<SharedDashboardChrome>
 				<h2 className="text-lg font-semibold">Unable to load shared dashboard</h2>
@@ -128,7 +128,11 @@ function SharedDashboardPage() {
 	if (!dashboard) {
 		return (
 			<SharedDashboardChrome>
-				<h2 className="text-lg font-semibold">Dashboard not found or link expired</h2>
+				<h2 className="text-lg font-semibold">This link doesn’t work</h2>
+				<p className="mt-2 text-sm text-muted-foreground">
+					The dashboard is no longer shared, or the link is incomplete. Ask the person who
+					sent it for a new one.
+				</p>
 			</SharedDashboardChrome>
 		);
 	}
