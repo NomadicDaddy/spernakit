@@ -11,8 +11,9 @@
  * gate. A repository on a template version that requires the suite and doesn't carry one fails
  * too (lib/regression/presence.ts).
  *
- * After the application's own cases, one of the template's: navigation links load their page before
- * the click (lib/regression/nav-preload.ts).
+ * After the application's own cases, two of the template's: navigation links load their page before
+ * the click (lib/regression/nav-preload.ts), and only a change of page moves the focus
+ * (lib/regression/route-focus.ts).
  *
  * `--suite <path>` runs another suite file and nothing else, which is how the tests prove a broken
  * case fails.
@@ -25,16 +26,25 @@ import { currentFingerprint, readFingerprint, serialize } from './lib/regression
 import { REPO_ROOT } from './lib/regression/instance.ts';
 import { playNavPreload } from './lib/regression/nav-preload.ts';
 import { suitePresence } from './lib/regression/presence.ts';
+import { playRouteFocus } from './lib/regression/route-focus.ts';
 import { runSuite, type Scenario, suiteScenario } from './lib/regression/run.ts';
 import { parseSuite, SuiteError } from './lib/regression/suite.ts';
 
-/** Runs with every application's own suite. */
-const NAV_PRELOAD: Scenario = {
-	id: 'nav-preload',
-	play: playNavPreload,
-	role: 'SYSOP',
-	title: 'Navigation links load their page before the click',
-};
+/** Run with every application's own suite. */
+const TEMPLATE_CASES: Scenario[] = [
+	{
+		id: 'nav-preload',
+		play: playNavPreload,
+		role: 'SYSOP',
+		title: 'Navigation links load their page before the click',
+	},
+	{
+		id: 'route-focus',
+		play: playRouteFocus,
+		role: 'SYSOP',
+		title: 'Only a change of page moves the focus to the main region',
+	},
+];
 
 export async function runRegressionSuite(suitePath?: string): Promise<number> {
 	let path = suitePath;
@@ -72,7 +82,7 @@ export async function runRegressionSuite(suitePath?: string): Promise<number> {
 		return 1;
 	}
 	console.log(`Running ${String(cases.length)} regression case(s) from ${path}...`);
-	const own = suitePath === undefined ? [NAV_PRELOAD] : [];
+	const own = suitePath === undefined ? TEMPLATE_CASES : [];
 	const results = await runSuite([...cases.map((testCase) => suiteScenario(testCase)), ...own]);
 	const failed = results.filter((result) => result.error !== undefined);
 	if (failed.length > 0) {

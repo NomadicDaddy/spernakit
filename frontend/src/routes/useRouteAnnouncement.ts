@@ -46,10 +46,26 @@ interface RouteTitleHandle {
 	pageTitle: string;
 }
 
+/**
+ * Marks a route that only redirects, inside a layout that is a LazyPage.
+ *
+ * That layout is mounted while its index route still redirects, so `/settings` used to count as a
+ * page. The way on to `/settings/application` then looked like a change of page: the first load
+ * moved the focus to the main region, and coming from another page moved it twice.
+ */
+interface RedirectHandle {
+	isRedirect: true;
+}
+
 function handleTitle(handle: unknown): null | string {
 	if (typeof handle !== 'object' || handle === null) return null;
 	const { pageTitle } = handle as Partial<RouteTitleHandle>;
 	return typeof pageTitle === 'string' ? pageTitle : null;
+}
+
+function isRedirectHandle(handle: unknown): boolean {
+	if (typeof handle !== 'object' || handle === null) return false;
+	return (handle as Partial<RedirectHandle>).isRedirect === true;
 }
 
 /**
@@ -82,27 +98,32 @@ function derivePageTitle(pathname: string): string {
  * "{page title} · {app name}" and move focus to the #main-content landmark.
  *
  * Focus is skipped on initial page load (so autofocused fields keep focus) and
- * when nested LazyPage instances re-run the effect for the same pathname.
+ * when nested LazyPage instances re-run the effect for the same pathname. A route
+ * that only redirects is no page: the one it leads to is announced instead.
  */
 function useRouteAnnouncement(): void {
 	const { pathname } = useLocation();
+	const matches = useMatches();
+	const isRedirect = isRedirectHandle(matches.at(-1)?.handle);
 	/*
 	 * Innermost first: a nested route's own name beats an ancestor's. Only the leaf declares one
 	 * today, but reading it this way means a future route can name itself without also having to
 	 * out-rank whatever its parents happen to say.
 	 */
-	const routeTitle = useMatches().reduceRight<null | string>(
+	const routeTitle = matches.reduceRight<null | string>(
 		(found, match) => found ?? handleTitle(match.handle),
 		null,
 	);
 
 	useEffect(() => {
+		if (isRedirect) return;
 		document.title = `${routeTitle ?? derivePageTitle(pathname)} · ${__APP_NAME__}`;
 		if (lastAnnouncedPathname !== null && lastAnnouncedPathname !== pathname) {
 			document.getElementById('main-content')?.focus();
 		}
 		lastAnnouncedPathname = pathname;
-	}, [pathname, routeTitle]);
+	}, [isRedirect, pathname, routeTitle]);
 }
 
 export { useRouteAnnouncement };
+export type { RedirectHandle };

@@ -3,6 +3,19 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
+## [Unreleased]
+
+### Fixed
+
+- **Opening Settings or your profile for the first time no longer moves the keyboard focus or announces a second page.**
+  Both addresses lead on to their first tab, and that step counted as a change of page.
+
+### Upgrade notes
+
+- An app's own route that only leads on with `<Navigate>`, inside a layout page, takes
+  `handle: { isRedirect: true } satisfies RedirectHandle`, as in `frontend/src/routes/settingsRoutes.tsx`. Without it the
+  focus still moves on the first load there.
+
 ## [3.58.0] - 2026-12-29
 
 ### Changed

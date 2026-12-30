@@ -1,5 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router';
 
+import type { RedirectHandle } from '@/routes/useRouteAnnouncement';
+
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { LazyPage } from '@/routes/LazyPage';
 import {
@@ -22,6 +24,7 @@ import {
 export const settingsRoutes: RouteObject[] = [
 	{
 		element: <Navigate replace to="/settings/application" />,
+		handle: { isRedirect: true } satisfies RedirectHandle,
 		index: true,
 	},
 	{
