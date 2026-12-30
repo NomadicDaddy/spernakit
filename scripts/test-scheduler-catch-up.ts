@@ -105,6 +105,7 @@ const runCount = (name: string): number => runs.get(name) ?? 0;
 function registerWithHistory(name: string, history: Run[]): void {
 	registerTask({
 		cronExpression: '24h',
+		description: 'A task of this test.',
 		enabled: true,
 		handler: () => {
 			runs.set(name, runCount(name) + 1);
@@ -112,6 +113,7 @@ function registerWithHistory(name: string, history: Run[]): void {
 			return { ok: true };
 		},
 		name,
+		title: name,
 	});
 	for (const { hoursAgo, status } of history) {
 		const at = new Date(Date.now() - hoursAgo * HOUR);
@@ -191,9 +193,11 @@ try {
 	saveRequestCount();
 	registerTask({
 		cronExpression: '24h',
+		description: 'A task of this test.',
 		enabled: true,
 		handler: metricsCollectionTask,
 		name: 'metrics-collection',
+		title: 'metrics-collection',
 	});
 	registerShutdownTasks();
 	initializeMetricsService();

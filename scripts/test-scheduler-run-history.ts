@@ -55,7 +55,14 @@ function ids(taskName: string, status: Status): number[] {
 }
 
 function register(name: string, cronExpression: string, handler: () => unknown = () => null): void {
-	registerTask({ cronExpression, enabled: true, handler, name });
+	registerTask({
+		cronExpression,
+		description: 'A task of this test.',
+		enabled: true,
+		handler,
+		name,
+		title: name,
+	});
 }
 
 const database = startTempDatabase(resolve(import.meta.dir, '..'), 'spernakit-run-history-');

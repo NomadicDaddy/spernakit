@@ -13,12 +13,18 @@ interface TaskLastExecution {
 	status: ScheduledTaskStatus;
 }
 
-/** Registered scheduled task with its cron expression, enabled state, and last execution. */
+/**
+ * Registered scheduled task with its cron expression, enabled state, and last execution.
+ *
+ * The page shows `title` and `description`. `name` is the key for requests and logs.
+ */
 interface TaskInfo {
 	cronExpression: string;
+	description: string;
 	enabled: boolean;
 	lastExecution: null | TaskLastExecution;
 	name: string;
+	title: string;
 }
 
 /** Historical execution record for a scheduled task. */

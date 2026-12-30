@@ -7,13 +7,18 @@ import { logScheduler } from '../../utils/logger.ts';
 
 interface TaskDefinition {
 	cronExpression: string;
+	/** One plain sentence or two on what a run does, and above all what it deletes. */
+	description: string;
 	enabled: boolean;
 	handler: () => Promise<unknown> | unknown;
+	/** The key in the API, the logs, the history and the saved settings. The page shows `title`. */
 	name: string;
+	title: string;
 }
 
 interface TaskInfo {
 	cronExpression: string;
+	description: string;
 	enabled: boolean;
 	lastExecution: {
 		completedAt: null | string;
@@ -23,6 +28,7 @@ interface TaskInfo {
 		status: string;
 	} | null;
 	name: string;
+	title: string;
 }
 
 const tasks = new Map<string, TaskDefinition>();
@@ -31,7 +37,7 @@ const tasks = new Map<string, TaskDefinition>();
  * Register a scheduled task.
  * Throws if a task with the same name is already registered.
  *
- * @param definition - Task name, cron expression, enabled flag, and handler
+ * @param definition - Task name, title, description, cron expression, enabled flag, and handler
  */
 function registerTask(definition: TaskDefinition): void {
 	if (tasks.has(definition.name)) {
@@ -82,6 +88,7 @@ function getTaskList(): TaskInfo[] {
 		const lastExec = execByName.get(name);
 		result.push({
 			cronExpression: task.cronExpression,
+			description: task.description,
 			enabled: task.enabled,
 			lastExecution: lastExec
 				? {
@@ -99,6 +106,7 @@ function getTaskList(): TaskInfo[] {
 					}
 				: null,
 			name,
+			title: task.title,
 		});
 	}
 

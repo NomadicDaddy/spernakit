@@ -2063,6 +2063,7 @@ Scheduled task management. All endpoints require ADMIN+ role.
 	"data": [
 		{
 			"cronExpression": "5m",
+			"description": "Runs all health checks and sends a warning when one fails.",
 			"enabled": true,
 			"lastExecution": {
 				"completedAt": "2026-01-15T10:25:01.000Z",
@@ -2071,11 +2072,14 @@ Scheduled task management. All endpoints require ADMIN+ role.
 				"startedAt": "2026-01-15T10:25:00.000Z",
 				"status": "completed"
 			},
-			"name": "health-check-execution"
+			"name": "health-check-execution",
+			"title": "Health checks"
 		}
 	]
 }
 ```
+
+`title` and `description` are for people, and `name` is the key in the other task endpoints.
 
 ---
 

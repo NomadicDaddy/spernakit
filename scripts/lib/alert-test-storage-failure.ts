@@ -173,9 +173,11 @@ async function scheduledRunOnFullDisk(assert: Assert): Promise<void> {
 	const { inApp } = getConfig().alerting;
 	registerTask({
 		cronExpression: '*/5 * * * *',
+		description: 'A task of this test.',
 		enabled: true,
 		handler: healthCheckExecutionTask,
 		name: 'healthCheck-storage-test',
+		title: 'healthCheck-storage-test',
 	});
 	resetDisk();
 	inApp.enabled = true;

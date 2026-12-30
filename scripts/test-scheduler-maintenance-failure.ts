@@ -238,21 +238,27 @@ try {
 	initializeDatabase(dbPath);
 	registerTask({
 		cronExpression: '24h',
+		description: 'A task of this test.',
 		enabled: true,
 		handler: databaseBackupTask,
 		name: 'database-backup',
+		title: 'database-backup',
 	});
 	registerTask({
 		cronExpression: '24h',
+		description: 'A task of this test.',
 		enabled: true,
 		handler: databaseVacuumTask,
 		name: 'database-vacuum',
+		title: 'database-vacuum',
 	});
 	registerTask({
 		cronExpression: '24h',
+		description: 'A task of this test.',
 		enabled: true,
 		handler: databaseIntegrityCheckTask,
 		name: 'database-integrity-check',
+		title: 'database-integrity-check',
 	});
 	await seedUsersIfEmpty(getDb(), getSeedUsersWithPasswords(false), 4);
 	await backupCases();

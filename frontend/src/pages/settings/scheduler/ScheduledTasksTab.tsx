@@ -75,6 +75,9 @@ function ScheduledTasksTab() {
 		return (
 			<div className="border-t bg-muted/40 p-4">
 				<p className="text-sm font-medium">Recent executions</p>
+				<p className="text-xs text-muted-foreground">
+					Internal name: <span className="font-mono">{task.name}</span>
+				</p>
 				<p className="mb-2 text-xs text-muted-foreground">
 					For tasks that run at least once a minute, only the latest success and the most
 					recent failures are kept.
@@ -124,7 +127,7 @@ function ScheduledTasksTab() {
 												? formatDuration(entry.durationMs)
 												: '—'}
 										</TableCell>
-										<TableCell className="max-w-xs truncate text-destructive">
+										<TableCell className="min-w-52 wrap-anywhere whitespace-normal text-destructive">
 											{entry.error ?? ''}
 										</TableCell>
 										<TableCell className="text-right text-muted-foreground">

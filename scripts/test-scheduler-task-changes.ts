@@ -14,6 +14,9 @@
  * 3. The audit entries of a start by hand and of a change name who did it.
  * 4. A change whose setting or audit entry can't be stored leaves the stored setting, the task list
  *    and the timer as they were. One that is stored changes all three.
+ * 5. The page reads an interval as the server does: it refuses the same ones, sorts by the same
+ *    length, and says each in words (`.aidd/features/scheduled-tasks-say-what-they-do`).
+ * 6. The task list sends the title and the sentence that a task was registered with.
  */
 import { resolve } from 'node:path';
 
@@ -29,6 +32,7 @@ import { getTaskList, registerTask } from '../backend/src/services/scheduler/sch
 import { startTicks, stopTicks } from '../backend/src/services/scheduler/schedulerTicks.ts';
 import { type Claim, patch, post, seedUserId, startFixture } from './lib/auth-ordering-fixture.ts';
 import { holdLongTimers } from './lib/scheduler-held-timers.ts';
+import { intervalCases } from './lib/scheduler-interval-cases.ts';
 
 const HOUR = 3_600_000;
 
@@ -44,12 +48,14 @@ function registerHeldTask(name: string): () => void {
 	let finish: () => void = () => undefined;
 	registerTask({
 		cronExpression: '6h',
+		description: 'A task of this test.',
 		enabled: true,
 		handler: () =>
 			new Promise<void>((done) => {
 				finish = done;
 			}),
 		name,
+		title: name,
 	});
 	startTicks(name, 6 * HOUR);
 	return () => finish();
@@ -144,7 +150,14 @@ async function changeDuringRun(
 }
 
 async function replacedTimerCase(): Promise<void> {
-	registerTask({ cronExpression: '1h', enabled: true, handler: () => null, name: 'armed-twice' });
+	registerTask({
+		cronExpression: '1h',
+		description: 'A task of this test.',
+		enabled: true,
+		handler: () => null,
+		name: 'armed-twice',
+		title: 'Armed twice',
+	});
 	startTicks('armed-twice', HOUR, 20);
 	startTicks('armed-twice', HOUR, 20);
 	await until(() => runsOf('armed-twice').length > 0, 'the task armed twice has run');
@@ -211,7 +224,17 @@ async function refusedChangeCases(): Promise<void> {
 	);
 }
 
+function listedTextCase(): void {
+	const task = getTaskList().find(({ name }) => name === 'armed-twice');
+	assert(task?.title === 'Armed twice', `6: the title is ${String(task?.title)}`);
+	assert(
+		task?.description === 'A task of this test.',
+		`6: the sentence is ${String(task?.description)}`,
+	);
+}
+
 try {
+	intervalCases(assert);
 	await overlapCases();
 	await changeDuringRun(
 		'disabled-while-running',
@@ -230,6 +253,7 @@ try {
 		},
 	);
 	await replacedTimerCase();
+	listedTextCase();
 	auditCases();
 	await refusedChangeCases();
 } catch (err) {

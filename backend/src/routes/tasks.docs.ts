@@ -9,7 +9,8 @@ import {
 const listTasksDocs = {
 	description:
 		'Returns all registered scheduled tasks with their configuration. Each task ' +
-		'includes its name, interval (cronExpression), enabled status and last run. ' +
+		'includes its name, a title and a description in plain words, its interval ' +
+		'(cronExpression), enabled status and last run. ' +
 		'`audit-log-archive` deletes audit records older than retention.auditLogsDays ' +
 		'(0 keeps them all) and creates no archive. Requires ADMIN role or higher.',
 	responses: {
@@ -20,6 +21,8 @@ const listTasksDocs = {
 						success: dataExample('Registered scheduled tasks', [
 							{
 								cronExpression: '24h',
+								description:
+									'Deletes audit records older than the retention time. It makes no archive.',
 								enabled: true,
 								lastExecution: {
 									completedAt: '2026-01-15T02:00:01.000Z',
@@ -29,12 +32,16 @@ const listTasksDocs = {
 									status: 'completed',
 								},
 								name: 'audit-log-archive',
+								title: 'Audit log retention cleanup',
 							},
 							{
 								cronExpression: '6h',
+								description:
+									'Deletes expired sessions and expired or used links for passwords and email changes. Nobody is signed out early.',
 								enabled: false,
 								lastExecution: null,
 								name: 'token-cleanup',
+								title: 'Expired sign-in data',
 							},
 						]),
 					},
