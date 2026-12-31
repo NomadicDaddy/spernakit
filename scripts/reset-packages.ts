@@ -49,7 +49,7 @@ function preflightFrozenInstall(): void {
 			'Run `bun install`, review and commit bun.lock, then rerun the package reset.',
 		].join('\n'),
 	);
-	process.exit(result.exitCode);
+	process.exit(result.exitCode ?? 1);
 }
 
 function findItems(dir: string, targetName: string, targetType: 'directory' | 'file'): string[] {

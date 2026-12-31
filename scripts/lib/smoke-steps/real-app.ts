@@ -56,7 +56,7 @@ function runGate(repoRoot: string, appDir: string): RealAppRun {
 		},
 	);
 	return {
-		exitCode: result.exitCode,
+		exitCode: result.exitCode ?? 1,
 		output: `${result.stdout.toString()}${result.stderr.toString()}`,
 	};
 }

@@ -87,7 +87,7 @@ function verifyLockedCopy(target: string): void {
 function run(args: string[], cwd: string): { exitCode: number; output: string } {
 	const proc = Bun.spawnSync(['bun', ...args], { cwd, stderr: 'pipe', stdout: 'pipe' });
 	return {
-		exitCode: proc.exitCode,
+		exitCode: proc.exitCode ?? 1,
 		output: proc.stdout.toString() + proc.stderr.toString(),
 	};
 }

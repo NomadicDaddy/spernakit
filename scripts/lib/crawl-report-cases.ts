@@ -60,10 +60,11 @@ function captureIn(directory: string): ReleaseCapture {
 }
 
 function analyzerExit(report: string): number {
-	return Bun.spawnSync(
+	const { exitCode } = Bun.spawnSync(
 		[process.execPath, 'scripts/crawltest-analyze.ts', '--report', resolve(report)],
 		{ cwd: ROOT, stderr: 'ignore', stdout: 'ignore', windowsHide: true },
-	).exitCode;
+	);
+	return exitCode ?? 1;
 }
 
 /** One visited page, captured with or without its picture; the two saved reports and the manifest. */

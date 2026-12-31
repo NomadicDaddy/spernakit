@@ -129,7 +129,7 @@ function child(name: string): ChildResult {
 		visited?: string[];
 	};
 	return {
-		code: run.exitCode,
+		code: run.exitCode ?? 1,
 		errors: parsed.errors ?? [],
 		output,
 		success: parsed.summary?.success ?? true,

@@ -202,7 +202,7 @@ it is not distributed, so it is not inventoried here.
 
 ## Bundled runtime: Bun and its LGPL components
 
-The local verification image is built on `oven/bun:1.4.5-alpine`, so it contains the Bun
+The local verification image is built on `oven/bun:1.5.0-alpine`, so it contains the Bun
 runtime, and Bun statically links libraries under the LGPL. This section records what a derived
 project must consider before distributing that image. Bun's own license text is reproduced in
 [`licenses/BUN-LICENSE.md`](./licenses/BUN-LICENSE.md); that file, this file, and the root
@@ -220,15 +220,15 @@ offer by NomadicDaddy.
 | JavaScriptCore / WebKit (including WebCore files) | LGPL-2   | [`licenses/LGPL-2.0.txt`](./licenses/LGPL-2.0.txt) |
 | TinyCC                                            | LGPL-2.1 | [`licenses/LGPL-2.1.txt`](./licenses/LGPL-2.1.txt) |
 
-Bun statically links many other libraries under permissive terms (BoringSSL, brotli,
-libarchive, mimalloc, zstd, simdutf, c-ares, libicu, zlib-ng and others), listed with their
-licenses in `licenses/BUN-LICENSE.md`.
+Bun also statically links libraries under permissive terms, among them BoringSSL and simdutf, and
+contains code derived from others, among them brotli, mimalloc, zstd and zlib-ng.
+`licenses/BUN-LICENSE.md` lists all of them with their licenses and says which are not linked.
 
 **Upstream source locations**
 
 - The patched WebKit/JavaScriptCore that Bun links is published at
   <https://github.com/oven-sh/webkit>.
-- Bun itself (MIT) is at <https://github.com/oven-sh/bun>, tagged `bun-v1.4.5`.
+- Bun itself (MIT) is at <https://github.com/oven-sh/bun>, tagged `bun-v1.5.0`.
 - TinyCC is at <https://github.com/tinycc/tinycc>.
 
 **How to modify the LGPL library and relink**

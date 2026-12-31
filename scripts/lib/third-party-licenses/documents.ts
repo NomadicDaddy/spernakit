@@ -69,9 +69,9 @@ offer by NomadicDaddy.
 | JavaScriptCore / WebKit (including WebCore files) | LGPL-2 | [\`licenses/LGPL-2.0.txt\`](./licenses/LGPL-2.0.txt) |
 | TinyCC | LGPL-2.1 | [\`licenses/LGPL-2.1.txt\`](./licenses/LGPL-2.1.txt) |
 
-Bun statically links many other libraries under permissive terms (BoringSSL, brotli,
-libarchive, mimalloc, zstd, simdutf, c-ares, libicu, zlib-ng and others), listed with their
-licenses in \`licenses/BUN-LICENSE.md\`.
+Bun also statically links libraries under permissive terms, among them BoringSSL and simdutf, and
+contains code derived from others, among them brotli, mimalloc, zstd and zlib-ng.
+\`licenses/BUN-LICENSE.md\` lists all of them with their licenses and says which are not linked.
 
 **Upstream source locations**
 

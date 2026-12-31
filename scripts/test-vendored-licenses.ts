@@ -152,21 +152,21 @@ try {
 }
 
 // The Bun notice records its upstream tag; only the packageManager pin moving must fail it.
-if ((await bunLicenseTagError(resolve('.'), '1.4.5')) !== null) {
-	throw new Error('The shipped BUN-LICENSE.md does not record tag bun-v1.4.5');
+if ((await bunLicenseTagError(resolve('.'), '1.5.0')) !== null) {
+	throw new Error('The shipped BUN-LICENSE.md does not record tag bun-v1.5.0');
 }
 writeFileSync(
 	join(temp, 'licenses', 'BUN-LICENSE.md'),
-	'Source: the `LICENSE.md` of oven-sh/bun at tag `bun-v1.4.5`\n\nBun itself is MIT-licensed.\n',
+	'Source: the `LICENSE.md` of oven-sh/bun at tag `bun-v1.5.0`\n\nBun itself is MIT-licensed.\n',
 );
-if ((await bunLicenseTagError(temp, '1.4.5')) !== null) {
+if ((await bunLicenseTagError(temp, '1.5.0')) !== null) {
 	throw new Error('A notice whose tag matches the pin was refused');
 }
-if (!(await bunLicenseTagError(temp, '1.4.6'))?.includes('bun-v1.4.5')) {
+if (!(await bunLicenseTagError(temp, '1.5.1'))?.includes('bun-v1.5.0')) {
 	throw new Error('A packageManager pin that moved past the notice tag did not fail');
 }
 writeFileSync(join(temp, 'licenses', 'BUN-LICENSE.md'), 'Bun itself is MIT-licensed.\n');
-if (!(await bunLicenseTagError(temp, '1.4.5'))?.includes('Source line')) {
+if (!(await bunLicenseTagError(temp, '1.5.0'))?.includes('Source line')) {
 	throw new Error('A notice with no Source line did not fail');
 }
 try {

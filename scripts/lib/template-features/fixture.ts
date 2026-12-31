@@ -83,7 +83,7 @@ export function runSync(
 		stdout: 'pipe',
 	});
 	const stdout = result.stdout.toString();
-	return { exitCode: result.exitCode, stdout, text: `${stdout}${result.stderr.toString()}` };
+	return { exitCode: result.exitCode ?? 1, stdout, text: `${stdout}${result.stderr.toString()}` };
 }
 
 export interface FeatureFixture {

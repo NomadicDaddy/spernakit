@@ -41,7 +41,10 @@ function run(script: string, appRoot: string): { code: number; output: string } 
 		stderr: 'pipe',
 		stdout: 'pipe',
 	});
-	return { code: result.exitCode, output: `${decode(result.stdout)}${decode(result.stderr)}` };
+	return {
+		code: result.exitCode ?? 1,
+		output: `${decode(result.stdout)}${decode(result.stderr)}`,
+	};
 }
 
 const MANIFEST = `# Spernakit fleet manifest

@@ -22,7 +22,10 @@ function install(frozen: boolean): { code: number; output: string } {
 		[process.execPath, 'install', ...(frozen ? ['--frozen-lockfile'] : [])],
 		{ cwd: fixture, env: createChildEnv(), stderr: 'pipe', stdout: 'pipe', timeout: 20_000 },
 	);
-	return { code: result.exitCode, output: result.stdout.toString() + result.stderr.toString() };
+	return {
+		code: result.exitCode ?? 1,
+		output: result.stdout.toString() + result.stderr.toString(),
+	};
 }
 
 try {

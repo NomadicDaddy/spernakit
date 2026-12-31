@@ -89,7 +89,7 @@ export function run(
 		{ ...base, env: { ...process.env, ...env } }, // allow-env-spread-policy
 	);
 	return {
-		exitCode: result.exitCode,
+		exitCode: result.exitCode ?? 1,
 		output: `${result.stdout.toString()}${result.stderr.toString()}`,
 		stdout: result.stdout,
 	};

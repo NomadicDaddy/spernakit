@@ -22,6 +22,9 @@ this release.
 - A container keeps that file in a new volume, `first-sign-ins`. An app with compose files or a Dockerfile of its own
   adds the volume and the folder `/first-sign-ins`. `deploy:local-prod` prints the commands that show and delete the file.
 - A container stops when it can't create the first accounts. It used to go on without them.
+- **Spernakit is built and tested with Bun 1.5.0:** the version pins, Bun's types and the container image. Bun 1.4.5 or
+  newer is still enough to run an app. With the new types, a script that starts a program counts one that ended without
+  an exit code as failed (`exitCode ?? 1`); an app's own scripts may need the same.
 - `smoke:docker-prod` turns the limit on sign-ins off for its crawl. The crawl signs in again every 15 pages, so an app
   with many pages ran into it.
 - **`check:gates-wired` counts a test only when something runs it without being asked:** the full gate, or a smoke mode

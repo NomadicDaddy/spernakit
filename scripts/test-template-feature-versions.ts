@@ -51,7 +51,7 @@ function runCheck(): RunResult {
 		},
 	);
 	return {
-		exitCode: result.exitCode,
+		exitCode: result.exitCode ?? 1,
 		output: `${result.stdout.toString()}${result.stderr.toString()}`,
 	};
 }

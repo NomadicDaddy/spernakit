@@ -260,7 +260,7 @@ export function createLostLinesFixture(repoRoot: string): LostLinesFixture {
 			stdout: 'pipe',
 		});
 		return {
-			exitCode: result.exitCode,
+			exitCode: result.exitCode ?? 1,
 			output: `${result.stdout.toString()}${result.stderr.toString()}`,
 		};
 	};

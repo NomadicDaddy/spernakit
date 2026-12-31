@@ -61,7 +61,11 @@ function run(gate: Gate, report?: string): Run {
 		stderr: 'pipe',
 		stdout: 'pipe',
 	});
-	return { code: proc.exitCode, stderr: proc.stderr.toString(), stdout: proc.stdout.toString() };
+	return {
+		code: proc.exitCode ?? 1,
+		stderr: proc.stderr.toString(),
+		stdout: proc.stdout.toString(),
+	};
 }
 
 /** Runs `gate` by hand and under a report path; both runs must print and exit alike. */

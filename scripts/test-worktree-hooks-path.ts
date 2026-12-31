@@ -129,7 +129,7 @@ function bun(cwd: string, ...args: string[]): { code: number; output: string } {
 		windowsHide: true,
 	});
 	return {
-		code: result.exitCode,
+		code: result.exitCode ?? 1,
 		output: `${result.stdout.toString()}${result.stderr.toString()}`,
 	};
 }

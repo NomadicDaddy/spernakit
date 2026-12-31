@@ -197,7 +197,7 @@ Root `package.json`:
 		"bun": ">=1.4.5"
 	},
 	"name": "spernakit",
-	"packageManager": "bun@1.4.5",
+	"packageManager": "bun@1.5.0",
 	"scripts": {
 		"build": "bun run build",
 		"dev": "bun run dev",

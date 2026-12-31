@@ -8,7 +8,7 @@ const fixture = join(temp, 'probe.ts');
 const cache = join(temp, 'prettier.cache');
 
 function prettier(mode: '--check' | '--write'): number {
-	return Bun.spawnSync(
+	const { exitCode } = Bun.spawnSync(
 		[
 			'bunx',
 			'prettier',
@@ -21,7 +21,8 @@ function prettier(mode: '--check' | '--write'): number {
 			cache,
 		],
 		{ stderr: 'pipe', stdout: 'pipe', windowsHide: true },
-	).exitCode;
+	);
+	return exitCode ?? 1;
 }
 
 writeFileSync(fixture, 'export const value={a:1,b:2}\n');
