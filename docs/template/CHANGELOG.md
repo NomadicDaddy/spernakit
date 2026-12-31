@@ -22,6 +22,8 @@ this release.
 - A container keeps that file in a new volume, `first-sign-ins`. An app with compose files or a Dockerfile of its own
   adds the volume and the folder `/first-sign-ins`. `deploy:local-prod` prints the commands that show and delete the file.
 - A container stops when it can't create the first accounts. It used to go on without them.
+- `smoke:docker-prod` turns the limit on sign-ins off for its crawl. The crawl signs in again every 15 pages, so an app
+  with many pages ran into it.
 - **`check:gates-wired` counts a test only when something runs it without being asked:** the full gate, or a smoke mode
   that `supertest`, a workflow or the commit hook starts. A test in any other mode needs an `excusedTests` entry with a
   reason in `scripts/smoke.json`. An app's own tests against a running server are such tests.
