@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useParams } from 'react-router';
 
 import { ApiError } from '@/api/client';
-import { getSharedDashboard } from '@/api/dashboards';
+import { type DashboardWithWidgets, getSharedDashboard } from '@/api/dashboards';
 import { PageHeader } from '@/components/shared/PageHeader';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent } from '@/components/ui/card';
@@ -64,15 +64,34 @@ function SharedDashboardChrome({ children }: { children: React.ReactNode }) {
 	);
 }
 
+/**
+ * The dashboard behind a share link, or null when the link has ended. That is an answer and no
+ * failure: as one, it would leave the dashboard on the page and be announced a second time.
+ */
+async function findSharedDashboard(token: string): Promise<DashboardWithWidgets | null> {
+	try {
+		return (await getSharedDashboard(token)).data;
+	} catch (err) {
+		if (err instanceof ApiError && err.status === 404) return null;
+		throw err;
+	}
+}
+
 /** Read-only view of a shared dashboard, resolved by a public share token. */
 function SharedDashboardPage() {
 	const { token } = useParams<{ token: string }>();
 	const { formatDateTime } = useFormatters();
 
-	const { data, dataUpdatedAt, error, isError, isLoading } = useQuery({
+	const {
+		data: dashboard,
+		dataUpdatedAt,
+		error,
+		isError,
+		isLoading,
+	} = useQuery({
 		enabled: !!token,
 		meta: { showsOwnError: true },
-		queryFn: () => getSharedDashboard(token!),
+		queryFn: () => findSharedDashboard(token!),
 		queryKey: ['shared-dashboard', token],
 		refetchOnWindowFocus: true, // No WebSocket for public shared pages; refresh on focus
 		retry: (_failureCount, err) => {
@@ -82,8 +101,6 @@ function SharedDashboardPage() {
 			return false; // Public page — no auth session to recover; retries add no value
 		},
 	});
-
-	const dashboard = data?.data;
 
 	/*
 	 * The page knows the dashboard's name and prints it as its h1, but the tab, the bookmark and
@@ -113,8 +130,7 @@ function SharedDashboardPage() {
 		);
 	}
 
-	// An ended link still has the dashboard it showed before: the 404 counts, not the data.
-	if (error instanceof ApiError && error.status === 404) {
+	if (dashboard === null) {
 		return (
 			<SharedDashboardChrome>
 				<h2 className="text-lg font-semibold">This link doesn’t work</h2>
