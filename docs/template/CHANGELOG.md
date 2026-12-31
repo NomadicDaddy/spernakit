@@ -5,6 +5,12 @@ this release.
 
 ## [Unreleased]
 
+### Added
+
+- **Settings > Scheduled Tasks says in plain words what each task does.** Every task has a title and a sentence, above all
+  on what it deletes. The search finds a task by both, and by the internal name that the API and the logs use. An opened
+  history shows that name.
+
 ### Changed
 
 - **A new production installation writes its first passwords into a file.** It used to show them once, on a console, and
@@ -29,6 +35,9 @@ this release.
   `docker:up:test` and `docker:down:test`, which only `smoke:docker-local` used, are gone.
 - For an app's own seed code: `executeSeedOrchestration`, `seedUsersIfEmpty` and `resetDevSeedPasswords` no longer
   return a promise, and `executeSeedOrchestration` takes `isProduction`. `productionSeedNotice` is gone.
+- Intervals of scheduled tasks stand in words ("Every 6 hours"), and the column sorts by length of time. The editor still
+  takes `6h`.
+- A task that has not run yet says so. It showed only a dash.
 
 ### Fixed
 
@@ -48,6 +57,22 @@ this release.
   may answer so.
 - A crawl no longer follows links to other sites, and it says so when its browser is gone and can't be started again.
 - A crawl of a dev build waits for each page's LCP, and the analysis says how many pages gave one. Most were missing.
+- A wrong interval of a scheduled task is explained at the field and stays there until the text changes. It used to be a
+  short message in the corner.
+- The error of a failed task run is shown in full in the history. It was cut off.
+- **Opening Settings or your profile for the first time no longer moves the keyboard focus or announces a second page.**
+  Both addresses lead on to their first tab, and that step counted as a change of page.
+
+### Upgrade notes
+
+- **An app with scheduled tasks of its own gives each a `title` and a `description`** in
+  `backend/src/services/scheduler/schedulerTaskDefinitions.ts`. Both are required, so the app does not compile without them.
+  The same goes for a script that calls `registerTask`.
+- `formatScheduleExpression` is gone from `frontend/src/lib/formatters.ts`. `frontend/src/lib/taskInterval.ts` has
+  `intervalInWords` and `shortInterval` instead.
+- An app's own route that only leads on with `<Navigate>`, inside a layout page, takes
+  `handle: { isRedirect: true } satisfies RedirectHandle`, as in `frontend/src/routes/settingsRoutes.tsx`. Without it the
+  focus still moves on the first load there.
 
 ## [3.58.0] - 2026-12-29
 

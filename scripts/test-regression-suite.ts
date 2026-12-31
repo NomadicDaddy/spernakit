@@ -11,10 +11,11 @@
  * gate. A repository on a template version that requires the suite and doesn't carry one fails
  * too (lib/regression/presence.ts).
  *
- * After the application's own cases, three of the template's: navigation links load their page before
- * the click (lib/regression/nav-preload.ts), an open shared dashboard disappears once its link has
- * ended (lib/regression/ended-share.ts), and a password set by an administrator must be changed at
- * the first sign-in (lib/regression/forced-password.ts).
+ * After the application's own cases, four of the template's: navigation links load their page before
+ * the click (lib/regression/nav-preload.ts), only a change of page moves the focus
+ * (lib/regression/route-focus.ts), an open shared dashboard disappears once its link has ended
+ * (lib/regression/ended-share.ts), and a password set by an administrator must be changed at the
+ * first sign-in (lib/regression/forced-password.ts).
  *
  * `--suite <path>` runs another suite file and nothing else, which is how the tests prove a broken
  * case fails.
@@ -29,6 +30,7 @@ import { playForcedPassword } from './lib/regression/forced-password.ts';
 import { REPO_ROOT } from './lib/regression/instance.ts';
 import { playNavPreload } from './lib/regression/nav-preload.ts';
 import { suitePresence } from './lib/regression/presence.ts';
+import { playRouteFocus } from './lib/regression/route-focus.ts';
 import { runSuite, type Scenario, suiteScenario } from './lib/regression/run.ts';
 import { parseSuite, SuiteError } from './lib/regression/suite.ts';
 
@@ -39,6 +41,12 @@ const TEMPLATE_CASES: Scenario[] = [
 		play: playNavPreload,
 		role: 'SYSOP',
 		title: 'Navigation links load their page before the click',
+	},
+	{
+		id: 'route-focus',
+		play: playRouteFocus,
+		role: 'SYSOP',
+		title: 'Only a change of page moves the focus to the main region',
 	},
 	{
 		id: 'ended-share',

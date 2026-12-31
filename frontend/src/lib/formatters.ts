@@ -22,43 +22,6 @@ function formatTime(timestamp: string, locale?: string): string {
 }
 
 /**
- * Display-only normalizer for scheduler interval expressions.
- *
- * Accepts strings matching `<digits>(ms|s|m|h|d)` and walks upward to the largest
- * sensible unit (ms -> s when divisible by 1000, s -> m by 60, m -> h by 60,
- * h -> d by 24). Inputs that don't match the pattern (empty string, cron
- * patterns like '*\/5 * * * *', unknown formats) are returned unchanged.
- *
- * Examples: '168h' -> '7d', '60000ms' -> '1m', '5000ms' -> '5s', '6h' -> '6h'.
- */
-function formatScheduleExpression(value: string): string {
-	const match = /^(\d+)(ms|[dhms])$/.exec(value);
-	if (!match) return value;
-
-	let amount = Number(match[1]);
-	let unit: 'd' | 'h' | 'm' | 'ms' | 's' = match[2] as 'd' | 'h' | 'm' | 'ms' | 's';
-
-	if (unit === 'ms' && amount % 1000 === 0) {
-		amount = amount / 1000;
-		unit = 's';
-	}
-	if (unit === 's' && amount % 60 === 0) {
-		amount = amount / 60;
-		unit = 'm';
-	}
-	if (unit === 'm' && amount % 60 === 0) {
-		amount = amount / 60;
-		unit = 'h';
-	}
-	if (unit === 'h' && amount % 24 === 0) {
-		amount = amount / 24;
-		unit = 'd';
-	}
-
-	return `${amount}${unit}`;
-}
-
-/**
  * Human labels for the file types the server accepts (`storage.allowedMimeTypes`).
  *
  * Every other entry is covered by the fallback in `formatMimeType`; these are the ones a
@@ -97,4 +60,4 @@ function formatMimeType(mimeType: string): string {
 	return (withoutSuffix.split('.').at(-1) ?? withoutSuffix).toUpperCase();
 }
 
-export { formatBytes, formatMimeType, formatScheduleExpression, formatTime };
+export { formatBytes, formatMimeType, formatTime };

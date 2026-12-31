@@ -1503,7 +1503,9 @@
 					"inputs": [
 						"backend/drizzle/**",
 						"backend/src/**",
+						"frontend/src/lib/taskInterval.ts",
 						"package.json",
+						"scripts/lib/scheduler-interval-cases.ts",
 						"scripts/test-scheduler-task-changes.ts"
 					]
 				},

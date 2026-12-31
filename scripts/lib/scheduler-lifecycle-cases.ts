@@ -36,6 +36,7 @@ function registerShutdownTasks(): void {
 		let first = true;
 		registerTask({
 			cronExpression: '24h',
+			description: 'A task of this test.',
 			enabled: true,
 			// The run at startup ends at once; the one after it is the run shutdown finds.
 			handler: () => {
@@ -44,6 +45,7 @@ function registerShutdownTasks(): void {
 				return undefined;
 			},
 			name,
+			title: name,
 		});
 	}
 }

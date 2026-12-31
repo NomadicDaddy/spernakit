@@ -5,11 +5,12 @@ import type { DataTableFeatures } from '@/components/shared/data-table/features'
 
 import { Badge } from '@/components/ui/badge';
 import { useFormatters } from '@/hooks/useFormatters';
+import { intervalLength } from '@/lib/taskInterval';
 import { cn } from '@/lib/utils';
 
 import { StatusIcon } from './StatusIcon';
-import { TaskActionsCell, TaskEnabledCell, TaskScheduleCell } from './taskCells';
-import { taskLabel } from './taskLabel';
+import { TaskActionsCell, TaskEnabledCell } from './taskCells';
+import { TaskScheduleCell } from './TaskScheduleCell';
 
 interface ScheduledTaskColumnsProps {
 	onViewHistory: (name: string) => void;
@@ -20,33 +21,31 @@ interface ScheduledTaskColumnsProps {
 /**
  * Columns for the scheduled-tasks table, mirroring `useUserColumns` and `useAuditColumns`.
  *
- * Only the narrow fixed-content columns declare a `size`; Task and Schedule stay fluid and absorb
- * the remaining width, which is what keeps a seven-column table from splitting evenly and giving
- * a 10-character duration the same room as a task name.
+ * Only Task has no `size`: it takes the remaining width, which its sentence needs. That keeps a
+ * seven-column table from splitting evenly and giving a 10-character duration the same room.
  */
 function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTaskColumnsProps) {
 	const { formatDateTime, formatDuration } = useFormatters();
 
 	const columns: ColumnDef<DataTableFeatures, TaskInfo, unknown>[] = [
 		{
-			accessorFn: (row) => taskLabel(row.name),
-			cell: ({ row }) => (
+			accessorFn: (row) => row.title,
+			cell: ({ row: { original: task } }) => (
 				/*
-				 * A disabled task used to be dimmed by putting `opacity-60` on the whole
-				 * `<TableRow>`, which also dimmed the switch that turns it back on. The table owns
-				 * the row now, so the muting lands on the name — the one cell that identifies the
-				 * task — and every control stays at full contrast.
+				 * Only the title is muted when the task is off. Dimming the whole row also dimmed the
+				 * switch that turns it back on, and the sentence is what somebody reads to decide.
 				 */
-				<span
-					className={cn('font-medium', !row.original.enabled && 'text-muted-foreground')}>
-					{taskLabel(row.original.name)}
-				</span>
+				<div className="min-w-52 whitespace-normal">
+					<p className={cn('font-medium', !task.enabled && 'text-muted-foreground')}>
+						{task.title}
+					</p>
+					{/* About 70 characters: a `ch` is the width of a zero, wider than most letters. */}
+					<p className="max-w-[55ch] text-xs text-muted-foreground">{task.description}</p>
+				</div>
 			),
-			// The label is what the table shows; the registered name is what logs and the API say.
-			filterFn: (row, _columnId, search: string) => {
-				const { name } = row.original;
-				return `${taskLabel(name)} ${name}`.toLowerCase().includes(search.toLowerCase());
-			},
+			// The internal name isn't on the page, but it is what the logs and the API say.
+			filterFn: ({ original: { description, name, title } }, _columnId, search: string) =>
+				`${title} ${description} ${name}`.toLowerCase().includes(search.toLowerCase()),
 			header: 'Task',
 			id: 'name',
 		},
@@ -58,11 +57,12 @@ function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTa
 			size: 90,
 		},
 		{
-			accessorKey: 'cronExpression',
+			// By length of time: as text, "10s" would stand before "6h" and "24h" before both.
+			accessorFn: (row) => intervalLength(row.cronExpression) ?? undefined,
 			cell: ({ row }) => <TaskScheduleCell task={row.original} />,
 			header: 'Schedule',
-			// Sized, so the leftover width goes to Task rather than here. A cron expression is
-			// bounded content; left fluid it took 245px to render "6h".
+			id: 'schedule',
+			// Sized, so the leftover width goes to Task rather than here. An interval is bounded.
 			size: 160,
 		},
 		/*
@@ -78,7 +78,7 @@ function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTa
 			accessorFn: (row) => row.lastExecution?.status,
 			cell: ({ row }) => {
 				const last = row.original.lastExecution;
-				if (!last) return <span className="text-muted-foreground">-</span>;
+				if (!last) return <span className="text-muted-foreground">Not run yet</span>;
 				/*
 				 * The app's documented state vocabulary, not the raw API enum. This cell printed
 				 * `completed` — lowercase, 12px — inside a row where every other value is 14px and
@@ -120,7 +120,7 @@ function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTa
 				<span className="text-sm whitespace-nowrap text-muted-foreground">
 					{row.original.lastExecution
 						? formatDateTime(row.original.lastExecution.startedAt)
-						: '-'}
+						: '—'}
 				</span>
 			),
 			header: 'Last Run',
@@ -141,7 +141,7 @@ function useScheduledTaskColumns({ onViewHistory, openHistoryTask }: ScheduledTa
 				return (
 					<span className="block text-right text-sm text-muted-foreground tabular-nums">
 						{durationMs === null || durationMs === undefined
-							? '-'
+							? '—'
 							: formatDuration(durationMs)}
 					</span>
 				);

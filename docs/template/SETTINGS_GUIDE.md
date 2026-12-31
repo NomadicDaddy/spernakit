@@ -323,20 +323,25 @@ The table has one row per registered task.
 
 | Field    | Description                                       |
 | -------- | ------------------------------------------------- |
-| Task     | Name of the scheduled task                        |
+| Task     | Title, and a sentence on what a run does          |
 | Enabled  | Switch that turns future scheduled runs on or off |
-| Schedule | Editable interval such as `30m`, `6h` or `1d`     |
+| Schedule | Editable interval, shown as "Every 6 hours"       |
 | Last Run | Timestamp of most recent execution                |
 | Duration | Execution time in milliseconds                    |
-| Status   | Most recent execution status                      |
+| Status   | Result of the most recent run, or "Not run yet"   |
 
-**Audit log retention cleanup** is the task that the API and the history call `audit-log-archive`. It
-deletes audit records older than the retention window (`retention.auditLogsDays`; 0 keeps them all) and
-creates no archive.
+The search finds a task by its title, its sentence or its internal name. The internal name is what the
+API, the logs and the audit log use, and an opened history shows it. **Audit log retention cleanup**, for
+example, is `audit-log-archive` there: it deletes audit records older than the retention window
+(`retention.auditLogsDays`; 0 keeps them all) and creates no archive.
 
-The Schedule field is an interval, not a calendar cron expression. Values use a duration suffix
-(`ms`, `s`, `m`, `h` or `d`), such as `30m`, `6h` or `1d`. The API field is still named
-`cronExpression`; it stores this interval and also accepts a bare number of milliseconds.
+The Schedule field is an interval, not a calendar cron expression. To change it, enter a number and a
+unit (`ms`, `s`, `m`, `h` or `d`), such as `30m`, `6h` or `1d`. The API field is still named
+`cronExpression`. It takes the same intervals, always with a unit and with at most 20 characters.
+
+An app gives each of its own tasks a `title` and a `description` in
+`backend/src/services/scheduler/schedulerTaskDefinitions.ts`. The sentence says what a run does and what
+it deletes, and changes together with the task's code.
 
 ### Actions
 

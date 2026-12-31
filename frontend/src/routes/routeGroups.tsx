@@ -1,5 +1,7 @@
 import { Navigate, type RouteObject } from 'react-router';
 
+import type { RedirectHandle } from '@/routes/useRouteAnnouncement';
+
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { LazyPage } from '@/routes/LazyPage';
 import {
@@ -147,6 +149,7 @@ export const protectedAppRoutes: RouteObject[] = [
 		children: [
 			{
 				element: <Navigate replace to="general" />,
+				handle: { isRedirect: true } satisfies RedirectHandle,
 				index: true,
 			},
 			{
@@ -169,6 +172,7 @@ export const protectedAppRoutes: RouteObject[] = [
 		children: [
 			{
 				element: <Navigate replace to="/profile/personal" />,
+				handle: { isRedirect: true } satisfies RedirectHandle,
 				index: true,
 			},
 			{
