@@ -3,7 +3,7 @@
 This changelog defines the public Spernakit baseline. Future entries will describe changes from
 this release.
 
-## [Unreleased]
+## [3.59.0] - 2026-12-31
 
 ### Added
 
@@ -25,6 +25,8 @@ this release.
 - **Spernakit is built and tested with Bun 1.5.0:** the version pins, Bun's types and the container image. Bun 1.4.5 or
   newer is still enough to run an app. With the new types, a script that starts a program counts one that ended without
   an exit code as failed (`exitCode ?? 1`); an app's own scripts may need the same.
+- **A commit whose message names Claude as a co-author is refused.** The commit-msg hook says which line to take out. The
+  check comes with smokestack 1.7.0. It doesn't see the text of a tag or of a pull request.
 - A crawl keeps its session when it restarts its browser, every 15 pages. It used to sign in again each time, and in an
   app with many pages `smoke:docker-prod` ran into the limit on sign-ins.
 - **`check:gates-wired` counts a test only when something runs it without being asked:** the full gate, or a smoke mode
@@ -78,6 +80,21 @@ this release.
 - An app's own route that only leads on with `<Navigate>`, inside a layout page, takes
   `handle: { isRedirect: true } satisfies RedirectHandle`, as in `frontend/src/routes/settingsRoutes.tsx`. Without it the
   focus still moves on the first load there.
+
+### Known issues
+
+- The code audits were not rerun for this release. Security and logic were last checked on 2026-12-24, the other audits
+  on 2026-12-09 or earlier; everything since then has had its own review.
+- Somebody who signs in again within the same second in which their password was changed is sent back to the sign-in page
+  once. A second try works.
+- The dialog that turns on two-factor authentication can be closed before the recovery codes are saved. It is already
+  on by then, and those codes aren't shown again. Replace them under Profile > Security.
+- Up to 3.54.0, the Docker Compose example in the deployment guide contained a field-encryption key and a cookie secret
+  that work, and the app accepts both. **If you copied one of them, replace it:** CONFIGURATION.md describes how, under
+  Key Rotation.
+- This list isn't complete. Our reviews have 206 open findings. None are rated high or critical. Some concern what
+  users or operators can meet, most of them small; the others concern tests and tools. They are planned for later
+  versions.
 
 ## [3.58.0] - 2026-12-29
 
