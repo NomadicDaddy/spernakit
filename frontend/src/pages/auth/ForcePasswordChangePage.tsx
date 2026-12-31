@@ -115,6 +115,7 @@ function ForcePasswordChangePage() {
 								<Label htmlFor="currentPassword">Current Password</Label>
 								<Input
 									autoComplete="current-password"
+									data-testid="current-password"
 									id="currentPassword"
 									name="currentPassword"
 									placeholder="Enter your current password…"
@@ -126,6 +127,7 @@ function ForcePasswordChangePage() {
 								<Label htmlFor="newPassword">New Password</Label>
 								<Input
 									autoComplete="new-password"
+									data-testid="new-password"
 									id="newPassword"
 									name="newPassword"
 									onChange={(e) => {
@@ -142,6 +144,7 @@ function ForcePasswordChangePage() {
 								<Label htmlFor="confirmPassword">Confirm New Password</Label>
 								<Input
 									autoComplete="new-password"
+									data-testid="confirm-password"
 									id="confirmPassword"
 									name="confirmPassword"
 									placeholder="Retype your new password…"

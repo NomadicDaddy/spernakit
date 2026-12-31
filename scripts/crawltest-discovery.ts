@@ -119,7 +119,7 @@ function addNewLinks(
 	return count;
 }
 
-async function scrapeInternalLinks(page: Page, baseUrl: string): Promise<string[]> {
+export async function scrapeInternalLinks(page: Page, baseUrl: string): Promise<string[]> {
 	const hrefs = await page.evaluate(() => {
 		const links: string[] = [];
 		for (const el of document.querySelectorAll('a[href]')) {
@@ -128,7 +128,7 @@ async function scrapeInternalLinks(page: Page, baseUrl: string): Promise<string[
 			if (href.startsWith('#') || href.startsWith('javascript:')) continue;
 
 			try {
-				links.push(new URL(href, window.location.origin).toString());
+				links.push(new URL(href, document.baseURI).toString());
 			} catch {
 				// Not an address
 			}

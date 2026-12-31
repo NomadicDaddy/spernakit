@@ -38,7 +38,6 @@ const SECTION_TO_MODE: Record<string, string> = {
 	Dev: 'dev',
 	'Docker Local': 'docker-local',
 	'Docker Prod': 'docker-prod',
-	Preview: 'preview',
 	'QC (typecheck, lint, format, build)': 'qc',
 	Reset: 'reset',
 	Screenshots: 'screenshots',

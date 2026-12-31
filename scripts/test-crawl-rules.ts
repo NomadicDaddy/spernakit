@@ -8,7 +8,9 @@
  *  4. Every public page is opened, and one that should lead to the sign-in page but doesn't fails.
  *     So does one that ends at the same path on another site.
  *  5. During the visit with a made-up link, only the answer about that link may be a 404.
- *  6. Each page is recorded with the size it was really shown at, and another size is an error.
+ *  6. A relative link counts as a page of the app, resolved as the browser does.
+ *  7. The LCP a page prints is recorded, and a page that prints none is no error.
+ *  8. Each page is recorded with the size it was really shown at, and another size is an error.
  */
 import type { Page } from 'puppeteer';
 
@@ -16,12 +18,13 @@ import type { CrawlSession } from './crawltest-session.ts';
 import type { CrawlerOpts, CrawlerState } from './crawltest-types.ts';
 
 import { PUBLIC_PATHS } from '../frontend/src/routes/publicPaths.ts';
+import { scrapeInternalLinks } from './crawltest-discovery.ts';
 import { attachPageHandlers } from './crawltest-events.ts';
 import { visitPublicPages } from './crawltest-public.ts';
 import { TestResults } from './crawltest-results.ts';
-import { appLinks, isExpectedLanding, isSignInRequest } from './crawltest-rules.ts';
 import { launchSession } from './crawltest-session.ts';
 import { visitRoute } from './crawltest-visit.ts';
+import { checkRules } from './lib/crawl-rules-cases.ts';
 import { RELEASE_VIEWPORT } from './lib/release-capture.ts';
 
 let checks = 0;
@@ -38,6 +41,7 @@ const LEADS: Record<string, string> = {
 	'/settings': '/settings/application',
 };
 let refusedRequest = '';
+let pageExtra = '';
 
 const server = Bun.serve({
 	fetch: ({ url }) => {
@@ -48,65 +52,13 @@ const server = Bun.serve({
 		if (target) return Response.redirect(target, 302);
 		const request = refusedRequest ? `<script>fetch('${refusedRequest}')</script>` : '';
 		return new Response(
-			`<!doctype html><title>x</title><main><h1>Page ${pathname}</h1><p>${'Some content. '.repeat(12)}</p></main>${request}`,
+			`<!doctype html><title>x</title><main><h1>Page ${pathname}</h1><p>${'Some content. '.repeat(12)}</p></main>${request}${pageExtra}`,
 			{ headers: { 'content-type': 'text/html' } },
 		);
 	},
 	port: 0,
 });
 const BASE = `http://127.0.0.1:${String(server.port)}`;
-
-function checkRules(): void {
-	const landing = (from: string, to: string): boolean =>
-		isExpectedLanding(`${BASE}${from}`, `${BASE}${to}`);
-	for (const [from, to] of [
-		['/settings', '/settings/application'],
-		['/workspaces/1/settings', '/workspaces/1/settings/general'],
-		['/admin', '/settings/application'],
-		['/', '/dashboard'],
-		['/settings/database?panel=erd', '/settings/database?table=users'],
-		['/profile/', '/profile'],
-	] as const) {
-		assert(landing(from, to), `${from} may end at ${to}`);
-	}
-	for (const [from, to] of [
-		['/settings/users', '/dashboard'],
-		['/settings/users', '/login'],
-		['/settings/users', '/settings/application'],
-		['/settings', '/settings-old'],
-		['/', '/login'],
-		['/admin', '/dashboard'],
-	] as const) {
-		assert(!landing(from, to), `${from} must not end at ${to}`);
-	}
-	assert(
-		!isExpectedLanding('http://app.test/a', 'http://app.test.example/a'),
-		'the same path on another host is another page',
-	);
-
-	for (const name of ['login', 'me', 'refresh']) {
-		assert(isSignInRequest(`${BASE}/api/v1/auth/${name}`), `auth/${name} may answer 401`);
-	}
-	assert(!isSignInRequest(`${BASE}/api/v1/users?next=/api/v1/auth/me`), 'no other request may');
-
-	const links = appLinks(
-		[
-			'http://app.test:3330/dashboard',
-			'http://app.test:3330/login',
-			'http://app.test:33301/dashboard',
-			'http://app.test:3330.example/dashboard',
-			'http://other.test/dashboard',
-			'mailto:someone@example.com',
-		].filter((url) => URL.canParse(url)),
-		'http://app.test:3330/',
-	);
-	assert(links.join() === 'http://app.test:3330/dashboard', `only the app's own page: ${links}`);
-	const sameStart = appLinks(
-		['http://app.test.example/a', 'http://app.test/a'],
-		'http://app.test',
-	);
-	assert(sameStart.join() === 'http://app.test/a', 'a host that begins alike is another host');
-}
 
 const session: CrawlSession = {
 	browser: null,
@@ -186,12 +138,56 @@ async function checkInBrowser(): Promise<void> {
 	assert((await visit('/files')).networkErrors.length === 0, 'nor when a session is renewed');
 	refusedRequest = '';
 
-	await session.page?.setViewport({ height: 1080, width: 1920 });
+	pageExtra = [
+		'users',
+		'./roles',
+		'../files',
+		'/admin',
+		'//other.test/x',
+		'#top',
+		'mailto:a@b.test',
+	]
+		.map((href) => `<a href="${href}">x</a>`)
+		.join('');
+	await visit('/settings/start');
+	if (!session.page) throw new Error('the page is gone');
+	const links = await scrapeInternalLinks(session.page, BASE);
+	assert(
+		links.join() ===
+			['/settings/users', '/settings/roles', '/files', '/admin']
+				.map((path) => `${BASE}${path}`)
+				.join(),
+		`relative links lead where the browser leads: ${links.join()}`,
+	);
+
+	const lcp = JSON.stringify({
+		name: 'LCP',
+		navigationType: 'navigate',
+		rating: 'good',
+		url: '/files',
+		value: 9,
+	});
+	pageExtra = `<script>addEventListener('keydown', () => console.debug('[Web Vitals] ' + ${JSON.stringify(lcp)}))</script>`;
+	opts.capturesVitals = true;
+	const measured = await visit('/files');
+	assert(
+		measured.webVitals.length === 1 && measured.webVitals[0]?.url === `${BASE}/files`,
+		`the LCP is recorded once: ${JSON.stringify(measured.webVitals)}`,
+	);
+	pageExtra = '';
+	const silent = await visit('/files');
+	assert(
+		silent.webVitals.length === 0 && silent.errors.length === 0,
+		'a page without one passes',
+	);
+	opts.capturesVitals = false;
+
+	await session.page.setViewport({ height: 1080, width: 1920 });
 	assert(
 		(await visit('/files')).errors[0]?.type === 'VIEWPORT_ERROR',
 		'another size is an error',
 	);
-	await session.page?.setViewport(RELEASE_VIEWPORT);
+	await session.page.setViewport(RELEASE_VIEWPORT);
 
 	const openPublicPages = async (): Promise<TestResults> => {
 		results = new TestResults();
@@ -249,7 +245,7 @@ async function checkInBrowser(): Promise<void> {
 }
 
 try {
-	checkRules();
+	checkRules(assert);
 	await checkInBrowser();
 	console.log(`[OK] the crawl accepts only what it should (${String(checks)} checks)`);
 } catch (err) {

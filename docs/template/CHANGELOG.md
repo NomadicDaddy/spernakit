@@ -42,6 +42,8 @@ this release.
 - **A crawl opens the pages that need no sign-in,** for example those for a new password or a shared dashboard. It never
   looked at them.
 - A shared dashboard's link that no longer works says so, and what to do. It said "Error 404".
+- The browser suite has two more cases: an open shared dashboard disappears once its link has ended, and an account
+  whose password an administrator set must choose an own one first.
 - A crawl counted every answer "401" as part of signing in. Now only the requests that check, start or renew a session
   may answer so.
 - A crawl no longer follows links to other sites, and it says so when its browser is gone and can't be started again.

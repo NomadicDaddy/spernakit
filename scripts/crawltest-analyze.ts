@@ -15,6 +15,8 @@ import path from 'node:path';
 
 import type { CrawlReport } from './crawltest-types';
 
+import { sanitizePathname } from '../frontend/src/lib/routePath.ts';
+
 const EXPECTED_LCP_COVERAGE = 0.8;
 const STALE_AFTER_MS = 24 * 60 * 60 * 1000;
 const TOP_N = 5;
@@ -91,17 +93,15 @@ function printTopSlowest(
 }
 
 /**
- * How many of the pages that were shown reported an LCP. It informs, and never fails the crawl. The
- * app reports a page without its query and with `:id` for a number (frontend/src/lib/webVitals.ts).
+ * How many of the pages that were shown reported an LCP. It informs, and never fails the crawl. A
+ * page that led elsewhere was not shown, and a report with an error page in it is refused above.
  */
 function printLcpCoverage(
 	crawl: CrawlReport,
 	byPage: Map<string, Map<string, MetricSnapshot>>,
 ): void {
 	const pages = new Set(
-		crawl.contentAssertions.map((entry) =>
-			new URL(entry.url).pathname.replace(/\/\d+/g, '/:id'),
-		),
+		crawl.contentAssertions.map((entry) => sanitizePathname(new URL(entry.url).pathname)),
 	);
 	const covered = [...pages].filter((page) => byPage.get(page)?.has('LCP')).length;
 	const flag = covered >= pages.size * EXPECTED_LCP_COVERAGE ? '✓' : '⚠';

@@ -1,6 +1,7 @@
 import type { Metric } from 'web-vitals';
 
 import { getCommonHeaders, getCsrfHeader } from '@/api/requestHelpers';
+import { sanitizePathname } from '@/lib/routePath';
 
 interface VitalMetric {
 	name: string;
@@ -24,14 +25,6 @@ let buffer: BufferedMetric[] = [];
 let flushTimer: null | ReturnType<typeof setTimeout> = null;
 
 const FLUSH_INTERVAL_MS = 10_000;
-
-/** Replace dynamic path segments (IDs, UUIDs, tokens) with placeholders. */
-function sanitizePathname(pathname: string): string {
-	return pathname
-		.replace(/\/\d+/g, '/:id')
-		.replace(/\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, '/:uuid')
-		.replace(/\/[A-Za-z0-9_-]{20,}/g, '/:token');
-}
 
 /** The route as it stands right now, sanitized the same way the batch url is. */
 function currentRoute(): string {

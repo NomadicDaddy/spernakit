@@ -71,6 +71,7 @@ function SharedDashboardPage() {
 
 	const { data, dataUpdatedAt, error, isError, isLoading } = useQuery({
 		enabled: !!token,
+		meta: { showsOwnError: true },
 		queryFn: () => getSharedDashboard(token!),
 		queryKey: ['shared-dashboard', token],
 		refetchOnWindowFocus: true, // No WebSocket for public shared pages; refresh on focus
@@ -112,7 +113,20 @@ function SharedDashboardPage() {
 		);
 	}
 
-	if (isError && !(error instanceof ApiError && error.status === 404)) {
+	// An ended link still has the dashboard it showed before: the 404 counts, not the data.
+	if (error instanceof ApiError && error.status === 404) {
+		return (
+			<SharedDashboardChrome>
+				<h2 className="text-lg font-semibold">This link doesn’t work</h2>
+				<p className="mt-2 text-sm text-muted-foreground">
+					The link has expired or is incomplete, or the dashboard is no longer shared. Ask
+					the person who sent it for a new one.
+				</p>
+			</SharedDashboardChrome>
+		);
+	}
+
+	if (isError || !dashboard) {
 		return (
 			<SharedDashboardChrome>
 				<h2 className="text-lg font-semibold">Unable to load shared dashboard</h2>
@@ -120,18 +134,6 @@ function SharedDashboardPage() {
 					{error instanceof ApiError
 						? `Error ${error.status}`
 						: 'An unexpected error occurred'}
-				</p>
-			</SharedDashboardChrome>
-		);
-	}
-
-	if (!dashboard) {
-		return (
-			<SharedDashboardChrome>
-				<h2 className="text-lg font-semibold">This link doesn’t work</h2>
-				<p className="mt-2 text-sm text-muted-foreground">
-					The dashboard is no longer shared, or the link is incomplete. Ask the person who
-					sent it for a new one.
 				</p>
 			</SharedDashboardChrome>
 		);

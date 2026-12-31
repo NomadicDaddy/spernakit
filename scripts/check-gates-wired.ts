@@ -65,10 +65,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** The `run` texts of a workflow's steps, wherever they stand. */
+/** Whether something other than a person starts the workflow. */
+function startsByItself(workflow: unknown): boolean {
+	const on = isRecord(workflow) ? workflow.on : undefined;
+	const events = isRecord(on) ? Object.keys(on) : [on].flat();
+	return events.some((event) => event !== undefined && event !== 'workflow_dispatch');
+}
+
+/** The `run` texts of a workflow's steps, without the jobs and steps that are switched off. */
 function workflowCommands(node: unknown): string[] {
 	if (Array.isArray(node)) return node.flatMap(workflowCommands);
-	if (!isRecord(node)) return [];
+	if (!isRecord(node) || /^(?:\$\{\{\s*)?false(?:\s*\}\})?$/.test(String(node.if))) return [];
 	return Object.entries(node).flatMap(([key, value]) =>
 		key === 'run' && typeof value === 'string' ? [value] : workflowCommands(value),
 	);
@@ -98,7 +105,9 @@ function automaticCommands(root: string, scripts: Record<string, unknown>): stri
 	files.push(join(root, 'scripts', 'smokestack', 'hooks', 'pre-commit'));
 	const commands = files.filter(existsSync).flatMap((path) => {
 		const text = readFileSync(path, 'utf8');
-		return /\.ya?ml$/.test(path) ? workflowCommands(Bun.YAML.parse(text)) : [text];
+		if (!/\.ya?ml$/.test(path)) return [text];
+		const workflow = Bun.YAML.parse(text);
+		return startsByItself(workflow) ? workflowCommands(workflow) : [];
 	});
 	if (typeof scripts.supertest === 'string') commands.push(scripts.supertest);
 	return commands;

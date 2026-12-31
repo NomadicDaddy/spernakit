@@ -51,7 +51,13 @@ export const SELF_TEST_STEP_DEPENDENCIES: Record<string, StepDependencies> = {
 	// crawltest module it loads is an input.
 	'test:crawltest-empty-crawl': {
 		excludes: COMMON_EXCLUDES,
-		globs: ['scripts/crawltest-*.ts', 'scripts/test-crawltest-empty-crawl.ts'],
+		globs: [
+			'frontend/src/lib/routePath.ts',
+			'scripts/crawltest-*.ts',
+			'scripts/lib/crawl-report*.ts',
+			'scripts/lib/release-*.ts',
+			'scripts/test-crawltest-empty-crawl.ts',
+		],
 	},
 	// Issues email-change and reset links, changes the password or email, then uses the links.
 	'test:credential-change-cancels-links': {

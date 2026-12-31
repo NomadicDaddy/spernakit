@@ -3778,7 +3778,13 @@
 						".aidd/**",
 						".claude/**"
 					],
-					"inputs": ["scripts/crawltest-*.ts", "scripts/test-crawltest-empty-crawl.ts"]
+					"inputs": [
+						"frontend/src/lib/routePath.ts",
+						"scripts/crawltest-*.ts",
+						"scripts/lib/crawl-report*.ts",
+						"scripts/lib/release-*.ts",
+						"scripts/test-crawltest-empty-crawl.ts"
+					]
 				},
 				"description": "A crawl that finds no routes, or whose --start-from matches none, fails; only a real route content assertion lets a crawl pass",
 				"name": "test:crawltest-empty-crawl",

@@ -121,10 +121,10 @@ try {
 	const unwired = /test:a is run by no step/;
 	assert.match(findings(modeFixture({})), unwired, 'a mode that only a person starts');
 	assert.equal(findings(modeFixture({}, 'bun run smoke:dev')), '', 'a mode in the whole chain');
-	const step = (run: string): string =>
+	const step = (run: string, on = 'push', off = 'true'): string =>
 		findings(
 			modeFixture({
-				'.github/workflows/ci.yml': `jobs:\n  a:\n    steps:\n      - run: |\n          ${run}\n        # like \`bun run smoke:dev\`\n`,
+				'.github/workflows/ci.yml': `on: ${on}\njobs:\n  a:\n    if: ${off}\n    steps:\n      - run: |\n          ${run}\n        # like \`bun run smoke:dev\`\n`,
 			}),
 		);
 	for (const run of [
@@ -134,6 +134,14 @@ try {
 		'if ! bun run smoke:dev; then exit 1; fi',
 	]) {
 		assert.equal(step(run), '', `a workflow runs it: ${run}`);
+	}
+	const run = 'bun run smoke:dev';
+	assert.equal(step(run, '{ push: {}, workflow_dispatch: {} }'), '', 'push starts it, too');
+	for (const on of ['workflow_dispatch', '[workflow_dispatch]', '{ workflow_dispatch: {} }']) {
+		assert.match(step(run, on), unwired, `only a person starts it: ${on}`);
+	}
+	for (const off of ['false', '${{ false }}']) {
+		assert.match(step(run, 'push', off), unwired, `the job is switched off: ${off}`);
 	}
 	for (const run of [
 		'true',

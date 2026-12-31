@@ -100,10 +100,52 @@ async function publish(dir: string, withImage: boolean) {
 	};
 }
 
+/** The analysis finds a page's LCP although the app reports it under placeholders. */
+function lcpCoverage(dir: string): string {
+	const results = new TestResults();
+	const pages = {
+		'/dashboards/shared/an-invalid-token-of-some-length': '/dashboards/shared/:token',
+		'/files/a1b2c3d4-aaaa-bbbb-cccc-0123456789ab': '/files/:uuid',
+		'/silent': null,
+		'/workspaces/12/settings': '/workspaces/:id/settings',
+	};
+	const timestamp = new Date().toISOString();
+	for (const [path, reported] of Object.entries(pages)) {
+		results.addContentAssertion({
+			hasContent: true,
+			hasHeading: true,
+			is404Page: false,
+			isErrorPage: false,
+			textLength: 100,
+			timestamp,
+			url: `${BASE}${path}`,
+			viewport: { height: 1, width: 1 },
+		});
+		if (reported === null) continue;
+		results.addWebVital({
+			name: 'LCP',
+			navigationType: 'navigate',
+			rating: 'good',
+			timestamp,
+			url: `${BASE}${reported}`,
+			value: 9,
+		});
+	}
+	const report = join(dir, 'lcp.json');
+	writeFileSync(report, JSON.stringify(results.generateReport()));
+	const { stdout } = Bun.spawnSync(
+		[process.execPath, 'scripts/crawltest-analyze.ts', '--report', report],
+		{ cwd: ROOT, stderr: 'ignore', windowsHide: true },
+	);
+	return /LCP measured.*/.exec(stdout.toString())?.[0] ?? stdout.toString();
+}
+
 export async function checkCrawlReports(expect: Expect): Promise<void> {
 	await checkServedBuild(expect);
 	const dir = mkdtempSync(join(tmpdir(), 'crawl-report-'));
 	try {
+		const coverage = lcpCoverage(dir);
+		expect(coverage.includes('3 of 4'), `6: the pages with an LCP are counted: ${coverage}`);
 		const failed = await publish(join(dir, 'failed'), false);
 		expect(failed.status === 'failed', '6: a page with no screenshot must fail the capture');
 		expect(
