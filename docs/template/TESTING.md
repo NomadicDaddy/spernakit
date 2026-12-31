@@ -189,7 +189,7 @@ After the cases in the file it runs two of the template's own. `nav-preload`: a 
 on hover and on keyboard focus, before the click. It takes the links from the running app and the pages from
 `frontend/src/routes/preload.ts`. The sidebar must show at least one page from that file. The More menu is left out
 when all pages fit in the top bar, and so is a part of the top bar that shows no page from that file; the run says
-so. `route-focus`: opening `/`, `/admin`, `/settings` or `/profile` leads on without moving the focus, and going to
+so. `route-focus`: opening `/`, `/admin`, `/settings`, `/profile` or a workspace's settings leads on without moving the focus, and going to
 another page moves it to the main region once. With `--suite`, only the cases in the given file run.
 
 To run it by hand, build first, then:

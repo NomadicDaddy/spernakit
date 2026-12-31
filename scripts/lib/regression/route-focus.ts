@@ -1,10 +1,10 @@
 /**
  * Loading a page moves no focus, and changing the page moves it to the main region once.
  *
- * `/settings` and `/profile` only lead on to their first tab. That redirect was once taken for a
- * change of page: opening the address moved the focus to the main region, which drew a frame around
- * the whole page, and coming from another page moved it twice. This case counts every call that
- * focuses the main region, because a second one moves nothing that could be seen.
+ * `/settings`, `/profile` and a workspace's settings only lead on to their first tab. That redirect
+ * was once taken for a change of page: opening the address moved the focus to the main region, which
+ * drew a frame around the whole page, and coming from another page moved it twice. This case counts
+ * every call that focuses the main region, because a second one moves nothing that could be seen.
  */
 import type { Page } from 'puppeteer';
 
@@ -14,8 +14,8 @@ const WAIT_MS = 15_000;
 /** How long a page may still move the focus after it is shown. */
 const SETTLE_MS = 500;
 
-/** Addresses that lead on to another one. */
-const REDIRECTS = ['/', '/admin', '/settings', '/profile'] as const;
+/** Addresses that lead on to another one. Workspace 1 is the one the seed creates. */
+const REDIRECTS = ['/', '/admin', '/settings', '/profile', '/workspaces/1/settings'] as const;
 
 interface Shown {
 	focused: string;
@@ -91,6 +91,13 @@ async function checkFirstLoad({ origin, page }: StepContext, address: string): P
 async function checkChange(page: Page, to: string): Promise<void> {
 	const from = new URL(page.url()).pathname;
 	await follow(page, to);
+	// On a busy machine the page comes late. When no move comes at all, the check below says so.
+	await page
+		.waitForFunction(
+			() => ((globalThis as { __mainFocusCalls?: number }).__mainFocusCalls ?? 0) > 0,
+			{ timeout: WAIT_MS },
+		)
+		.catch(() => undefined);
 	const { focused, moves } = await shownAfter(page, from);
 	if (moves !== 1 || focused !== 'main-content') {
 		throw new Error(
