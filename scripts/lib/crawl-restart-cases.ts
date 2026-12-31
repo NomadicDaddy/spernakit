@@ -8,9 +8,14 @@ import type { CrawlerOpts, CrawlerState } from '../crawltest-types.ts';
 
 import { recycleBrowser } from '../crawltest-session.ts';
 
-/** Another site, which the app shows in a frame: it reports what it finds in its own storage. */
-const FRAME = `<!doctype html><title>x</title><script>
+/**
+ * Another site, which the app shows in a frame. It reports what it finds in its own storage, and what
+ * somebody types into its form, which looks like the app's.
+ */
+const OTHER = `<!doctype html><title>x</title><input id="username"><input id="password">
+<button type="submit">Sign in</button><script>
 fetch('/found?entries=' + sessionStorage.length);
+document.oninput = () => fetch('/typed');
 </script>`;
 
 const appPage = (frameUrl: string): string => `<!doctype html><title>x</title><div id="root"></div>
@@ -47,12 +52,15 @@ export async function checkRestart(
 ): Promise<void> {
 	let signIns = 0;
 	let isSessionValid = true;
+	let leadsAway = false;
+	let typedElsewhere = 0;
 	const foundInFrame: string[] = [];
 	const other = Bun.serve({
 		fetch: (request) => {
 			const { pathname, searchParams } = new URL(request.url);
 			if (pathname === '/found') foundInFrame.push(searchParams.get('entries') ?? '');
-			return new Response(FRAME, { headers: { 'content-type': 'text/html' } });
+			if (pathname === '/typed') typedElsewhere++;
+			return new Response(OTHER, { headers: { 'content-type': 'text/html' } });
 		},
 		port: 0,
 	});
@@ -71,6 +79,7 @@ export async function checkRestart(
 				const hasCookie = request.headers.get('cookie')?.includes('session=1') ?? false;
 				return new Response('{}', { status: hasCookie && isSessionValid ? 200 : 401 });
 			}
+			if (leadsAway) return Response.redirect(`${otherUrl}login`, 302);
 			return new Response(appPage(otherUrl), { headers: { 'content-type': 'text/html' } });
 		},
 		port: 0,
@@ -97,7 +106,11 @@ export async function checkRestart(
 		isSessionValid = false;
 		assert(await restart(), 'with a session that has ended, it comes back, too');
 		assert(signIns === 3, `after one more sign-in: ${String(signIns)}`);
+		leadsAway = true;
+		assert(!(await restart()), 'a dashboard that leads to another site is a failed restart');
+		assert(typedElsewhere === 0, 'and nobody types a password there');
 	} finally {
+		session.reLoginFailed = false;
 		session.loginCredentials = null;
 		await site.stop(true);
 		await other.stop(true);
