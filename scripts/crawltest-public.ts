@@ -9,6 +9,7 @@ import type { CrawlerOpts, CrawlerState } from './crawltest-types';
 
 import { PUBLIC_PATHS } from '../frontend/src/routes/publicPaths.ts';
 import { assertPageContent } from './crawltest-discovery';
+import { isSamePage } from './crawltest-rules';
 import { screenshotPage } from './crawltest-screenshots';
 import { waitForContent } from './crawltest-types';
 import { captureLcp } from './crawltest-vitals';
@@ -19,6 +20,8 @@ const LEADS_TO_LOGIN: readonly string[] = [
 	PUBLIC_PATHS.changePassword,
 	PUBLIC_PATHS.mfaVerify,
 ];
+
+const MADE_UP = 'invalid-token';
 
 export async function visitPublicPages(
 	session: CrawlSession,
@@ -31,16 +34,18 @@ export async function visitPublicPages(
 	console.log('🚪 Visiting the public pages...');
 
 	for (const path of Object.values(PUBLIC_PATHS)) {
-		const url = `${opts.baseUrl}${path.replace(/:\w+/g, 'invalid-token')}`;
-		const expected = LEADS_TO_LOGIN.includes(path) ? PUBLIC_PATHS.login : new URL(url).pathname;
+		const url = `${opts.baseUrl}${path.replace(/:\w+/g, MADE_UP)}`;
+		const expected = LEADS_TO_LOGIN.includes(path)
+			? `${opts.baseUrl}${PUBLIC_PATHS.login}`
+			: url;
 		console.log(`\n📄 Testing: ${url}`);
 		// The answer to a link that doesn't exist is a 404, and the page is there to show it.
-		state.testing404 = path.includes(':');
+		state.expected404 = path.includes(':') ? MADE_UP : null;
 		try {
 			await session.page.goto(url, { timeout: opts.timeout, waitUntil: 'networkidle2' });
 			await waitForContent(session.page, opts.pageSettleDelay);
 			const finalUrl = session.page.url();
-			if (new URL(finalUrl).pathname !== expected) {
+			if (!isSamePage(finalUrl, expected)) {
 				results.addError(
 					'REDIRECT_ERROR',
 					`${url} ended at ${finalUrl}, not at ${expected}`,
@@ -59,7 +64,7 @@ export async function visitPublicPages(
 			results.addError('VISIT_ERROR', message, { url });
 			console.log(`   ❌ Error visiting: ${message}`);
 		} finally {
-			state.testing404 = false;
+			state.expected404 = null;
 		}
 	}
 }

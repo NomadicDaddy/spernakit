@@ -7,7 +7,7 @@ import type { ConsoleMessage, Dialog, HTTPRequest, HTTPResponse, Page } from 'pu
 import type { TestResults } from './crawltest-results';
 import type { CrawlerState } from './crawltest-types';
 
-import { isSignInRequest } from './crawltest-rules';
+import { isExpected404, isSignInRequest } from './crawltest-rules';
 import { IGNORED_WARNING_PATTERNS } from './crawltest-types';
 import { BLOCKED_HEADER } from './crawltest-writeguard';
 
@@ -165,7 +165,7 @@ function handleResponse(ctx: CrawlEventContext, response: HTTPResponse): void {
 		if (response.headers()[BLOCKED_HEADER]) return;
 		if (!ctx.isLoggedIn && response.status() === 401) return;
 		if (response.status() === 401 && (ctx.state.recycling || isSignInRequest(url))) return;
-		if (ctx.state.testing404 && response.status() === 404) return;
+		if (response.status() === 404 && isExpected404(url, ctx.state.expected404)) return;
 		if (ctx.state.cleaningUp) return;
 		if (response.status() === 429) return;
 		if (response.status() === 403 && url.includes('/auth/demo-accounts')) return;

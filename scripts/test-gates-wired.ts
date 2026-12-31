@@ -121,13 +121,30 @@ try {
 	const unwired = /test:a is run by no step/;
 	assert.match(findings(modeFixture({})), unwired, 'a mode that only a person starts');
 	assert.equal(findings(modeFixture({}, 'bun run smoke:dev')), '', 'a mode in the whole chain');
-	const workflow = '.github/workflows/ci.yml';
-	assert.equal(findings(modeFixture({ [workflow]: 'run: bun run smoke:dev' })), '', 'a workflow');
-	assert.match(
-		findings(modeFixture({ [workflow]: '    # like `bun run smoke:dev`' })),
-		unwired,
-		'a comment in a workflow runs nothing',
-	);
+	const step = (run: string): string =>
+		findings(
+			modeFixture({
+				'.github/workflows/ci.yml': `jobs:\n  a:\n    steps:\n      - run: |\n          ${run}\n        # like \`bun run smoke:dev\`\n`,
+			}),
+		);
+	for (const run of [
+		'bun run smoke:dev',
+		'CI=1 bun run smoke:dev -- --quiet',
+		'cd app && bun run smoke:dev || exit 1',
+		'if ! bun run smoke:dev; then exit 1; fi',
+	]) {
+		assert.equal(step(run), '', `a workflow runs it: ${run}`);
+	}
+	for (const run of [
+		'true',
+		'echo "bun run smoke:dev"',
+		'echo bun run smoke:dev',
+		"echo 'first && bun run smoke:dev'",
+		'true # bun run smoke:dev',
+		'bun run other # && bun run smoke:dev',
+	]) {
+		assert.match(step(run), unwired, `a workflow only names it: ${run}`);
+	}
 	const hook = 'scripts/smokestack/hooks/pre-commit';
 	assert.equal(findings(modeFixture({ [hook]: 'bun run smoke:dev' })), '', 'the commit hook');
 

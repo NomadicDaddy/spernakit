@@ -1,6 +1,6 @@
 /**
- * What the crawl accepts as correct: which redirects a page may answer with, which 401 is part of
- * signing in, and which links belong to the app.
+ * What the crawl accepts as correct: which redirects a page may answer with, which 401 and 404
+ * are no fault, and which links belong to the app.
  */
 import { AUTH_PATH_PATTERNS } from './crawltest-types';
 
@@ -30,6 +30,20 @@ export function isExpectedLanding(requestedUrl: string, finalUrl: string): boole
 	if (from === to) return true;
 	if (from !== '/' && to.startsWith(`${from}/`)) return true;
 	return EXPECTED_REDIRECTS.some((redirect) => redirect.from === from && redirect.to.test(to));
+}
+
+/** Whether two addresses show the same page of the same site, whatever their query. */
+export function isSamePage(first: string, second: string): boolean {
+	const a = new URL(first);
+	const b = new URL(second);
+	return a.origin === b.origin && a.pathname === b.pathname;
+}
+
+/** Whether a 404 answers the part of the address that the crawl made up. */
+export function isExpected404(url: string, madeUp: null | string): boolean {
+	if (madeUp === null) return false;
+	const { pathname, searchParams } = new URL(url);
+	return pathname.split('/').includes(madeUp) || [...searchParams.values()].includes(madeUp);
 }
 
 /** Whether the request is one that answers 401 while a session is being checked or renewed. */

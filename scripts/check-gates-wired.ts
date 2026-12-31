@@ -50,6 +50,9 @@ export interface GatesWiredResult {
 	findings: string[];
 }
 
+/** What may stand before a command: a shell keyword, a variable, or the commit hook's own helper. */
+const LEAD_IN = /^(?:(?:if|then|else|elif|do|while|until|time|!|without_repo_env|\w+=\S*)\s+)+/;
+
 function readObject(path: string): Record<string, unknown> {
 	const parsed: unknown = JSON.parse(readFileSync(path, 'utf8'));
 	if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -62,6 +65,28 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
+/** The `run` texts of a workflow's steps, wherever they stand. */
+function workflowCommands(node: unknown): string[] {
+	if (Array.isArray(node)) return node.flatMap(workflowCommands);
+	if (!isRecord(node)) return [];
+	return Object.entries(node).flatMap(([key, value]) =>
+		key === 'run' && typeof value === 'string' ? [value] : workflowCommands(value),
+	);
+}
+
+/**
+ * The commands a shell text starts, one by one. A comment, a quoted text and the words after
+ * `echo` may name a script, but run nothing.
+ */
+function startedCommands(text: string): string[] {
+	return text
+		.replace(/\\\r?\n/g, ' ')
+		.replace(/(^|\s)#.*$/gm, '$1')
+		.replace(/"(?:\\.|[^"\\])*"|'[^']*'/g, "''")
+		.split(/&&|\|\|?|[;&\n(){}]/)
+		.map((command) => command.trim().replace(LEAD_IN, ''));
+}
+
 /** What starts by itself: the whole chain, the workflows and the hook that git runs on a commit. */
 function automaticCommands(root: string, scripts: Record<string, unknown>): string[] {
 	const workflows = join(root, '.github', 'workflows');
@@ -71,10 +96,10 @@ function automaticCommands(root: string, scripts: Record<string, unknown>): stri
 				.map((name) => join(workflows, name))
 		: [];
 	files.push(join(root, 'scripts', 'smokestack', 'hooks', 'pre-commit'));
-	const commands = files.filter(existsSync).map((path) =>
-		// A comment that names a script runs nothing.
-		readFileSync(path, 'utf8').replace(/^\s*#.*$/gm, ''),
-	);
+	const commands = files.filter(existsSync).flatMap((path) => {
+		const text = readFileSync(path, 'utf8');
+		return /\.ya?ml$/.test(path) ? workflowCommands(Bun.YAML.parse(text)) : [text];
+	});
 	if (typeof scripts.supertest === 'string') commands.push(scripts.supertest);
 	return commands;
 }
@@ -96,17 +121,19 @@ function reachedScripts(
 	const reached = new Set<string>();
 	const modes = new Set<string>();
 	const queue = automaticCommands(root, scripts);
-	for (let command = queue.pop(); command !== undefined; command = queue.pop()) {
-		for (const [, name = ''] of command.matchAll(/\bbun run ([\w:.-]+)/g)) {
-			if (reached.has(name)) continue;
-			reached.add(name);
-			const script = scripts[name];
-			if (typeof script === 'string') queue.push(script);
-		}
-		for (const [, mode = ''] of command.matchAll(/\bsmoke\.ts --mode[= ]([\w-]+)/g)) {
-			if (modes.has(mode)) continue;
-			modes.add(mode);
-			queue.push(...modeCommands(smoke, mode));
+	for (let text = queue.pop(); text !== undefined; text = queue.pop()) {
+		for (const command of startedCommands(text)) {
+			const name = /^bun run ([\w:.-]+)/.exec(command)?.[1];
+			if (name !== undefined && !reached.has(name)) {
+				reached.add(name);
+				const script = scripts[name];
+				if (typeof script === 'string') queue.push(script);
+			}
+			const mode = /^bun (?:run )?\S*\bsmoke\.ts --mode[= ]([\w-]+)/.exec(command)?.[1];
+			if (mode !== undefined && !modes.has(mode)) {
+				modes.add(mode);
+				queue.push(...modeCommands(smoke, mode));
+			}
 		}
 	}
 	return reached;

@@ -158,10 +158,11 @@ export async function test404Page(
 	state: CrawlerState,
 	rootDir: string,
 ): Promise<void> {
-	const testUrl = `${opts.baseUrl}/__crawltest-nonexistent-route-404`;
+	const madeUp = '__crawltest-nonexistent-route-404';
+	const testUrl = `${opts.baseUrl}/${madeUp}`;
 	console.log(`\n🚫 Testing 404 page: ${testUrl}`);
 
-	state.testing404 = true;
+	state.expected404 = madeUp;
 	try {
 		await page.goto(testUrl, {
 			timeout: opts.timeout,
@@ -213,6 +214,6 @@ export async function test404Page(
 		results.addError('VISIT_ERROR', `404 test failed: ${typedErr.message}`);
 		console.log(`   ❌ 404 test error: ${typedErr.message}`);
 	} finally {
-		state.testing404 = false;
+		state.expected404 = null;
 	}
 }

@@ -79,10 +79,10 @@ export class WebCrawler {
 			consecutiveScreenshotFailures: 0,
 			createdTestDashboardId: null,
 			csrfToken: null,
+			expected404: null,
 			navigationCount: 0,
 			recycling: false,
 			screenshotDirCreated: false,
-			testing404: false,
 		};
 	}
 

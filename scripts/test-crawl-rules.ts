@@ -6,7 +6,9 @@
  *  2. A 401 is an error, except for the requests that check or renew a session.
  *  3. A link to another host or port is not a page of the app, however its address begins.
  *  4. Every public page is opened, and one that should lead to the sign-in page but doesn't fails.
- *  5. Each page is recorded with the size it was really shown at, and another size is an error.
+ *     So does one that ends at the same path on another site.
+ *  5. During the visit with a made-up link, only the answer about that link may be a 404.
+ *  6. Each page is recorded with the size it was really shown at, and another size is an error.
  */
 import type { Page } from 'puppeteer';
 
@@ -40,6 +42,7 @@ let refusedRequest = '';
 const server = Bun.serve({
 	fetch: ({ url }) => {
 		const { pathname } = new URL(url);
+		if (pathname.startsWith('/api/missing')) return new Response('{}', { status: 404 });
 		if (pathname.startsWith('/api/')) return new Response('{}', { status: 401 });
 		const target = LEADS[pathname];
 		if (target) return Response.redirect(target, 302);
@@ -118,10 +121,10 @@ const state: CrawlerState = {
 	consecutiveScreenshotFailures: 0,
 	createdTestDashboardId: null,
 	csrfToken: null,
+	expected404: null,
 	navigationCount: 0,
 	recycling: false,
 	screenshotDirCreated: false,
-	testing404: false,
 };
 const opts: CrawlerOpts = {
 	baseUrl: BASE,
@@ -204,6 +207,38 @@ async function checkInBrowser(): Promise<void> {
 		const concrete = path.replace(/:\w+/g, 'invalid-token');
 		assert(shown.includes(concrete), `${concrete} was shown`);
 	}
+
+	refusedRequest = '/api/missing/invalid-token';
+	const linkGone = await openPublicPages();
+	await Bun.sleep(150);
+	assert(
+		linkGone.networkErrors.length === paths.filter((path) => !path.includes(':')).length,
+		`a 404 about the made-up link counts on every page but its own: ${JSON.stringify(linkGone.networkErrors)}`,
+	);
+	refusedRequest = '/api/missing/image';
+	const otherGone = await openPublicPages();
+	await Bun.sleep(150);
+	assert(
+		otherGone.networkErrors.length === paths.length,
+		'a 404 about anything else counts there, too',
+	);
+	refusedRequest = '';
+
+	const away = Bun.serve({
+		fetch: () =>
+			new Response(`<main><h1>Elsewhere</h1>${'Some content. '.repeat(12)}</main>`, {
+				headers: { 'content-type': 'text/html' },
+			}),
+		port: 0,
+	});
+	LEADS['/register'] = `http://127.0.0.1:${String(away.port)}/register`;
+	const elsewhere = await openPublicPages();
+	assert(
+		elsewhere.errors.length === 1 && elsewhere.errors[0]?.type === 'REDIRECT_ERROR',
+		'the same path on another site is an error',
+	);
+	delete LEADS['/register'];
+	await away.stop(true);
 
 	delete LEADS['/change-password'];
 	const stays = await openPublicPages();
