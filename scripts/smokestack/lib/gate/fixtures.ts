@@ -15,7 +15,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 /** One run of the real `check:gate-conventions` command against the scratch project. */
 interface RunResult {
-	exitCode: number;
+	exitCode: null | number;
 	output: string;
 	stdout: string;
 }

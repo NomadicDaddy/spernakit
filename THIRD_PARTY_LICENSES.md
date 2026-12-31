@@ -83,7 +83,7 @@ by license family, and it does not inventory the Alpine base system.
 
 - License: MIT
 - Copyright: Copyright (c) 2026 Phillip Beazley
-- Delivered revision: `86ca204737f6b0d0db556ad6a93798096ee12394` (smokestack 1.6.2, pinned by `scripts/smokestack/smokestack.lock`)
+- Delivered revision: `5aaba100de1c36d1ce1f57c3c8b8062c6325b4d1` (smokestack 1.7.0, pinned by `scripts/smokestack/smokestack.lock`)
 - Included paths: the 163 files listed in `scripts/smokestack/smokestack.lock`
 - Local modifications: Delivered into scripts/smokestack/ by its owner and pinned by checksum in the lock; never edited in place, because the lock check fails. Smokestack and Spernakit share their owner, and the delivered files are under the MIT licence. Its text has a file of its own because a derived app replaces LICENSE.
 
