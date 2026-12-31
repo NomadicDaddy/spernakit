@@ -14,7 +14,7 @@ import {
 
 import { useTaskUpdate } from './useTaskUpdate';
 
-const FORMAT_HINT = 'Number and unit: s, m, h or d. For example 30m or 6h.';
+const FORMAT_HINT = 'Number and unit: ms, s, m, h or d. For example 30m or 6h.';
 
 /** Why the editor won't save this interval, or null when it will. */
 function intervalProblem(value: string): null | string {

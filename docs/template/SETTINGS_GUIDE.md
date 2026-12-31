@@ -336,9 +336,8 @@ example, is `audit-log-archive` there: it deletes audit records older than the r
 (`retention.auditLogsDays`; 0 keeps them all) and creates no archive.
 
 The Schedule field is an interval, not a calendar cron expression. To change it, enter a number and a
-unit (`s`, `m`, `h` or `d`), such as `30m`, `6h` or `1d`. The API field is still named
-`cronExpression`. The API takes the same intervals, also in milliseconds (`1500ms`), with a unit and at most
-20 characters.
+unit (`ms`, `s`, `m`, `h` or `d`), such as `30m`, `6h` or `1d`. The API field is still named
+`cronExpression`. It takes the same intervals, always with a unit and with at most 20 characters.
 
 An app gives each of its own tasks a `title` and a `description` in
 `backend/src/services/scheduler/schedulerTaskDefinitions.ts`. The sentence says what a run does and what

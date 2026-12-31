@@ -56,7 +56,7 @@ export function intervalCases(assert: (condition: boolean, message: string) => v
 }
 
 /**
- * What the editor takes, `PATCH /tasks/:name` takes too. The API may take more.
+ * The editor and `PATCH /tasks/:name` take and refuse the same entries.
  *
  * @param assert - Notes a failure without ending the test.
  * @param send - Sends the interval for a task and answers with the status.
@@ -65,22 +65,22 @@ export async function enteredIntervalCases(
 	assert: (condition: boolean, message: string) => void,
 	send: (cronExpression: string) => Promise<number>,
 ): Promise<void> {
-	const entries: [text: string, byEditor: boolean, byApi: boolean][] = [
-		['30m', true, true],
-		['2d', true, true],
-		[`${'0'.repeat(18)}6h`, true, true],
-		[`${'0'.repeat(19)}6h`, false, false],
-		['1500ms', false, true],
-		['10000', false, false],
-		['0h', false, false],
-		['6x', false, false],
+	const entries: [text: string, isTaken: boolean][] = [
+		['30m', true],
+		['2d', true],
+		[`${'0'.repeat(18)}6h`, true],
+		[`${'0'.repeat(19)}6h`, false],
+		['1500ms', true],
+		['10000', false],
+		['0h', false],
+		['6x', false],
 	];
-	for (const [text, byEditor, byApi] of entries) {
+	for (const [text, isTaken] of entries) {
 		assert(
-			isEnterableInterval(text) === byEditor,
-			`5: the editor ${byEditor ? 'takes' : 'refuses'} "${text}"`,
+			isEnterableInterval(text) === isTaken,
+			`5: the editor ${isTaken ? 'takes' : 'refuses'} "${text}"`,
 		);
 		const status = await send(text);
-		assert((status === 200) === byApi, `5: the API answers "${text}" with ${String(status)}`);
+		assert((status === 200) === isTaken, `5: the API answers "${text}" with ${String(status)}`);
 	}
 }

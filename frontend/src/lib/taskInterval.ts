@@ -42,15 +42,10 @@ function inLargestUnit(
 /** The longest text that `PATCH /tasks/:name` takes for an interval. */
 const INTERVAL_MAX_CHARS = 20;
 
-/**
- * Whether the editor takes this interval: in the units its hint names, and never one that the server
- * would refuse. The API takes `ms` as well.
- */
+/** Whether the editor takes this interval: with a unit, and never one that the API would refuse. */
 function isEnterableInterval(value: string): boolean {
 	return (
-		/^\d+[dhms]$/.test(value) &&
-		value.length <= INTERVAL_MAX_CHARS &&
-		intervalLength(value) !== null
+		/[a-z]$/.test(value) && value.length <= INTERVAL_MAX_CHARS && intervalLength(value) !== null
 	);
 }
 
