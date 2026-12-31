@@ -41,7 +41,7 @@ export async function testBugReport(
 		});
 
 		// If we landed on login, re-authenticate
-		if (isOnLoginPage(page) && opts.loginCredentials) {
+		if (isOnLoginPage(page, opts.baseUrl) && opts.loginCredentials) {
 			await page.waitForSelector('#username', { timeout: 15000 });
 			await page.type('#username', opts.loginCredentials.email, { delay: 10 });
 			await page.type('#password', opts.loginCredentials.password, { delay: 10 });

@@ -3,7 +3,7 @@ import type { Cookie, Page } from 'puppeteer';
 
 import type { CrawlerOpts } from './crawltest-types';
 
-import { waitForContent } from './crawltest-types';
+import { isOnLoginPage, waitForContent } from './crawltest-types';
 
 /** What a browser holds of a session: its cookies, and what the app keeps for the tab. */
 export interface HeldSession {
@@ -71,11 +71,11 @@ export async function openDashboard(
 
 	// The app decides only after it has asked the server: until then the address says nothing.
 	await page.waitForSelector('#main-content, #username', { timeout: 15000 });
-	const shown = await page.evaluate(() => ({ origin: location.origin, path: location.pathname }));
-	if (shown.origin !== new URL(opts.baseUrl).origin) {
-		throw new Error(`the dashboard led to another site: ${shown.origin}`);
+	const { origin } = new URL(page.url());
+	if (origin !== new URL(opts.baseUrl).origin) {
+		throw new Error(`the dashboard led to another site: ${origin}`);
 	}
-	if (shown.path === '/login') {
+	if (isOnLoginPage(page, opts.baseUrl)) {
 		console.log('   🔐 No valid session, signing in...');
 		await page.type('#username', credentials.email, { delay: 10 });
 		await page.type('#password', credentials.password, { delay: 10 });
@@ -84,7 +84,7 @@ export async function openDashboard(
 	await page.waitForFunction(
 		(appOrigin) => location.origin === appOrigin && location.pathname === '/dashboard',
 		{ timeout: 20000 },
-		shown.origin,
+		origin,
 	);
 	await waitForContent(page, opts.pageSettleDelay);
 }

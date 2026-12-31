@@ -276,7 +276,8 @@ export async function waitForContent(page: Page, settleDelay: number): Promise<v
 	}
 }
 
-export function isOnLoginPage(page: Page): boolean {
-	const pathname = new URL(page.url()).pathname;
-	return pathname === '/login';
+/** Whether the page is the app's own sign-in page; another site may have a `/login`, too. */
+export function isOnLoginPage(page: Page, baseUrl: string): boolean {
+	const { origin, pathname } = new URL(page.url());
+	return origin === new URL(baseUrl).origin && pathname === '/login';
 }

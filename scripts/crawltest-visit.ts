@@ -74,7 +74,7 @@ export async function visitRoute(
 			}
 		}
 
-		if (isOnLoginPage(session.page) && session.loginCredentials) {
+		if (isOnLoginPage(session.page, opts.baseUrl) && session.loginCredentials) {
 			const ok = await recycle();
 			state.navigationCount = 0;
 			if (ok && session.page) {

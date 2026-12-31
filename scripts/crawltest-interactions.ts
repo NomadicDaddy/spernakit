@@ -145,7 +145,7 @@ export async function testInteractiveElements(
 
 				// If stale-button reload redirected to /login (session expired),
 				// abort element testing — visitRoute will handle re-login on next route.
-				if (isOnLoginPage(page)) {
+				if (isOnLoginPage(page, opts.baseUrl)) {
 					console.log('   ⚠️  Session expired during element testing — aborting');
 					return;
 				}
