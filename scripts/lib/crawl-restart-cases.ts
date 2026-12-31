@@ -8,7 +8,13 @@ import type { CrawlerOpts, CrawlerState } from '../crawltest-types.ts';
 
 import { recycleBrowser } from '../crawltest-session.ts';
 
-const APP = `<!doctype html><title>x</title><div id="root"></div><script>
+/** Another site, which the app shows in a frame: it reports what it finds in its own storage. */
+const FRAME = `<!doctype html><title>x</title><script>
+fetch('/found?entries=' + sessionStorage.length);
+</script>`;
+
+const appPage = (frameUrl: string): string => `<!doctype html><title>x</title><div id="root"></div>
+<iframe src="${frameUrl}"></iframe><script>
 const root = document.querySelector('#root');
 function showForm() {
 	history.replaceState(null, '', '/login');
@@ -41,6 +47,16 @@ export async function checkRestart(
 ): Promise<void> {
 	let signIns = 0;
 	let isSessionValid = true;
+	const foundInFrame: string[] = [];
+	const other = Bun.serve({
+		fetch: (request) => {
+			const { pathname, searchParams } = new URL(request.url);
+			if (pathname === '/found') foundInFrame.push(searchParams.get('entries') ?? '');
+			return new Response(FRAME, { headers: { 'content-type': 'text/html' } });
+		},
+		port: 0,
+	});
+	const otherUrl = `http://127.0.0.1:${String(other.port)}/`;
 	const site = Bun.serve({
 		fetch: (request) => {
 			const { pathname } = new URL(request.url);
@@ -55,7 +71,7 @@ export async function checkRestart(
 				const hasCookie = request.headers.get('cookie')?.includes('session=1') ?? false;
 				return new Response('{}', { status: hasCookie && isSessionValid ? 200 : 401 });
 			}
-			return new Response(APP, { headers: { 'content-type': 'text/html' } });
+			return new Response(appPage(otherUrl), { headers: { 'content-type': 'text/html' } });
 		},
 		port: 0,
 	});
@@ -70,11 +86,20 @@ export async function checkRestart(
 		assert(signIns === 1, `and does so once: ${String(signIns)}`);
 		assert(await restart(), 'with a session, it comes back');
 		assert(signIns === 1, `without another sign-in: ${String(signIns)}`);
+		assert(
+			foundInFrame.length > 1 && foundInFrame.every((entries) => entries === '0'),
+			`a frame of another site gets nothing of the tab: ${foundInFrame.join()}`,
+		);
+		await session.page?.goto(otherUrl);
+		await session.page?.evaluate(() => sessionStorage.setItem('auth', 'yes'));
+		assert(await restart(), 'from a page of another site, it comes back');
+		assert(signIns === 2, `and takes nothing from there: ${String(signIns)}`);
 		isSessionValid = false;
 		assert(await restart(), 'with a session that has ended, it comes back, too');
-		assert(signIns === 2, `after one more sign-in: ${String(signIns)}`);
+		assert(signIns === 3, `after one more sign-in: ${String(signIns)}`);
 	} finally {
 		session.loginCredentials = null;
 		await site.stop(true);
+		await other.stop(true);
 	}
 }

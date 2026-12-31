@@ -6,11 +6,12 @@ import { Database } from 'bun:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import puppeteer, { type Browser, type Cookie, type Page } from 'puppeteer';
+import puppeteer, { type Browser, type Page } from 'puppeteer';
 
 import type { TestResults } from './crawltest-results';
 import type { CrawlerOpts, CrawlerState } from './crawltest-types';
 
+import { heldSession, openDashboard } from './crawltest-handover';
 import { waitForContent } from './crawltest-types';
 import { BUG_REPORT_WRITE, installWriteGuard } from './crawltest-writeguard';
 import { RELEASE_VIEWPORT } from './lib/release-capture.ts';
@@ -159,62 +160,6 @@ export async function loginSession(
 // Browser recycling — prevent CDP degradation on long crawls
 // ---------------------------------------------------------------------------
 
-/** What a browser holds of a session: its cookies, and what the app keeps for the tab. */
-interface HeldSession {
-	cookies: Cookie[];
-	tabEntries: [string, string][];
-}
-
-const NO_SESSION: HeldSession = { cookies: [], tabEntries: [] };
-
-async function readSession(page: Page): Promise<HeldSession> {
-	return {
-		cookies: await page.browserContext().cookies(),
-		tabEntries: await page.evaluate(() => Object.entries(sessionStorage)),
-	};
-}
-
-/** The session of the browser, or none when it no longer answers. */
-async function heldSession(session: CrawlSession): Promise<HeldSession> {
-	if (!session.page) return NO_SESSION;
-	return Promise.race([
-		readSession(session.page).catch(() => NO_SESSION),
-		Bun.sleep(5000).then(() => NO_SESSION),
-	]);
-}
-
-/**
- * Open the dashboard in a new browser with the session of the old one, and sign in only when that
- * has ended. An app allows few sign-ins at a time, and a long crawl restarts its browser often.
- */
-async function openDashboard(
-	page: Page,
-	opts: CrawlerOpts,
-	held: HeldSession,
-	credentials: { email: string; password: string },
-): Promise<void> {
-	await page.browserContext().setCookie(...held.cookies);
-	const { identifier } = await page.evaluateOnNewDocument((entries) => {
-		for (const [key, value] of entries) sessionStorage.setItem(key, value);
-	}, held.tabEntries);
-	await page.goto(`${opts.baseUrl}/dashboard`, {
-		timeout: opts.timeout,
-		waitUntil: 'networkidle2',
-	});
-	await page.removeScriptToEvaluateOnNewDocument(identifier);
-
-	// The app decides only after it has asked the server: until then the address says nothing.
-	await page.waitForSelector('#main-content, #username', { timeout: 15000 });
-	if (await page.$('#username')) {
-		console.log('   🔐 No valid session, signing in...');
-		await page.type('#username', credentials.email, { delay: 10 });
-		await page.type('#password', credentials.password, { delay: 10 });
-		await page.click('button[type="submit"]');
-	}
-	await page.waitForFunction(() => location.pathname === '/dashboard', { timeout: 20000 });
-	await waitForContent(page, opts.pageSettleDelay);
-}
-
 export async function recycleBrowser(
 	session: CrawlSession,
 	opts: CrawlerOpts,
@@ -227,7 +172,7 @@ export async function recycleBrowser(
 	flushRateLimits(opts.readOnly);
 	state.recycling = true;
 	try {
-		const held = await heldSession(session);
+		const held = await heldSession(session.page, opts);
 		if (session.browser) {
 			try {
 				const closePromise = session.browser.close();
