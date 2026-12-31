@@ -159,15 +159,27 @@ export async function loginSession(
 // Browser recycling — prevent CDP degradation on long crawls
 // ---------------------------------------------------------------------------
 
-/** The cookies of the session, or none when the browser no longer answers. */
-async function sessionCookies(session: CrawlSession): Promise<Cookie[]> {
-	if (!session.page) return [];
+/** What a browser holds of a session: its cookies, and what the app keeps for the tab. */
+interface HeldSession {
+	cookies: Cookie[];
+	tabEntries: [string, string][];
+}
+
+const NO_SESSION: HeldSession = { cookies: [], tabEntries: [] };
+
+async function readSession(page: Page): Promise<HeldSession> {
+	return {
+		cookies: await page.browserContext().cookies(),
+		tabEntries: await page.evaluate(() => Object.entries(sessionStorage)),
+	};
+}
+
+/** The session of the browser, or none when it no longer answers. */
+async function heldSession(session: CrawlSession): Promise<HeldSession> {
+	if (!session.page) return NO_SESSION;
 	return Promise.race([
-		session.page
-			.browserContext()
-			.cookies()
-			.catch(() => []),
-		Bun.sleep(5000).then(() => []),
+		readSession(session.page).catch(() => NO_SESSION),
+		Bun.sleep(5000).then(() => NO_SESSION),
 	]);
 }
 
@@ -178,16 +190,23 @@ async function sessionCookies(session: CrawlSession): Promise<Cookie[]> {
 async function openDashboard(
 	page: Page,
 	opts: CrawlerOpts,
-	cookies: Cookie[],
+	held: HeldSession,
 	credentials: { email: string; password: string },
 ): Promise<void> {
-	await page.browserContext().setCookie(...cookies);
+	await page.browserContext().setCookie(...held.cookies);
+	const { identifier } = await page.evaluateOnNewDocument((entries) => {
+		for (const [key, value] of entries) sessionStorage.setItem(key, value);
+	}, held.tabEntries);
 	await page.goto(`${opts.baseUrl}/dashboard`, {
 		timeout: opts.timeout,
 		waitUntil: 'networkidle2',
 	});
-	if (new URL(page.url()).pathname === '/login') {
-		await page.waitForSelector('#username', { timeout: 15000 });
+	await page.removeScriptToEvaluateOnNewDocument(identifier);
+
+	// The app decides only after it has asked the server: until then the address says nothing.
+	await page.waitForSelector('#main-content, #username', { timeout: 15000 });
+	if (await page.$('#username')) {
+		console.log('   🔐 No valid session, signing in...');
 		await page.type('#username', credentials.email, { delay: 10 });
 		await page.type('#password', credentials.password, { delay: 10 });
 		await page.click('button[type="submit"]');
@@ -208,7 +227,7 @@ export async function recycleBrowser(
 	flushRateLimits(opts.readOnly);
 	state.recycling = true;
 	try {
-		const cookies = await sessionCookies(session);
+		const held = await heldSession(session);
 		if (session.browser) {
 			try {
 				const closePromise = session.browser.close();
@@ -234,7 +253,7 @@ export async function recycleBrowser(
 		await launchSession(session, attach, state, opts);
 
 		if (session.loginCredentials && session.page) {
-			await openDashboard(session.page, opts, cookies, session.loginCredentials);
+			await openDashboard(session.page, opts, held, session.loginCredentials);
 
 			// Verify dashboard actually rendered — if blank, the dev server may
 			// be temporarily overwhelmed (e.g. after heavy database admin clicks).
