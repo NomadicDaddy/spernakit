@@ -19,6 +19,14 @@ function signInSteps(email: string, password: string): Step[] {
 	];
 }
 
+/**
+ * Let the second in which a password was changed end. The change ends every session up to that second,
+ * and a session holds its time in whole seconds: one begun within the same second ends with the rest.
+ */
+async function untilNextSecond(): Promise<void> {
+	await Bun.sleep(1000 - (Date.now() % 1000));
+}
+
 /** Set another user's password as the administrator, then choose an own one as that user. */
 export async function playForcedPassword(ctx: StepContext): Promise<void> {
 	const { page } = ctx;
@@ -41,9 +49,11 @@ export async function playForcedPassword(ctx: StepContext): Promise<void> {
 	if (reset.status !== 200)
 		throw new Error(`setting the password answered ${String(reset.status)}.`);
 
+	await untilNextSecond();
 	await page.goto('about:blank');
 	const context = page.browserContext();
 	await context.deleteCookie(...(await context.cookies()));
+	const changed: Step = { expectUrl: '/login' };
 	const steps: Step[] = [
 		{ goto: '/login' },
 		...signInSteps(email, given),
@@ -55,13 +65,14 @@ export async function playForcedPassword(ctx: StepContext): Promise<void> {
 		{ fill: { testId: 'new-password' }, value: own },
 		{ fill: { testId: 'confirm-password' }, value: own },
 		{ click: { name: 'Change Password', role: 'button' } },
-		{ expectUrl: '/login' },
+		changed,
 		...signInSteps(email, own),
 		{ expectUrl: '/dashboard' },
 	];
 	for (const [index, step] of steps.entries()) {
 		try {
 			await runStep(step, ctx);
+			if (step === changed) await untilNextSecond();
 		} catch (err) {
 			const why = err instanceof Error ? err.message : String(err);
 			throw new Error(`as ${email}, step ${String(index + 1)}: ${why}`, { cause: err });
