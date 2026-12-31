@@ -25,8 +25,9 @@ this release.
 - **Spernakit is built and tested with Bun 1.5.0:** the version pins, Bun's types and the container image. Bun 1.4.5 or
   newer is still enough to run an app. With the new types, a script that starts a program counts one that ended without
   an exit code as failed (`exitCode ?? 1`); an app's own scripts may need the same.
-- **A commit whose message names Claude as a co-author is refused.** The commit-msg hook says which line to take out. The
-  check comes with smokestack 1.7.0. It doesn't see the text of a tag or of a pull request.
+- **A commit whose message names Claude as a co-author is refused.** The installed commit-msg hook does that when it
+  runs, and says which line to take out. It comes with smokestack 1.7.0 and doesn't see the text of a tag or of a pull
+  request.
 - A crawl keeps its session when it restarts its browser, every 15 pages. It used to sign in again each time, and in an
   app with many pages `smoke:docker-prod` ran into the limit on sign-ins.
 - **`check:gates-wired` counts a test only when something runs it without being asked:** the full gate, or a smoke mode
@@ -86,7 +87,17 @@ this release.
 - The code audits were not rerun for this release. Security and logic were last checked on 2026-12-24, the other audits
   on 2026-12-09 or earlier; everything since then has had its own review.
 - Somebody who signs in again within the same second in which their password was changed is sent back to the sign-in page
-  once. A second try works.
+  once. Signing in again after that second works.
+- Hiding passwords in logs doesn't cover everything, and this list may not be complete. In the backend's logs and in
+  those of `start` and `dev`, keys and passwords from the app's own config are hidden wherever they appear. Any others
+  stay readable inside JSON text such as `{"password":"…"}`, after `Authorization:` with a word other than Bearer, in a
+  printed `curl -u name:password`, inside a web address (`https://name:password@…`), in a cookie header or a logged
+  `cookie` field, and behind names that the rules don't know, such as `passwd`, `pwd` and `passphrase`. The logs of
+  `start` and `dev` can also show part of a quoted password that has a space in it, and can miss one when its name and
+  the colon arrive separately, on two lines. Our review found no log call in Spernakit's backend that writes a secret
+  in these forms. An error message from outside code or an app's own logging could, and so could a SQL query that an
+  administrator types, which goes into the audit log. Earlier versions have the same gaps. The fix is planned for a
+  later version.
 - The dialog that turns on two-factor authentication can be closed before the recovery codes are saved. It is already
   on by then, and those codes aren't shown again. Replace them under Profile > Security.
 - Up to 3.54.0, the Docker Compose example in the deployment guide contained a field-encryption key and a cookie secret
