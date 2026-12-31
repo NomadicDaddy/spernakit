@@ -25,8 +25,8 @@ this release.
 - **Spernakit is built and tested with Bun 1.5.0:** the version pins, Bun's types and the container image. Bun 1.4.5 or
   newer is still enough to run an app. With the new types, a script that starts a program counts one that ended without
   an exit code as failed (`exitCode ?? 1`); an app's own scripts may need the same.
-- `smoke:docker-prod` turns the limit on sign-ins off for its crawl. The crawl signs in again every 15 pages, so an app
-  with many pages ran into it.
+- A crawl keeps its session when it restarts its browser, every 15 pages. It used to sign in again each time, and in an
+  app with many pages `smoke:docker-prod` ran into the limit on sign-ins.
 - **`check:gates-wired` counts a test only when something runs it without being asked:** the full gate, or a smoke mode
   that `supertest`, a workflow or the commit hook starts. A test in any other mode needs an `excusedTests` entry with a
   reason in `scripts/smoke.json`. An app's own tests against a running server are such tests.

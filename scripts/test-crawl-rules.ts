@@ -12,6 +12,7 @@
  *  6. A relative link counts as a page of the app, resolved as the browser does.
  *  7. The LCP a page prints is recorded, and a page that prints none is no error.
  *  8. Each page is recorded with the size it was really shown at, and another size is an error.
+ *  9. A crawl that replaces its browser keeps its session, and signs in only when it has none.
  */
 import type { Page } from 'puppeteer';
 
@@ -25,6 +26,7 @@ import { visitPublicPages } from './crawltest-public.ts';
 import { TestResults } from './crawltest-results.ts';
 import { launchSession } from './crawltest-session.ts';
 import { visitRoute } from './crawltest-visit.ts';
+import { checkRestart } from './lib/crawl-restart-cases.ts';
 import { checkRules } from './lib/crawl-rules-cases.ts';
 import { RELEASE_VIEWPORT } from './lib/release-capture.ts';
 
@@ -249,6 +251,7 @@ async function checkInBrowser(): Promise<void> {
 try {
 	checkRules(assert);
 	await checkInBrowser();
+	await checkRestart(session, opts, state, assert);
 	console.log(`[OK] the crawl accepts only what it should (${String(checks)} checks)`);
 } catch (err) {
 	console.error(`[FAIL] crawl rules: ${err instanceof Error ? err.message : String(err)}`);

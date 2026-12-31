@@ -6,7 +6,7 @@ import { Database } from 'bun:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import puppeteer, { type Browser, type Page } from 'puppeteer';
+import puppeteer, { type Browser, type Cookie, type Page } from 'puppeteer';
 
 import type { TestResults } from './crawltest-results';
 import type { CrawlerOpts, CrawlerState } from './crawltest-types';
@@ -159,6 +159,43 @@ export async function loginSession(
 // Browser recycling — prevent CDP degradation on long crawls
 // ---------------------------------------------------------------------------
 
+/** The cookies of the session, or none when the browser no longer answers. */
+async function sessionCookies(session: CrawlSession): Promise<Cookie[]> {
+	if (!session.page) return [];
+	return Promise.race([
+		session.page
+			.browserContext()
+			.cookies()
+			.catch(() => []),
+		Bun.sleep(5000).then(() => []),
+	]);
+}
+
+/**
+ * Open the dashboard in a new browser with the session of the old one, and sign in only when that
+ * has ended. An app allows few sign-ins at a time, and a long crawl restarts its browser often.
+ */
+async function openDashboard(
+	page: Page,
+	opts: CrawlerOpts,
+	cookies: Cookie[],
+	credentials: { email: string; password: string },
+): Promise<void> {
+	await page.browserContext().setCookie(...cookies);
+	await page.goto(`${opts.baseUrl}/dashboard`, {
+		timeout: opts.timeout,
+		waitUntil: 'networkidle2',
+	});
+	if (new URL(page.url()).pathname === '/login') {
+		await page.waitForSelector('#username', { timeout: 15000 });
+		await page.type('#username', credentials.email, { delay: 10 });
+		await page.type('#password', credentials.password, { delay: 10 });
+		await page.click('button[type="submit"]');
+	}
+	await page.waitForFunction(() => location.pathname === '/dashboard', { timeout: 20000 });
+	await waitForContent(page, opts.pageSettleDelay);
+}
+
 export async function recycleBrowser(
 	session: CrawlSession,
 	opts: CrawlerOpts,
@@ -171,6 +208,7 @@ export async function recycleBrowser(
 	flushRateLimits(opts.readOnly);
 	state.recycling = true;
 	try {
+		const cookies = await sessionCookies(session);
 		if (session.browser) {
 			try {
 				const closePromise = session.browser.close();
@@ -196,18 +234,7 @@ export async function recycleBrowser(
 		await launchSession(session, attach, state, opts);
 
 		if (session.loginCredentials && session.page) {
-			await session.page.goto(`${opts.baseUrl}/login`, {
-				timeout: opts.timeout,
-				waitUntil: 'networkidle2',
-			});
-			await session.page.waitForSelector('#username', { timeout: 15000 });
-			await session.page.type('#username', session.loginCredentials.email, { delay: 10 });
-			await session.page.type('#password', session.loginCredentials.password, { delay: 10 });
-			await session.page.click('button[type="submit"]');
-			await session.page.waitForFunction(() => location.pathname === '/dashboard', {
-				timeout: 20000,
-			});
-			await waitForContent(session.page, opts.pageSettleDelay);
+			await openDashboard(session.page, opts, cookies, session.loginCredentials);
 
 			// Verify dashboard actually rendered — if blank, the dev server may
 			// be temporarily overwhelmed (e.g. after heavy database admin clicks).

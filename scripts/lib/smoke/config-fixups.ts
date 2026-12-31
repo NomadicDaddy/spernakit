@@ -48,8 +48,7 @@ function writeDockerConfigOverrides(
 		if (cfg.rateLimit) {
 			const isProductionImageTest = mode === 'docker-prod';
 			cfg.rateLimit.enabled = isProductionImageTest;
-			// The crawl signs in again every few pages, more often than anybody may in one window.
-			cfg.rateLimit.authEnabled = false;
+			cfg.rateLimit.authEnabled = isProductionImageTest;
 			if (isProductionImageTest) {
 				cfg.rateLimit.backend = 'memory';
 				cfg.rateLimit.maxRequests = 100_000;

@@ -29,7 +29,7 @@ const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /**
  * The only writes the crawl genuinely needs. Without a session it reaches the public routes and
  * reports a shallow pass, so authentication is allowed through; nothing else is. Logout and refresh
- * are here because `recycleBrowser` re-logs in mid-crawl — they end or extend a session and leave no
+ * are here because `recycleBrowser` may sign in again mid-crawl — they end or extend a session and leave no
  * durable record behind.
  */
 const WRITE_ALLOWLIST: RegExp[] = [/^\/api\/v\d+\/auth\/(?:login|logout|refresh)$/];
