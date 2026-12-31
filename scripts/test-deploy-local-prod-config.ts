@@ -167,6 +167,18 @@ try {
 		const security = securityOf(config);
 		assert(security['cookieSecure'] === true, 'generated config sets cookieSecure=true');
 		assert(
+			security['firstSignInsFolder'] === '/first-sign-ins' &&
+				local.output.includes(`cat /first-sign-ins/${slug}-first-sign-ins.txt`),
+			'the first sign-ins go into the volume, and the output says how to read them',
+		);
+		assert(
+			readFileSync(
+				join(dirname(dirname(local.configPath)), 'docker-compose.yml'),
+				'utf8',
+			).includes('first-sign-ins:/first-sign-ins\n'),
+			'the compose file has that volume',
+		);
+		assert(
 			typeof security['cookieSecret'] === 'string' && security['cookieSecret'].length > 0,
 			'generated config carries a cookie secret',
 		);

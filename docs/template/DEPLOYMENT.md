@@ -105,6 +105,8 @@ Staging mirrors the production layout on the development workstation. All apps s
 └── ...
 ```
 
+`bun run smoke:docker-prod` with this `APPDATA_ROOT` runs the production image as a new installation: it keeps the staging config, clears the database and removes its own volume with the first sign-ins, before and after the run. If the config doesn't name `security.firstSignInsFolder`, it adds that setting. It uses a Compose project of its own, `<slug>-smoke`, so no other project loses a volume.
+
 **Staging MUST NOT use a volatile drive letter** (e.g., `A:` via `subst` or RAM disk). Drive letters are non-portable, conflict with USB/network devices, and lose data on reboot if backed by a RAM disk. Point `APPDATA_ROOT` at a stable path instead — `%ProgramData%\appdata\` by default, or any fixed directory on persistent storage.
 
 ### Production (self-hosted instance)
@@ -161,7 +163,7 @@ The helper:
 2. Creates the deploy directory tree under `APPDATA_ROOT` and `BACKUPS_ROOT`.
 3. Writes `compose.vars`, copies `docker-compose.production.yml` into the deploy dir as `docker-compose.yml`.
 4. Generates `config/<slug>.json` from `defaults.json` + EC P-256 JWT keypairs, AES-256-GCM encryption + backup-encryption keys, MFA keypair, cookie secret, application API key.
-5. Sets `server.nodeEnv=production`, `security.cookieSecure=true`, `server.trustProxy=true`, `server.trustedProxies=[Docker subnet ranges]`, `cors.allowedOrigins` to the values you supplied.
+5. Sets `server.nodeEnv=production`, `security.cookieSecure=true`, `security.firstSignInsFolder=/first-sign-ins`, `server.trustProxy=true`, `server.trustedProxies=[Docker subnet ranges]`, `cors.allowedOrigins` to the values you supplied.
 6. Keeps an existing config as it is (use `--rotate-secrets` for a destructive secret rotation). The backend port in `compose.vars` then comes from its `server.backendPort`, and a `--backend-port` that differs is refused.
 
 Then:
@@ -170,6 +172,43 @@ Then:
 cd /opt/appdata/spernakit       # or %ProgramData%\appdata\production\spernakit on Windows
 docker compose --env-file compose.vars up -d
 docker compose --env-file compose.vars logs -f
+```
+
+#### The first sign-ins
+
+A new production installation has an empty database, so its first start creates five accounts (`sysop`, `admin`, `manager`, `operator` and `viewer`) with generated passwords. It writes them once into a file, because a Windows service or a container has no window that could show them.
+
+- **Where:** `<slug>-first-sign-ins.txt` in the folder that `security.firstSignInsFolder` names. Set it before the first start, as a full path to a folder that exists and lies outside the application. The app doesn't create it.
+- **Who can read it:** only the account that runs the server. The app checks that before it writes a password. On Windows, that shuts out administrators too: open the file as the account of the service, or take ownership of it as an administrator. On Linux, root can read it.
+- **What to do:** sign in with each account and choose a new password, which the app asks for at the first sign-in, or remove the accounts you don't need. Then delete the file at once.
+
+When the setting is empty, the folder can't be used or the file is there already, the first start stops, creates no account and says what to change, on the console and in the log. An installation that has accounts never reads the setting.
+
+**On Windows or Linux without a container**, make a folder for the account that runs the server and name it in the config:
+
+```json
+{
+	"security": {
+		"firstSignInsFolder": "/srv/your-app-first-sign-ins"
+	}
+}
+```
+
+On Windows, write the backslashes twice: `"C:\\your-app-first-sign-ins"`.
+
+**In a container**, the compose files keep a volume at `/first-sign-ins`, and the config that the helper or the container writes names it. With a config of your own, set `security.firstSignInsFolder` to `/first-sign-ins`. Read the file and delete it from the host:
+
+```bash
+docker exec your-app cat /first-sign-ins/your-app-first-sign-ins.txt
+docker exec your-app rm /first-sign-ins/your-app-first-sign-ins.txt
+```
+
+Keep the volume. In its place, a folder mounted from a Windows host is refused, because nobody can limit a file in it to one account from inside the container.
+
+**If the message says that the file is there already,** the database has no accounts, so the passwords in the file don't work here. An earlier start ended before it had created the accounts, the database was reset or replaced since, or the file belongs to another installation. Delete it, or move it away, and start again. The app never overwrites it. A container that stops for this reason can't run `docker exec`. Use this in the deploy folder, with the name of the service from the compose file:
+
+```bash
+docker compose --env-file compose.vars run --rm --entrypoint rm your-app /first-sign-ins/your-app-first-sign-ins.txt
 ```
 
 #### Cookie security gotcha
@@ -262,7 +301,8 @@ Work through these before deploying to production:
 
 ### **Security**
 
-- [ ] Changed all default passwords
+- [ ] `security.firstSignInsFolder` set before the first start (see [The first sign-ins](#the-first-sign-ins))
+- [ ] Every first account has a new password, and the file with the first sign-ins is deleted
 - [ ] Generated the EC P-256 JWT key pairs and secrets with `bun run generate-keys`
 - [ ] Configured proper CORS origins
 - [ ] Reviewed and updated JSON configuration
@@ -424,6 +464,8 @@ services:
             - ${APPDATA_ROOT}/${APP_SLUG}/data:/app/data
             - ${APPDATA_ROOT}/${APP_SLUG}/logs:/app/logs
             - ${BACKUPS_ROOT:?BACKUPS_ROOT is required}/${APP_SLUG}:/app/backups
+            # A named volume, so that the file with the first sign-ins can be limited to one account
+            - first-sign-ins:/first-sign-ins
         environment:
             - BACKEND_PORT=${BACKEND_PORT:-3331}
             - FRONTEND_PORT=${FRONTEND_PORT:-3330}
@@ -458,6 +500,9 @@ services:
                 max-file: '5'
                 max-size: 10m
 
+volumes:
+    first-sign-ins:
+
 # No external database container needed - SQLite is embedded.
 # nginx routes /api/* and /ws to the internal Elysia backend on port 3331.
 # Always select an immutable or explicitly versioned APP_IMAGE. The template builds local
@@ -471,6 +516,7 @@ What `docker-compose.production.yml` actually ships, and why each directive matt
 - `ports: 127.0.0.1:…` - loopback-only port binding. The container is unreachable from other host interfaces; all external traffic must come through the edge reverse proxy (see [Reverse Proxy and TLS](#ssl-https-setup)). This narrows the attack surface from "every host NIC" to "localhost only."
 - `read_only: true` + `tmpfs:` - the container rootfs is immutable; only the listed tmpfs mounts (and volume mounts) are writable. The tmpfs mounts are `/tmp`, `/var/log/nginx`, `/var/log/supervisor`, `/run/nginx`, and `/var/lib/nginx` (all `uid=1000,gid=1000`). This stops persistent tampering if an attacker gets RCE inside the container.
 - `/app/config` bind mount - the trusted mount boundary for secret files. `secureSecretPath` (`backend/src/config/secretPermissions.ts`) repairs every config and split-secret path to owner-only before reading it, and inside the container that `chmod` is refused: a Windows Docker Desktop mount is a 9p/drvfs filesystem that answers `EPERM`, and a Linux host directory owned by another uid does the same. The guard accepts that refusal only for paths under `/app/config` and only while `/app/config` is an actual mount point in the container's mount table; a bare `/app/config` inside the image and every other path still abort startup with a path-only diagnostic. The host therefore secures the directory before mounting it: owner-only, readable by uid 1000 (the image's `bun` user) and nobody else.
+- `first-sign-ins` volume - takes the file with the first sign-ins of a new installation (see [The first sign-ins](#the-first-sign-ins)). It is a named volume because file permissions really apply there, also with Docker Desktop. The exception for `/app/config` doesn't extend to it.
 - `security_opt: [no-new-privileges:true]` + `cap_drop: [ALL]` - the process cannot gain privileges via setuid binaries and starts with zero Linux capabilities. This shrinks the kernel-privilege blast radius.
 - `stop_grace_period: 30s` - gives supervisord/nginx/Elysia time to drain in-flight requests, let running scheduled tasks finish and close the SQLite file cleanly before Docker sends SIGKILL.
 - `healthcheck:` - probes `http://127.0.0.1:${FRONTEND_PORT}/api/v1/health` (unauthenticated, minimal payload) every 30s. supervisord restarts failed processes inside the container. `restart: unless-stopped` restarts the container only when its process exits; an unhealthy status alone does not restart it, so the healthcheck serves orchestrators and monitoring. Without it, a wedged-but-running container is invisible to orchestrators.
@@ -574,7 +620,9 @@ With the stack stopped:
    and `-shm` files.
 3. Set `APP_IMAGE` and `APP_VERSION` to the previous version and start it.
 4. Check its startup log. It must show no "migration(s) applied" line and no refusal from §1.
-   Then confirm health with the check in §1's step 2, sign in, and spot-check recent data.
+   Then confirm health with the check in §1's step 2, sign in, and spot-check recent data. The accounts and
+   passwords are those of the backup. If the log says that it created accounts, the backup wasn't in place
+   and the app started with an empty database: stop it and go back to step 2.
 
 ### **2. Database restore from backup (bad data)**
 
@@ -732,6 +780,7 @@ bun run db:migrate
 # Build application
 bun run build
 
+# On a new installation, set security.firstSignInsFolder in the config first.
 # Start the backend directly with Bun. Do not use `bun run start` here: that is the
 # development launcher and starts the Vite dev server.
 bun run --cwd backend start
@@ -867,9 +916,11 @@ bun run db:generate
 # Apply migrations (safe, transaction-wrapped)
 bun run db:migrate
 
-# Seed database with default data
+# Create the first accounts by hand. The app's first start does the same.
 bun run --cwd backend db:seed
 ```
+
+In production this needs `security.firstSignInsFolder`, see [The first sign-ins](#the-first-sign-ins).
 
 ### **Database Backup Strategy**
 

@@ -225,6 +225,7 @@ use its own slug in every command in this guide that names `config/spernakit.jso
 		"cookieMaxAge": 900000,
 		"cookieSecret": "your-32-character-cookie-secret",
 		"encryptionKey": "your-64-character-hex-encryption-key",
+		"firstSignInsFolder": "/srv/myapp-first-sign-ins",
 		"impersonationEnabled": true,
 		"jwtExpiresIn": "15m",
 		"jwtPrivateKey": "-----BEGIN PRIVATE KEY-----\n...",
@@ -291,6 +292,14 @@ use its own slug in every command in this guide that names `config/spernakit.jso
 }
 ```
 
+### First sign-ins of a new installation
+
+`security.firstSignInsFolder` is the full path of an existing folder outside the application. The first start
+of a production installation writes the generated passwords of its first accounts there, into a file that only
+the account of the server can read. It ships empty, and then that first start stops and says so. Development
+and installations that have accounts never read it. See
+[The first sign-ins](DEPLOYMENT.md#the-first-sign-ins).
+
 ### Crawl login credentials
 
 `testing.crawlLoginEmail` and `testing.crawlLoginPassword` ship blank on purpose. `defaults.json`
@@ -301,7 +310,8 @@ resolves them per key from the SYSOP account the development seed creates
 
 Two cases have no fallback and stop the crawl with a non-zero exit before it starts: a seed that
 defines no SYSOP user, and `server.nodeEnv` set to `production`, where the seed generates a random
-password for that account. Configure both keys explicitly there. `crawltest` never falls back to
+password that must be changed at the first sign-in, for every account. There, sign in once with an account for
+the crawl, choose its password, and configure both keys. `crawltest` never falls back to
 crawling anonymously, because an unauthenticated crawl reaches only the public routes and reports
 a shallow pass.
 

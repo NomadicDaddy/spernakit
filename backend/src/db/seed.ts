@@ -11,22 +11,14 @@ import { resolve } from 'node:path';
 
 import { initializeConfig } from '../config/configLoader.ts';
 import { projectRoot } from '../config/configUtils.ts';
-import { getAuthSettings } from '../services/authService.ts';
-import {
-	getCredentials,
-	getSeedUsersWithPasswords,
-	resolveCrawlEmail,
-} from '../utils/auth/passwordGenerator.ts';
 import { configureLogger, logDatabase } from '../utils/logger.ts';
 import { closeDatabase, initializeDatabase } from './index.ts';
 import { users } from './schema/users.ts';
 import { workspaceMembers } from './schema/workspaces.ts';
-import { executeSeedOrchestration } from './seed/orchestration.ts';
-import { printSeedCredentialsToConsole, productionSeedNotice } from './seedCredentialDisplay.ts';
+import { createFirstAccounts } from './seed/firstAccounts.ts';
 
 const config = initializeConfig();
 configureLogger(config);
-const bcryptRounds = config.security.bcryptRounds;
 
 // Initialize database
 const dbDialect = config.database.dialect;
@@ -45,7 +37,7 @@ const dbPath = dbUrl.startsWith('file:') ? dbUrl.substring(5) : dbUrl;
 const absoluteDbPath = resolve(projectRoot, dbPath.startsWith('./') ? dbPath.substring(2) : dbPath);
 const db = initializeDatabase(absoluteDbPath, 'sqlite');
 
-async function seed(): Promise<void> {
+function seed(): void {
 	logDatabase('info', 'Seeding database...');
 
 	const nodeEnv = config.server.nodeEnv;
@@ -66,23 +58,7 @@ async function seed(): Promise<void> {
 		return;
 	}
 
-	const seedUserList = getSeedUsersWithPasswords(isProduction);
-	const credentials = isProduction
-		? seedUserList.map((u) => ({ password: u.password, username: u.username }))
-		: getCredentials();
-	printSeedCredentialsToConsole(credentials);
-	if (isProduction) {
-		// The same toggle seedUsersIfEmpty reads for requiresPasswordChange, so the notice and the
-		// seeded account flags cannot disagree.
-		logDatabase('warn', productionSeedNotice(getAuthSettings().requirePasswordChange));
-	}
-
-	const createdUsers = await executeSeedOrchestration(db, {
-		bcryptRounds,
-		crawlEmail: resolveCrawlEmail(config.testing.crawlLoginEmail, isProduction),
-		seedUsers: seedUserList,
-	});
-
+	const createdUsers = createFirstAccounts(db, config);
 	if (!createdUsers) {
 		return;
 	}
@@ -93,13 +69,13 @@ async function seed(): Promise<void> {
 	logDatabase('info', `Seed complete: ${finalCount} users, ${wsCount} workspace members`);
 }
 
-seed()
-	.catch((err: unknown) => {
-		logDatabase('error', 'Seed failed', {
-			error: err instanceof Error ? err.message : String(err),
-		});
-		process.exit(1);
-	})
-	.finally(async () => {
-		await closeDatabase();
+try {
+	seed();
+} catch (err) {
+	logDatabase('error', 'Seed failed', {
+		error: err instanceof Error ? err.message : String(err),
 	});
+	process.exitCode = 1;
+} finally {
+	await closeDatabase();
+}

@@ -16,6 +16,7 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 
+import { SIGN_INS_FOLDER } from '../local-prod-next-steps.ts';
 import { secureConfigMount } from './config-mount.ts';
 
 /**
@@ -64,6 +65,18 @@ function writeDockerConfigOverrides(
 	} catch {
 		// Non-fatal — the container startup will report an invalid config
 	}
+}
+
+/**
+ * Name the folder for the first sign-ins in a staging config that doesn't. Every run clears the
+ * database, so each start is that of a new installation, which refuses to go on without the setting.
+ */
+function nameSignInsFolder(configPath: string): void {
+	const cfg = JSON.parse(readFileSync(configPath, 'utf-8'));
+	if (cfg.security?.firstSignInsFolder) return;
+	cfg.security = { ...cfg.security, firstSignInsFolder: SIGN_INS_FOLDER };
+	writeFileSync(configPath, JSON.stringify(cfg, null, '\t'));
+	console.log(`   Set security.firstSignInsFolder to ${SIGN_INS_FOLDER} in the staging config`);
 }
 
 /**
@@ -163,7 +176,7 @@ export function ensureDockerTestDirs(
 	// The staging config is authored to hold true production posture (nodeEnv=production,
 	// cookieSecure, real secrets, allowedOrigins) and must not be clobbered by the local
 	// dev config every run. Detected by 'staging' segment in the appdata path.
-	const isStagingMount = /[\\/]staging[\\/]/i.test(appdataRoot);
+	const isStagingMount = /[\\/]staging(?:[\\/]|$)/i.test(appdataRoot);
 
 	if (!isStagingMount) {
 		// Sync every config/*.json file into the docker-prod config mount so the container
@@ -198,6 +211,8 @@ export function ensureDockerTestDirs(
 			const markerPath = join(configDir, '.stg-bootstrap');
 			writeFileSync(markerPath, 'STG bootstrap marker — consumed by docker/start.sh\n');
 			console.log(`   Fresh STG config — wrote bootstrap marker`);
+		} else {
+			nameSignInsFolder(stgConfigPath);
 		}
 	}
 

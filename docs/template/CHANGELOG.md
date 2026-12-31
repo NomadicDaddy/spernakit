@@ -13,12 +13,32 @@ this release.
 
 ### Changed
 
+- **A new production installation writes its first passwords into a file.** It used to show them once, on a console, and
+  a Windows service or a container has none, so nobody ever saw them. The file goes into the folder that the new setting
+  `security.firstSignInsFolder` names, and only the account of the server can read it. Without that folder the first
+  start stops, creates no account and says what to do. Development and installations that have accounts are unchanged.
+- **Every account of a new production installation must choose a new password at its first sign-in,** whatever the setting
+  "Require Password Change on First Login" says. The account in `testing.crawlLoginEmail` is no longer exempt there.
+- A container keeps that file in a new volume, `first-sign-ins`. An app with compose files or a Dockerfile of its own
+  adds the volume and the folder `/first-sign-ins`. `deploy:local-prod` prints the commands that show and delete the file.
+- A container stops when it can't create the first accounts. It used to go on without them.
+- `smoke:docker-local` and `smoke:docker-prod` run in a Compose project of their own, `<slug>-smoke`, and remove its volume
+  before and after. They no longer replace a running container that has the same name: Docker refuses, and the test
+  stops. `smoke:docker-prod` adds `security.firstSignInsFolder` to a staging config that lacks it. The package scripts
+  `docker:up:test` and `docker:down:test`, which only `smoke:docker-local` used, are gone.
+- For an app's own seed code: `executeSeedOrchestration`, `seedUsersIfEmpty` and `resetDevSeedPasswords` no longer
+  return a promise, and `executeSeedOrchestration` takes `isProduction`. `productionSeedNotice` is gone.
 - Intervals of scheduled tasks stand in words ("Every 6 hours"), and the column sorts by length of time. The editor still
   takes `6h`.
 - A task that has not run yet says so. It showed only a dash.
 
 ### Fixed
 
+- **The first accounts are created all together or not at all.** After an error halfway, some of them stayed, and the next
+  start took the database for a finished one.
+- `smoke:docker-prod` overwrote a staging config with the one of the checkout when `APPDATA_ROOT` ended in `staging`
+  without a slash.
+- When the app can't start, the reason also stands in its log file. It was only on the console.
 - A wrong interval of a scheduled task is explained at the field and stays there until the text changes. It used to be a
   short message in the corner.
 - The error of a failed task run is shown in full in the history. It was cut off.

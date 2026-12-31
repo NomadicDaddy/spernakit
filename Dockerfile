@@ -155,10 +155,11 @@ COPY docker/wait-and-start-nginx.sh /app/docker/wait-and-start-nginx.sh
 # Use the existing 'bun' user (UID/GID 1000) from the base image for non-root operation
 
 # Create required directories and set ownership for non-root user
-RUN mkdir -p /app/data /app/logs /app/backups /app/config /var/log/supervisor /run/nginx /var/log/nginx \
+RUN mkdir -p /app/data /app/logs /app/backups /app/config /first-sign-ins /var/log/supervisor /run/nginx /var/log/nginx \
        /var/lib/nginx/logs /var/lib/nginx/tmp \
     && chmod +x /app/start.sh /app/docker/wait-and-start-nginx.sh \
-    && chown -R bun /app/data /app/logs /app/backups /app/config \
+    && chmod 700 /first-sign-ins \
+    && chown -R bun /app/data /app/logs /app/backups /app/config /first-sign-ins \
        /var/log/supervisor /run/nginx /var/log/nginx /var/lib/nginx
 
 # Expose the single nginx port

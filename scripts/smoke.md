@@ -130,15 +130,17 @@ bun scripts/smoke.ts --mode docker-local
 
 Steps (in order):
 
-1. `bun run docker:up:test`
+1. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml down -v`
+    - Remove an earlier run's container and the first sign-ins that went with its database.
+2. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml up -d --build`
     - Docker up (local build, TST mounts under APPDATA_ROOT).
-2. `bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}-dev`
+3. `bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}-dev`
     - Wait for docker-local stack to be ready.
-3. `bun scripts/crawltest.ts --mode docker-local`
+4. `bun scripts/crawltest.ts --mode docker-local`
     - Crawl test (docker-local).
-4. `bun run verify-compression --mode docker-local`
+5. `bun run verify-compression --mode docker-local`
     - Verify gzip compression on backend responses (required).
-5. `bun run docker:down:test`
+6. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.yml -f docker-compose.test.yml down -v`
     - Docker down (local).
 
 ### 4. QC (typecheck, lint, format, build)
@@ -436,9 +438,9 @@ Steps (in order):
 139. `bun run test:seed-credentials-never-logged`
      - Seed credentials never reach a log file: display is a TTY-gated direct console write.
 140. `bun run test:seed-rerun-honesty`
-     - Seed reruns display only credentials they apply and the non-TTY pointer is first-start-only.
-141. `bun run test:seed-announcement`
-     - The production seed notice states the password-change requirement only when the toggle that sets it is on.
+     - A seed rerun shows no credentials it does not apply, and a development seed shows its known ones on a console only.
+141. `bun run test:first-sign-ins`
+     - A new production installation writes its first passwords into a file that only the account of the server can read, or creates no account; a failure halfway leaves neither.
 142. `bun run test:alert-cooldown`
      - A check that stays degraded or unhealthy keeps one open alert and reminds from it once per cooldown, escalation sends a critical at once, and a healthy check resolves its alert.
 143. `bun run test:ws-revalidation-ceiling`
@@ -581,16 +583,18 @@ Steps (in order):
     - License notices present in the built image; base-image inventory current.
 4. `bun scripts/reset-database.ts --force`
     - Reset database for clean Docker state.
-5. `docker compose -f docker-compose.production.yml up -d`
+5. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v`
+    - Remove an earlier run's container and the first sign-ins that went with its database.
+6. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml up -d`
     - docker compose up (prod).
-6. `bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}`
+7. `bun scripts/wait-for-http.ts --url http://localhost:{{FRONTEND_PORT}}/api/v1/health --timeoutMs 60000 --container {{APP_SLUG}}`
     - Wait for docker-prod stack to be ready.
-7. `bun scripts/crawltest.ts --mode docker-prod`
+8. `bun scripts/crawltest.ts --mode docker-prod`
     - Crawl test (docker-prod).
-8. `bun run verify-compression --mode docker-prod`
+9. `bun run verify-compression --mode docker-prod`
     - Verify gzip compression on backend responses (required).
-9. `docker compose -f docker-compose.production.yml down`
-    - docker compose down (prod).
+10. `docker compose -p {{APP_SLUG}}-smoke -f docker-compose.production.yml down -v`
+    - docker compose down (prod), with the volume of the first sign-ins.
 
 ### 6. Reset
 

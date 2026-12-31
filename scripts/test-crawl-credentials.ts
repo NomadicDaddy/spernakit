@@ -176,8 +176,8 @@ try {
 		'A production seed must not exempt a default-addressed SYSOP account from its password change',
 	);
 	assert(
-		resolveCrawlEmail(APP_EMAIL, true) === APP_EMAIL,
-		'A production seed must still honour an explicitly configured crawl email',
+		resolveCrawlEmail(APP_EMAIL, true) === undefined,
+		'A production seed must not exempt an explicitly configured crawl email either',
 	);
 
 	// 8. No concrete credential may sit in a tracked configuration file — that is the finding.

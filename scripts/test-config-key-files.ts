@@ -116,6 +116,10 @@ function testContainerBootstrap(temp: string): void {
 		}
 	}
 	assert(created.server?.nodeEnv === 'staging', 'NODE_ENV is taken over');
+	assert(
+		(created.security as Record<string, unknown>)['firstSignInsFolder'] === '/first-sign-ins',
+		"the first sign-ins go into the image's volume",
+	);
 	assert(created.server?.trustedProxies?.[0] === '127.0.0.0/8', 'loopback is a trusted proxy');
 	assert(created.cors?.inheritFrontendUrl === true, 'the staging marker is applied');
 	assert(!existsSync(join(configDir, '.stg-bootstrap')), 'and removed');

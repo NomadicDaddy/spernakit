@@ -1404,6 +1404,7 @@
 						"scripts/lib/app-config-types.ts",
 						"scripts/lib/crypto-keys.ts",
 						"scripts/lib/key-groups.ts",
+						"scripts/lib/local-prod-next-steps.ts",
 						"scripts/lib/owner-only.ts",
 						"scripts/load-json-config.ts",
 						"scripts/test-config-key-files.ts"
@@ -4313,7 +4314,7 @@
 			{
 				"cache": {
 					"inputs": [
-						"backend/src/db/autoSeed.ts",
+						"backend/src/db/**/*.ts",
 						"backend/src/utils/auth/passwordGenerator.ts",
 						"scripts/test-seed-credentials-never-logged.ts",
 						"package.json"
@@ -4334,7 +4335,7 @@
 						"package.json"
 					]
 				},
-				"description": "Seed reruns display only credentials they apply and the non-TTY pointer is first-start-only",
+				"description": "A seed rerun shows no credentials it does not apply, and a development seed shows its known ones on a console only",
 				"name": "test:seed-rerun-honesty",
 				"run": ["bun", "run", "test:seed-rerun-honesty"]
 			},
@@ -4346,7 +4347,9 @@
 						"scripts/deploy-local-prod.ts",
 						"scripts/lib/config-validation.ts",
 						"scripts/lib/crypto-keys.ts",
+						"scripts/lib/local-prod-backend-port.ts",
 						"scripts/lib/local-prod-frontend-url.ts",
+						"scripts/lib/local-prod-next-steps.ts",
 						"scripts/test-deploy-local-prod-config.ts",
 						"package.json"
 					]
@@ -4359,17 +4362,20 @@
 				"cache": {
 					"inputs": [
 						"backend/drizzle/**",
-						"backend/src/db/**/*.ts",
-						"backend/src/services/auth/**/*.ts",
-						"backend/src/services/authService.ts",
-						"backend/src/utils/auth/passwordGenerator.ts",
-						"scripts/test-seed-announcement.ts",
+						"backend/src/**",
+						"scripts/lib/first-sign-ins-probe.ts",
+						"scripts/lib/first-sign-ins-start.ts",
+						"scripts/lib/owner-only.ts",
+						"scripts/lib/regression/**",
+						"scripts/lib/smoke/**",
+						"scripts/lib/temp-db-app.ts",
+						"scripts/test-first-sign-ins.ts",
 						"package.json"
 					]
 				},
-				"description": "The production seed notice states the password-change requirement only when the toggle that sets it is on",
-				"name": "test:seed-announcement",
-				"run": ["bun", "run", "test:seed-announcement"]
+				"description": "A new production installation writes its first passwords into a file that only the account of the server can read, or creates no account; a failure halfway leaves neither",
+				"name": "test:first-sign-ins",
+				"run": ["bun", "run", "test:first-sign-ins"]
 			},
 			{
 				"cache": {
