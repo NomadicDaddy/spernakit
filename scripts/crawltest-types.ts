@@ -241,7 +241,7 @@ export interface CrawlerState {
 	consecutiveScreenshotFailures: number;
 	createdTestDashboardId: null | number;
 	csrfToken: null | string;
-	/** The made-up part of the address on show. Only a request that names it may answer 404. */
+	/** The made-up page on show. Only it and the request for its data may answer 404. */
 	expected404: null | string;
 	navigationCount: number;
 	/** The browser is being replaced and signs in again, so any request may answer 401. */

@@ -39,11 +39,15 @@ export function isSamePage(first: string, second: string): boolean {
 	return a.origin === b.origin && a.pathname === b.pathname;
 }
 
-/** Whether a 404 answers the part of the address that the crawl made up. */
-export function isExpected404(url: string, madeUp: null | string): boolean {
-	if (madeUp === null) return false;
-	const { pathname, searchParams } = new URL(url);
-	return pathname.split('/').includes(madeUp) || [...searchParams.values()].includes(madeUp);
+/** Whether a 404 answers the made-up page the crawl is opening: its own address, or that of its data. */
+export function isExpected404(url: string, madeUpPage: null | string): boolean {
+	if (madeUpPage === null) return false;
+	const asked = new URL(url);
+	const page = new URL(madeUpPage);
+	return (
+		asked.origin === page.origin &&
+		asked.pathname.replace(/^\/api\/v\d+(?=\/)/, '') === page.pathname
+	);
 }
 
 /** Whether the request is one that answers 401 while a session is being checked or renewed. */

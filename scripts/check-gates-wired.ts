@@ -72,13 +72,19 @@ function startsByItself(workflow: unknown): boolean {
 	return events.some((event) => event !== undefined && event !== 'workflow_dispatch');
 }
 
-/** The `run` texts of a workflow's steps, without the jobs and steps that are switched off. */
-function workflowCommands(node: unknown): string[] {
-	if (Array.isArray(node)) return node.flatMap(workflowCommands);
-	if (!isRecord(node) || /^(?:\$\{\{\s*)?false(?:\s*\}\})?$/.test(String(node.if))) return [];
-	return Object.entries(node).flatMap(([key, value]) =>
-		key === 'run' && typeof value === 'string' ? [value] : workflowCommands(value),
-	);
+/** The jobs or steps in `list` that aren't switched off with `if: false`. */
+function activeParts(list: unknown): Record<string, unknown>[] {
+	return Object.values(list ?? {})
+		.filter(isRecord)
+		.filter((part) => !/^(?:\$\{\{\s*)?false(?:\s*\}\})?$/.test(String(part.if)));
+}
+
+/** The commands in the steps of a workflow's jobs. Any other field named `run` starts nothing. */
+function workflowCommands(workflow: unknown): string[] {
+	if (!isRecord(workflow)) return [];
+	return activeParts(workflow.jobs)
+		.flatMap((job) => activeParts(job.steps))
+		.flatMap(({ run }) => (typeof run === 'string' ? [run] : []));
 }
 
 /**

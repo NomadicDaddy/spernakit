@@ -111,8 +111,9 @@ bun scripts/crawltest.ts --page /dashboard --screenshot-pages
 - **Public pages**: Before it signs in, a full crawl opens every path in
   `frontend/src/routes/publicPaths.ts`, without the token its link would carry. The page must show its
   own message or, in the middle of signing in, lead to `/login`. `--page` and `--start-from` skip this
-- **Error detection**: Console errors, uncaught exceptions, network failures, error boundaries. A 401
-  is expected only from the requests that check, start or renew a session
+- **Error detection**: Console errors, uncaught exceptions, network failures, error boundaries. Before the
+  crawl signs in and while it restarts its browser, any request may answer 401; after that, only those that check, start
+  or renew a session
 - **Interactive elements**: Clicks buttons, toggles switches, opens select dropdowns
 - **Dialog detection**: Identifies and safely closes modal dialogs
 - **Web Vitals**: Captures CLS, FCP, INP, LCP, TTFB measurements — **dev builds only**, see below

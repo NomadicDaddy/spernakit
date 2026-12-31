@@ -143,6 +143,12 @@ try {
 	for (const off of ['false', '${{ false }}']) {
 		assert.match(step(run, 'push', off), unwired, `the job is switched off: ${off}`);
 	}
+	const elsewhere = `on: push\nenv:\n  run: ${run}\ndefaults:\n  run: { shell: ${run} }\njobs:\n  a:\n    env: { run: ${run} }\n    steps:\n      - uses: x\n        with: { run: ${run} }\n`;
+	assert.match(
+		findings(modeFixture({ '.github/workflows/ci.yml': elsewhere })),
+		unwired,
+		'a field named run outside the steps is no command',
+	);
 	for (const run of [
 		'true',
 		'echo "bun run smoke:dev"',

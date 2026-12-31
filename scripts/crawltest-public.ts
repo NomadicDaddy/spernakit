@@ -40,7 +40,7 @@ export async function visitPublicPages(
 			: url;
 		console.log(`\n📄 Testing: ${url}`);
 		// The answer to a link that doesn't exist is a 404, and the page is there to show it.
-		state.expected404 = path.includes(':') ? MADE_UP : null;
+		state.expected404 = path.includes(':') ? url : null;
 		try {
 			await session.page.goto(url, { timeout: opts.timeout, waitUntil: 'networkidle2' });
 			await waitForContent(session.page, opts.pageSettleDelay);

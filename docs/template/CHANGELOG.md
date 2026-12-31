@@ -53,8 +53,8 @@ this release.
 - A shared dashboard's link that no longer works says so, and what to do. It said "Error 404".
 - The browser suite has two more cases: an open shared dashboard disappears once its link has ended, and an account
   whose password an administrator set must choose an own one first.
-- A crawl counted every answer "401" as part of signing in. Now only the requests that check, start or renew a session
-  may answer so.
+- After its sign-in, a crawl still took every answer "401" for part of signing in. Now only the requests that check, start
+  or renew a session may answer so. Before the sign-in, and while the crawl restarts its browser, any request may.
 - A crawl no longer follows links to other sites, and it says so when its browser is gone and can't be started again.
 - A crawl of a dev build waits for each page's LCP, and the analysis says how many pages gave one. Most were missing.
 - A wrong interval of a scheduled task is explained at the field and stays there until the text changes. It used to be a

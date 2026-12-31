@@ -7,7 +7,8 @@
  *  3. A link to another host or port is not a page of the app, however its address begins.
  *  4. Every public page is opened, and one that should lead to the sign-in page but doesn't fails.
  *     So does one that ends at the same path on another site.
- *  5. During the visit with a made-up link, only the answer about that link may be a 404.
+ *  5. During the visit with a made-up link, only the page and the request for its data may answer
+ *     404. Another address with the same token may not.
  *  6. A relative link counts as a page of the app, resolved as the browser does.
  *  7. The LCP a page prints is recorded, and a page that prints none is no error.
  *  8. Each page is recorded with the size it was really shown at, and another size is an error.
@@ -46,7 +47,8 @@ let pageExtra = '';
 const server = Bun.serve({
 	fetch: ({ url }) => {
 		const { pathname } = new URL(url);
-		if (pathname.startsWith('/api/missing')) return new Response('{}', { status: 404 });
+		if (pathname.includes('/missing/') || pathname.startsWith('/api/v1/dashboards/'))
+			return new Response('{}', { status: 404 });
 		if (pathname.startsWith('/api/')) return new Response('{}', { status: 401 });
 		const target = LEADS[pathname];
 		if (target) return Response.redirect(target, 302);
@@ -204,19 +206,19 @@ async function checkInBrowser(): Promise<void> {
 		assert(shown.includes(concrete), `${concrete} was shown`);
 	}
 
-	refusedRequest = '/api/missing/invalid-token';
+	refusedRequest = '/api/v1/dashboards/shared/invalid-token';
 	const linkGone = await openPublicPages();
 	await Bun.sleep(150);
 	assert(
 		linkGone.networkErrors.length === paths.filter((path) => !path.includes(':')).length,
 		`a 404 about the made-up link counts on every page but its own: ${JSON.stringify(linkGone.networkErrors)}`,
 	);
-	refusedRequest = '/api/missing/image';
+	refusedRequest = '/api/v1/missing/invalid-token?token=invalid-token';
 	const otherGone = await openPublicPages();
 	await Bun.sleep(150);
 	assert(
 		otherGone.networkErrors.length === paths.length,
-		'a 404 about anything else counts there, too',
+		'a 404 about anything else counts there, too, even with the same token',
 	);
 	refusedRequest = '';
 
