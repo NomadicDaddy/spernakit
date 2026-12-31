@@ -103,9 +103,12 @@ this release.
 - Up to 3.54.0, the Docker Compose example in the deployment guide contained a field-encryption key and a cookie secret
   that work, and the app accepts both. **If you copied one of them, replace it:** CONFIGURATION.md describes how, under
   Key Rotation.
-- This list isn't complete. Our reviews have 206 open findings. None are rated high or critical. Some concern what
-  users or operators can meet, most of them small; the others concern tests and tools. They are planned for later
-  versions.
+- This list isn't complete. Our reviews have 220 open findings (223 in 3.58.0). None are rated high or critical; 33 have
+  no rating. About sixty concern what users or operators can meet. In some cases data can be lost or changed, mostly
+  around database migrations and the first filling of a database, or when unsaved edits are dropped. A page can show a
+  wrong or outdated result. Some protections have gaps, for example in how long a sign-in lasts and in what logs keep.
+  And something can stop working without a clear message. The others concern smaller matters, tests and tools. All are
+  planned for later versions.
 
 ## [3.58.0] - 2026-12-29
 
